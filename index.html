@@ -1982,8 +1982,7 @@ function fillChartSelect(){
 }
 $('#chartPep').onchange = drawChart;
 
-// Диапазон графика: 7 дней или всё время (накопление)
-let chartRange = '7d';
+// Диапазон графика объявлен в новом PK-разделе ниже.
 document.querySelectorAll('#chartTimeframe button').forEach(b => b.onclick = () => {
   if (chartRange === b.dataset.range) return;
   chartRange = b.dataset.range;
