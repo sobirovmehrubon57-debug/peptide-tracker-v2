@@ -134,6 +134,17 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
 .catalog-card{cursor:pointer}
 .catalog-card:active{border-color:var(--accent)}
 #chartWarn{display:block}
+@media print{
+  body{background:#fff!important;color:#111!important;padding:0!important}
+  header,#nav,#badge,#overdueBanner,.disclaimer,#btnPrintReport,button,input,select,textarea{display:none!important}
+  main{padding:0!important}
+  .screen{display:none!important;animation:none!important}
+  #screen-stats{display:block!important}
+  .card{background:#fff!important;color:#111!important;border:1px solid #bbb!important;break-inside:avoid}
+  .muted,.small{color:#444!important}
+  .bar{border:1px solid #bbb}
+  canvas{max-width:100%;print-color-adjust:exact}
+}
 #lock{position:fixed; inset:0; z-index:100; background:var(--bg); display:none; flex-direction:column; align-items:center; justify-content:center; padding:24px}
 #lock.open{display:flex}
 #lockDots{font-size:28px; letter-spacing:10px; margin:14px 0 4px}
@@ -239,7 +250,8 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
 
   <!-- ====== ЭКРАН «Статистика» ====== -->
   <section id="screen-stats" class="screen">
-    <div class="screen-title">Статистика</div>
+    <div class="screen-title">Статистика и отчёт</div>
+    <button class="btn" id="btnPrintReport" style="margin-bottom:12px">🖨 Печать / сохранить отчёт в PDF</button>
     <div class="row" style="gap:8px">
       <div class="card grow"><div class="muted small">Выполнено за 30 дней</div><b id="stPct" style="font-size:22px">—</b></div>
       <div class="card grow"><div class="muted small">Серия без пропусков</div><b id="stStreak" style="font-size:22px">—</b></div>
@@ -254,6 +266,8 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
         <div class="grow"><label style="margin-top:0">Сон, ч</label><input type="number" id="d-s" step="any" inputmode="decimal"></div>
         <div class="grow"><label style="margin-top:0">Настроение</label><select id="d-m"><option value="">—</option><option value="1">😖</option><option value="2">😕</option><option value="3">😐</option><option value="4">🙂</option><option value="5">😄</option></select></div>
       </div>
+      <label>Симптомы / самочувствие (необязательно)</label><textarea id="d-symptom" placeholder="Что заметили, когда началось, сколько продолжалось"></textarea>
+      <label>Выраженность симптома</label><select id="d-severity"><option value="">Не указана</option><option value="0">0 — нет</option><option value="1">1 — минимальная</option><option value="2">2 — лёгкая</option><option value="3">3 — умеренная</option><option value="4">4 — сильная</option><option value="5">5 — очень сильная</option></select>
       <button class="btn btn-primary" id="d-save" style="margin-top:12px">Сохранить за сегодня</button>
     </div>
     <div class="card"><div class="muted small" style="margin-bottom:6px">Вес; линии — дни с инъекциями</div><canvas id="weightCanvas" style="width:100%; height:160px; display:block"></canvas></div>
@@ -743,7 +757,9 @@ const DEFAULT_COMPOUNDS = [
  {id:'d42',name:'LL-37',catalogType:'peptide',catalogStatus:'research',regulatoryStatus:'Исследовательский антимикробный пептид; не одобрен как системное лекарство.',aliases:['Cathelicidin antimicrobial peptide','CAMP'],target:'Microbial membranes / innate immune signaling',mechanism:'Эндогенный антимикробный пептид; эффекты и безопасность зависят от ткани и модели',route:'other',unit:'мкг',halfLifeHours:null,pkEvidence:'unverified',trackable:false,sourceUrl:'https://pubmed.ncbi.nlm.nih.gov/?term=LL-37+peptide',sourceLabel:'PubMed literature search'},
  {id:'d43',name:'Follistatin-344',catalogType:'peptide',catalogStatus:'research',regulatoryStatus:'Исследовательский белок/пептидный вариант; клинические PK и безопасность для самостоятельного применения не установлены.',aliases:['FS344','FST-344'],target:'Myostatin / activin family',mechanism:'Связывает миостатин и активины в экспериментальных системах',route:'other',unit:'мкг',halfLifeHours:null,pkEvidence:'unverified',trackable:false,sourceUrl:'https://pubmed.ncbi.nlm.nih.gov/?term=follistatin+344',sourceLabel:'PubMed literature search'},
  {id:'d44',name:'IGF-1 LR3',catalogType:'peptide',catalogStatus:'research',regulatoryStatus:'Экспериментальный аналог IGF-1; не одобрен как лекарство для самостоятельного применения.',aliases:['Long R3 IGF-1','LR3 IGF-1'],target:'IGF-1 receptor',mechanism:'Модифицированный аналог IGF-1; клиническая PK и безопасность не установлены',route:'other',unit:'мкг',halfLifeHours:null,pkEvidence:'unverified',trackable:false,sourceUrl:'https://pubmed.ncbi.nlm.nih.gov/?term=Long+R3+IGF-1',sourceLabel:'PubMed literature search'},
- {id:'d45',name:'PEG-MGF',catalogType:'peptide',catalogStatus:'research',regulatoryStatus:'Исследовательский пептидный вариант MGF; клинические PK и безопасность не установлены.',aliases:['PEG mechano growth factor','PEGylated MGF'],target:'IGF-1 / muscle repair signaling (preclinical)',mechanism:'PEG-модифицированный исследовательский вариант MGF',route:'other',unit:'мкг',halfLifeHours:null,pkEvidence:'unverified',trackable:false,sourceUrl:'https://pubmed.ncbi.nlm.nih.gov/?term=PEG-MGF',sourceLabel:'PubMed literature search'}
+ {id:'d45',name:'PEG-MGF',catalogType:'peptide',catalogStatus:'research',regulatoryStatus:'Исследовательский пептидный вариант MGF; клинические PK и безопасность не установлены.',aliases:['PEG mechano growth factor','PEGylated MGF'],target:'IGF-1 / muscle repair signaling (preclinical)',mechanism:'PEG-модифицированный исследовательский вариант MGF',route:'other',unit:'мкг',halfLifeHours:null,pkEvidence:'unverified',trackable:false,sourceUrl:'https://pubmed.ncbi.nlm.nih.gov/?term=PEG-MGF',sourceLabel:'PubMed literature search'},
+ {id:'d46',name:'Pemigatinib',catalogType:'small_molecule',catalogStatus:'approved',regulatoryStatus:'Одобрен FDA/EMA для определённых взрослых пациентов с FGFR2 fusion/rearrangement-положительной холангиокарциномой; это не FGFR3-селективный препарат.',aliases:['Pemazyre','пемигатиниб','INCB054828'],target:'FGFR1, FGFR2, FGFR3',mechanism:'Пероральный ингибитор FGFR1–3 с клинически значимой активностью преимущественно по FGFR2',route:'oral',unit:'мг',halfLifeHours:15.4,pkEvidence:'label',absorptionLagHours:1.5,trackable:true,sourceUrl:'https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/213736s009lbl.pdf',sourceLabel:'FDA label PEMAZYRE'},
+ {id:'d47',name:'Futibatinib',catalogType:'small_molecule',catalogStatus:'approved',regulatoryStatus:'Одобрен FDA для определённых взрослых пациентов с FGFR2 fusion/rearrangement-положительной холангиокарциномой; не является FGFR3-селективным препаратом.',aliases:['Lytgobi','футибатиниб','TAS-120'],target:'FGFR1, FGFR2, FGFR3, FGFR4',mechanism:'Ковалентный необратимый ингибитор FGFR1–4',route:'oral',unit:'мг',halfLifeHours:null,pkEvidence:'not_used',trackable:true,sourceUrl:'https://www.accessdata.fda.gov/drugsatfda_docs/label/2022/214801s000lbl.pdf',sourceLabel:'FDA label LYTGOBI'}
 ];
 const LEGACY_CATALOG_META = {
  d1:{aliases:['Body Protection Compound-157'],target:'Не установлена валидированная клиническая мишень',mechanism:'Исследовательский пептид; механизм у человека не установлен',catalogStatus:'research',regulatoryStatus:'Исследовательский продукт; надёжная доказательная база и клинический статус ограничены.',pkEvidence:'unverified'},
@@ -1863,18 +1879,32 @@ function renderStats(){
   // Дневник
   const today = diary.find(x => x.date === dayKey(now));
   ['d-w', 'd-s', 'd-m'].forEach((id, n2) => $('#' + id).value = today ? (today[['weight', 'sleep', 'mood'][n2]] || '') : '');
+  $('#d-symptom').value = today ? (today.symptom || '') : '';
+  $('#d-severity').value = today && today.symptomSeverity != null ? String(today.symptomSeverity) : '';
   const MOOD = ['', '😖', '😕', '😐', '🙂', '😄'];
   $('#diaryList').innerHTML = diary.slice().sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 7).map(e =>
-    '<div class="card muted small">' + esc(fmtDay(new Date(e.date + 'T00:00:00').getTime())) + ' · ' + (e.weight ? '⚖ ' + e.weight + ' кг · ' : '') + (e.sleep ? '😴 ' + e.sleep + ' ч · ' : '') + (MOOD[e.mood] || '') + '</div>').join('');
+    '<div class="card muted small">' + esc(fmtDay(new Date(e.date + 'T00:00:00').getTime())) + ' · ' + (e.weight ? '⚖ ' + e.weight + ' кг · ' : '') + (e.sleep ? '😴 ' + e.sleep + ' ч · ' : '') + (MOOD[e.mood] || '') + (e.symptom ? '<div style="margin-top:6px">' + esc(e.symptom) + (e.symptomSeverity != null ? ' · выраженность ' + e.symptomSeverity + '/5' : '') + '</div>' : '') + '</div>').join('');
   drawWeight();
 }
 $('#d-save').onclick = () => {
   const n = id => parseFloat(String($('#' + id).value).replace(',', '.'));
   const w = n('d-w'), sl = n('d-s'), mo = parseInt($('#d-m').value, 10), k = dayKey(Date.now());
-  if (!(w > 0) && !(sl > 0) && !mo){ toast('Заполните хотя бы одно поле'); return; }
+  const symptom = $('#d-symptom').value.trim(), severityRaw = $('#d-severity').value;
+  const severity = severityRaw === '' ? undefined : Number(severityRaw);
+  if (!(w > 0) && !(sl > 0) && !mo && !symptom && severity == null){ toast('Заполните хотя бы одно поле'); return; }
   let e = diary.find(x => x.date === k); if (!e){ e = { id: uid(), date: k }; diary.push(e); }
   e.weight = w > 0 ? w : undefined; e.sleep = sl > 0 ? sl : undefined; e.mood = mo || undefined;
+  e.symptom = symptom || undefined; e.symptomSeverity = severity;
   saveAll(); renderStats(); toast('Записано');
+};
+$('#btnPrintReport').onclick = () => {
+  const statsScreen = $('#screen-stats');
+  if (!statsScreen.classList.contains('active')) {
+    screens.forEach(s => $('#screen-' + s).classList.remove('active'));
+    $('#screen-settings').classList.remove('active');
+    statsScreen.classList.add('active');
+  }
+  window.print();
 };
 function drawWeight(){
   const c = $('#weightCanvas'), ctx = c.getContext('2d'), dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = 160;
