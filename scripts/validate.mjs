@@ -1,64 +1,22 @@
-import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readFileSync, existsSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-
-const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const errors = [];
-
-for (const [label, pattern] of [
-  ["HTML doctype", /<!doctype\s+html/i],
-  ["html element", /<html\b/i],
-  ["head element", /<head\b/i],
-  ["body element", /<body\b/i],
-  ["page title", /<title\b[^>]*>[\s\S]*?<\/title>/i],
-  ["mobile viewport", /<meta\b[^>]*name=["']viewport["']/i],
-]) {
-  if (!pattern.test(html)) errors.push("Missing " + label);
+const root=resolve(dirname(fileURLToPath(import.meta.url)),".."),html=readFileSync(resolve(root,"index.html"),"utf8"),errors=[];
+for(const [label,re] of [["doctype",/<!doctype\s+html/i],["html",/<html\b/i],["head",/<head\b/i],["body",/<body\b/i],["title",/<title\b[^>]*>[\s\S]*?<\/title>/i],["viewport",/<meta\b[^>]*name=["']viewport["']/i]])if(!re.test(html))errors.push("Missing "+label);
+const ids=[...html.matchAll(/\bid\s*=\s*(["'])(.*?)\1/gi)].map(m=>m[2]),seen=new Set(),dups=new Set();
+for(const id of ids){if(seen.has(id))dups.add(id);seen.add(id);}
+if(dups.size)errors.push("Duplicate HTML ids: "+[...dups].join(", "));
+const scripts=[...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi)].map(m=>m[1]),styles=[...html.matchAll(/<link\b[^>]*\brel=["']stylesheet["'][^>]*\bhref=["']([^"']+)["'][^>]*>/gi)].map(m=>m[1]);
+for(const ref of [...scripts,...styles]){
+ if(/^(https?:)?\/\//i.test(ref))continue;
+ const path=resolve(root,ref.split("?")[0].replace(/^\.\//,""));
+ if(!existsSync(path))errors.push("Missing local asset "+ref);
+ else if(/\.js(?:\?|$)/.test(ref)){const r=spawnSync(process.execPath,["--check",path],{encoding:"utf8"});if(r.status!==0)errors.push("Syntax error in "+ref+":\n"+(r.stderr||r.stdout));}
 }
-
-const ids = [...html.matchAll(/\bid\s*=\s*(["'])(.*?)\1/gi)].map((match) => match[2]);
-const seenIds = new Set();
-const duplicateIds = new Set();
-for (const id of ids) {
-  if (seenIds.has(id)) duplicateIds.add(id);
-  seenIds.add(id);
-}
-if (duplicateIds.size) {
-  errors.push("Duplicate HTML id attributes: " + [...duplicateIds].join(", "));
-}
-
-const scriptBlocks = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
-const inlineScripts = scriptBlocks.filter((match) => !/\bsrc\s*=/i.test(match[1]));
-if (!scriptBlocks.length) errors.push("No script elements found");
-
-const tempDir = mkdtempSync(join(tmpdir(), "peptide-tracker-check-"));
-let checkedScripts = 0;
-try {
-  for (let i = 0; i < inlineScripts.length; i += 1) {
-    const [, attributes, source] = inlineScripts[i];
-    const typeMatch = attributes.match(/\btype\s*=\s*(["'])(.*?)\1/i);
-    const type = typeMatch?.[2]?.toLowerCase();
-    if (type && !["module", "text/javascript", "application/javascript", "text/ecmascript", "application/ecmascript"].includes(type)) {
-      continue;
-    }
-
-    const isModule = type === "module";
-    const file = join(tempDir, "inline-" + i + (isModule ? ".mjs" : ".js"));
-    writeFileSync(file, source, "utf8");
-    const result = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
-    if (result.status !== 0) {
-      errors.push("Inline JavaScript block " + (i + 1) + " failed syntax check:\n" + (result.stderr || result.stdout || "Unknown Node.js syntax error"));
-    }
-    checkedScripts += 1;
-  }
-} finally {
-  rmSync(tempDir, { recursive: true, force: true });
-}
-
-if (errors.length) {
-  console.error("Validation failed:\n- " + errors.join("\n- "));
-  process.exit(1);
-}
-
-console.log("Validation passed: HTML skeleton, viewport, " + ids.length + " unique id attributes, and " + checkedScripts + " inline JavaScript block(s).");
+if(!scripts.some(x=>x.startsWith("./js/catalog-data.js")))errors.push("Catalog JS module is not loaded");
+if(!scripts.some(x=>x.startsWith("./js/app.js")))errors.push("App JS module is not loaded");
+if(!styles.some(x=>x.startsWith("./css/app.css")))errors.push("External stylesheet is not loaded");
+if([...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)].some(m=>!/\bsrc\s*=/i.test(m[1])&&m[2].trim()))errors.push("Inline scripts remain");
+if(errors.length){console.error("Validation failed:\n- "+errors.join("\n- "));process.exit(1);}
+console.log("Validation passed: HTML, "+ids.length+" unique IDs, "+scripts.length+" scripts, "+styles.length+" stylesheet(s), local asset existence and JS syntax.");
