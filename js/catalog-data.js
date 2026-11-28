@@ -1,3 +1,5 @@
+(function (global) {
+'use strict';
 /* ================= Стартовый справочник =================
    Значения типичные, ориентировочные; t1/2 — приблизительные. */
 const DEFAULT_PEPTIDES = [
@@ -266,3 +268,13 @@ function hasValidatedHumanPK(item){
  const h=item&&item.pkDetails&&item.pkDetails.human,source=h&&(h.sourceUrl||item.sourceUrl);
  return !!item&&!!h&&h.graphEligible===true&&["label","human_study"].includes(item.pkEvidence)&&Number(item.halfLifeHours)>0&&/^https:\/\//.test(source||"");
 }
+
+global.PT_CATALOG = {
+  DEFAULT_PEPTIDES,
+  DEFAULT_COMPOUNDS,
+  LEGACY_CATALOG_META,
+  PK_VERIFIED_ON,
+  mergeCatalogDefaults,
+  hasValidatedHumanPK
+};
+})(window);
