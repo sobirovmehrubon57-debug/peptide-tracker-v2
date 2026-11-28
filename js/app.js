@@ -1,6 +1,9 @@
 
 'use strict';
 
+// Catalogue data is isolated in its own closure to prevent browser global lexical collisions.
+const { DEFAULT_PEPTIDES, DEFAULT_COMPOUNDS, LEGACY_CATALOG_META, PK_VERIFIED_ON, mergeCatalogDefaults, hasValidatedHumanPK } = window.PT_CATALOG;
+
 /* ================= Поиск и метаданные каталога ================= */
 function normalizeCatalogText(value){
   return String(value == null ? '' : value).toLowerCase().replace(/ё/g, 'е').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
