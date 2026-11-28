@@ -163,7 +163,10 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
       </div>
       <label>Напоминать за N минут</label>
       <input type="number" id="setMinutes" min="0" max="120" step="1">
-      <p class="muted small" style="margin-bottom:0">Надёжные push-уведомления возможны только в нативном приложении. Здесь напоминания работают, пока Mini App открыт.</p>
+      <label>URL Worker'а (для напоминаний в Telegram)</label>
+      <input id="setWorkerUrl" placeholder="https://ваш-worker.workers.dev" autocomplete="off">
+      <button id="btnTestWorker" class="btn" style="margin-top:10px">Проверить связь</button>
+      <p class="muted small" style="margin-bottom:0">Работают через бота в Telegram, пока Mini App закрыт. Требуется настроенный Cloudflare Worker.</p>
     </div>
     <button class="btn btn-danger" id="btnWipe">Очистить все данные</button>
     <button class="btn" id="btnBackupToggle" style="margin-top:10px">Резервное копирование</button>
@@ -270,8 +273,7 @@ function applyTheme(){
 applyTheme();
 if (TG && TG.onEvent) TG.onEvent('themeChanged', applyTheme);
 
-// Бейдж «вне Telegram»
-if (!isTG) document.getElementById('badge').classList.add('show');
+// Бейдж покажем после загрузки настроек (renderBadge)
 
 // Приветствие по имени из initDataUnsafe
 const userName = TG && TG.initDataUnsafe && TG.initDataUnsafe.user ? TG.initDataUnsafe.user.first_name : null;
@@ -288,6 +290,81 @@ function saveAll(){
   localStorage.setItem(LS.p, JSON.stringify(peptides));
   localStorage.setItem(LS.i, JSON.stringify(injections));
   localStorage.setItem(LS.s, JSON.stringify(settings));
+}
+
+/* ================= Интеграция с Worker (напоминания в Telegram) ================= */
+const WORKER_URL = ''; // ← впишите https://<имя>.workers.dev (или задайте в настройках)
+
+function workerUrl() {
+  return String(settings.workerUrl || WORKER_URL).trim().replace(/\/+$/, '');
+}
+function workerReady() {
+  return !!(TG && TG.initData && workerUrl().startsWith('https://'));
+}
+
+let reminderErrorShown = false; // чтобы не заспамить тостами при загрузке бэкапа
+
+async function apiCall(path, body) {
+  try {
+    const res = await fetch(workerUrl() + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': TG.initData },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data) throw new Error('HTTP ' + res.status);
+    return data;
+  } catch (e) {
+    console.warn('apiCall ' + path + ':', e);
+    throw e;
+  }
+}
+
+async function registerReminder(inj) {
+  try {
+    if (!workerReady() || !inj || inj.status !== 'pending') return;
+    if (!settings.remindersEnabled) return;
+    const when = new Date(inj.datetimeISO);
+    if (isNaN(when.getTime()) || when.getTime() <= Date.now()) return;
+    const adv = Math.round(Number(settings.reminderMinutesBefore) || 0);
+    if (adv < 0 || adv > 1440) return;
+    const pep = (typeof peptides !== 'undefined' && Array.isArray(peptides))
+      ? peptides.find(p => p.id === inj.peptideId) : null;
+    await apiCall('/api/register', {
+      injectionId: String(inj.id),
+      peptideName: pep && pep.name ? pep.name : 'Пептид',
+      dose: Number(inj.dose),
+      unit: inj.unit || '',
+      datetimeISO: when.toISOString(),
+      advanceMinutes: adv,
+      tzOffsetMinutes: -new Date().getTimezoneOffset(),
+      note: inj.note || ''
+    });
+  } catch (e) {
+    if (!reminderErrorShown) { reminderErrorShown = true; toast('Напоминание в Telegram не зарегистрировано'); }
+  }
+}
+
+async function cancelReminder(injectionId) {
+  try {
+    if (!workerReady()) return;
+    await apiCall('/api/cancel', { injectionId: String(injectionId) });
+  } catch (e) {
+    console.warn('cancelReminder:', e);
+  }
+}
+
+// Бейдж в шапке: показываем, если напоминания в Telegram не работают
+function renderBadge() {
+  const badge = document.getElementById('badge');
+  if (workerReady()) {
+    badge.classList.remove('show');
+  } else {
+    badge.classList.add('show');
+    badge.textContent = isTG
+      ? "Укажите URL Worker'а в настройках — напоминания в Telegram не работают"
+      : 'Открыто вне Telegram — данные только локально';
+  }
 }
 
 /* ================= Стартовый справочник =================
@@ -529,6 +606,7 @@ function saveInjection(){
   if (editingId){ const old = byId(injections, editingId); if (old) Object.assign(old, rec); }
   else injections.push(rec);
   saveAll();
+  registerReminder(rec); // fire-and-forget
   closeModal(modalInj);
   renderAll();
   toast('Инъекция сохранена');
@@ -572,6 +650,8 @@ function setStatus(id, status){
   const inj = byId(injections, id); if (!inj) return;
   inj.status = status;
   if (status !== 'pending') inj.remindedAt = undefined;
+  if (status !== 'pending') cancelReminder(id);
+  else registerReminder(inj);
   saveAll(); haptic('light'); renderToday(); renderHistory();
 }
 
@@ -607,6 +687,7 @@ function renderHistory(){
       '<div class="btn-row"><button class="btn" data-act="edit">Изменить</button><button class="btn btn-danger" data-act="del">Удалить</button></div>';
     div.querySelector('[data-act="edit"]').onclick = () => openInjection(i.id);
     div.querySelector('[data-act="del"]').onclick = () => askConfirm('Удалить запись?', 'Инъекция будет удалена безвозвратно.', () => {
+      cancelReminder(i.id);
       injections = injections.filter(x => x.id !== i.id); saveAll(); renderAll(); toast('Удалено');
     });
     el.appendChild(div);
@@ -675,19 +756,52 @@ $('#p-save').onclick = () => {
 function renderSettings(){
   $('#setReminders').checked = !!settings.remindersEnabled;
   $('#setMinutes').value = settings.reminderMinutesBefore;
+  const wu = $('#setWorkerUrl');
+  if (wu) wu.value = settings.workerUrl || WORKER_URL;
 }
-$('#setReminders').onchange = () => { settings.remindersEnabled = $('#setReminders').checked; saveAll(); };
+$('#setReminders').onchange = () => {
+  settings.remindersEnabled = $('#setReminders').checked;
+  saveAll();
+  if (settings.remindersEnabled) {
+    injections.filter(i => i.status === 'pending').forEach(i => registerReminder(i));
+  } else {
+    injections.filter(i => i.status === 'pending').forEach(i => cancelReminder(i.id));
+  }
+};
 $('#setMinutes').onchange = () => {
   let v = parseInt($('#setMinutes').value, 10);
   if (isNaN(v) || v < 0) v = 0;
   if (v > 120) v = 120;
   $('#setMinutes').value = v; settings.reminderMinutesBefore = v; saveAll();
+  // при смене «за N минут» — перерегистрируем ожидающие
+  if (workerReady()) {
+    injections.filter(i => i.status === 'pending').forEach(i => registerReminder(i));
+  }
+};
+$('#setWorkerUrl').onchange = () => {
+  settings.workerUrl = $('#setWorkerUrl').value.trim().replace(/\/+$/, '');
+  saveAll();
+  renderBadge();
+  toast('URL сохранён');
+};
+$('#btnTestWorker').onclick = async () => {
+  const url = workerUrl();
+  if (!url.startsWith('https://')) { toast('Сначала укажите URL'); return; }
+  try {
+    const res = await fetch(url + '/api/health');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    toast('Связь OK');
+  } catch (e) {
+    console.warn(e);
+    toast('Ошибка связи');
+  }
 };
 $('#btnWipe').onclick = () => askConfirm('Очистить всё?', 'Будут удалены все инъекции и пользовательские пептиды.', () => {
+  injections.filter(i => i.status === 'pending').forEach(i => cancelReminder(i.id));
   injections = [];
   peptides = DEFAULT_PEPTIDES.map(p => Object.assign({}, p));
   settings = { remindersEnabled: true, reminderMinutesBefore: 15 };
-  saveAll(); renderAll(); toast('Данные очищены');
+  saveAll(); renderAll(); renderBadge(); toast('Данные очищены');
 });
 $('#btnSettings').onclick = () => {
   screens.forEach(s => $('#screen-' + s).classList.remove('active'));
@@ -759,6 +873,10 @@ $('#fileBackup').onchange = e => {
       settings = data.settings;
       saveAll();
       renderAll();
+      renderBadge();
+      if (workerReady()) {
+        injections.filter(i => i.status === 'pending').forEach(i => registerReminder(i));
+      }
       toast('Бэкап загружен');
     });
   };
@@ -928,6 +1046,7 @@ window.addEventListener('resize', () => { if ($('#screen-chart').classList.conta
    показываем popup и помечаем напоминание выданным. */
 function checkReminders(){
   if (!settings.remindersEnabled) return;
+  if (workerReady()) return; // напоминания шлёт Worker — локальный popup не нужен
   const now = Date.now();
   let changed = false;
   injections.forEach(inj => {
@@ -958,6 +1077,11 @@ function renderAll(){
 }
 $('#btnAddToday').onclick = () => openInjection();
 renderAll();
+renderBadge();
+// При открытии Mini App — заново зарегистрировать все pending (на случай сбоев/чистки KV)
+if (workerReady()) {
+  injections.filter(i => i.status === 'pending').forEach(i => registerReminder(i));
+}
 checkReminders();
 </script>
 </body>
