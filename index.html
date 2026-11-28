@@ -341,6 +341,10 @@
       </div>
       <div class="muted small" style="margin-top:6px">Это только паспортные характеристики конкретной ручки. Они не переводятся в мг, дозу или число щелчков. Выставляйте значение по окну дозатора и инструкции производителя; не определяйте дозу подсчётом щелчков.</div>
     </div>
+    <label id="v-dateLbl">Дата разведения</label><input type="date" id="v-date">
+    <label>Срок после вскрытия / разведения, дней (по инструкции; 0 — не задан)</label><input type="number" id="v-shelf" min="0" step="1" value="0">
+    <label>Срок годности на упаковке (необязательно)</label><input type="date" id="v-expiry">
+    </div>
     <div id="v-supplybox" style="display:none">
       <label>Категория расходника</label><select id="v-category"><option value="syringe">Обычный шприц</option><option value="needle">Игла</option><option value="wipe">Спиртовая салфетка</option><option value="swab">Тампон / марля</option><option value="other">Другое</option></select>
       <label>Название / размер / описание</label><input id="v-name" maxlength="120" placeholder="Например: шприц 1 мл, игла 30G">
