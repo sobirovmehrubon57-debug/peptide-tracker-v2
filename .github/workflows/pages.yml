@@ -30,7 +30,7 @@ jobs:
       - name: Validate HTML and local assets
         run: node scripts/validate.mjs
       - name: Test catalogue and PK evidence integrity
-        run: node --test scripts/catalog.test.mjs
+        run: node --test scripts/catalog.test.mjs scripts/device-inventory.test.mjs
 
   deploy:
     name: Publish to GitHub Pages

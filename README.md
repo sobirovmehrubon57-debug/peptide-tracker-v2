@@ -13,6 +13,7 @@ Publishing this repository updates the website. It does not change the Mini App 
 - css/app.css — responsive styling and Telegram/iOS safe-area layout
 - js/catalog-data.js — built-in catalogue and source-linked pharmacokinetic data
 - js/app.js — UI, local/cloud storage, records, inventory and chart logic
+- js/device-inventory.js — strict input parsing, device-label validation, inventory summaries and safe local-storage helpers
 - scripts/validate.mjs — HTML, asset and JavaScript syntax validation
 - scripts/catalog.test.mjs — catalogue, PK evidence and app bootstrap regression tests
 
@@ -26,7 +27,7 @@ Then open http://localhost:8000.
 Requires Node.js 22 or newer:
 
     node scripts/validate.mjs
-    node --test scripts/catalog.test.mjs
+    node --test scripts/catalog.test.mjs scripts/device-inventory.test.mjs
 
 GitHub Actions runs checks on pull requests and publishes GitHub Pages after successful validation on pushes to main.
 
@@ -36,6 +37,7 @@ Each built-in item has an explicit human-PK evidence status. When supported by i
 - Regulatory label, published human study, partial evidence, preclinical-only and unknown are distinct.
 - Animal half-lives are displayed separately and are never substituted into the human graph.
 - Missing human values remain unknown; they are not guessed or copied from related molecules.
+- A reported range remains a range; the graph does not collapse a dose-dependent range into a single numeric half-life.
 - CJC-1295 with DAC is kept separate from no-DAC / Mod GRF variants. Full-length thymosin beta-4 is kept separate from TB-500 fragments.
 - PK values are specific to molecular form, salt, formulation, route and studied population.
 - The graph is a simplified residual-dose-equivalent model, not measured plasma concentration or a prediction of clinical effect.
@@ -43,7 +45,7 @@ Each built-in item has an explicit human-PK evidence status. When supported by i
 The catalogue is curated around commonly searched / clinically studied entries. Legacy popular records previously hidden from the default list are restored; testosterone remains outside the peptide catalogue. Experimental compounds contain no preset dose, cycle, stack or reconstitution instructions. Clinical PK and regulatory status must be reviewed from primary or authoritative sources before changes are merged. Status depends on indication, formulation and jurisdiction.
 
 ## Inventory and device calculations
-The calculator on the catalogue screen is for inventory reconciliation only: total active ingredient on the label, product volume, remaining stock and nominal barrel capacity. It does not calculate an administration dose or convert medication amounts into U-100/U-500 marks.
+The calculator on the catalogue screen is for inventory reconciliation only: total active ingredient on the label, product volume, remaining stock, manufacturer-labelled device scale fields and nominal barrel capacity. It uses strict number parsing, validates labelled maximum settings against total scale capacity, supports Enter submission, copies an inventory summary and catches private-mode storage failures. It does not calculate an administration dose or convert medication amounts into U-100/U-500 marks, mg per dial unit or pen clicks.
 
 Pen records may store manufacturer-labelled cartridge contents, total dial-window capacity and the maximum value shown in one setting when the device instructions explicitly provide them. These are stored as device metadata only; the app does not infer a dose from clicks, dial increments, cartridge volume or total units. Users must follow the exact product instructions and prescribed dose.
 

@@ -15,6 +15,7 @@ for(const ref of [...scripts,...styles]){
  else if(/\.js(?:\?|$)/.test(ref)){const r=spawnSync(process.execPath,["--check",path],{encoding:"utf8"});if(r.status!==0)errors.push("Syntax error in "+ref+":\n"+(r.stderr||r.stdout));}
 }
 if(!scripts.some(x=>x.startsWith("./js/catalog-data.js")))errors.push("Catalog JS module is not loaded");
+if(!scripts.some(x=>x.startsWith("./js/device-inventory.js")))errors.push("Device inventory JS module is not loaded");
 if(!scripts.some(x=>x.startsWith("./js/app.js")))errors.push("App JS module is not loaded");
 if(!styles.some(x=>x.startsWith("./css/app.css")))errors.push("External stylesheet is not loaded");
 if([...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)].some(m=>!/\bsrc\s*=/i.test(m[1])&&m[2].trim()))errors.push("Inline scripts remain");

@@ -12,7 +12,7 @@ const all=[...ctx.snapshot.peptides,...ctx.snapshot.compounds],get=id=>all.find(
 
 test("built-in IDs are unique",()=>{const ids=all.map(p=>p.id);assert.equal(new Set(ids).size,ids.length);});
 test("every built-in has an explicit human PK status",()=>{for(const p of all)assert.ok(p.pkDetails&&p.pkDetails.human&&p.pkDetails.human.status,p.name);});
-test("unsupported human values remain null",()=>{for(const id of ["d1","d2","d3","d6","d7","d8","d9","d11","d12","d16","d17","d29","d32","d33","d34","d35","d36","d38","d39","d40","d50","d52","d53"])assert.equal(get(id).halfLifeHours,null,get(id).name);});
+test("unsupported human values remain null",()=>{for(const id of ["d1","d2","d3","d7","d8","d9","d11","d12","d16","d17","d21","d32","d33","d35","d36","d38","d39","d40","d41","d42","d43","d44","d45","d50","d52","d53"])assert.equal(get(id).halfLifeHours,null,get(id).name);});
 test("graph eligibility requires a numeric human value and primary source URL",()=>{for(const p of all)if(p.pkDetails.human.graphEligible===true){assert.ok(["label","human_study"].includes(p.pkEvidence),p.name);assert.ok(Number(p.halfLifeHours)>0,p.name);assert.match(p.pkDetails.human.sourceUrl||p.sourceUrl||"",/^https:\/\//,p.name);}});
 test("BPC-157 animal data are separate from human PK",()=>{const p=get("d1");assert.equal(p.pkEvidence,"preclinical");assert.equal(p.halfLifeHours,null);assert.deepEqual([...p.pkDetails.nonclinical].map(x=>x.halfLifeMinutes),[5.3,15.2]);assert.equal(ctx.snapshot.eligible(p),false);});
 test("SS-31 has FDA-backed human PK",()=>{const p=get("d48");assert.ok(p);assert.equal(p.halfLifeHours,2.8);assert.equal(p.pkDetails.human.graphEligible,true);assert.match(p.aliases.join(" "),/SS-31/);});
@@ -21,9 +21,10 @@ test("kisspeptin clinical IV data are not treated as SC or self-tracking advice"
 test("low-priority records are archived but not deleted",()=>{for(const id of ["d21"]){assert.ok(get(id));assert.equal(get(id).catalogVisible,false);}});
 test("no built-in has preset doses or preparation/cycle instructions",()=>{for(const p of all){assert.equal(p.doseDefault,false,p.name);for(const k of ["typicalDose","frequency","cycle","stackWith","reconstitution","storage"])assert.equal(Object.hasOwn(p,k),false,p.name+" "+k);}});
 
-test("catalog and app scripts parse together in one browser global scope",()=>{
+test("catalog, device and app scripts parse together in browser load order",()=>{
+  const deviceSource=readFileSync(resolve(root,"js/device-inventory.js"),"utf8");
   const appSource=readFileSync(resolve(root,"js/app.js"),"utf8");
-  assert.doesNotThrow(()=>new Script(source + String.fromCharCode(10) + appSource),
+  assert.doesNotThrow(()=>new Script(source + String.fromCharCode(10) + deviceSource + String.fromCharCode(10) + appSource),
     "Separate classic script tags share a global lexical scope; declarations must not collide");
 });
 
@@ -56,16 +57,18 @@ test("new popular entries keep molecule-specific and route-specific PK evidence"
   assert.match(survo.pkDetails.human.halfLifeText,/118–126/);
   assert.equal(maz.halfLifeHours,192);
   assert.match(maz.pkDetails.human.halfLifeText,/8 суток/);
-  assert.equal(tb4.halfLifeHours,null,"full-length thymosin beta-4 lacks a numeric half-life in the cited human abstract");
+  assert.equal(tb4.halfLifeHours,null,"dose-dependent range is displayed but not collapsed into a single graph value");
+  assert.match(tb4.pkDetails.human.halfLifeText,/0.5–2.08 ч/);
   assert.equal(tb4.pkDetails.human.graphEligible,undefined);
 });
 
-test("legacy popular compounds are visible but their old unsupported half-lives stay unverified",()=>{
+test("legacy popular compounds are visible and unsupported human values stay unknown",()=>{
   for(const id of ["d6","d9","d16","d41","d42","d43","d44","d45"]){
     const p=get(id);assert.ok(p);assert.equal(p.catalogVisible,true);
   }
   assert.equal(get("d41").halfLifeHours,null);
   assert.equal(get("d42").halfLifeHours,null);
+  assert.equal(get("d16").halfLifeHours,null);
 });
 
 test("inventory calculator does not convert drug doses into U-100 units or pen clicks",()=>{
@@ -77,4 +80,85 @@ test("inventory calculator does not convert drug doses into U-100 units or pen c
   assert.ok(html.includes('id="v-pen-capacity"'));
   assert.ok(html.includes('id="v-pen-max"'));
   assert.ok(html.includes('id="calc-stock-output"'));
+});
+
+test("new human and preclinical half-life entries keep route and species boundaries",()=>{
+  const ghrp6=get("d6"),glucagon=get("d29"),kin=get("d34"),aod=get("d41"),lav=get("d36"),ara=get("d52");
+  assert.equal(ghrp6.halfLifeHours,2.5);
+  assert.equal(ghrp6.pkDetails.human.graphEligible,undefined,"GHRP-6 value is from IV bolus, not the SC catalogue route");
+  assert.match(ghrp6.pkDetails.human.halfLifeText,/2.5 ± 1.1 ч/);
+  assert.ok(Math.abs(glucagon.halfLifeHours - 13/60) < 1e-12);
+  assert.match(glucagon.pkDetails.human.halfLifeText,/8–18 мин/);
+  assert.equal(kin.halfLifeHours,4);
+  assert.equal(kin.pkDetails.human.graphEligible,true);
+  assert.equal(aod.halfLifeHours,null);
+  assert.match(aod.pkDetails.nonclinical[0].halfLifeText,/3 мин/);
+  assert.equal(lav.halfLifeHours,null);
+  assert.deepEqual([...lav.pkDetails.nonclinical].map(x=>x.halfLifeText),["1.2 ч","0.9 ч"]);
+  assert.equal(ara.halfLifeHours,null,"unverified historical estimate is not promoted to confirmed PK");
+});
+
+test("animal and in-vitro PK values never become human half-life values",()=>{
+  for(const id of ["d1","d36","d41","d50"]){
+    const p=get(id);
+    assert.equal(p.halfLifeHours,null,p.name);
+    assert.equal(ctx.snapshot.eligible(p),false,p.name);
+  }
+  assert.equal(get("d50").pkDetails.nonclinical[0].species.includes("analog"),true);
+});
+
+test("every catalogue entry has a human half-life label or an explicit unknown statement",()=>{
+  for(const p of all){
+    assert.ok(p.pkDetails.human.halfLifeText && p.pkDetails.human.halfLifeText.length>0,p.name);
+  }
+});
+
+test("device inventory module is loaded and calculator UI has persistence / copy / form controls",()=>{
+  const html=readFileSync(resolve(root,"index.html"),"utf8");
+  const app=readFileSync(resolve(root,"js/app.js"),"utf8");
+  const device=readFileSync(resolve(root,"js/device-inventory.js"),"utf8");
+  assert.ok(html.includes('js/device-inventory.js'));
+  assert.ok(html.includes('id="stock-calc-form"'));
+  for(const id of ["calc-total-units","calc-max-single","calc-save-pen","calc-copy","calc-reset"]) assert.ok(html.includes('id="'+id+'"'),id);
+  assert.ok(app.includes("DEVICE_INVENTORY.savePen"));
+  assert.ok(app.includes("event.preventDefault(); renderStockCalculator();"));
+  assert.equal(app.includes("mgPerUnit"),false);
+  assert.equal(app.includes("mlPerUnit"),false);
+  assert.ok(device.includes("function validatePen"));
+});
+
+test("legacy approved peptide medicines expose label-backed human PK fields",()=>{
+  const exenatide=get("d22"),liraglutide=get("d23"),dulaglutide=get("d24"),lixisenatide=get("d25"),pramlintide=get("d26"),teriparatide=get("d27");
+  for(const p of [exenatide,liraglutide,dulaglutide,lixisenatide,pramlintide,teriparatide]){
+    assert.ok(p.pkDetails.human.halfLifeText,p.name);
+    assert.ok(p.pkDetails.human.sourceUrl,p.name);
+    assert.equal(p.pkDetails.human.graphEligible,true,p.name);
+  }
+  assert.equal(exenatide.halfLifeHours,2.4);
+  assert.match(exenatide.pkDetails.human.halfLifeText,/2.4 ч/);
+  assert.equal(liraglutide.halfLifeHours,13);
+  assert.equal(liraglutide.pkDetails.human.proteinBinding,">98%");
+  assert.equal(dulaglutide.halfLifeHours,120);
+  assert.match(dulaglutide.pkDetails.human.tmax,/24–72/);
+  assert.equal(lixisenatide.halfLifeHours,3);
+  assert.equal(lixisenatide.pkDetails.human.volumeDistribution,"Vz/F ~100 л");
+  assert.equal(pramlintide.halfLifeHours,0.8);
+  assert.match(pramlintide.pkDetails.human.halfLifeText,/48 мин/);
+  assert.equal(teriparatide.halfLifeHours,1);
+  assert.equal(teriparatide.pkDetails.human.bioavailability,"~95%");
+});
+
+test("FGFR inhibitor cards expose their molecule-specific PK and disclose infigratinib source discrepancy",()=>{
+  const erdafitinib=get("d30"),infigratinib=get("d31"),pemigatinib=get("d46"),futibatinib=get("d47");
+  for(const p of [erdafitinib,infigratinib,pemigatinib,futibatinib]){
+    assert.ok(p.pkDetails.human.halfLifeText,p.name);
+    assert.ok(p.pkDetails.human.sourceUrl,p.name);
+  }
+  assert.equal(erdafitinib.halfLifeHours,59);
+  assert.match(erdafitinib.pkDetails.human.tmax,/2.5/);
+  assert.equal(infigratinib.halfLifeHours,33.5);
+  assert.match(infigratinib.pkDetails.human.note,/11.6 h/);
+  assert.equal(pemigatinib.halfLifeHours,15.4);
+  assert.equal(futibatinib.halfLifeHours,2.9);
+  assert.match(futibatinib.pkDetails.human.excretion,/91%/);
 });

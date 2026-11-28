@@ -207,3 +207,7 @@ nav button{min-width:0;padding:7px 1px 5px;font-size:clamp(10px,2.8vw,12px);line
 .calc-safety-note{margin:12px 0 0;padding:10px;border-left:3px solid var(--warn);background:var(--panel2);border-radius:8px;font-size:12px;line-height:1.45;color:var(--muted)}
 .featured-chip{display:inline-block;margin-left:4px;font-size:10px}
 @media(max-width:380px){.calc-output-grid{grid-template-columns:1fr}}
+
+.stock-calc-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.stock-calc-actions .btn{flex:1 1 150px;min-height:44px}
+@media(max-width:430px){.stock-calc-actions .btn{flex:1 1 100%}}

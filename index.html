@@ -8,7 +8,7 @@
 <title>Peptide Tracker</title>
 <!-- Официальный скрипт Telegram Mini Apps -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="./css/app.css?v=20261129-catalog-device2">
+<link rel="stylesheet" href="./css/app.css?v=20261129-pk-device-mod1">
 </head>
 <body>
 
@@ -71,25 +71,54 @@
       </select>
     </div>
     <details class="card stock-calculator" id="stockCalculator">
-      <summary><b>Калькулятор содержимого и вместимости</b></summary>
-      <p class="muted small">Помогает сверить количество вещества, объём запаса и вместимость шприца. Не рассчитывает индивидуальную дозу, объём введения, деления или щелчки ручки.</p>
-      <div class="row">
-        <div class="grow"><label for="calc-total-mg">Количество вещества по маркировке, мг</label><input id="calc-total-mg" type="number" min="0" step="any" inputmode="decimal" placeholder="40"></div>
-        <div class="grow"><label for="calc-total-ml">Объём картриджа / раствора, мл</label><input id="calc-total-ml" type="number" min="0" step="any" inputmode="decimal" placeholder="3"></div>
-      </div>
-      <label for="calc-remaining-ml">Остаток жидкости, мл (учёт запасов)</label><input id="calc-remaining-ml" type="number" min="0" step="any" inputmode="decimal" placeholder="3">
-      <label for="calc-syringe-type">Обычный шприц — номинальная вместимость</label>
-      <select id="calc-syringe-type">
-        <option value="0.3">U-100 · 0,3 мл (маркировка до 30 insulin units)</option>
-        <option value="0.5">U-100 · 0,5 мл (маркировка до 50 insulin units)</option>
-        <option value="1">U-100 · 1,0 мл (маркировка до 100 insulin units)</option>
-        <option value="custom">Другая шкала / вместимость по упаковке</option>
-      </select>
-      <div id="calc-custom-wrap" hidden><label for="calc-custom-ml">Вместимость по упаковке, мл</label><input id="calc-custom-ml" type="number" min="0" step="any" inputmode="decimal"></div>
-      <div id="calc-stock-output" class="calc-output" aria-live="polite"></div>
-      <p class="calc-safety-note">Важно: U-100 — это маркировка для совместимого инсулина, а не универсальная единица пептида. Не переводите дозу препарата в U-100/U-500-деления. Вместимость и шаг шкалы проверяйте на самом изделии и в его инструкции.</p>
-    </details>
-    <div class="muted small" id="catalogCount" style="margin:8px 2px"></div>
+      <summary><b>Калькулятор паспорта ручки и остатка запаса</b></summary>
+      <p class="muted small">Сверяет значения с маркировкой устройства, проверяет максимум окна и считает остаток содержимого по объёму. Не переводит шкалу дозатора в мг, дозу, деления или щелчки.</p>
+      <form id="stock-calc-form" novalidate autocomplete="off">
+        <div class="row">
+          <div class="grow">
+            <label for="calc-total-mg">Вещество в картридже по маркировке, мг</label>
+            <input id="calc-total-mg" type="number" min="0" step="any" inputmode="decimal" placeholder="Например, 40">
+          </div>
+          <div class="grow">
+            <label for="calc-total-ml">Объём картриджа по маркировке, мл</label>
+            <input id="calc-total-ml" type="number" min="0" step="any" inputmode="decimal" placeholder="Например, 3">
+          </div>
+        </div>
+        <div class="row">
+          <div class="grow">
+            <label for="calc-total-units">Общая шкала ручки, ед. (если прямо указана)</label>
+            <input id="calc-total-units" type="number" min="0" step="any" inputmode="decimal" placeholder="По инструкции устройства">
+          </div>
+          <div class="grow">
+            <label for="calc-max-single">Максимум на окне за одну установку, ед. (по инструкции)</label>
+            <input id="calc-max-single" type="number" min="0" step="any" inputmode="decimal" placeholder="По инструкции устройства">
+          </div>
+        </div>
+        <label for="calc-remaining-ml">Фактический остаток жидкости, мл (для учёта запасов)</label>
+        <input id="calc-remaining-ml" type="number" min="0" step="any" inputmode="decimal" placeholder="Введите по учёту остатка">
+        <label for="calc-syringe-type">Обычный шприц — вместимость цилиндра</label>
+        <select id="calc-syringe-type">
+          <option value="0.3">U-100 · цилиндр 0,3 мл (до отметки 30 ед.)</option>
+          <option value="0.5">U-100 · цилиндр 0,5 мл (до отметки 50 ед.)</option>
+          <option value="1">U-100 · цилиндр 1,0 мл (до отметки 100 ед.)</option>
+          <option value="custom">Другая вместимость по маркировке, мл</option>
+        </select>
+        <div id="calc-custom-wrap" hidden>
+          <label for="calc-custom-ml">Вместимость по упаковке, мл</label>
+          <input id="calc-custom-ml" type="number" min="0" step="any" inputmode="decimal">
+        </div>
+        <div class="btn-row stock-calc-actions">
+          <button type="submit" class="btn btn-primary">Проверить маркировку</button>
+          <button type="button" class="btn" id="calc-save-pen">Сохранить параметры</button>
+        </div>
+        <div class="btn-row stock-calc-actions">
+          <button type="button" class="btn" id="calc-copy">Копировать сводку</button>
+          <button type="button" class="btn" id="calc-reset">Очистить калькулятор</button>
+        </div>
+        <div id="calc-stock-output" class="calc-output" aria-live="polite"></div>
+      </form>
+      <p class="calc-safety-note">Важно: U-100 обозначает шкалу для раствора с концентрацией 100 единиц инсулина на мл. Шприц на 50 отметок при шкале U-100 обычно имеет цилиндр 0,5 мл — это не отдельная концентрация U-50. Вместимость цилиндра, концентрация раствора и шкала ручки — разные параметры. Используйте только подходящее устройство и данные его производителя.</p>
+    </details>    <div class="muted small" id="catalogCount" style="margin:8px 2px"></div>
     <div id="pepList"></div>
     <button class="btn" id="btnAddPeptide" style="margin-top:6px">Добавить свой пептид</button>
     <p class="disclaimer">Приложение не является медицинским советом. Дозы и схемы согласовывайте с врачом. Информация носит справочный характер.</p>
@@ -371,7 +400,8 @@
 
 <div id="toast" style="position:fixed; left:50%; bottom:96px; transform:translateX(-50%); background:var(--panel2); border:1px solid var(--line); color:var(--text); padding:10px 16px; border-radius:12px; font-size:14px; z-index:60; opacity:0; transition:opacity .25s; pointer-events:none; max-width:90%; text-align:center"></div>
 
-<script src="./js/catalog-data.js?v=20261129-catalog-device2"></script>
-<script src="./js/app.js?v=20261129-catalog-device2"></script>
+<script src="./js/catalog-data.js?v=20261129-pk-device-mod1"></script>
+<script src="./js/device-inventory.js?v=20261129-pk-device-mod1"></script>
+<script src="./js/app.js?v=20261129-pk-device-mod1"></script>
 </body>
 </html>
