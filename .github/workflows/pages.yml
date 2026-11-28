@@ -27,8 +27,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Validate HTML and inline JavaScript
+      - name: Validate HTML and local assets
         run: node scripts/validate.mjs
+      - name: Test catalogue and PK evidence integrity
+        run: node --test scripts/catalog.test.mjs
 
   deploy:
     name: Publish to GitHub Pages
@@ -51,6 +53,7 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html _site/index.html
+          cp -R css js _site/
           touch _site/.nojekyll
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
