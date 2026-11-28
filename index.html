@@ -98,10 +98,30 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
 
 /* ====== Блок бэкапа (сворачиваемый) ====== */
 #backupSection{max-height:0; opacity:0; overflow:hidden; transition:max-height .3s ease, opacity .25s ease}
-#backupSection.open{max-height:140px; opacity:1}
+#backupSection.open{max-height:230px; opacity:1}
 
 /* ====== Дисклеймер ====== */
 .disclaimer{color:var(--muted); font-size:11.5px; line-height:1.5; padding:12px 2px 4px; text-align:center}
+
+/* ====== Новое ====== */
+.chip.bad{color:#fff; background:var(--bad); border-color:var(--bad); font-weight:600}
+.btn:disabled{opacity:.4; pointer-events:none}
+#overdueBanner{display:none; width:calc(100% - 32px); margin:0 16px 8px; padding:11px 14px; border-radius:12px; text-align:left;
+  background:linear-gradient(90deg,var(--bad),#e58a4b); color:#fff; font-weight:600; font-size:14px; line-height:1.35}
+#overdueBanner.show{display:block}
+.seg.wrap{flex-wrap:wrap}
+.seg.wrap button{flex:1 1 45%}
+.kvbox{margin-top:6px}
+.kv{padding:8px 0; border-bottom:1px solid var(--line)}
+.kv span{display:block; color:var(--muted); font-size:12px}
+.kv b{font-weight:500}
+.calc{margin-top:16px; border-color:rgba(77,163,255,.4)}
+.calc-big{font-size:30px; font-weight:700; color:var(--accent)}
+.tags{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px}
+.tag{padding:7px 12px; border-radius:999px; border:1px solid var(--line); background:var(--panel2); color:var(--muted); font-size:13px}
+.tag.on{background:rgba(229,165,75,.18); border-color:var(--warn); color:var(--warn)}
+.fx{font-size:11px; color:var(--warn); margin-top:2px}
+#courseBox{display:none; margin-top:12px; border-color:rgba(77,163,255,.4)}
 </style>
 </head>
 <body>
@@ -115,6 +135,7 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
 
 <!-- Бейдж для случая, когда открыто не в Telegram -->
 <div id="badge">Открыто вне Telegram — данные только локально</div>
+<button id="overdueBanner" type="button"></button>
 
 <main>
   <!-- ====== ЭКРАН «Сегодня» ====== -->
@@ -127,6 +148,11 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
   <!-- ====== ЭКРАН «История» ====== -->
   <section id="screen-history" class="screen">
     <div class="screen-title">История</div>
+    <div class="seg wrap" id="histRange" style="margin-bottom:12px">
+      <button data-r="today">Сегодня</button><button data-r="week">На этой неделе</button>
+      <button data-r="month">В этом месяце</button><button data-r="all" class="on">Всё время</button>
+    </div>
+    <button class="btn btn-danger" id="btnOverdueReset" style="display:none; margin-bottom:12px">Показаны только просроченные · показать все</button>
     <label style="margin-top:0">Фильтр по пептиду</label>
     <select id="histFilter"><option value="">Все пептиды</option></select>
     <div id="histList" style="margin-top:12px"></div>
@@ -163,10 +189,6 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
       </div>
       <label>Напоминать за N минут</label>
       <input type="number" id="setMinutes" min="0" max="120" step="1">
-      <label>URL Worker'а (для напоминаний в Telegram)</label>
-      <input id="setWorkerUrl" placeholder="https://ваш-worker.workers.dev" autocomplete="off">
-      <button id="btnTestWorker" class="btn" style="margin-top:10px">Проверить связь</button>
-      <p class="muted small" style="margin-bottom:0">Работают через бота в Telegram, пока Mini App закрыт. Требуется настроенный Cloudflare Worker.</p>
     </div>
     <button class="btn btn-danger" id="btnWipe">Очистить все данные</button>
     <button class="btn" id="btnBackupToggle" style="margin-top:10px">Резервное копирование</button>
@@ -175,6 +197,7 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
         <button class="btn" id="btnBackupExport">Скачать бэкап</button>
         <button class="btn" id="btnBackupImport">Загрузить бэкап</button>
       </div>
+      <div class="btn-row"><button class="btn" id="btnExportCsv">Экспорт в CSV</button></div>
       <input type="file" id="fileBackup" accept=".json,application/json" hidden>
     </div>
     <p class="disclaimer">Приложение не является медицинским советом. Дозы и схемы согласовывайте с врачом. Информация носит справочный характер.</p>
@@ -209,11 +232,31 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
     <select id="f-site"><option>Живот</option><option>Бедро</option><option>Плечо</option><option>Ягодица</option></select>
     <label>Заметка</label>
     <textarea id="f-note" placeholder="Необязательно"></textarea>
+    <label>Ощущения / Побочки</label>
+    <div class="tags" id="f-fx">
+      <button type="button" class="tag" data-t="Покраснение">Покраснение</button>
+      <button type="button" class="tag" data-t="Зуд">Зуд</button>
+      <button type="button" class="tag" data-t="Головная боль">Головная боль</button>
+      <button type="button" class="tag" data-t="Сонливость">Сонливость</button>
+      <button type="button" class="tag" data-t="Тошнота">Тошнота</button>
+      <button type="button" class="tag" data-t="Отёк">Отёк</button>
+    </div>
+    <input id="f-fx-other" placeholder="Другое (необязательно)" autocomplete="off">
     <label>Статус</label>
     <div class="seg" id="f-status">
       <button data-v="pending" class="on">Ожидает</button>
       <button data-v="done">Сделано</button>
       <button data-v="skipped">Пропущено</button>
+    </div>
+    <button class="btn" id="btnCourse" type="button" style="margin-top:14px">📅 Сгенерировать курс</button>
+    <div class="card" id="courseBox">
+      <div class="muted small">Пептид, доза, единица и место берутся из формы выше.</div>
+      <label>Время приёма (через запятую)</label><input id="c-times" value="09:00, 21:00" autocomplete="off">
+      <div class="row">
+        <div class="grow"><label>Дней</label><input type="number" id="c-days" min="1" max="365" value="14" inputmode="numeric"></div>
+        <div class="grow"><label>Начать с</label><input type="date" id="c-start"></div>
+      </div>
+      <button class="btn btn-primary" id="c-gen" type="button" style="margin-top:12px">Создать курс</button>
     </div>
     <div class="err" id="f-err"></div>
     <div class="btn-row">
@@ -246,8 +289,23 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
     <label>Плюсы (каждый с новой строки)</label><textarea id="p-pros"></textarea>
     <label>Минусы и побочки (каждый с новой строки)</label><textarea id="p-cons"></textarea>
     <label>Заметки</label><textarea id="p-notes"></textarea>
+    <label>Хранение</label><input id="p-stor" placeholder="Например: Холодильник 2–8°C">
+    <label>Чем разводить</label><input id="p-recon" placeholder="Например: Бактериостатическая вода">
+    <label>Длительность курса</label><input id="p-cycle" placeholder="Например: 4–6 недель">
+    <label>С чем комбинируют (через запятую)</label><input id="p-stack">
     <div class="err" id="p-err"></div>
     <div class="btn-row"><button class="btn" data-close>Отмена</button><button class="btn btn-primary" id="p-save">Сохранить</button></div>
+  </div>
+</div>
+
+<!-- ====== Модалка: подтверждение очистки ====== -->
+<div class="modal" id="mWipe">
+  <div class="backdrop" data-close></div>
+  <div class="sheet">
+    <div class="grab"></div><h2>Очистить все данные?</h2>
+    <div class="muted">Будут безвозвратно удалены все инъекции и свои пептиды. Для подтверждения введите слово <b style="color:var(--bad)">УДАЛИТЬ</b>.</div>
+    <input id="wipe-input" placeholder="УДАЛИТЬ" autocomplete="off" autocapitalize="characters" style="margin-top:12px">
+    <div class="btn-row"><button class="btn" data-close>Отмена</button><button class="btn btn-danger" id="wipe-ok" disabled>Удалить всё</button></div>
   </div>
 </div>
 
@@ -292,165 +350,123 @@ function saveAll(){
   localStorage.setItem(LS.s, JSON.stringify(settings));
 }
 
-/* ================= Интеграция с Worker (напоминания в Telegram) ================= */
-const WORKER_URL = ''; // ← впишите https://<имя>.workers.dev (или задайте в настройках)
-
-function workerUrl() {
-  return String(settings.workerUrl || WORKER_URL).trim().replace(/\/+$/, '');
+/* ================= Просрочка и баннер ================= */
+// Время прошло (для красного чипа) / просрочено более чем на 1 час (для баннера)
+function isPast(i){ return i.status === 'pending' && Date.now() >= new Date(i.datetimeISO).getTime(); }
+function isOverdue(i){ return i.status === 'pending' && Date.now() - new Date(i.datetimeISO).getTime() > HOUR; }
+function renderBanner(){
+  const n = injections.filter(isOverdue).length, b = $('#overdueBanner');
+  b.classList.toggle('show', n > 0);
+  if (n) b.textContent = '🚨 У вас есть просроченные инъекции (' + n + ')! Нажмите, чтобы отметить';
 }
-function workerReady() {
-  return !!(TG && TG.initData && workerUrl().startsWith('https://'));
-}
-
-let reminderErrorShown = false; // чтобы не заспамить тостами при загрузке бэкапа
-
-async function apiCall(path, body) {
-  try {
-    const res = await fetch(workerUrl() + path, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': TG.initData },
-      body: JSON.stringify(body)
-    });
-    const data = await res.json().catch(() => null);
-    if (!res.ok || !data) throw new Error('HTTP ' + res.status);
-    return data;
-  } catch (e) {
-    console.warn('apiCall ' + path + ':', e);
-    throw e;
-  }
-}
-
-async function registerReminder(inj) {
-  try {
-    if (!workerReady() || !inj || inj.status !== 'pending') return;
-    if (!settings.remindersEnabled) return;
-    const when = new Date(inj.datetimeISO);
-    if (isNaN(when.getTime()) || when.getTime() <= Date.now()) return;
-    const adv = Math.round(Number(settings.reminderMinutesBefore) || 0);
-    if (adv < 0 || adv > 1440) return;
-    const pep = (typeof peptides !== 'undefined' && Array.isArray(peptides))
-      ? peptides.find(p => p.id === inj.peptideId) : null;
-    await apiCall('/api/register', {
-      injectionId: String(inj.id),
-      peptideName: pep && pep.name ? pep.name : 'Пептид',
-      dose: Number(inj.dose),
-      unit: inj.unit || '',
-      datetimeISO: when.toISOString(),
-      advanceMinutes: adv,
-      tzOffsetMinutes: -new Date().getTimezoneOffset(),
-      note: inj.note || ''
-    });
-  } catch (e) {
-    if (!reminderErrorShown) { reminderErrorShown = true; toast('Напоминание в Telegram не зарегистрировано'); }
-  }
-}
-
-async function cancelReminder(injectionId) {
-  try {
-    if (!workerReady()) return;
-    await apiCall('/api/cancel', { injectionId: String(injectionId) });
-  } catch (e) {
-    console.warn('cancelReminder:', e);
-  }
-}
-
-// Бейдж в шапке: показываем, если напоминания в Telegram не работают
-function renderBadge() {
-  const badge = document.getElementById('badge');
-  if (workerReady()) {
-    badge.classList.remove('show');
-  } else {
-    badge.classList.add('show');
-    badge.textContent = isTG
-      ? "Укажите URL Worker'а в настройках — напоминания в Telegram не работают"
-      : 'Открыто вне Telegram — данные только локально';
-  }
-}
+// Бейдж в шапке: только если открыто вне Telegram
+function renderBadge(){ $('#badge').classList.toggle('show', !isTG); }
 
 /* ================= Стартовый справочник =================
    Значения типичные, ориентировочные; t1/2 — приблизительные. */
 const DEFAULT_PEPTIDES = [
  {id:'d1',  name:'BPC-157', halfLifeHours:4, typicalDose:250, unit:'мкг', frequency:'1–2 раза в день, курсом 2–4 недели', isCustom:false,
+   storage:"Лиофилизат: холодильник 2–8°C, беречь от света; после разведения 2–8°C, до 3–4 нед.", reconstitution:"Бактериостатическая вода (BAC water)", cycle:"2–4 нед, перерыв не меньше 2–4 нед", stackWith:"TB-500, GHK-Cu",
   pros:['Ускоряет заживление связок, мышц и ЖКТ','Противовоспалительный эффект','Обычно хорошо переносится'],
   cons:['Доказательная база — в основном на животных','Реакция в месте укола, редко головная боль','Долгосрочная безопасность не изучена'],
   notes:'Раствор в воде для инъекций, хранить в холодильнике. Не смешивать в одном шприце с другими пептидами.'},
  {id:'d2',  name:'TB-500', halfLifeHours:20, typicalDose:2.5, unit:'мг', frequency:'2 раза в неделю', isCustom:false,
+   storage:"Лиофилизат: холодильник 2–8°C, беречь от света; после разведения 2–8°C, до 3–4 нед.", reconstitution:"Бактериостатическая вода (BAC water)", cycle:"4–6 нед, затем перерыв", stackWith:"BPC-157",
   pros:['Ускоряет заживление тканей','Уменьшает спайки и воспаление'],
   cons:['Эффект развивается неделями','Редко головокружение и усталость','Мало данных по безопасности'],
   notes:'Курс обычно 4–6 недель с последующим перерывом.'},
  {id:'d3',  name:'CJC-1295 (без DAC)', halfLifeHours:1, typicalDose:100, unit:'мкг', frequency:'1–2 раза в день, натощак', isCustom:false,
+   storage:"Лиофилизат: холодильник 2–8°C, беречь от света; после разведения 2–8°C, до 3–4 нед.", reconstitution:"Бактериостатическая вода (BAC water)", cycle:"8–12 нед, затем перерыв", stackWith:"Ipamorelin, GHRP-2",
   pros:['Стимулирует собственный гормон роста','Улучшает сон и восстановление'],
   cons:['Покраснение и раздражение в месте укола','Головная боль, приливы','Может влиять на уровень глюкозы'],
   notes:'Не путать с CJC-1295 DAC (t1/2 ~168 ч) — это другая версия молекулы.'},
  {id:'d4',  name:'Ipamorelin', halfLifeHours:2, typicalDose:200, unit:'мкг', frequency:'2–3 раза в день', isCustom:false,
+   storage:"Лиофилизат: холодильник 2–8°C, беречь от света; после разведения 2–8°C, до 3–4 нед.", reconstitution:"Бактериостатическая вода (BAC water)", cycle:"8–12 нед, затем перерыв", stackWith:"CJC-1295 (без DAC), Mod GRF 1-29",
   pros:['Мягкий стимулятор ГР','Почти не повышает кортизол и пролактин','Хорошо переносится'],
   cons:['Головная боль, вялость','Иногда лёгкий голод','Долгосрочные данные ограничены'],
   notes:'Часто комбинируют с Mod GRF 1-29 (так называемый «пентапептидный стек»).' },
  {id:'d5',  name:'GHRP-2', halfLifeHours:0.5, typicalDose:100, unit:'мкг', frequency:'2–3 раза в день, натощак', isCustom:false,
+   storage:"Лиофилизат: холодильник 2–8°C, беречь от света; после разведения 2–8°C, до 3–4 нед.", reconstitution:"Бактериостатическая вода (BAC water)", cycle:"8–12 нед; частые перерывы из-за десенситизации", stackWith:"CJC-1295 (без DAC), Mod GRF 1-29",
   pros:['Мощный выброс гормона роста','Работает в небольших дозах'],
   cons:['Сильный голод','Повышает кортизол и пролактин','Тахикардия и приливы при больших дозах'],
   notes:'Действует быстро, принимать за 30–40 минут до еды.'},
  {id:'d6',  name:'GHRP-6', halfLifeHours:0.5, typicalDose:100, unit:'мкг', frequency:'2–3 раза в день', isCustom:false,
+   storage:"Лиофилизат: холодильник 2–8°C, беречь от света; после разведения 2–8°C, до 3–4 нед.", reconstitution:"Бактериостатическая вода (BAC water)", cycle:"8–12 нед; частые перерывы из-за десенситизации", stackWith:"CJC-1295 (без DAC), Mod GRF 1-29",
   pros:['Выраженный выброс ГР','Стимулирует аппетит — плюс для набора массы'],
   cons:['Сильный голод','Задержка воды','Сонливость после введения'],
   notes:'Аналог GHRP-2 с более выраженным влиянием на аппетит.'},
  {id:'d7',  name:'Semax', halfLifeHours:0.3, typicalDose:100, unit:'мкг', frequency:'1–3 раза в день, интраназально', isCustom:false,
+   storage:"Готовый раствор: прохладное тёмное место или 2–8°C, беречь от света", reconstitution:"Готовая форма — разведение не требуется", cycle:"10–14 дней, перерыв 2–4 нед", stackWith:"Selank",
   pros:['Улучшает концентрацию и память','Нейропротекция','Отпускается в РФ без рецепта'],
   cons:['Раздражение слизистой носа','Бессонница при позднем приёме','Долгосрочные данные ограничены'],
   notes:'Интраназальный раствор; дозу обычно считают в каплях или единицах препарата.'},
  {id:'d8',  name:'Selank', halfLifeHours:0.3, typicalDose:250, unit:'мкг', frequency:'1–3 раза в день, интраназально', isCustom:false,
+   storage:"Готовый раствор: прохладное тёмное место или 2–8°C, беречь от света", reconstitution:"Готовая форма — разведение не требуется", cycle:"10–14 дней, перерыв 2–4 нед", stackWith:"Semax",
   pros:['Противотревожный эффект без седации','Поддерживает настроение и когнитивные функции'],
   cons:['Раздражение слизистой','Индивидуальная реакция','Мало долгосрочных данных'],
   notes:'Аналог туфтелина; эффект — быстро, но недолгий.'},
  {id:'d9',  name:'Melanotan II', halfLifeHours:2, typicalDose:500, unit:'мкг', frequency:'1 раз в день (поддержка — реже)', isCustom:false,
+   storage:"Лиофилизат: холодильник 2–8°C, беречь от света; после разведения 2–8°C, до 3–4 нед.", reconstitution:"Бактериостатическая вода (BAC water)", cycle:"Фаза загара 1–2 нед, затем поддержка реже", stackWith:"Обычно без стека",
   pros:['Загар без активного солнца','Снижение аппетита'],
   cons:['Тошнота и рвота в начале курса','Спонтанные эрекции','Рост родинок и риск меланомы при долгом применении'],
   notes:'Начинать с малых доз. Обязателен контроль родинок у дерматолога.'},
  {id:'d10', name:'PT-141', halfLifeHours:2, typicalDose:1000, unit:'мкг', frequency:'По необходимости, не чаще 1 раза в 2–3 дня', isCustom:false,
+   storage:"Лиофилизат: холодильник 2–8°C, беречь от света; после разведения 2–8°C, до 3–4 нед.", reconstitution:"Бактериостатическая вода (BAC water)", cycle:"По необходимости, не чаще 1 раза в 2–3 дня", stackWith:"Обычно без стека",
   pros:['Работает при снижении либидо','Действует независимо от сосудистых причин'],
   cons:['Тошнота, приливы, головная боль','Ринорея (при назальной форме)','Снижение артериального давления'],
   notes:'Подкожно или интраназально; эффект через 2–4 часа.'},
  {id:'d11', name:'GHK-Cu', halfLifeHours:0.2, typicalDose:2000, unit:'мкг', frequency:'1 раз в день', isCustom:false,
+   storage:"Лиофилизат: холодильник 2–8°C, беречь от света; после разведения 2–8°C", reconstitution:"Бактериостатическая вода (BAC water)", cycle:"4–12 нед", stackWith:"BPC-157, TB-500",
   pros:['Регенерация кожи и волос','Противовоспалительный и антиоксидантный эффект'],
   cons:['Раздражение кожи при наружном применении','Данные по инъекциям ограничены','Избыток меди нежелателен'],
   notes:'Чаще применяется наружно в кремах и сыворотках.'},
  {id:'d12', name:'Epitalon', halfLifeHours:1, typicalDose:3000, unit:'мкг', frequency:'1 раз в день, курсом 10–20 дней', isCustom:false,
+   storage:"Лиофилизат: холодильник 2–8°C, беречь от света; после разведения 2–8°C, до 3–4 нед.", reconstitution:"Бактериостатическая вода (BAC water)", cycle:"10–20 дней, 2–3 раза в год", stackWith:"Thymosin Alpha-1",
   pros:['Поддержка выработки мелатонина и сна','Пилотные данные об удлинении теломер'],
   cons:['Мало исследований на людях','Реакция в месте укола','Долгосрочные эффекты неизвестны'],
   notes:'Курсы обычно 2–3 раза в год.'},
  {id:'d13', name:'Thymosin Alpha-1', halfLifeHours:2, typicalDose:1.6, unit:'мг', frequency:'2 раза в неделю', isCustom:false,
+   storage:"Лиофилизат: холодильник 2–8°C, беречь от света; после разведения 2–8°C, до 3–4 нед.", reconstitution:"Бактериостатическая вода (BAC water)", cycle:"6–12 нед", stackWith:"Epitalon, BPC-157",
   pros:['Иммуномодуляция','Применяется в клиниках (препарат Задаксин)','Хорошо изучен по сравнению с другими пептидами'],
   cons:['Покраснение в месте укола','Редко гриппоподобные симптомы','Дорогостоящий'],
   notes:'В РФ продаётся под торговым наименованием «Тимоген».'},
  {id:'d14', name:'Tesamorelin', halfLifeHours:0.5, typicalDose:2000, unit:'мкг', frequency:'1 раз в день', isCustom:false,
+   storage:"Согласно инструкции препарата (обычно 2–8°C до разведения); после разведения — сразу использовать", reconstitution:"Растворитель из комплекта препарата", cycle:"Только по назначению врача", stackWith:"Ipamorelin",
   pros:['Одобрен FDA для лечения липодистрофии','Снижает висцеральный жир','Стимулирует ГР'],
   cons:['Задержка жидкости, отёки','Реакция в месте укола','Головная боль, тошнота'],
   notes:'Препарат Egrifta; применять только по назначению врача.'},
  {id:'d15', name:'Sermorelin', halfLifeHours:0.25, typicalDose:300, unit:'мкг', frequency:'1 раз в день, на ночь', isCustom:false,
+   storage:"Лиофилизат: холодильник 2–8°C, беречь от света; после разведения 2–8°C, до 3–4 нед.", reconstitution:"Бактериостатическая вода (BAC water)", cycle:"3–6 мес курсами", stackWith:"Ipamorelin, GHRP-2",
   pros:['Мягкая стимуляция ГР','Улучшает сон и восстановление','Длительная история клинического применения'],
   cons:['Реакция в месте укола','Головная боль, приливы','Слабее прямого введения ГР'],
   notes:'На ночь, за 2–3 часа до последнего приёма пищи.'},
  {id:'d16', name:'Hexarelin', halfLifeHours:0.5, typicalDose:100, unit:'мкг', frequency:'1–2 раза в день', isCustom:false,
+   storage:"Лиофилизат: холодильник 2–8°C, беречь от света; после разведения 2–8°C, до 3–4 нед.", reconstitution:"Бактериостатическая вода (BAC water)", cycle:"Не более 4–6 нед (быстрая десенситизация)", stackWith:"Mod GRF 1-29",
   pros:['Один из сильнейших секретагогов','Заметный эффект от малых доз'],
   cons:['Быстро вызывает десенситизацию рецепторов','Повышает кортизол и пролактин','Учащённое сердцебиение'],
   notes:'Из-за десенситизации не подходит для постоянного применения.'},
  {id:'d17', name:'Mod GRF 1-29', halfLifeHours:0.5, typicalDose:100, unit:'мкг', frequency:'1–2 раза в день, натощак', isCustom:false,
+   storage:"Лиофилизат: холодильник 2–8°C, беречь от света; после разведения 2–8°C, до 3–4 нед.", reconstitution:"Бактериостатическая вода (BAC water)", cycle:"8–12 нед, затем перерыв", stackWith:"Ipamorelin, GHRP-2",
   pros:['Аналог GHRH, стабильнее природного гормона','Часто комбинируется с Ipamorelin'],
   cons:['Покраснение и зуд в месте укола','Головная боль','Короткий эффект — нужны частые введения'],
   notes:'Также известен как «CJC-1295 без DAC» в узком смысле.'},
  {id:'d18', name:'Tirzepatide', halfLifeHours:120, typicalDose:2.5, unit:'мг', frequency:'1 раз в неделю', isCustom:false,
+   storage:"Готовая ручка/раствор: холодильник 2–8°C, не замораживать", reconstitution:"Не требуется (готовый раствор)", cycle:"Длительно, титрование по схеме врача", stackWith:"Монотерапия по назначению врача",
   pros:['Снижение веса','Контроль глюкозы'],
   cons:['Тошнота','Риск панкреатита'],
   notes:'Двойной агонист GIP/GLP-1. Действует около недели, уровень накапливается курс за курсом — доза наращивается постепенно.'},
  {id:'d19', name:'Retatrutide', halfLifeHours:144, typicalDose:2, unit:'мг', frequency:'1 раз в неделю', isCustom:false,
+   storage:"Лиофилизат: холодильник 2–8°C, беречь от света; после разведения 2–8°C, до 3–4 нед.", reconstitution:"Бактериостатическая вода (BAC water)", cycle:"Исследуется; схема — только по протоколу/врачу", stackWith:"Обычно монотерапия",
   pros:['Мощное сжигание жира'],
   cons:['Тошнота','Учащение пульса'],
   notes:'Тройной агонист GIP/GLP-1/GCG (исследуется). Эффект накопительный: уровень растёт в течение нескольких недель.'},
  {id:'d20', name:'Semaglutide', halfLifeHours:168, typicalDose:0.25, unit:'мг', frequency:'1 раз в неделю', isCustom:false,
+   storage:"Готовая ручка/раствор: холодильник 2–8°C, не замораживать", reconstitution:"Не требуется (готовый раствор)", cycle:"Длительно, титрование по схеме врача", stackWith:"Монотерапия по назначению врача",
   pros:['Доказанная эффективность'],
   cons:['ЖКТ-побочки','Усталость'],
   notes:'Агонист GLP-1 (Ozempic/Wegovy). Период полувыведения около недели — равновесная концентрация достигается за 4–5 недель.'},
  {id:'d21', name:'Testosterone Enanthate', halfLifeHours:120, typicalDose:250, unit:'мг', frequency:'1 раз в неделю', isCustom:false,
+   storage:"Комнатная температура до 25°C, беречь от света", reconstitution:"Масляный раствор, разведение не требуется", cycle:"Определяется врачом", stackWith:"Определяется врачом",
   pros:['Рост мышц'],
   cons:['Подавление ГСПГ'],
   notes:'Эфиры тестостерона действуют долго, концентрация в крови — накопительная. Не пептид: добавлен для отслеживания инъекций.'}
@@ -493,9 +509,11 @@ function show(name){
   $('#screen-settings').classList.remove('active');
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.screen === name));
   if (name === 'chart') drawChart();
+  if (name === 'today'){ renderToday(); renderBanner(); }
+  if (name === 'history') renderHistory();
   window.scrollTo(0, 0);
 }
-document.querySelectorAll('#nav button').forEach(b => b.onclick = () => show(b.dataset.screen));
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { overdueOnly = false; show(b.dataset.screen); });
 
 /* ================= Модалки ================= */
 function openModal(id){ $('#'+id).classList.add('open'); if (TG && TG.BackButton){ TG.BackButton.show(); TG.BackButton.onClick(closeTopModal); } }
@@ -571,6 +589,13 @@ function openInjection(id){
     $('#f-site').value = 'Живот'; $('#f-note').value = '';
     injStatus = 'pending';
   }
+  const fx = (inj && inj.effects) || [];
+  const known = [].map.call(document.querySelectorAll('#f-fx .tag'), b => b.dataset.t);
+  document.querySelectorAll('#f-fx .tag').forEach(b => b.classList.toggle('on', fx.includes(b.dataset.t)));
+  $('#f-fx-other').value = fx.filter(x => !known.includes(x)).join(', ');
+  $('#courseBox').style.display = 'none';
+  $('#btnCourse').style.display = editingId ? 'none' : 'flex';
+  $('#c-start').value = localDTInput(Date.now()).slice(0, 10);
   document.querySelectorAll('#f-status button').forEach(x => x.classList.toggle('on', x.dataset.v === injStatus));
   $('#f-err').classList.remove('show');
   openModal('mInj');
@@ -579,6 +604,46 @@ function openInjection(id){
   else $('#f-save').style.display = 'flex';
 }
 $('#f-save').onclick = saveInjection;
+
+// Теги побочек + свободный текст
+$('#f-fx').onclick = e => { const b = e.target.closest('.tag'); if (b) b.classList.toggle('on'); };
+function collectEffects(){
+  const tags = [].map.call(document.querySelectorAll('#f-fx .tag.on'), b => b.dataset.t);
+  const other = $('#f-fx-other').value.split(/[,;]+/).map(x => x.trim()).filter(Boolean);
+  return tags.concat(other);
+}
+const fxLine = i => (i.effects && i.effects.length) ? '<div class="fx">⚠ ' + esc(i.effects.join(', ')) + '</div>' : '';
+
+/* ================= Конструктор курсов ================= */
+$('#btnCourse').onclick = () => { const b = $('#courseBox'); b.style.display = b.style.display === 'block' ? 'none' : 'block'; };
+$('#c-gen').onclick = () => {
+  const pepId = $('#f-pep').value;
+  const dose = parseFloat(String($('#f-dose').value).replace(',', '.'));
+  const times = $('#c-times').value.split(/[,;\s]+/).filter(Boolean);
+  const days = parseInt($('#c-days').value, 10), start = $('#c-start').value;
+  let err = '';
+  if (!byId(peptides, pepId)) err = 'Выберите пептид.';
+  else if (!(dose > 0)) err = 'Доза должна быть больше нуля.';
+  else if (!times.length || !times.every(t => /^([01]?\d|2[0-3]):[0-5]\d$/.test(t))) err = 'Время укажите как ЧЧ:ММ через запятую, например 09:00, 21:00.';
+  else if (!(days >= 1 && days <= 365)) err = 'Количество дней: от 1 до 365.';
+  else if (days * times.length > 1000) err = 'Слишком много инъекций (максимум 1000 за раз).';
+  else if (!start) err = 'Укажите дату начала.';
+  if (err){ const e = $('#f-err'); e.textContent = err; e.classList.add('show'); return; }
+  const p = start.split('-').map(Number), made = [];
+  let n = 0;
+  for (let k = 0; k < days; k++){
+    times.forEach(t => {
+      const hm = t.split(':').map(Number);
+      const ts = new Date(p[0], p[1] - 1, p[2] + k, hm[0], hm[1]).getTime();
+      made.push({ id: uid() + (n++), peptideId: pepId, dose: dose, unit: $('#f-unit').value,
+        datetimeISO: localDTInput(ts) + ':00', site: $('#f-site').value, note: $('#f-note').value.trim(),
+        status: 'pending', effects: [] });
+    });
+  }
+  injections = injections.concat(made);
+  haptic('medium'); saveAll(); closeModal(modalInj); renderAll();
+  toast('Создано инъекций: ' + made.length);
+};
 
 // Валидация и сохранение инъекции
 function saveInjection(){
@@ -590,7 +655,6 @@ function saveInjection(){
   if (!byId(peptides, pepId)) err = 'Выберите пептид.';
   else if (!(dose > 0)) err = 'Доза должна быть больше нуля.';
   else if (isNaN(ts)) err = 'Укажите дату и время.';
-  else if (ts > Date.now() + 5 * MIN) err = 'Дата не может быть в будущем больше чем на 5 минут.';
   if (err){ const e = $('#f-err'); e.textContent = err; e.classList.add('show'); return; }
   haptic('medium');
   const rec = {
@@ -601,12 +665,12 @@ function saveInjection(){
     datetimeISO: dtVal.length === 16 ? dtVal + ':00' : dtVal,
     site: $('#f-site').value,
     note: $('#f-note').value.trim(),
-    status: injStatus
+    status: injStatus,
+    effects: collectEffects()
   };
   if (editingId){ const old = byId(injections, editingId); if (old) Object.assign(old, rec); }
   else injections.push(rec);
   saveAll();
-  registerReminder(rec); // fire-and-forget
   closeModal(modalInj);
   renderAll();
   toast('Инъекция сохранена');
@@ -629,13 +693,13 @@ function renderToday(){
   }
   list.forEach(i => {
     const ts = new Date(i.datetimeISO).getTime();
-    const isDue = i.status === 'pending' && Date.now() >= ts;
-    const chipCls = i.status === 'done' ? 'chip done' : i.status === 'skipped' ? 'chip skipped' : (isDue ? 'chip warn' : 'chip');
+    const due = isPast(i);
+    const chipCls = i.status === 'done' ? 'chip done' : i.status === 'skipped' ? 'chip skipped' : (due ? 'chip bad' : 'chip');
     const div = document.createElement('div'); div.className = 'card';
     div.innerHTML =
       '<div class="row"><div class="grow"><b>' + esc(pepName(i.peptideId)) + '</b>' +
-      '<div class="muted small">' + fmtTime(ts) + ' · ' + i.dose + ' ' + esc(i.unit) + ' · ' + esc(i.site || '') + (i.note ? ' · ' + esc(i.note) : '') + '</div></div>' +
-      '<span class="' + chipCls + '">' + (isDue ? 'Пора!' : STATUS_LABEL[i.status] || '') + '</span></div>' +
+      '<div class="muted small">' + fmtTime(ts) + ' · ' + i.dose + ' ' + esc(i.unit) + ' · ' + esc(i.site || '') + (i.note ? ' · ' + esc(i.note) : '') + '</div>' + fxLine(i) + '</div>' +
+      '<span class="' + chipCls + '">' + (due ? 'Пора!' : STATUS_LABEL[i.status] || '') + '</span></div>' +
       '<div class="btn-row">' +
       (i.status === 'pending'
         ? '<button class="btn" data-act="done">Сделано</button><button class="btn" data-act="skipped">Пропустить</button>'
@@ -650,9 +714,7 @@ function setStatus(id, status){
   const inj = byId(injections, id); if (!inj) return;
   inj.status = status;
   if (status !== 'pending') inj.remindedAt = undefined;
-  if (status !== 'pending') cancelReminder(id);
-  else registerReminder(inj);
-  saveAll(); haptic('light'); renderToday(); renderHistory();
+  saveAll(); haptic('light'); renderToday(); renderHistory(); renderBanner();
 }
 
 /* ================= Экран «История» ================= */
@@ -662,14 +724,34 @@ function fillHistFilter(){
   peptides.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
   if ([].some.call(sel.options, o => o.value === cur)) sel.value = cur;
 }
+let histRange = 'all', overdueOnly = false;
+// Попадает ли момент ts в выбранный период истории
+function inRange(ts){
+  if (histRange === 'all') return true;
+  const n = new Date(); let a, b;
+  if (histRange === 'today'){ a = new Date(n.getFullYear(), n.getMonth(), n.getDate()); b = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1); }
+  else if (histRange === 'week'){ const off = (n.getDay() + 6) % 7; a = new Date(n.getFullYear(), n.getMonth(), n.getDate() - off); b = new Date(n.getFullYear(), n.getMonth(), n.getDate() - off + 7); }
+  else { a = new Date(n.getFullYear(), n.getMonth(), 1); b = new Date(n.getFullYear(), n.getMonth() + 1, 1); }
+  return ts >= a.getTime() && ts < b.getTime();
+}
+function setHistRange(r){
+  histRange = r;
+  document.querySelectorAll('#histRange button').forEach(x => x.classList.toggle('on', x.dataset.r === r));
+}
+document.querySelectorAll('#histRange button').forEach(b => b.onclick = () => { setHistRange(b.dataset.r); renderHistory(); });
+$('#btnOverdueReset').onclick = () => { overdueOnly = false; renderHistory(); };
+
 function renderHistory(){
   fillHistFilter();
   const f = $('#histFilter').value;
+  $('#btnOverdueReset').style.display = overdueOnly ? 'flex' : 'none';
   const list = injections
     .filter(i => !f || i.peptideId === f)
+    .filter(i => inRange(new Date(i.datetimeISO).getTime()))
+    .filter(i => !overdueOnly || isOverdue(i))
     .sort((a, b) => new Date(b.datetimeISO) - new Date(a.datetimeISO));
   const el = $('#histList'); el.innerHTML = '';
-  if (!list.length){ el.innerHTML = '<div class="card muted" style="text-align:center">Пока нет записей</div>'; return; }
+  if (!list.length){ el.innerHTML = '<div class="card muted" style="text-align:center">' + (overdueOnly ? 'Просроченных инъекций нет' : 'Нет записей за выбранный период') + '</div>'; return; }
   let lastKey = null;
   list.forEach(i => {
     const ts = new Date(i.datetimeISO).getTime(), key = dayKey(ts);
@@ -679,15 +761,19 @@ function renderHistory(){
       head.innerHTML = '<div class="muted small" style="margin:14px 2px 6px">' + esc(fmtDay(ts)) + '</div>';
       el.appendChild(head);
     }
+    const past = isPast(i);
+    const cls = i.status === 'done' ? 'chip done' : i.status === 'skipped' ? 'chip skipped' : (past ? 'chip bad' : 'chip');
+    const label = past ? 'Просрочено' : STATUS_LABEL[i.status];
     const div = document.createElement('div'); div.className = 'card';
     div.innerHTML =
       '<div class="row"><div class="grow"><b>' + esc(pepName(i.peptideId)) + '</b> ' +
-      '<span class="' + (i.status === 'done' ? 'chip done' : i.status === 'skipped' ? 'chip skipped' : 'chip') + '">' + STATUS_LABEL[i.status] + '</span>' +
-      '<div class="muted small">' + fmtTime(ts) + ' · ' + i.dose + ' ' + esc(i.unit) + ' · ' + esc(i.site || '') + (i.note ? ' · ' + esc(i.note) : '') + '</div></div></div>' +
+      '<span class="' + cls + '">' + label + '</span>' +
+      '<div class="muted small">' + fmtTime(ts) + ' · ' + i.dose + ' ' + esc(i.unit) + ' · ' + esc(i.site || '') + (i.note ? ' · ' + esc(i.note) : '') + '</div>' + fxLine(i) + '</div></div>' +
+      (i.status === 'pending' ? '<div class="btn-row"><button class="btn" data-act="done">Сделано</button><button class="btn" data-act="skipped">Пропустить</button></div>' : '') +
       '<div class="btn-row"><button class="btn" data-act="edit">Изменить</button><button class="btn btn-danger" data-act="del">Удалить</button></div>';
+    ['done', 'skipped'].forEach(a => { const b = div.querySelector('[data-act="' + a + '"]'); if (b) b.onclick = () => setStatus(i.id, a); });
     div.querySelector('[data-act="edit"]').onclick = () => openInjection(i.id);
     div.querySelector('[data-act="del"]').onclick = () => askConfirm('Удалить запись?', 'Инъекция будет удалена безвозвратно.', () => {
-      cancelReminder(i.id);
       injections = injections.filter(x => x.id !== i.id); saveAll(); renderAll(); toast('Удалено');
     });
     el.appendChild(div);
@@ -708,6 +794,29 @@ function renderPeptides(){
     el.appendChild(div);
   });
 }
+// Строка «ключ — значение» для карточки
+const kv = (k, v) => '<div class="kv"><span>' + k + '</span><b>' + esc(v || '—') + '</b></div>';
+const CALC_HTML =
+  '<div class="card calc"><b>🧪 Калькулятор разведения</b>' +
+  '<div class="row"><div class="grow"><label>Объём флакона, мг</label><input id="c-vial" type="number" min="0" step="any" inputmode="decimal" placeholder="5"></div>' +
+  '<div class="grow"><label>Добавлено воды, мл</label><input id="c-water" type="number" min="0" step="any" inputmode="decimal" placeholder="2"></div></div>' +
+  '<label>Желаемая доза, мкг</label><input id="c-dose" type="number" min="0" step="any" inputmode="decimal">' +
+  '<div id="c-out" style="margin-top:12px"></div></div>';
+// Юниты U-100: (доза / (флакон·1000)) · (вода·100)
+function initCalc(p){
+  $('#c-dose').value = p.unit === 'мкг' ? p.typicalDose : p.unit === 'мг' ? p.typicalDose * 1000 : '';
+  const calc = () => {
+    const n = id => parseFloat(String($('#' + id).value).replace(',', '.'));
+    const v = n('c-vial'), w = n('c-water'), d = n('c-dose'), out = $('#c-out');
+    if (!(v > 0 && w > 0 && d > 0)){ out.innerHTML = '<span class="muted small">Введите объём флакона, количество воды и дозу</span>'; return; }
+    const u = (d / (v * 1000)) * (w * 100);
+    out.innerHTML = '<div class="calc-big">' + (+u.toFixed(1)) + ' U</div>' +
+      '<div class="muted small">≈ ' + (+(u / 100).toFixed(3)) + ' мл · концентрация ' + (+(v * 1000 / w).toFixed(1)) + ' мкг/мл (шприц U-100)</div>' +
+      (u > 100 ? '<div class="err show">Больше 100 U — не поместится в шприц 1 мл. Увеличьте воду или разделите дозу.</div>' : '');
+  };
+  ['c-vial', 'c-water', 'c-dose'].forEach(id => $('#' + id).oninput = calc);
+  calc();
+}
 // Карточка пептида с подробностями
 function openPepCard(id){
   const p = byId(peptides, id); if (!p) return;
@@ -716,9 +825,12 @@ function openPepCard(id){
     '<h2>' + esc(p.name) + '</h2>' +
     '<div><span class="chip">t½ ≈ ' + p.halfLifeHours + ' ч</span><span class="chip">' + p.typicalDose + ' ' + esc(p.unit) + '</span>' + (p.isCustom ? '<span class="chip">свой</span>' : '') + '</div>' +
     '<label>Частота</label><div>' + esc(p.frequency || '—') + '</div>' +
+    '<div class="kvbox">' + kv('🧊 Хранение', p.storage) + kv('💧 Чем разводить', p.reconstitution) + kv('⏱ Длительность курса', p.cycle) + '</div>' +
+    '<label>С чем комбинируют</label><div>' + ((p.stackWith || '').split(',').map(x => x.trim()).filter(Boolean).map(x => '<span class="chip">' + esc(x) + '</span>').join('') || '—') + '</div>' +
     '<label>Плюсы</label><ul style="margin:0; padding-left:18px">' + li(p.pros) + '</ul>' +
     '<label>Минусы при долгом применении</label><ul style="margin:0; padding-left:18px">' + li(p.cons) + '</ul>' +
-    '<label>Заметки</label><div class="muted">' + esc(p.notes || '—') + '</div>';
+    '<label>Заметки</label><div class="muted">' + esc(p.notes || '—') + '</div>' + CALC_HTML;
+  initCalc(p);
   $('#btnDelPep').style.display = p.isCustom ? 'flex' : 'none';
   $('#btnDelPep').onclick = () => {
     if (injections.some(i => i.peptideId === p.id)){ toast('Сначала удалите связанные инъекции'); return; }
@@ -731,7 +843,7 @@ function openPepCard(id){
 
 /* ================= Форма нового пептида ================= */
 $('#btnAddPeptide').onclick = () => {
-  ['p-name','p-hl','p-dose','p-freq','p-pros','p-cons','p-notes'].forEach(id => $('#' + id).value = '');
+  ['p-name','p-hl','p-dose','p-freq','p-pros','p-cons','p-notes','p-stor','p-recon','p-cycle','p-stack'].forEach(id => $('#' + id).value = '');
   $('#p-unit').value = 'мкг';
   $('#p-err').classList.remove('show');
   openModal('mPepForm');
@@ -748,7 +860,8 @@ $('#p-save').onclick = () => {
   if (err){ const e = $('#p-err'); e.textContent = err; e.classList.add('show'); return; }
   peptides.push({ id: uid(), name, halfLifeHours: hl, typicalDose: dose, unit: $('#p-unit').value,
     frequency: $('#p-freq').value.trim(), pros: lines($('#p-pros').value), cons: lines($('#p-cons').value),
-    notes: $('#p-notes').value.trim(), isCustom: true });
+    notes: $('#p-notes').value.trim(), isCustom: true,
+    storage: $('#p-stor').value.trim(), reconstitution: $('#p-recon').value.trim(), cycle: $('#p-cycle').value.trim(), stackWith: $('#p-stack').value.trim() });
   saveAll(); closeModal($('#mPepForm')); renderAll(); toast('Пептид добавлен');
 };
 
@@ -756,53 +869,28 @@ $('#p-save').onclick = () => {
 function renderSettings(){
   $('#setReminders').checked = !!settings.remindersEnabled;
   $('#setMinutes').value = settings.reminderMinutesBefore;
-  const wu = $('#setWorkerUrl');
-  if (wu) wu.value = settings.workerUrl || WORKER_URL;
 }
-$('#setReminders').onchange = () => {
-  settings.remindersEnabled = $('#setReminders').checked;
-  saveAll();
-  if (settings.remindersEnabled) {
-    injections.filter(i => i.status === 'pending').forEach(i => registerReminder(i));
-  } else {
-    injections.filter(i => i.status === 'pending').forEach(i => cancelReminder(i.id));
-  }
-};
+$('#setReminders').onchange = () => { settings.remindersEnabled = $('#setReminders').checked; saveAll(); };
 $('#setMinutes').onchange = () => {
   let v = parseInt($('#setMinutes').value, 10);
   if (isNaN(v) || v < 0) v = 0;
   if (v > 120) v = 120;
   $('#setMinutes').value = v; settings.reminderMinutesBefore = v; saveAll();
-  // при смене «за N минут» — перерегистрируем ожидающие
-  if (workerReady()) {
-    injections.filter(i => i.status === 'pending').forEach(i => registerReminder(i));
-  }
 };
-$('#setWorkerUrl').onchange = () => {
-  settings.workerUrl = $('#setWorkerUrl').value.trim().replace(/\/+$/, '');
-  saveAll();
-  renderBadge();
-  toast('URL сохранён');
-};
-$('#btnTestWorker').onclick = async () => {
-  const url = workerUrl();
-  if (!url.startsWith('https://')) { toast('Сначала укажите URL'); return; }
-  try {
-    const res = await fetch(url + '/api/health');
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    toast('Связь OK');
-  } catch (e) {
-    console.warn(e);
-    toast('Ошибка связи');
-  }
-};
-$('#btnWipe').onclick = () => askConfirm('Очистить всё?', 'Будут удалены все инъекции и пользовательские пептиды.', () => {
-  injections.filter(i => i.status === 'pending').forEach(i => cancelReminder(i.id));
+
+// Очистка данных: нужно ввести слово «УДАЛИТЬ»
+const WIPE_WORD = 'УДАЛИТЬ';
+const wipeOk = () => $('#wipe-input').value.trim().toUpperCase() === WIPE_WORD;
+$('#btnWipe').onclick = () => { $('#wipe-input').value = ''; $('#wipe-ok').disabled = true; openModal('mWipe'); };
+$('#wipe-input').oninput = () => { $('#wipe-ok').disabled = !wipeOk(); };
+$('#wipe-ok').onclick = () => {
+  if (!wipeOk()) return;
   injections = [];
   peptides = DEFAULT_PEPTIDES.map(p => Object.assign({}, p));
   settings = { remindersEnabled: true, reminderMinutesBefore: 15 };
-  saveAll(); renderAll(); renderBadge(); toast('Данные очищены');
-});
+  overdueOnly = false;
+  saveAll(); closeModal($('#mWipe')); renderAll(); renderBadge(); toast('Данные очищены');
+};
 $('#btnSettings').onclick = () => {
   screens.forEach(s => $('#screen-' + s).classList.remove('active'));
   $('#screen-settings').classList.add('active');
@@ -850,6 +938,30 @@ function validSettings(v){
     typeof v.reminderMinutesBefore === 'number' && isFinite(v.reminderMinutesBefore);
 }
 
+// Экспорт в CSV (разделитель «;» и BOM — чтобы Excel корректно открыл кириллицу)
+function csvCell(v){
+  let t = String(v == null ? '' : v);
+  if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; // защита от формул в Excel
+  return '"' + t.replace(/"/g, '""') + '"';
+}
+function exportCSV(){
+  if (!injections.length){ toast('Нет данных для экспорта'); return; }
+  const head = ['Дата', 'Время', 'Пептид', 'Доза', 'Единица', 'Место', 'Побочки', 'Заметка', 'Статус'];
+  const rows = injections.slice().sort((a, b) => new Date(a.datetimeISO) - new Date(b.datetimeISO)).map(i => {
+    const d = new Date(i.datetimeISO);
+    return [pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear(), fmtTime(d.getTime()), pepName(i.peptideId),
+      i.dose, i.unit, i.site || '', (i.effects || []).join(', '), i.note || '', STATUS_LABEL[i.status] || i.status];
+  });
+  const csv = '\uFEFF' + [head].concat(rows).map(r => r.map(csvCell).join(';')).join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'), n = new Date();
+  a.href = URL.createObjectURL(blob);
+  a.download = 'peptide-tracker-' + n.getFullYear() + pad(n.getMonth() + 1) + pad(n.getDate()) + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('CSV скачан');
+}
+$('#btnExportCsv').onclick = exportCSV;
 $('#btnBackupToggle').onclick = () => $('#backupSection').classList.toggle('open');
 $('#btnBackupExport').onclick = exportBackup;
 $('#btnBackupImport').onclick = () => $('#fileBackup').click();
@@ -874,9 +986,6 @@ $('#fileBackup').onchange = e => {
       saveAll();
       renderAll();
       renderBadge();
-      if (workerReady()) {
-        injections.filter(i => i.status === 'pending').forEach(i => registerReminder(i));
-      }
       toast('Бэкап загружен');
     });
   };
@@ -1046,7 +1155,6 @@ window.addEventListener('resize', () => { if ($('#screen-chart').classList.conta
    показываем popup и помечаем напоминание выданным. */
 function checkReminders(){
   if (!settings.remindersEnabled) return;
-  if (workerReady()) return; // напоминания шлёт Worker — локальный popup не нужен
   const now = Date.now();
   let changed = false;
   injections.forEach(inj => {
@@ -1064,24 +1172,29 @@ function checkReminders(){
   });
   if (changed){ saveAll(); renderToday(); renderHistory(); }
 }
-setInterval(checkReminders, 60000);
+setInterval(() => { checkReminders(); renderBanner(); renderToday(); }, 60000);
 
 /* ================= Запуск ================= */
 // Загружаем данные: сохранённые или стартовый справочник
 peptides   = load(LS.p, null) || DEFAULT_PEPTIDES;
 injections = load(LS.i, []);
 settings   = load(LS.s, { remindersEnabled: true, reminderMinutesBefore: 15 });
+delete settings.workerUrl;
+// Подтягиваем новые поля справочника в ранее сохранённые стандартные пептиды
+peptides.forEach(p => {
+  if (p.isCustom) return;
+  const d = byId(DEFAULT_PEPTIDES, p.id);
+  if (d) ['storage', 'reconstitution', 'cycle', 'stackWith'].forEach(k => { if (p[k] == null) p[k] = d[k]; });
+});
 function renderAll(){
-  renderToday(); renderHistory(); renderPeptides(); fillChartSelect(); renderSettings();
+  renderToday(); renderHistory(); renderPeptides(); fillChartSelect(); renderSettings(); renderBanner();
   if ($('#screen-chart').classList.contains('active')) drawChart();
 }
 $('#btnAddToday').onclick = () => openInjection();
+// Баннер просрочки: открыть историю только с просроченными инъекциями
+$('#overdueBanner').onclick = () => { overdueOnly = true; setHistRange('all'); $('#histFilter').value = ''; show('history'); };
 renderAll();
 renderBadge();
-// При открытии Mini App — заново зарегистрировать все pending (на случай сбоев/чистки KV)
-if (workerReady()) {
-  injections.filter(i => i.status === 'pending').forEach(i => registerReminder(i));
-}
 checkReminders();
 </script>
 </body>
