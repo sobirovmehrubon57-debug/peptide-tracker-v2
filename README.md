@@ -1,55 +1,48 @@
 # Peptide Tracker
 
-A static Telegram Mini App frontend for personal medication and research-compound record keeping. The repository currently contains the web interface; the Telegram bot backend and bot configuration are managed separately.
+Static Telegram Mini App frontend for personal medication records and a source-linked peptide / compound catalogue. The Telegram bot backend and settings are managed separately.
 
 ## Live application
-
 - GitHub Pages: https://sobirovmehrubon57-debug.github.io/peptide-tracker-v2/
 - Telegram bot: @my_peptide_tracker_bot
 
-The Telegram Mini App URL must be configured separately in the bot settings. Publishing the website does not automatically change the URL configured for the bot.
+Publishing this repository updates the website. It does not change the Mini App URL configured in Telegram.
 
-## Development
+## Architecture
+- index.html — screen structure and application shell
+- css/app.css — responsive styling and Telegram/iOS safe-area layout
+- js/catalog-data.js — built-in catalogue and source-linked pharmacokinetic data
+- js/app.js — UI, local/cloud storage, records, inventory and chart logic
+- scripts/validate.mjs — HTML, asset and JavaScript syntax validation
+- scripts/catalog.test.mjs — catalogue and PK evidence tests
 
-The app is currently a single-file static frontend (index.html) and does not require a build step or npm dependencies.
-
-Run it locally with Python:
+Run locally with:
 
     python3 -m http.server 8000
 
 Then open http://localhost:8000.
 
-Run the repository checks with Node.js 22 or newer:
+## Checks
+Requires Node.js 22 or newer:
 
     node scripts/validate.mjs
+    node --test scripts/catalog.test.mjs
 
-The validator checks the required HTML document structure, mobile viewport metadata, duplicate HTML IDs, and syntax of inline JavaScript blocks.
+GitHub Actions runs checks on pull requests and publishes GitHub Pages after successful validation on pushes to main.
 
-## Automatic publishing
+## Pharmacokinetic evidence policy
+Each built-in item has an explicit human-PK evidence status. When available, cards show t½, Tmax, bioavailability, volume of distribution, protein binding, clearance, accumulation, metabolism and excretion as supported by sources.
 
-The GitHub Actions workflow in .github/workflows/pages.yml:
+- Regulatory label, published human study, partial evidence, preclinical-only and unknown are distinct.
+- Animal half-lives are displayed separately and are never substituted into the human graph.
+- Missing human values remain unknown; they are not guessed.
+- CJC-1295 with DAC is kept separate from no-DAC / Mod GRF variants.
+- PK values are specific to molecular form, salt, formulation, route and studied population.
+- The graph is a simplified residual-dose-equivalent model, not measured plasma concentration or a prediction of clinical effect.
 
-1. Runs validation on every pull request targeting main.
-2. Runs validation on every push to main.
-3. Deploys the static site to GitHub Pages only after validation succeeds.
-4. Supports a manual run from the Actions tab.
+Research compounds contain no preset dose, cycle, stack or reconstitution instructions. Clinical PK and regulatory status must be reviewed from primary or authoritative sources before changes are merged. Status depends on indication, formulation and jurisdiction.
 
-One-time repository setup: open Settings → Pages → Build and deployment and select GitHub Actions as the source. After that, successful pushes to main publish the new index.html automatically.
+## Catalogue maintenance
+The visible list is curated toward commonly searched compounds. Low-priority legacy entries are hidden from the default catalogue rather than deleted, so historic records remain linked. Additions and retirements should be source-backed and proposed through pull requests.
 
-The deployment workflow currently publishes index.html and .nojekyll. Add any future local static assets to the workflow staging step before relying on them in production.
-
-## Catalogue and clinical-data policy
-
-Catalogue entries are reference metadata, not treatment recommendations. Approval status depends on indication and jurisdiction. Experimental or preclinical compounds must remain clearly labelled and must not receive invented doses, cycles, reconstitution instructions, or stack recommendations.
-
-Do not automatically rewrite pharmacokinetic parameters, dosing information, routes, contraindications, or regulatory status from unreviewed sources. Changes to medicine data should be proposed in a pull request with dated, traceable primary or authoritative sources and a human review. A graph in this app is an educational residual-dose-equivalent model, not measured plasma concentration or a prediction of clinical effect.
-
-## Contribution workflow
-
-- Create a focused branch from main.
-- Keep changes small enough to review.
-- Run node scripts/validate.mjs.
-- Open a pull request and wait for validation before merging.
-- Update this README when the architecture, data policy, or release process changes.
-
-Never commit Telegram bot tokens, API keys, passwords, private health records, or other secrets.
+Never commit Telegram bot tokens, API keys, passwords, private health records or identifying medication records.
