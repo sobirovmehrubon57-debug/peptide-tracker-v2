@@ -162,3 +162,11 @@ test("FGFR inhibitor cards expose their molecule-specific PK and disclose infigr
   assert.equal(futibatinib.halfLifeHours,2.9);
   assert.match(futibatinib.pkDetails.human.excretion,/91%/);
 });
+
+test("device calculator focuses the first input only when opened by the user",()=>{
+  const app=readFileSync(resolve(root,"js/app.js"),"utf8");
+  assert.ok(app.includes("stockDetails.addEventListener('toggle'"));
+  assert.ok(app.includes("if (!stockDetails.open) return;"));
+  assert.ok(app.includes("firstField.focus({ preventScroll: true })"));
+  assert.ok(app.includes("}, 120);"));
+});
