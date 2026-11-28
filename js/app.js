@@ -735,7 +735,7 @@ function openPepCard(id){
   const pk = hasValidatedHumanPK(p) ? (human.halfLifeText || p.halfLifeHours + ' ч') : ((human && human.halfLifeText) || 'Человеческий t½ не установлен');
   const sourceRows = [];
   const sourceMap = new Map();
-  const addPKSource = (url,label) => { if (/^https:///.test(url || '') && !sourceMap.has(url)) sourceMap.set(url,label || 'Источник'); };
+  const addPKSource = (url,label) => { if (typeof url === 'string' && url.startsWith('https://') && !sourceMap.has(url)) sourceMap.set(url,label || 'Источник'); };
   addPKSource(p.sourceUrl,p.sourceLabel); addPKSource(human && human.sourceUrl,human && human.sourceLabel);
   (p.sources || []).forEach(s => { if (s) addPKSource(s.url,s.label); });
   sourceMap.forEach((label,url) => sourceRows.push('<a class="catalog-source" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + ' ↗</a>'));
