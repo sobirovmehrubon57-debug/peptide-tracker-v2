@@ -23,6 +23,6 @@ test("no built-in has preset doses or preparation/cycle instructions",()=>{for(c
 
 test("catalog and app scripts parse together in one browser global scope",()=>{
   const appSource=readFileSync(resolve(root,"js/app.js"),"utf8");
-  assert.doesNotThrow(()=>new Script(source+"\\n"+appSource),
+  assert.doesNotThrow(()=>new Script(source + String.fromCharCode(10) + appSource),
     "Separate classic script tags share a global lexical scope; declarations must not collide");
 });
