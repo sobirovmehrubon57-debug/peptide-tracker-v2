@@ -193,3 +193,17 @@ nav button{min-width:0;padding:7px 1px 5px;font-size:clamp(10px,2.8vw,12px);line
 }
 @media(max-width:350px){nav button{font-size:9px}nav svg{width:20px;height:20px}.seg button{font-size:13px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+
+/* Inventory calculator and featured catalogue */
+.stock-calculator{margin:12px 0;padding:12px}
+.stock-calculator>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between}
+.stock-calculator>summary::marker{color:var(--accent)}
+.stock-calculator input,.stock-calculator select{font-size:16px;min-height:46px}
+.calc-output{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.calc-output-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.calc-output-grid>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.calc-output-grid b{font-size:16px;overflow-wrap:anywhere}
+.calc-safety-note{margin:12px 0 0;padding:10px;border-left:3px solid var(--warn);background:var(--panel2);border-radius:8px;font-size:12px;line-height:1.45;color:var(--muted)}
+.featured-chip{display:inline-block;margin-left:4px;font-size:10px}
+@media(max-width:380px){.calc-output-grid{grid-template-columns:1fr}}

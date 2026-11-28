@@ -8,7 +8,7 @@
 <title>Peptide Tracker</title>
 <!-- Официальный скрипт Telegram Mini Apps -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="./css/app.css?v=20261129-hotfix1">
+<link rel="stylesheet" href="./css/app.css?v=20261129-catalog-device2">
 </head>
 <body>
 
@@ -70,6 +70,25 @@
         <option value="research">Исследовательское / статус ограничен</option>
       </select>
     </div>
+    <details class="card stock-calculator" id="stockCalculator">
+      <summary><b>Калькулятор содержимого и вместимости</b></summary>
+      <p class="muted small">Помогает сверить количество вещества, объём запаса и вместимость шприца. Не рассчитывает индивидуальную дозу, объём введения, деления или щелчки ручки.</p>
+      <div class="row">
+        <div class="grow"><label for="calc-total-mg">Количество вещества по маркировке, мг</label><input id="calc-total-mg" type="number" min="0" step="any" inputmode="decimal" placeholder="40"></div>
+        <div class="grow"><label for="calc-total-ml">Объём картриджа / раствора, мл</label><input id="calc-total-ml" type="number" min="0" step="any" inputmode="decimal" placeholder="3"></div>
+      </div>
+      <label for="calc-remaining-ml">Остаток жидкости, мл (учёт запасов)</label><input id="calc-remaining-ml" type="number" min="0" step="any" inputmode="decimal" placeholder="3">
+      <label for="calc-syringe-type">Обычный шприц — номинальная вместимость</label>
+      <select id="calc-syringe-type">
+        <option value="0.3">U-100 · 0,3 мл (маркировка до 30 insulin units)</option>
+        <option value="0.5">U-100 · 0,5 мл (маркировка до 50 insulin units)</option>
+        <option value="1">U-100 · 1,0 мл (маркировка до 100 insulin units)</option>
+        <option value="custom">Другая шкала / вместимость по упаковке</option>
+      </select>
+      <div id="calc-custom-wrap" hidden><label for="calc-custom-ml">Вместимость по упаковке, мл</label><input id="calc-custom-ml" type="number" min="0" step="any" inputmode="decimal"></div>
+      <div id="calc-stock-output" class="calc-output" aria-live="polite"></div>
+      <p class="calc-safety-note">Важно: U-100 — это маркировка для совместимого инсулина, а не универсальная единица пептида. Не переводите дозу препарата в U-100/U-500-деления. Вместимость и шаг шкалы проверяйте на самом изделии и в его инструкции.</p>
+    </details>
     <div class="muted small" id="catalogCount" style="margin:8px 2px"></div>
     <div id="pepList"></div>
     <button class="btn" id="btnAddPeptide" style="margin-top:6px">Добавить свой пептид</button>
@@ -315,9 +334,12 @@
       <div class="grow"><label id="v-waterLbl">Добавлено воды, мл</label><input type="number" id="v-water" min="0" step="any" inputmode="decimal"></div>
     </div>
     <div id="v-penbox" style="display:none">
-      <label>Модель ручки / картриджа (необязательно)</label><input id="v-model" maxlength="100" placeholder="По маркировке производителя">
-      <label>Серия / LOT (необязательно)</label><input id="v-lot" maxlength="80">
-      <div class="muted small" style="margin-top:6px">Каждый картридж добавляется отдельной записью. Остаток учитывается по количеству вещества на маркировке. Перевод в клики, деления или единицы дозатора не выполняется: шкалы разных устройств не универсальны.</div>
+      <label>Модель ручки / картриджа (необязательно)</label><input id="v-model" maxlength="100" placeholder="Название модели по маркировке">
+      <div class="row">
+        <div class="grow"><label>Общая вместимость по шкале дозатора, ед. (если указано)</label><input id="v-pen-capacity" type="number" min="0" step="any" inputmode="decimal" placeholder="Например, 240"></div>
+        <div class="grow"><label>Максимальное значение на окне за одну установку, ед. (по инструкции)</label><input id="v-pen-max" type="number" min="0" step="any" inputmode="decimal" placeholder="Например, 60"></div>
+      </div>
+      <div class="muted small" style="margin-top:6px">Это только паспортные характеристики конкретной ручки. Они не переводятся в мг, дозу или число щелчков. Выставляйте значение по окну дозатора и инструкции производителя; не определяйте дозу подсчётом щелчков.</div>
     </div>
     <label id="v-dateLbl">Дата разведения</label><input type="date" id="v-date">
     <label>Срок после вскрытия / разведения, дней (по инструкции; 0 — не задан)</label><input type="number" id="v-shelf" min="0" step="1" value="0">
@@ -349,7 +371,7 @@
 
 <div id="toast" style="position:fixed; left:50%; bottom:96px; transform:translateX(-50%); background:var(--panel2); border:1px solid var(--line); color:var(--text); padding:10px 16px; border-radius:12px; font-size:14px; z-index:60; opacity:0; transition:opacity .25s; pointer-events:none; max-width:90%; text-align:center"></div>
 
-<script src="./js/catalog-data.js?v=20261129-hotfix1"></script>
-<script src="./js/app.js?v=20261129-hotfix1"></script>
+<script src="./js/catalog-data.js?v=20261129-catalog-device2"></script>
+<script src="./js/app.js?v=20261129-catalog-device2"></script>
 </body>
 </html>

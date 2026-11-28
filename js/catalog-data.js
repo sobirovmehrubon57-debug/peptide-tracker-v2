@@ -190,7 +190,7 @@ const PK_UPDATES = {
   pkDetails:{human:{status:"reported",halfLifeText:"2.7 ч (диапазон 1.9–4.0 ч)",route:"SC, VYLEESI",tmax:"~1 ч (0.5–1 ч)",bioavailability:"~100%",volumeDistribution:"25.0 ± 5.8 л",proteinBinding:"21%",clearance:"6.5 ± 1.0 л/ч",excretion:"64.8% радиоактивности в моче; 22.8% в кале",sourceUrl:"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=f1d0c1b5-2f39-4bad-a6a4-0066e3ad5dcf",graphEligible:true},nonclinical:[]}},
  d11:{halfLifeHours:null,pkEvidence:"unverified",sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/?term=GHK-Cu+pharmacokinetics+human",sourceLabel:"PubMed literature search",pkDetails:{human:{status:"not_established",halfLifeText:"Валидированный человеческий t½ комплекса GHK-Cu не установлен."},nonclinical:[],evidenceNote:"Наружный GHK, косметические формы и комплекс GHK-Cu не взаимозаменяемы по PK."}},
  d12:{halfLifeHours:null,pkEvidence:"unverified",sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/?term=epitalon+pharmacokinetics",sourceLabel:"PubMed literature search",pkDetails:{human:{status:"not_established",halfLifeText:"Надёжный количественный человеческий t½ не установлен."},nonclinical:[]}},
- d13:{halfLifeHours:null,pkEvidence:"human_study",sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/10027483/",sourceLabel:"Human PK study, PubMed",pkDetails:{human:{status:"partial",halfLifeText:"<3 ч (точное численное значение в доступном источнике не приведено)",route:"SC; изучались три лекарственные формы",population:"Здоровые добровольцы",tmax:"1–2 ч",accumulation:"Накопления не отмечено",sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/10027483/",note:"Из-за отсутствия точного значения график по верхней границе не строится."},nonclinical:[]}},
+ d13:{halfLifeHours:2,pkEvidence:"human_study",sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/10027483/",sourceLabel:"Human PK crossover study, PubMed",pkDetails:{human:{status:"reported",halfLifeText:"Около 2 ч; первичное исследование указывает <3 ч",route:"SC; три лекарственные формы",population:"Здоровые добровольцы",tmax:"1–2 ч",volumeDistribution:"VZ/F 30–40 л",accumulation:"Накопление после повторного введения не отмечено",sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/10027483/",sourceLabel:"Human PK crossover study; review estimate ~2 h",graphEligible:true,note:"Это приближённая оценка около 2 ч из клинического обзора; первичное сравнение форм сообщает терминальный t½ менее 3 ч. Не переносить на модифицированные/PEG-формы."},nonclinical:[]}},
  d14:{halfLifeHours:11/60,pkEvidence:"label",absorptionLagHours:0.15,sourceUrl:"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=839334d3-8c1d-4c26-9036-2ab524a6ea75",sourceLabel:"DailyMed EGRIFTA WR label",pkDetails:{human:{status:"reported",halfLifeText:"11 мин (0.183 ч)",route:"SC; EGRIFTA WR, formulation 11.6 мг/флакон",population:"Здоровые взрослые после однократного введения",tmax:"0.15 ч",bioavailability:"<4% для исходной EGRIFTA 1 мг/флакон",volumeDistribution:"4.8 ± 1.9 л/кг для EGRIFTA WR",sourceUrl:"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=839334d3-8c1d-4c26-9036-2ab524a6ea75",graphEligible:true,note:"Разные формуляции EGRIFTA и EGRIFTA WR описываются отдельно."},nonclinical:[]}},
  d15:{halfLifeHours:11.5/60,pkEvidence:"human_study",sourceUrl:"https://onlinelibrary.wiley.com/doi/10.1002/rco2.9",sourceLabel:"Review of human PK studies",pkDetails:{human:{status:"reported",halfLifeText:"11–12 мин после SC (в модели используется середина 11.5 мин)",route:"SC",sourceUrl:"https://onlinelibrary.wiley.com/doi/10.1002/rco2.9",graphEligible:true,note:"Диапазон из обзора человеческих исследований; не путать с периодом полувыведения гормона роста."},nonclinical:[]}},
  d16:{halfLifeHours:null,pkEvidence:"unverified",pkDetails:{human:{status:"not_established",halfLifeText:"Нет проверенного численного человеческого t½."},nonclinical:[]}},
@@ -236,11 +236,47 @@ DEFAULT_COMPOUNDS.push(
  {id:"d52",name:"Cibinetide (ARA-290)",catalogType:"peptide",catalogStatus:"clinical",regulatoryStatus:"Исследуемый пептидный аналог; не является одобренным лекарством для самостоятельного использования.",
   aliases:["ARA-290","Cibinetide"],target:"Innate repair receptor (IRR)",mechanism:"Исследуемый пептидный аналог эритропоэтина, направленный на тканевую защиту",route:"other",unit:"мкг",halfLifeHours:null,pkEvidence:"unverified",trackable:false,sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/?term=ARA-290+cibinetide+pharmacokinetics",sourceLabel:"PubMed literature search",
   pkDetails:{human:{status:"not_established",halfLifeText:"Валидированный численный человеческий t½ не внесён."},nonclinical:[]}}
+,
+
+ {id:"d53",name:"Thymosin beta-4 (full-length)",catalogType:"peptide",catalogStatus:"clinical",
+  regulatoryStatus:"Полноразмерный Tβ4 исследовался в клинических программах; исследование PK не означает одобрение препарата. Не тождественен фрагменту LKKTETQ, который продаётся как TB-500.",
+  aliases:["Tβ4","TB4","Thymosin β4","Thymosin beta-4 full length"],target:"Актин-связывающие и тканевые репаративные сигнальные пути",
+  mechanism:"Эндогенный 43-аминокислотный пептид; многочисленные предполагаемые эффекты исследуются",
+  route:"IV",unit:"мг",halfLifeHours:null,pkEvidence:"human_study",trackable:false,
+  sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/34346165/",sourceLabel:"Phase I human PK study, NL005",
+  pkDetails:{human:{status:"partial",halfLifeText:"Зависит от дозы; авторы сообщают увеличение t½ при более высокой дозе, но доступный abstract не приводит численное значение",route:"IV; recombinant human thymosin β4 (NL005)",population:"Phase I; 54 здоровых добровольца, single/multiple dose",accumulation:"Явного накопления после повторных введений не отмечено",sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/34346165/",note:"Данные относятся к рекомбинантному full-length Tβ4 NL005, а не к TB-500/LKKTETQ. Без численного t½ человеческий график не строится."},nonclinical:[]}},
+ {id:"d54",name:"Cagrilintide",catalogType:"peptide",catalogStatus:"clinical",
+  regulatoryStatus:"Длительно действующий аналог амилина в клинической разработке; не считать одобренным препаратом во всех странах. PK относится к изученным SC-формам.",
+  aliases:["Cagrilintide","Cagri","NN9838"],target:"Рецептор кальцитонина и AMY1/AMY2/AMY3",
+  mechanism:"Длительно действующий агонист рецепторов амилина",
+  route:"subcutaneous",unit:"мг",halfLifeHours:180,pkEvidence:"human_study",trackable:true,
+  sourceUrl:"https://link.springer.com/article/10.1007/s40262-026-01654-0",sourceLabel:"2026 clinical PK review",
+  pkDetails:{human:{status:"reported",halfLifeText:"≈180 ч (≈7.5 суток); в обзоре клинических исследований приводится 184 ± 7.4 ч",route:"SC",tmax:"Около 24 ч в ранних клинических данных",sourceUrl:"https://link.springer.com/article/10.1007/s40262-026-01654-0",sourceLabel:"Clinical pharmacokinetic review, 2026",graphEligible:true,note:"Оценка относится к исследованным клиническим формам cagrilintide. Не переносить автоматически на смесь CagriSema или иной продукт."},nonclinical:[]}},
+ {id:"d55",name:"Survodutide",catalogType:"peptide",catalogStatus:"clinical",
+  regulatoryStatus:"Двойной агонист GLP-1/глюкагоновых рецепторов в клинической разработке; статус и показания зависят от страны. Не является универсально одобренным лекарством.",
+  aliases:["BI 456906","survodutide"],target:"GLP-1R и глюкагоновый рецептор (GCGR)",
+  mechanism:"Двойной агонист GLP-1R/GCGR",
+  route:"subcutaneous",unit:"мг",halfLifeHours:125,pkEvidence:"human_study",trackable:true,
+  sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/43074490/",sourceLabel:"Phase I human PK study, 2026",
+  pkDetails:{human:{status:"reported",halfLifeText:"118–126 ч после первой дозы; 125–130 ч на 6 мг при повторном введении",route:"SC",population:"Phase I; 30 китайских взрослых с избыточной массой тела/ожирением",tmax:"48 ч после первой дозы; 7.5–10.5 ч после повторных доз в указанных когортах",volumeDistribution:"Vz/F 9.79 и 8.07 л после первой дозы; 8.70 и 6.78 л на steady state",clearance:"CL/F 0.957 и 0.739 мл/мин после первой дозы; 0.803 и 0.601 мл/мин на steady state",sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/43074490/",sourceLabel:"Qian et al., Diabetes Obesity and Metabolism, first published 23 Nov 2026",graphEligible:true,note:"Для упрощённой модели используется около 125 ч. Значения различаются между первой дозой и steady state, группами BMI и исследовательскими условиями."},nonclinical:[]}},
+ {id:"d56",name:"Mazdutide",catalogType:"peptide",catalogStatus:"clinical",
+  regulatoryStatus:"Двойной агонист GLP-1/глюкагоновых рецепторов; регуляторный статус зависит от страны и конкретного показания. Карточка описывает клинические PK-исследования, а не назначение.",
+  aliases:["IBI362","LY3305677","mazdutide"],target:"GLP-1R и глюкагоновый рецептор (GCGR)",
+  mechanism:"Двойной агонист GLP-1R/GCGR",
+  route:"subcutaneous",unit:"мг",halfLifeHours:192,pkEvidence:"human_study",trackable:true,
+  sourceUrl:"https://pmc.ncbi.nlm.nih.gov/articles/PMC12515780/",sourceLabel:"Phase I human study, 2025",
+  pkDetails:{human:{status:"reported",halfLifeText:"Около 8 суток (≈192 ч) в исследовании 16 мг SC",route:"SC",population:"Phase I; 32 взрослых с избыточной массой тела/ожирением, PK-анализ у 21 участника",tmax:"В раннем исследовании медиана около 72 ч; зависит от дозы/этапа",sourceUrl:"https://pmc.ncbi.nlm.nih.gov/articles/PMC12515780/",sourceLabel:"High-dose Phase I human study, 2025",graphEligible:true,note:"Оценка ~8 суток относится к режиму 16 мг в отдельном исследовании. В более раннем исследовании после первой дозы сообщался широкий диапазон 7.3–44.8 суток; это указывает на существенную вариабельность PK."},nonclinical:[]}}
+
 );
-const ARCHIVED_CATALOG_IDS = new Set(["d6","d9","d16","d21","d41","d42","d43","d44","d45"]);
+const ARCHIVED_CATALOG_IDS = new Set(["d21"]);
+const FEATURED_CATALOG_IDS = new Set([
+ "d1","d2","d3","d4","d7","d8","d10","d11","d13","d14","d15","d18","d19","d20",
+ "d39","d40","d41","d42","d43","d44","d45","d48","d49","d50","d51","d52","d53","d54","d55","d56"
+]);
 DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(item=>{
  item.lastVerified=PK_VERIFIED_ON;
  item.catalogVisible=!ARCHIVED_CATALOG_IDS.has(item.id);
+ item.catalogFeatured=FEATURED_CATALOG_IDS.has(item.id);
  if(!item.pkDetails){
   const source=item.sourceUrl||"";
   const known=["label","human_study"].includes(item.pkEvidence)&&Number(item.halfLifeHours)>0&&/^https:\/\//.test(source);
@@ -253,7 +289,7 @@ function cloneCatalogRecord(record){return record==null?record:JSON.parse(JSON.s
 function mergeCatalogDefaults(saved){
  const source=Array.isArray(saved)?saved.filter(p=>p&&typeof p.id==="string"):[];
  const byId=new Map(source.map(p=>[p.id,p]));
- const keys=["name","catalogType","catalogStatus","catalogVisible","regulatoryStatus","aliases","target","mechanism","route","unit","halfLifeHours","pkEvidence","pkDetails","absorptionLagHours","trackable","sourceUrl","sourceLabel","sources","lastVerified","doseDefault"];
+ const keys=["name","catalogType","catalogStatus","catalogVisible","catalogFeatured","regulatoryStatus","aliases","target","mechanism","route","unit","halfLifeHours","pkEvidence","pkDetails","absorptionLagHours","trackable","sourceUrl","sourceLabel","sources","lastVerified","doseDefault"];
  DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(def=>{
   const old=byId.get(def.id);
   if(!old){byId.set(def.id,cloneCatalogRecord(def));return;}

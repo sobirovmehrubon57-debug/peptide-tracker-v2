@@ -496,7 +496,7 @@ function renderPeptides(){
     (cat === 'all' || p.catalogType === cat) &&
     (status === 'all' || p.catalogStatus === status) &&
     catalogSearchScore(p, q) > 0
-  ).sort((a,b) => catalogSearchScore(b,q) - catalogSearchScore(a,q) || a.name.localeCompare(b.name, 'ru'));
+  ).sort((a,b) => Number(!!b.catalogFeatured)-Number(!!a.catalogFeatured) || catalogSearchScore(b,q) - catalogSearchScore(a,q) || a.name.localeCompare(b.name, 'ru'));
   $('#catalogCount').textContent = 'Найдено: ' + list.length + ' из ' + peptides.length + ' · поиск учитывает синонимы, коды и мишени';
   if (!list.length){ el.innerHTML = '<div class="card muted" style="text-align:center">Ничего не найдено. Проверьте написание или снимите фильтры.</div>'; return; }
   list.forEach(p => {
@@ -508,6 +508,7 @@ function renderPeptides(){
     const div = document.createElement('div'); div.className = 'card catalog-card';
     div.innerHTML = '<div class="row"><div class="grow"><b>' + esc(p.name) + '</b>' +
       (p.isCustom ? ' <span class="chip">личная запись</span>' : '') +
+      (p.catalogFeatured ? ' <span class="catalog-chip featured-chip">Популярное / новое</span>' : '') +
       '<div style="margin-top:4px"><span class="catalog-chip">' + esc(kind) + '</span><span class="catalog-chip">' + esc(statusLabel) + '</span></div>' +
       '<div class="muted small">' + esc((p.target || 'Мишень не указана')) + ' · ' + esc(pkLabel) + '</div></div>' +
       '<span class="muted">›</span></div>';
@@ -520,29 +521,37 @@ $('#catalogCategory').onchange = renderPeptides;
 $('#catalogStatus').onchange = renderPeptides;
 // Строка «ключ — значение» для карточки
 const kv = (k, v) => '<div class="kv"><span>' + k + '</span><b>' + esc(v || '—') + '</b></div>';
-const CALC_HTML =
-  '<div class="card calc"><b>🧪 Калькулятор разведения</b>' +
-  '<div class="row"><div class="grow"><label>Объём флакона, мг</label><input id="c-vial" type="number" min="0" step="any" inputmode="decimal" placeholder="5"></div>' +
-  '<div class="grow"><label>Добавлено воды, мл</label><input id="c-water" type="number" min="0" step="any" inputmode="decimal" placeholder="2"></div></div>' +
-  '<label>Желаемая доза, мкг</label><input id="c-dose" type="number" min="0" step="any" inputmode="decimal">' +
-  '<div class="muted small">Расчёт объёма дан только для обычного шприца с маркировкой U-100. Для ручек, других шкал и устройств используйте инструкцию производителя.</div>' +
-  '<div id="c-out" style="margin-top:12px"></div><button class="btn" id="c-save-vial" style="margin-top:10px">💾 Сохранить как флакон</button></div>';
-// Юниты U-100: (доза / (флакон·1000)) · (вода·100)
-function initCalc(p){
-  $('#c-dose').value = p.unit === 'мкг' ? p.typicalDose : p.unit === 'мг' ? p.typicalDose * 1000 : '';
-  const calc = () => {
-    const n = id => parseFloat(String($('#' + id).value).replace(',', '.'));
-    const v = n('c-vial'), w = n('c-water'), d = n('c-dose'), out = $('#c-out');
-    if (!(v > 0 && w > 0 && d > 0)){ out.innerHTML = '<span class="muted small">Введите объём флакона, количество воды и дозу</span>'; return; }
-    const u = (d / (v * 1000)) * (w * 100);
-    out.innerHTML = '<div class="calc-big">' + (+u.toFixed(1)) + ' U</div>' +
-      '<div class="muted small">≈ ' + (+(u / 100).toFixed(3)) + ' мл · концентрация ' + (+(v * 1000 / w).toFixed(1)) + ' мкг/мл (' + 'обычный шприц U-100' + ')</div>' +
-      (u > 100 ? '<div class="err show">Больше 100 U — не поместится в шприц 1 мл. Увеличьте воду или разделите дозу.</div>' : '');
-  };
-  ['c-vial', 'c-water', 'c-dose'].forEach(id => $('#' + id).oninput = calc);
-  calc();
-  $('#c-save-vial').onclick = () => { closeModal($('#mPepCard')); openVialForm(p.id, $('#c-vial').value, $('#c-water').value); };
+// Inventory-only calculator: tracks label contents and remaining stock.
+// It intentionally does not calculate an administration dose, syringe marks or pen clicks.
+function renderStockCalculator(){
+  const out=$('#calc-stock-output'); if(!out)return;
+  const read=id=>String($('#'+id).value||'').trim()===''?null:Number(String($('#'+id).value).replace(',','.'));
+  const totalMg=read('calc-total-mg'),totalMl=read('calc-total-ml');
+  const remainingRaw=read('calc-remaining-ml'),remainingMl=remainingRaw==null?totalMl:remainingRaw;
+  const type=$('#calc-syringe-type').value;
+  $('#calc-custom-wrap').hidden=type!=='custom';
+  const syringeMl=type==='custom'?read('calc-custom-ml'):Number(type);
+  if(totalMg==null&&totalMl==null&&remainingRaw==null){out.innerHTML='<span class="muted small">Введите данные с маркировки запаса, чтобы увидеть его остаток.</span>';return;}
+  if(!(totalMg>0)||!(totalMl>0)||remainingMl==null||!(remainingMl>=0)||remainingMl>totalMl+1e-9){
+    out.innerHTML='<span class="err show">Проверьте маркировку: масса должна быть больше нуля, объём — больше нуля, остаток — от 0 до исходного объёма.</span>';return;
+  }
+  if(!(syringeMl>0)){out.innerHTML='<span class="err show">Укажите вместимость шприца по его упаковке.</span>';return;}
+  const remainingMg=totalMg*(remainingMl/totalMl);
+  const number=n=>Number(n.toFixed(3)).toLocaleString('ru-RU',{maximumFractionDigits:3});
+  const comparison=totalMl>syringeMl?'Полный объём запаса больше номинальной вместимости выбранного шприца.':'Полный объём запаса не превышает номинальную вместимость выбранного шприца.';
+  out.innerHTML='<div class="calc-output-grid">'+
+    '<div><span class="muted small">Всего по маркировке</span><b>'+number(totalMg)+' мг</b></div>'+
+    '<div><span class="muted small">Расчётный остаток вещества</span><b>'+number(remainingMg)+' мг</b></div>'+
+    '<div><span class="muted small">Общий объём</span><b>'+number(totalMl)+' мл</b></div>'+
+    '<div><span class="muted small">Остаток жидкости</span><b>'+number(remainingMl)+' мл</b></div>'+
+    '<div><span class="muted small">Вместимость выбранного шприца</span><b>'+number(syringeMl)+' мл</b></div></div>'+
+    '<div class="muted small" style="margin-top:8px">'+comparison+'</div>'+
+    '<div class="muted small">Это инвентарный расчёт содержимого и геометрической вместимости, не инструкция по набору или введению.</div>';
 }
+['calc-total-mg','calc-total-ml','calc-remaining-ml','calc-custom-ml'].forEach(id=>{const el=$('#'+id);if(el)el.addEventListener('input',renderStockCalculator);});
+$('#calc-syringe-type').addEventListener('change',renderStockCalculator);
+renderStockCalculator();
+
 // Карточка соединения: научные поля отделены от личных записей.
 
 function pkDetailsMarkup(item){
@@ -723,6 +732,8 @@ function validVials(v){
     return typeof x.peptideId === 'string' && typeof x.mg === 'number' && isFinite(x.mg) && x.mg > 0 &&
       (x.remainingMcg == null || (typeof x.remainingMcg === 'number' && isFinite(x.remainingMcg) && x.remainingMcg >= 0 && x.remainingMcg <= x.mg * 1000 + 1e-6)) &&
       (x.pen == null || typeof x.pen === 'boolean') &&
+      (x.penCapacityUnits == null || (typeof x.penCapacityUnits === 'number' && isFinite(x.penCapacityUnits) && x.penCapacityUnits > 0)) &&
+      (x.maxWindowUnits == null || (typeof x.maxWindowUnits === 'number' && isFinite(x.maxWindowUnits) && x.maxWindowUnits > 0 && (x.penCapacityUnits == null || x.maxWindowUnits <= x.penCapacityUnits))) &&
       (x.shelfDays == null || (typeof x.shelfDays === 'number' && isFinite(x.shelfDays) && x.shelfDays >= 0)) &&
       (x.openedISO == null || x.openedISO === '' || !isNaN(new Date(x.openedISO).getTime())) &&
       (x.expiryISO == null || x.expiryISO === '' || !isNaN(new Date(x.expiryISO).getTime()));
@@ -743,11 +754,11 @@ function csvCell(v){
 }
 function exportCSV(){
   if (!injections.length){ toast('Нет данных для экспорта'); return; }
-  const head = ['Дата', 'Время', 'Пептид', 'Доза', 'Единица', 'Место', 'Источник', 'Модель / LOT', 'Расходники', 'Побочки', 'Заметка', 'Статус'];
+  const head = ['Дата', 'Время', 'Пептид', 'Доза', 'Единица', 'Место', 'Источник', 'Модель ручки', 'Расходники', 'Побочки', 'Заметка', 'Статус'];
   const rows = injections.slice().sort((a, b) => new Date(a.datetimeISO) - new Date(b.datetimeISO)).map(i => {
     const d = new Date(i.datetimeISO);
     return [pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear(), fmtTime(d.getTime()), pepName(i.peptideId),
-      i.dose, i.unit, i.site || '', (byId(vials, stockIdOf(i)) ? (byId(vials, stockIdOf(i)).pen ? 'Картридж' : 'Флакон') : ''), (byId(vials, stockIdOf(i)) ? [byId(vials, stockIdOf(i)).model, byId(vials, stockIdOf(i)).lot].filter(Boolean).join(' / ') : ''), (i.consumables || []).map(c => { const q = byId(vials, c.stockId); return q ? q.name + ' × ' + c.quantity + ' ' + q.unit : ''; }).filter(Boolean).join(', '), (i.effects || []).join(', '), i.note || '', STATUS_LABEL[i.status] || i.status];
+      i.dose, i.unit, i.site || '', (byId(vials, stockIdOf(i)) ? (byId(vials, stockIdOf(i)).pen ? 'Картридж' : 'Флакон') : ''), (byId(vials, stockIdOf(i)) ? byId(vials, stockIdOf(i)).model || '' : ''), (i.consumables || []).map(c => { const q = byId(vials, c.stockId); return q ? q.name + ' × ' + c.quantity + ' ' + q.unit : ''; }).filter(Boolean).join(', '), (i.effects || []).join(', '), i.note || '', STATUS_LABEL[i.status] || i.status];
   });
   const csv = '\uFEFF' + [head].concat(rows).map(r => r.map(csvCell).join(';')).join('\r\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -864,12 +875,16 @@ function normalizeStock(v){
     expiryISO: v.expiryISO || ''
   });
   const total = Number(v.mg) * 1000;
-  return Object.assign({}, v, {
+  const normalized = Object.assign({}, v, {
     pen: !!v.pen,
     remainingMcg: typeof v.remainingMcg === 'number' && Number.isFinite(v.remainingMcg) ? Math.max(0, Math.min(total, v.remainingMcg)) : Math.max(0, total - (Array.isArray(injections) ? injections.filter(i => i.status === 'done' && stockIdOf(i) === v.id).reduce((sum, i) => { const m = toMcg(Number(i.dose), i.unit); return sum + (m == null ? 0 : vUse(v, m)); }, 0) : 0)),
     shelfDays: v.shelfDays != null && v.shelfDays !== '' && Number.isFinite(Number(v.shelfDays)) ? Math.max(0, Number(v.shelfDays)) : 0,
-    openedISO: v.openedISO || '', expiryISO: v.expiryISO || '', model: v.model || '', lot: v.lot || ''
+    openedISO: v.openedISO || '', expiryISO: v.expiryISO || '', model: v.model || '',
+    penCapacityUnits: v.penCapacityUnits != null && Number.isFinite(Number(v.penCapacityUnits)) && Number(v.penCapacityUnits)>0 ? Number(v.penCapacityUnits) : null,
+    maxWindowUnits: v.maxWindowUnits != null && Number.isFinite(Number(v.maxWindowUnits)) && Number(v.maxWindowUnits)>0 ? Number(v.maxWindowUnits) : null
   });
+  delete normalized.lot;
+  return normalized;
 }
 function inventoryGuard(inj, oldInj){
   const id = stockIdOf(inj);
@@ -972,8 +987,10 @@ function renderVials(){
       (low ? '<span class="chip bad">Мало остатка</span>' : '') + '</div></div>' +
       '<div class="bar"><i class="' + (low ? 'low' : '') + '" style="width:' + pct + '%"></i></div>' +
       '<div class="muted small">Осталось ' + remainingText + ' из ' + (+(total / 1000).toFixed(3)) + ' мг (' + pct + '%)</div>' +
-      '<div class="muted small">' + kind + ': ' + name + (v.lot ? ' · LOT ' + esc(v.lot) : '') + '</div>' +
-      (v.waterMl > 0 ? '<div class="muted small">Объём жидкости: ' + Number(v.waterMl) + ' мл</div>' : '') +
+      '<div class="muted small">' + kind + ': ' + name + '</div>' +
+      (v.waterMl > 0 ? '<div class="muted small">' + (v.pen ? 'Объём картриджа: ' : 'Объём жидкости: ') + Number(v.waterMl) + ' мл</div>' : '') +
+      (v.pen && Number(v.penCapacityUnits)>0 ? '<div class="muted small">Заявленная вместимость по маркировке: ' + Number(v.penCapacityUnits) + ' ед.</div>' : '') +
+      (v.pen && Number(v.maxWindowUnits)>0 ? '<div class="muted small">Максимальное значение на окне за установку: ' + Number(v.maxWindowUnits) + ' ед. (по инструкции)</div>' : '') +
       '<div class="muted small">' + dateText + (Number(v.shelfDays) > 0 ? ' · после вскрытия: ' + v.shelfDays + ' дн.' : '') + '</div>' +
       (v.expiryISO ? '<div class="muted small">Срок на упаковке: ' + esc(fmtDay(dateEndOfDay(String(v.expiryISO).slice(0,10)))) + '</div>' : '') +
       '<div class="btn-row">' + (!v.openedISO && v.pen ? '<button class="btn" data-act="open">Отметить вскрытие</button>' : '') +
@@ -995,8 +1012,8 @@ function setVKind(k){
   $('#v-drugbox').style.display = k === 'supply' ? 'none' : 'block';
   $('#v-penbox').style.display = k === 'pen' ? 'block' : 'none';
   $('#v-supplybox').style.display = k === 'supply' ? 'block' : 'none';
-  $('#v-mgLbl').textContent = k === 'pen' ? 'Вещество в одном картридже, мг' : 'Объём флакона, мг';
-  $('#v-waterLbl').textContent = k === 'pen' ? 'Объём картриджа, мл (необязательно)' : 'Добавлено воды, мл';
+  $('#v-mgLbl').textContent = k === 'pen' ? 'Количество вещества в картридже по маркировке, мг' : 'Количество вещества во флаконе, мг';
+  $('#v-waterLbl').textContent = k === 'pen' ? 'Объём картриджа по маркировке, мл' : 'Добавлено воды / объём раствора, мл';
   $('#v-dateLbl').textContent = k === 'pen' ? 'Дата вскрытия (оставьте пустым для запечатанного картриджа)' : 'Дата разведения';
 }
 $('#v-kind').onclick = e => { const b = e.target.closest('button'); if (b && !editingStockId) setVKind(b.dataset.k); };
@@ -1012,7 +1029,8 @@ function openVialForm(pepId, mg, water, editId){
   $('#v-mg').value = existing && !isSupply ? existing.mg : (mg || '');
   $('#v-water').value = existing && !isSupply ? (existing.waterMl || '') : (water || '');
   $('#v-model').value = existing && !isSupply ? (existing.model || '') : '';
-  $('#v-lot').value = existing && !isSupply ? (existing.lot || '') : '';
+  $('#v-pen-capacity').value = existing && existing.pen && existing.penCapacityUnits ? existing.penCapacityUnits : '';
+  $('#v-pen-max').value = existing && existing.pen && existing.maxWindowUnits ? existing.maxWindowUnits : '';
   $('#v-date').value = existing && !isSupply && existing.openedISO ? existing.openedISO.slice(0,10) : '';
   $('#v-expiry').value = existing && !isSupply && existing.expiryISO ? existing.expiryISO.slice(0,10) : '';
   $('#v-shelf').value = existing && !isSupply ? (existing.shelfDays || 0) : 0;
@@ -1032,6 +1050,9 @@ $('#v-save').onclick = () => {
   const n = id => parseFloat(String($('#' + id).value).replace(',', '.'));
   const mg = n('v-mg'), w = n('v-water'), sh = parseInt($('#v-shelf').value, 10), d = $('#v-date').value, expiry = $('#v-expiry').value;
   const pen = vKind === 'pen', existing = editingStockId ? byId(vials, editingStockId) : null;
+  const penCapacityRaw = $('#v-pen-capacity').value.trim(), maxWindowRaw = $('#v-pen-max').value.trim();
+  const penCapacityUnits = penCapacityRaw ? n('v-pen-capacity') : null;
+  const maxWindowUnits = maxWindowRaw ? n('v-pen-max') : null;
   let err = '';
   if (vKind === 'supply'){
     const name = $('#v-name').value.trim(), qty = n('v-qty'), low = n('v-low'), unit = $('#v-supply-unit').value, exp = $('#v-supply-expiry').value;
@@ -1048,16 +1069,20 @@ $('#v-save').onclick = () => {
   if (!existing && !(mg > 0)) err = pen ? 'Укажите количество вещества в картридже по маркировке, мг.' : 'Укажите объём флакона в мг.';
   else if (!existing && !pen && !(w > 0)) err = 'Укажите количество воды.';
   else if (!pen && !d) err = 'Укажите дату разведения.';
+  else if (pen && penCapacityRaw && !(penCapacityUnits > 0)) err = 'Вместимость по шкале должна быть положительным числом или оставьте поле пустым.';
+  else if (pen && maxWindowRaw && !(maxWindowUnits > 0)) err = 'Максимальное значение на окне должно быть положительным числом или оставьте поле пустым.';
+  else if (pen && penCapacityUnits != null && maxWindowUnits != null && maxWindowUnits > penCapacityUnits) err = 'Максимальное значение на окне не может превышать заявленную общую вместимость.';
   else if (pen && d && !(sh > 0)) err = 'Укажите срок использования после вскрытия либо оставьте 0, если он не задан.';
   else if (!(sh >= 0) || !Number.isInteger(sh)) err = 'Срок после вскрытия должен быть целым числом не меньше 0.';
   else if (expiry && !/^\d{4}-\d{2}-\d{2}$/.test(expiry)) err = 'Проверьте дату срока годности на упаковке.';
   if (err){ const e = $('#v-err'); e.textContent = err; e.classList.add('show'); return; }
-  const meta = { openedISO: d ? d + 'T00:00:00' : '', shelfDays: sh, expiryISO: expiry ? expiry + 'T00:00:00' : '', model: pen ? $('#v-model').value.trim() : '', lot: pen ? $('#v-lot').value.trim() : '' };
-  if (existing){ Object.assign(existing, meta); }
+  const meta = { openedISO: d ? d + 'T00:00:00' : '', shelfDays: sh, expiryISO: expiry ? expiry + 'T00:00:00' : '', model: pen ? $('#v-model').value.trim() : '',
+    penCapacityUnits: pen ? penCapacityUnits : null, maxWindowUnits: pen ? maxWindowUnits : null };
+  if (existing){ Object.assign(existing, meta); delete existing.lot; }
   else {
     const rec = { id: uid(), peptideId: $('#v-pep').value, mg, waterMl: pen ? (w > 0 ? w : 0) : w,
       openedISO: meta.openedISO, shelfDays: sh, expiryISO: meta.expiryISO, remainingMcg: mg * 1000,
-      pen, model: meta.model, lot: meta.lot };
+      pen, model: meta.model, penCapacityUnits: meta.penCapacityUnits, maxWindowUnits: meta.maxWindowUnits };
     vials.push(rec);
   }
   saveAll(); closeModal($('#mVial')); $('#v-pep').disabled = false; $('#v-mg').disabled = false; $('#v-water').disabled = false;
