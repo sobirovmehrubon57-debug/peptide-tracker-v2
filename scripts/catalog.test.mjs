@@ -1,0 +1,22 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createContext, runInContext } from "node:vm";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
+const source=readFileSync(resolve(root,"js/catalog-data.js"),"utf8");
+const ctx=createContext({});
+runInContext(source+"\nglobalThis.snapshot={peptides:DEFAULT_PEPTIDES,compounds:DEFAULT_COMPOUNDS,eligible:hasValidatedHumanPK};",ctx);
+const all=[...ctx.snapshot.peptides,...ctx.snapshot.compounds],get=id=>all.find(p=>p.id===id);
+
+test("built-in IDs are unique",()=>{const ids=all.map(p=>p.id);assert.equal(new Set(ids).size,ids.length);});
+test("every built-in has an explicit human PK status",()=>{for(const p of all)assert.ok(p.pkDetails&&p.pkDetails.human&&p.pkDetails.human.status,p.name);});
+test("unsupported human values remain null",()=>{for(const id of ["d1","d2","d3","d6","d7","d8","d9","d11","d12","d13","d16","d17","d29","d32","d33","d34","d35","d36","d38","d39","d40","d50","d52"])assert.equal(get(id).halfLifeHours,null,get(id).name);});
+test("graph eligibility requires a numeric human value and primary source URL",()=>{for(const p of all)if(p.pkDetails.human.graphEligible===true){assert.ok(["label","human_study"].includes(p.pkEvidence),p.name);assert.ok(Number(p.halfLifeHours)>0,p.name);assert.match(p.pkDetails.human.sourceUrl||p.sourceUrl||"",/^https:\/\//,p.name);}});
+test("BPC-157 animal data are separate from human PK",()=>{const p=get("d1");assert.equal(p.pkEvidence,"preclinical");assert.equal(p.halfLifeHours,null);assert.deepEqual([...p.pkDetails.nonclinical].map(x=>x.halfLifeMinutes),[5.3,15.2]);assert.equal(ctx.snapshot.eligible(p),false);});
+test("SS-31 has FDA-backed human PK",()=>{const p=get("d48");assert.ok(p);assert.equal(p.halfLifeHours,2.8);assert.equal(p.pkDetails.human.graphEligible,true);assert.match(p.aliases.join(" "),/SS-31/);});
+test("CJC-1295 DAC is separate from no-DAC",()=>{assert.equal(get("d3").halfLifeHours,null);assert.equal(get("d49").halfLifeHours,166.8);assert.notEqual(get("d3").id,get("d49").id);});
+test("kisspeptin clinical IV data are not treated as SC or self-tracking advice",()=>{const p=get("d51");assert.ok(p);assert.equal(p.trackable,false);assert.equal(p.pkDetails.human.graphEligible,undefined);});
+test("low-priority records are archived but not deleted",()=>{for(const id of ["d6","d9","d16","d21","d41","d42","d43","d44","d45"]){assert.ok(get(id));assert.equal(get(id).catalogVisible,false);}});
+test("no built-in has preset doses or preparation/cycle instructions",()=>{for(const p of all){assert.equal(p.doseDefault,false,p.name);for(const k of ["typicalDose","frequency","cycle","stackWith","reconstitution","storage"])assert.equal(Object.hasOwn(p,k),false,p.name+" "+k);}});
