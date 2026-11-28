@@ -202,9 +202,9 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
 
   <!-- ====== ЭКРАН «Флаконы» ====== -->
   <section id="screen-vials" class="screen">
-    <div class="screen-title">Флаконы</div>
+    <div class="screen-title">Флаконы и картриджи</div>
     <div id="vialList"></div>
-    <button class="btn btn-primary" id="btnAddVial" style="margin-top:6px">+ Добавить флакон</button>
+    <button class="btn btn-primary" id="btnAddVial" style="margin-top:6px">+ Добавить флакон или картридж</button>
   </section>
 
   <!-- ====== ЭКРАН «Статистика» ====== -->
@@ -267,7 +267,7 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
   <button data-screen="history"><svg viewBox="0 0 24 24"><path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>История</button>
   <button data-screen="peptides"><svg viewBox="0 0 24 24"><path d="M10 3h4M11 3v6l-5.5 8.2A2.6 2.6 0 0 0 7.7 21h8.6a2.6 2.6 0 0 0 2.2-3.8L13 9V3"/><path d="M8.5 15h7"/></svg>Пептиды</button>
   <button data-screen="chart"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="m7 15 4-5 3 3 4-6"/></svg>График</button>
-  <button data-screen="vials"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v3h4V3M8 6h8v13a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2z"/><path d="M8 12h8"/></svg>Флаконы</button>
+  <button data-screen="vials"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v3h4V3M8 6h8v13a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2z"/><path d="M8 12h8"/></svg>Запасы</button>
 </nav>
 
 <!-- ====== Модалка: инъекция ====== -->
@@ -284,7 +284,7 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
         <select id="f-unit"><option>мкг</option><option>мг</option><option>МЕ</option></select>
       </div>
     </div>
-    <label>Флакон (необязательно)</label>
+    <label>Флакон / картридж ручки (необязательно)</label>
     <select id="f-vial"></select>
     <div class="muted small" id="f-uhint" style="margin-top:6px"></div>
     <label>Дата и время</label>
@@ -388,14 +388,21 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
 <div class="modal" id="mVial">
   <div class="backdrop" data-close></div>
   <div class="sheet">
-    <div class="grab"></div><h2>Новый флакон</h2>
+    <div class="grab"></div><h2 id="v-title">Новый запас</h2>
+    <div class="seg" id="v-kind" style="margin-bottom:6px"><button data-k="vial" class="on">Флакон</button><button data-k="pen">Картридж ручки</button></div>
     <label>Пептид</label><select id="v-pep"></select>
     <div class="row">
-      <div class="grow"><label>Объём флакона, мг</label><input type="number" id="v-mg" min="0" step="any" inputmode="decimal"></div>
-      <div class="grow"><label>Добавлено воды, мл</label><input type="number" id="v-water" min="0" step="any" inputmode="decimal"></div>
+      <div class="grow"><label id="v-mgLbl">Количество вещества, мг</label><input type="number" id="v-mg" min="0" step="any" inputmode="decimal"></div>
+      <div class="grow"><label id="v-waterLbl">Добавлено воды, мл</label><input type="number" id="v-water" min="0" step="any" inputmode="decimal"></div>
     </div>
-    <label>Дата разведения</label><input type="date" id="v-date">
-    <label>Срок годности после разведения, дней</label><input type="number" id="v-shelf" min="1" value="28">
+    <div id="v-penbox" style="display:none">
+      <label>Модель ручки / картриджа (необязательно)</label><input id="v-model" maxlength="100" placeholder="По маркировке производителя">
+      <label>Серия / LOT (необязательно)</label><input id="v-lot" maxlength="80">
+      <div class="muted small" style="margin-top:6px">Каждый картридж добавляется отдельной записью. Остаток учитывается по количеству вещества на маркировке. Перевод в клики, деления или единицы дозатора не выполняется: шкалы разных устройств не универсальны.</div>
+    </div>
+    <label id="v-dateLbl">Дата разведения</label><input type="date" id="v-date">
+    <label>Срок после вскрытия / разведения, дней (по инструкции; 0 — не задан)</label><input type="number" id="v-shelf" min="0" step="1" value="0">
+    <label>Срок годности на упаковке (необязательно)</label><input type="date" id="v-expiry">
     <div class="err" id="v-err"></div>
     <div class="btn-row"><button class="btn" data-close>Отмена</button><button class="btn btn-primary" id="v-save">Сохранить</button></div>
   </div>
@@ -708,7 +715,7 @@ function openInjection(id){
   }
   if (!editingId){ const sg = suggestSite(); $('#f-site').value = sg.site; $('#f-sitehint').textContent = sg.text; }
   else $('#f-sitehint').textContent = '';
-  fillVialSelect(inj && inj.vialId);
+  fillVialSelect(inj && (inj.stockId || inj.vialId));
   const fx = (inj && inj.effects) || [];
   const known = [].map.call(document.querySelectorAll('#f-fx .tag'), b => b.dataset.t);
   document.querySelectorAll('#f-fx .tag').forEach(b => b.classList.toggle('on', fx.includes(b.dataset.t)));
@@ -774,15 +781,10 @@ function saveInjection(){
   const ts = dtVal ? new Date(dtVal).getTime() : NaN;
   let err = '';
   if (!byId(peptides, pepId)) err = 'Выберите пептид.';
-  else if (!(dose > 0)) err = 'Доза должна быть больше нуля.';
+  else if (!(dose > 0) || !isFinite(dose)) err = 'Доза должна быть больше нуля.';
   else if (isNaN(ts)) err = 'Укажите дату и время.';
   if (err){ const e = $('#f-err'); e.textContent = err; e.classList.add('show'); return; }
-  const warns = doseWarnings(pepId, dose, $('#f-unit').value, ts, $('#f-vial').value);
-  if (warns.length && !forceSave){
-    askConfirm('Проверьте данные', warns.join('\n') + '\n\nСохранить всё равно?', () => { forceSave = true; saveInjection(); forceSave = false; });
-    return;
-  }
-  haptic('medium');
+  const old = editingId ? byId(injections, editingId) : null;
   const rec = {
     id: editingId || uid(),
     peptideId: pepId,
@@ -793,9 +795,18 @@ function saveInjection(){
     note: $('#f-note').value.trim(),
     status: injStatus,
     effects: collectEffects(),
-    vialId: $('#f-vial').value || ''
+    stockId: $('#f-vial').value || '',
+    vialId: $('#f-vial').value || '' // backward compatibility with older records
   };
-  if (editingId){ const old = byId(injections, editingId); if (old){ syncVial(old, old.status, 'pending'); Object.assign(old, rec); } }
+  const stockErr = inventoryGuard(rec, old);
+  if (stockErr){ const e = $('#f-err'); e.textContent = stockErr; e.classList.add('show'); return; }
+  const warns = doseWarnings(pepId, dose, rec.unit, ts, rec.stockId);
+  if (warns.length && !forceSave){
+    askConfirm('Проверьте данные', warns.join('\n') + '\n\nСохранить всё равно?', () => { forceSave = true; saveInjection(); forceSave = false; });
+    return;
+  }
+  haptic('medium');
+  if (old){ syncVial(old, old.status, 'pending'); Object.assign(old, rec); }
   else injections.push(rec);
   syncVial(rec, 'pending', rec.status);
   saveAll();
@@ -841,6 +852,9 @@ function renderToday(){
 function setStatus(id, status, silent){
   const inj = byId(injections, id); if (!inj) return;
   const prev = inj.status;
+  const proposed = Object.assign({}, inj, { status });
+  const stockErr = inventoryGuard(proposed, inj);
+  if (stockErr){ toast(stockErr); return; }
   syncVial(inj, prev, status); inj.status = status;
   if (status !== 'pending') inj.remindedAt = undefined;
   saveAll(); haptic('light'); renderToday(); renderHistory(); renderBanner(); renderVials(); renderCourses();
@@ -905,6 +919,7 @@ function renderHistory(){
     ['done', 'skipped'].forEach(a => { const b = div.querySelector('[data-act="' + a + '"]'); if (b) b.onclick = () => setStatus(i.id, a); });
     div.querySelector('[data-act="edit"]').onclick = () => openInjection(i.id);
     div.querySelector('[data-act="del"]').onclick = () => askConfirm('Удалить запись?', 'Инъекция будет удалена безвозвратно.', () => {
+      syncVial(i, i.status, 'pending');
       injections = injections.filter(x => x.id !== i.id); saveAll(); renderAll(); toast('Удалено');
     });
     el.appendChild(div);
@@ -932,6 +947,7 @@ const CALC_HTML =
   '<div class="row"><div class="grow"><label>Объём флакона, мг</label><input id="c-vial" type="number" min="0" step="any" inputmode="decimal" placeholder="5"></div>' +
   '<div class="grow"><label>Добавлено воды, мл</label><input id="c-water" type="number" min="0" step="any" inputmode="decimal" placeholder="2"></div></div>' +
   '<label>Желаемая доза, мкг</label><input id="c-dose" type="number" min="0" step="any" inputmode="decimal">' +
+  '<label>Делений обычного шприца на 1 мл (U-100 = 100; сверяйте маркировку)</label><input id="c-upm" type="number" min="1" step="any" value="100" inputmode="decimal">' +
   '<div id="c-out" style="margin-top:12px"></div><button class="btn" id="c-save-vial" style="margin-top:10px">💾 Сохранить как флакон</button></div>';
 // Юниты U-100: (доза / (флакон·1000)) · (вода·100)
 function initCalc(p){
@@ -940,12 +956,13 @@ function initCalc(p){
     const n = id => parseFloat(String($('#' + id).value).replace(',', '.'));
     const v = n('c-vial'), w = n('c-water'), d = n('c-dose'), out = $('#c-out');
     if (!(v > 0 && w > 0 && d > 0)){ out.innerHTML = '<span class="muted small">Введите объём флакона, количество воды и дозу</span>'; return; }
-    const u = (d / (v * 1000)) * (w * 100);
+    const upm = n('c-upm') > 0 ? n('c-upm') : 100;
+    const u = (d / (v * 1000)) * (w * upm);
     out.innerHTML = '<div class="calc-big">' + (+u.toFixed(1)) + ' U</div>' +
-      '<div class="muted small">≈ ' + (+(u / 100).toFixed(3)) + ' мл · концентрация ' + (+(v * 1000 / w).toFixed(1)) + ' мкг/мл (шприц U-100)</div>' +
-      (u > 100 ? '<div class="err show">Больше 100 U — не поместится в шприц 1 мл. Увеличьте воду или разделите дозу.</div>' : '');
+      '<div class="muted small">≈ ' + (+(u / upm).toFixed(3)) + ' мл · концентрация ' + (+(v * 1000 / w).toFixed(1)) + ' мкг/мл (' + (upm === 100 ? 'шприц U-100' : upm + ' ед./мл') + ')</div>' +
+      (upm === 100 && u > 100 ? '<div class="err show">Больше 100 U — не поместится в шприц 1 мл. Увеличьте воду или разделите дозу.</div>' : '');
   };
-  ['c-vial', 'c-water', 'c-dose'].forEach(id => $('#' + id).oninput = calc);
+  ['c-vial', 'c-water', 'c-dose', 'c-upm'].forEach(id => $('#' + id).oninput = calc);
   calc();
   $('#c-save-vial').onclick = () => { closeModal($('#mPepCard')); openVialForm(p.id, $('#c-vial').value, $('#c-water').value); };
 }
@@ -1035,7 +1052,7 @@ $('#btnSettings').onclick = () => {
 
 /* ================= Бэкап ================= */
 function exportBackup(){
-  const data = { app: 'peptide-tracker', version: 3, exportedAt: new Date().toISOString(), peptides, injections, settings: Object.assign({}, settings, { pinHash: undefined }), vials, courses, templates, diary };
+  const data = { app: 'peptide-tracker', version: 4, exportedAt: new Date().toISOString(), peptides, injections, settings: Object.assign({}, settings, { pinHash: undefined }), vials, courses, templates, diary };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   const d = new Date(), pad = n => String(n).padStart(2, '0');
@@ -1067,6 +1084,18 @@ function validInjections(v){
     ['pending', 'done', 'skipped'].includes(r.status));
 }
 
+
+function validVials(v){
+  return Array.isArray(v) && v.every(x => x && typeof x === 'object' &&
+    typeof x.id === 'string' && x.id !== '' && typeof x.peptideId === 'string' &&
+    typeof x.mg === 'number' && isFinite(x.mg) && x.mg > 0 &&
+    (x.remainingMcg == null || (typeof x.remainingMcg === 'number' && isFinite(x.remainingMcg) && x.remainingMcg >= 0 && x.remainingMcg <= x.mg * 1000 + 1e-6)) &&
+    (x.pen == null || typeof x.pen === 'boolean') &&
+    (x.shelfDays == null || (typeof x.shelfDays === 'number' && isFinite(x.shelfDays) && x.shelfDays >= 0)) &&
+    (x.openedISO == null || x.openedISO === '' || !isNaN(new Date(x.openedISO).getTime())) &&
+    (x.expiryISO == null || x.expiryISO === '' || !isNaN(new Date(x.expiryISO).getTime())));
+}
+
 function validSettings(v){
   return v && typeof v === 'object' && !Array.isArray(v) &&
     typeof v.remindersEnabled === 'boolean' &&
@@ -1081,11 +1110,11 @@ function csvCell(v){
 }
 function exportCSV(){
   if (!injections.length){ toast('Нет данных для экспорта'); return; }
-  const head = ['Дата', 'Время', 'Пептид', 'Доза', 'Единица', 'Место', 'Побочки', 'Заметка', 'Статус'];
+  const head = ['Дата', 'Время', 'Пептид', 'Доза', 'Единица', 'Место', 'Источник', 'Модель / LOT', 'Побочки', 'Заметка', 'Статус'];
   const rows = injections.slice().sort((a, b) => new Date(a.datetimeISO) - new Date(b.datetimeISO)).map(i => {
     const d = new Date(i.datetimeISO);
     return [pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear(), fmtTime(d.getTime()), pepName(i.peptideId),
-      i.dose, i.unit, i.site || '', (i.effects || []).join(', '), i.note || '', STATUS_LABEL[i.status] || i.status];
+      i.dose, i.unit, i.site || '', (byId(vials, stockIdOf(i)) ? (byId(vials, stockIdOf(i)).pen ? 'Картридж' : 'Флакон') : ''), (byId(vials, stockIdOf(i)) ? [byId(vials, stockIdOf(i)).model, byId(vials, stockIdOf(i)).lot].filter(Boolean).join(' / ') : ''), (i.effects || []).join(', '), i.note || '', STATUS_LABEL[i.status] || i.status];
   });
   const csv = '\uFEFF' + [head].concat(rows).map(r => r.map(csvCell).join(';')).join('\r\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -1110,15 +1139,15 @@ $('#fileBackup').onchange = e => {
     try { data = JSON.parse(String(reader.result)); }
     catch(err){ toast('Ошибка: файл не является корректным JSON'); return; }
     if (!data || typeof data !== 'object' ||
-        !validPeptides(data.peptides) || !validInjections(data.injections) || !validSettings(data.settings)) {
-      askConfirm('Неверный файл', 'В бэкапе отсутствуют или повреждены разделы peptides, injections или settings. Данные не были изменены.', null);
+        !validPeptides(data.peptides) || !validInjections(data.injections) || !validSettings(data.settings) || !validVials(data.vials || [])) {
+      askConfirm('Неверный файл', 'В бэкапе отсутствуют или повреждены разделы peptides, injections, vials или settings. Данные не были изменены.', null);
       return;
     }
     askConfirm('Загрузить бэкап?', 'Текущие пептиды, инъекции и настройки будут перезаписаны данными из файла.', () => {
       peptides = data.peptides;
       injections = data.injections;
       settings = Object.assign({}, data.settings, { pinHash: settings.pinHash });
-      vials = Array.isArray(data.vials) ? data.vials : []; courses = Array.isArray(data.courses) ? data.courses : [];
+      vials = Array.isArray(data.vials) ? data.vials.map(normalizeStock) : []; courses = Array.isArray(data.courses) ? data.courses : [];
       templates = Array.isArray(data.templates) ? data.templates : []; diary = Array.isArray(data.diary) ? data.diary : [];
       saveAll();
       renderAll();
@@ -1137,7 +1166,7 @@ function cloudSync(){
   if (!CS) return;
   clearTimeout(_cloudT);
   _cloudT = setTimeout(() => {
-    const json = JSON.stringify({ v: 3, peptides: peptides.filter(p => p.isCustom), injections, settings: Object.assign({}, settings, { pinHash: undefined }), vials, courses, templates, diary });
+    const json = JSON.stringify({ v: 4, peptides: peptides.filter(p => p.isCustom), injections, settings: Object.assign({}, settings, { pinHash: undefined }), vials, courses, templates, diary });
     const items = {}; let n = 0;
     for (let k = 0; k < json.length; k += 3000) items['pt_c' + (n++)] = json.slice(k, k + 3000);
     items.pt_n = String(n);
@@ -1154,10 +1183,10 @@ function cloudRestore(auto){
       try {
         if (e2) throw e2;
         const d = JSON.parse(keys.map(k => vals[k] || '').join(''));
-        if (!validInjections(d.injections) || !validSettings(d.settings)) throw new Error('bad');
+        if (!validInjections(d.injections) || !validSettings(d.settings) || !validVials(d.vials || [])) throw new Error('bad');
         const go = () => {
           peptides = DEFAULT_PEPTIDES.map(p => Object.assign({}, p)).concat(d.peptides || []);
-          injections = d.injections; settings = Object.assign({}, d.settings, { pinHash: settings.pinHash }); vials = d.vials || []; courses = d.courses || []; templates = d.templates || []; diary = d.diary || [];
+          injections = d.injections; settings = Object.assign({}, d.settings, { pinHash: settings.pinHash }); vials = (d.vials || []).map(normalizeStock); courses = d.courses || []; templates = d.templates || []; diary = d.diary || [];
           saveAll(); renderAll(); toast('Данные восстановлены из облака');
         };
         if (auto) go(); else askConfirm('Восстановить из облака?', 'Текущие данные будут перезаписаны.', go);
@@ -1166,65 +1195,173 @@ function cloudRestore(auto){
   });
 }
 
-/* ================= Флаконы ================= */
+/* ================= Инвентарь: флаконы и картриджи ================= */
 const toMcg = (d, u) => u === 'мкг' ? d : u === 'мг' ? d * 1000 : null;
-const vialExpiry = v => new Date(v.openedISO).getTime() + v.shelfDays * 24 * HOUR;
-// Списание/возврат остатка при смене статуса «Сделано»
+const vTotal = v => Number(v.mg) * 1000;
+const vRemaining = v => typeof v.remainingMcg === 'number' && Number.isFinite(v.remainingMcg) ? v.remainingMcg : vTotal(v);
+const stockIdOf = inj => (inj && (inj.stockId || inj.vialId)) || '';
+function dateEndOfDay(value){
+  if (!value) return NaN;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)){
+    const p = value.split('-').map(Number);
+    return new Date(p[0], p[1] - 1, p[2] + 1).getTime() - 1;
+  }
+  return new Date(value).getTime();
+}
+function vialExpiry(v){
+  const dates = [];
+  if (v.expiryISO){ const t = dateEndOfDay(String(v.expiryISO).slice(0, 10)); if (Number.isFinite(t)) dates.push(t); }
+  if (v.openedISO && Number(v.shelfDays) > 0){
+    const t = new Date(v.openedISO).getTime();
+    if (Number.isFinite(t)) dates.push(t + Number(v.shelfDays) * 24 * HOUR);
+  }
+  // Legacy entries had only openedISO + shelfDays.
+  return dates.length ? Math.min.apply(null, dates) : Infinity;
+}
+// Retain the old priming calculation only for legacy records that already stored it.
+// New pen cartridges do not assume any universal dial/click or U-100 conversion.
+const vPrimeMcg = v => (v.pen && Number(v.prime) > 0 && Number(v.unitsPerMl) > 0 && Number(v.waterMl) > 0)
+  ? Number(v.prime) / (Number(v.unitsPerMl) * Number(v.waterMl)) * vTotal(v) : 0;
+const vUse = (v, m) => m + vPrimeMcg(v);
+function normalizeStock(v){
+  const total = Number(v.mg) * 1000;
+  return Object.assign({}, v, {
+    pen: !!v.pen,
+    remainingMcg: typeof v.remainingMcg === 'number' && Number.isFinite(v.remainingMcg) ? Math.max(0, Math.min(total, v.remainingMcg)) : Math.max(0, total - (Array.isArray(injections) ? injections.filter(i => i.status === 'done' && stockIdOf(i) === v.id).reduce((sum, i) => { const m = toMcg(Number(i.dose), i.unit); return sum + (m == null ? 0 : vUse(v, m)); }, 0) : 0)),
+    shelfDays: v.shelfDays != null && v.shelfDays !== '' && Number.isFinite(Number(v.shelfDays)) ? Math.max(0, Number(v.shelfDays)) : (v.pen ? 0 : 28),
+    openedISO: v.openedISO || '', expiryISO: v.expiryISO || '', model: v.model || '', lot: v.lot || ''
+  });
+}
+function inventoryGuard(inj, oldInj){
+  const id = stockIdOf(inj);
+  if (!id) return '';
+  const v = byId(vials, id);
+  if (!v) return 'Выбранный запас не найден. Снимите его выбор или выберите существующий флакон / картридж.';
+  if (v.peptideId !== inj.peptideId) return 'Выбранный флакон или картридж относится к другому пептиду.';
+  if (inj.status !== 'done') return '';
+  const m = toMcg(Number(inj.dose), inj.unit);
+  if (m == null) return 'Для учёта остатка нужны единицы мг или мкг. Единицы МЕ нельзя автоматически переводить в массу вещества.';
+  let available = vRemaining(v);
+  if (oldInj && oldInj.status === 'done' && stockIdOf(oldInj) === id){
+    const oldMcg = toMcg(Number(oldInj.dose), oldInj.unit);
+    if (oldMcg != null) available += vUse(v, oldMcg);
+  }
+  const needed = vUse(v, m);
+  if (needed > available + 1e-7) return 'Недостаточно остатка: доступно ' + (+(available / 1000).toFixed(3)) + ' мг, требуется ' + (+(needed / 1000).toFixed(3)) + ' мг. Проверьте выбранный запас и запись.';
+  if (vialExpiry(v) < Date.now()) return 'Срок использования этого запаса истёк. Проверьте маркировку и не отмечайте его как использованный.';
+  return '';
+}
+// Списание / возврат выполняется только при переходе через статус «Сделано».
 function syncVial(inj, from, to){
-  const v = byId(vials, inj.vialId), m = toMcg(inj.dose, inj.unit);
+  const v = byId(vials, stockIdOf(inj)), m = toMcg(Number(inj.dose), inj.unit);
   if (!v || m == null) return;
-  if (from !== 'done' && to === 'done') v.remainingMcg = Math.max(0, v.remainingMcg - m);
-  if (from === 'done' && to !== 'done') v.remainingMcg = Math.min(v.mg * 1000, v.remainingMcg + m);
+  const used = vUse(v, m), before = vRemaining(v);
+  if (from !== 'done' && to === 'done'){
+    v.remainingMcg = Math.max(0, before - used);
+    if (v.pen && !v.openedISO) v.openedISO = new Date().toISOString();
+  }
+  if (from === 'done' && to !== 'done') v.remainingMcg = Math.min(vTotal(v), before + used);
+}
+function activateStock(id){
+  const v = byId(vials, id); if (!v || v.openedISO) return;
+  if (vialExpiry(v) < Date.now()){ toast('Срок годности на упаковке истёк.'); return; }
+  v.openedISO = new Date().toISOString(); saveAll(); renderAll(); toast('Картридж отмечен как вскрытый');
 }
 function renderVials(){
   const el = $('#vialList'); if (!el) return; el.innerHTML = '';
-  if (!vials.length){ el.innerHTML = '<div class="card muted" style="text-align:center">Флаконов пока нет.<br>Добавьте флакон, чтобы видеть остаток, срок годности и количество юнитов.</div>'; return; }
+  if (!vials.length){ el.innerHTML = '<div class="card muted" style="text-align:center">Запасов пока нет.<br>Добавьте флакон или отдельный картридж, чтобы видеть остаток и сроки использования.</div>'; return; }
   vials.forEach(v => {
-    const total = v.mg * 1000, pct = Math.max(0, Math.round(v.remainingMcg / total * 100));
-    const left = Math.ceil((vialExpiry(v) - Date.now()) / (24 * HOUR)), expired = left <= 0, low = pct <= 20;
-    const p = byId(peptides, v.peptideId), t = p ? toMcg(p.typicalDose, p.unit) : null;
+    const total = vTotal(v), remaining = vRemaining(v), pct = total > 0 ? Math.max(0, Math.min(100, Math.round(remaining / total * 100))) : 0;
+    const expiry = vialExpiry(v), hasExpiry = Number.isFinite(expiry), left = hasExpiry ? Math.ceil((expiry - Date.now()) / (24 * HOUR)) : null;
+    const expired = hasExpiry && left <= 0, low = pct <= 20;
+    const kind = v.pen ? 'Картридж ручки' : 'Флакон';
+    const name = v.pen ? (v.model ? esc(v.model) : 'Картридж') : 'Флакон';
+    const dateText = v.openedISO ? 'Вскрыт / разведен: ' + esc(fmtDay(new Date(v.openedISO).getTime())) : 'Запечатан · дата вскрытия не указана';
+    const remainingText = remaining >= 1000 ? (+(remaining / 1000).toFixed(3)) + ' мг' : Math.round(remaining) + ' мкг';
     const div = document.createElement('div'); div.className = 'card';
     div.innerHTML =
-      '<div class="row"><div class="grow"><b>' + esc(pepName(v.peptideId)) + '</b> ' +
-      (expired ? '<span class="chip bad">Срок истёк</span>' : '<span class="chip' + (left <= 5 ? ' warn' : '') + '">Годен ещё ' + left + ' дн.</span>') +
-      (low ? '<span class="chip bad">Заканчивается</span>' : '') + '</div></div>' +
+      '<div class="row"><div class="grow"><b>' + (v.pen ? '🖊 ' : '🧪 ') + esc(pepName(v.peptideId)) + '</b> <span class="chip">' + kind + '</span> ' +
+      (expired ? '<span class="chip bad">Срок истёк</span>' : hasExpiry && left <= 5 ? '<span class="chip warn">Осталось ' + left + ' дн.</span>' : '') +
+      (low ? '<span class="chip bad">Мало остатка</span>' : '') + '</div></div>' +
       '<div class="bar"><i class="' + (low ? 'low' : '') + '" style="width:' + pct + '%"></i></div>' +
-      '<div class="muted small">Осталось ' + Math.round(v.remainingMcg) + ' из ' + total + ' мкг (' + pct + '%)</div>' +
-      '<div class="muted small">' + v.mg + ' мг + ' + v.waterMl + ' мл · ' + (+(total / v.waterMl).toFixed(1)) + ' мкг/мл · разведён ' + fmtDay(new Date(v.openedISO).getTime()) + '</div>' +
-      (t ? '<div class="muted small">Типичная доза ≈ ' + (+(t / total * v.waterMl * 100).toFixed(1)) + ' U</div>' : '') +
-      '<div class="btn-row"><button class="btn btn-danger">Удалить флакон</button></div>';
-    div.querySelector('button').onclick = () => askConfirm('Удалить флакон?', 'Записи инъекций останутся.', () => { vials = vials.filter(x => x.id !== v.id); saveAll(); renderAll(); });
+      '<div class="muted small">Осталось ' + remainingText + ' из ' + (+(total / 1000).toFixed(3)) + ' мг (' + pct + '%)</div>' +
+      '<div class="muted small">' + kind + ': ' + name + (v.lot ? ' · LOT ' + esc(v.lot) : '') + '</div>' +
+      (v.waterMl > 0 ? '<div class="muted small">Объём жидкости: ' + Number(v.waterMl) + ' мл</div>' : '') +
+      '<div class="muted small">' + dateText + (Number(v.shelfDays) > 0 ? ' · после вскрытия: ' + v.shelfDays + ' дн.' : '') + '</div>' +
+      (v.expiryISO ? '<div class="muted small">Срок на упаковке: ' + esc(fmtDay(dateEndOfDay(String(v.expiryISO).slice(0,10)))) + '</div>' : '') +
+      '<div class="btn-row">' + (!v.openedISO && v.pen ? '<button class="btn" data-act="open">Отметить вскрытие</button>' : '') +
+      '<button class="btn" data-act="edit">Изменить данные</button><button class="btn btn-danger" data-act="del">Удалить</button></div>';
+    const openBtn = div.querySelector('[data-act="open"]'); if (openBtn) openBtn.onclick = () => askConfirm('Отметить картридж вскрытым?', 'Будет сохранена текущая дата. Срок после вскрытия учитывается только при заданном количестве дней.', () => activateStock(v.id));
+    div.querySelector('[data-act="edit"]').onclick = () => openVialForm(v.peptideId, v.mg, v.waterMl, v.id);
+    div.querySelector('[data-act="del"]').onclick = () => {
+      const linked = injections.some(i => stockIdOf(i) === v.id);
+      if (linked){ toast('Нельзя удалить запас, пока с ним связаны записи инъекций. Удалите или отвяжите эти записи сначала.'); return; }
+      askConfirm('Удалить запас?', 'Эта запись картриджа / флакона будет удалена.', () => { vials = vials.filter(x => x.id !== v.id); saveAll(); renderAll(); });
+    };
     el.appendChild(div);
   });
 }
-function openVialForm(pepId, mg, water){
+let vKind = 'vial', editingStockId = null;
+function setVKind(k){
+  vKind = k;
+  document.querySelectorAll('#v-kind button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  $('#v-penbox').style.display = k === 'pen' ? 'block' : 'none';
+  $('#v-mgLbl').textContent = k === 'pen' ? 'Вещество в одном картридже, мг' : 'Объём флакона, мг';
+  $('#v-waterLbl').textContent = k === 'pen' ? 'Объём картриджа, мл (необязательно)' : 'Добавлено воды, мл';
+  $('#v-dateLbl').textContent = k === 'pen' ? 'Дата вскрытия (оставьте пустым для запечатанного картриджа)' : 'Дата разведения';
+}
+$('#v-kind').onclick = e => { const b = e.target.closest('button'); if (b && !editingStockId) setVKind(b.dataset.k); };
+function openVialForm(pepId, mg, water, editId){
+  editingStockId = editId || null;
+  const existing = editingStockId ? byId(vials, editingStockId) : null;
   const sel = $('#v-pep'); sel.innerHTML = '';
   peptides.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
   if (pepId) sel.value = pepId;
-  $('#v-mg').value = mg || ''; $('#v-water').value = water || ''; $('#v-shelf').value = 28;
-  $('#v-date').value = localDTInput(Date.now()).slice(0, 10); $('#v-err').classList.remove('show');
+  if (existing) setVKind(existing.pen ? 'pen' : 'vial'); else setVKind('vial');
+  $('#v-title').textContent = existing ? 'Изменить данные запаса' : 'Новый запас';
+  $('#v-mg').value = existing ? existing.mg : (mg || '');
+  $('#v-water').value = existing ? (existing.waterMl || '') : (water || '');
+  $('#v-model').value = existing ? (existing.model || '') : '';
+  $('#v-lot').value = existing ? (existing.lot || '') : '';
+  $('#v-date').value = existing && existing.openedISO ? existing.openedISO.slice(0,10) : '';
+  $('#v-expiry').value = existing && existing.expiryISO ? existing.expiryISO.slice(0,10) : '';
+  $('#v-shelf').value = existing ? (existing.shelfDays || 0) : 0;
+  $('#v-pep').disabled = !!existing; $('#v-mg').disabled = !!existing; $('#v-water').disabled = !!existing;
+  $('#v-kind').style.opacity = existing ? '.5' : '1';
+  $('#v-err').classList.remove('show');
   openModal('mVial');
 }
 $('#btnAddVial').onclick = () => openVialForm();
 $('#v-save').onclick = () => {
   const n = id => parseFloat(String($('#' + id).value).replace(',', '.'));
-  const mg = n('v-mg'), w = n('v-water'), sh = parseInt($('#v-shelf').value, 10), d = $('#v-date').value;
+  const mg = n('v-mg'), w = n('v-water'), sh = parseInt($('#v-shelf').value, 10), d = $('#v-date').value, expiry = $('#v-expiry').value;
+  const pen = vKind === 'pen', existing = editingStockId ? byId(vials, editingStockId) : null;
   let err = '';
-  if (!(mg > 0)) err = 'Укажите объём флакона в мг.';
-  else if (!(w > 0)) err = 'Укажите количество воды.';
-  else if (!d) err = 'Укажите дату разведения.';
-  else if (!(sh > 0)) err = 'Укажите срок годности в днях.';
+  if (!existing && !(mg > 0)) err = pen ? 'Укажите количество вещества в картридже по маркировке, мг.' : 'Укажите объём флакона в мг.';
+  else if (!existing && !pen && !(w > 0)) err = 'Укажите количество воды.';
+  else if (!pen && !d) err = 'Укажите дату разведения.';
+  else if (pen && d && !(sh > 0)) err = 'Укажите срок использования после вскрытия либо оставьте 0, если он не задан.';
+  else if (!(sh >= 0) || !Number.isInteger(sh)) err = 'Срок после вскрытия должен быть целым числом не меньше 0.';
+  else if (expiry && !/^\d{4}-\d{2}-\d{2}$/.test(expiry)) err = 'Проверьте дату срока годности на упаковке.';
   if (err){ const e = $('#v-err'); e.textContent = err; e.classList.add('show'); return; }
-  vials.push({ id: uid(), peptideId: $('#v-pep').value, mg, waterMl: w, openedISO: d + 'T00:00:00', shelfDays: sh, remainingMcg: mg * 1000 });
-  saveAll(); closeModal($('#mVial')); renderAll(); toast('Флакон добавлен');
+  const meta = { openedISO: d ? d + 'T00:00:00' : '', shelfDays: sh, expiryISO: expiry ? expiry + 'T00:00:00' : '', model: pen ? $('#v-model').value.trim() : '', lot: pen ? $('#v-lot').value.trim() : '' };
+  if (existing){ Object.assign(existing, meta); }
+  else {
+    const rec = { id: uid(), peptideId: $('#v-pep').value, mg, waterMl: pen ? (w > 0 ? w : 0) : w,
+      openedISO: meta.openedISO, shelfDays: sh, expiryISO: meta.expiryISO, remainingMcg: mg * 1000,
+      pen, model: meta.model, lot: meta.lot };
+    vials.push(rec);
+  }
+  saveAll(); closeModal($('#mVial')); $('#v-pep').disabled = false; $('#v-mg').disabled = false; $('#v-water').disabled = false;
+  editingStockId = null; renderAll(); toast(existing ? 'Данные запаса обновлены' : (pen ? 'Картридж добавлен' : 'Флакон добавлен'));
 };
-// Выбор флакона в форме инъекции + подсказка «сколько набрать»
+// Список источников привязан к конкретному флакону или отдельному картриджу.
 function fillVialSelect(selected){
   const sel = $('#f-vial'), pid = $('#f-pep').value;
-  sel.innerHTML = '<option value="">Без флакона</option>';
-  vials.filter(v => v.peptideId === pid && (v.id === selected || (v.remainingMcg > 0 && vialExpiry(v) > Date.now()))).forEach(v => {
+  sel.innerHTML = '<option value="">Без флакона / картриджа</option>';
+  vials.filter(v => v.peptideId === pid && (v.id === selected || (vRemaining(v) > 0 && vialExpiry(v) > Date.now()))).forEach(v => {
     const o = document.createElement('option'); o.value = v.id;
-    o.textContent = v.mg + ' мг / ' + v.waterMl + ' мл · осталось ' + Math.round(v.remainingMcg) + ' мкг';
+    o.textContent = (v.pen ? '🖊 ' + (v.model || 'Картридж') : '🧪 Флакон') + ' · ' + (+(vRemaining(v) / 1000).toFixed(3)) + ' мг осталось';
     sel.appendChild(o);
   });
   if (selected) sel.value = selected; else if (sel.options.length > 1 && !editingId) sel.selectedIndex = 1;
@@ -1233,26 +1370,34 @@ function fillVialSelect(selected){
 function updateUHint(){
   const v = byId(vials, $('#f-vial').value), h = $('#f-uhint');
   const m = toMcg(parseFloat(String($('#f-dose').value).replace(',', '.')), $('#f-unit').value);
-  h.textContent = (v && m > 0) ? '💉 Набрать ≈ ' + (+(m / (v.mg * 1000) * v.waterMl * 100).toFixed(1)) + ' U (шприц U-100)' : '';
+  if (!v || !(m > 0)){ h.textContent = ''; return; }
+  if (v.pen){ h.textContent = '🖊 Остаток картриджа спишется по мг / мкг. Перевод в клики или деления ручки не рассчитывается.'; return; }
+  h.textContent = '💉 Для флакона: ≈ ' + (+((m / vTotal(v)) * Number(v.waterMl || 0) * 100).toFixed(1)) + ' U при условии U-100 (обычный шприц).';
 }
 $('#f-pep').addEventListener('change', () => fillVialSelect());
 ['f-dose', 'f-unit', 'f-vial'].forEach(id => { $('#' + id).addEventListener('input', updateUHint); $('#' + id).addEventListener('change', updateUHint); });
 
 /* ================= Проверка дозы ================= */
 let forceSave = false;
-function doseWarnings(pepId, dose, unit, ts, vialId){
+function doseWarnings(pepId, dose, unit, ts, stockId){
   const w = [], p = byId(peptides, pepId), m = toMcg(dose, unit);
   if (p){
     let r = null;
     if (unit === p.unit) r = dose / p.typicalDose;
     else if (m != null && toMcg(p.typicalDose, p.unit) > 0) r = m / toMcg(p.typicalDose, p.unit);
-    if (r != null && r >= 3) w.push('Доза в ' + (+r.toFixed(1)) + ' раз выше типичной (' + p.typicalDose + ' ' + p.unit + '). Проверьте единицу (мкг/мг).');
+    if (r != null && r >= 3) w.push('Доза в ' + (+r.toFixed(1)) + ' раз выше типичной (' + p.typicalDose + ' ' + p.unit + '). Проверьте единицу.');
   }
   const dup = injections.find(i => i.id !== editingId && i.peptideId === pepId && i.status !== 'skipped' && Math.abs(new Date(i.datetimeISO).getTime() - ts) < 2 * HOUR);
   if (dup) w.push('Похожая инъекция уже есть: ' + fmtDT(new Date(dup.datetimeISO).getTime()) + '.');
-  const v = byId(vials, vialId);
-  if (v && m != null && m > v.remainingMcg) w.push('В флаконе осталось ' + Math.round(v.remainingMcg) + ' мкг — меньше дозы.');
-  if (v && vialExpiry(v) < Date.now()) w.push('Срок годности флакона истёк.');
+  const v = byId(vials, stockId);
+  if (v && m == null) w.push('Единица МЕ не переводится в массу для списания из этого запаса.');
+  if (v && m != null){
+    let available = vRemaining(v);
+    const old = editingId ? byId(injections, editingId) : null;
+    if (old && old.status === 'done' && stockIdOf(old) === v.id){ const oldMcg = toMcg(old.dose, old.unit); if (oldMcg != null) available += vUse(v, oldMcg); }
+    if (vUse(v, m) > available) w.push('Остатка в выбранном запасе меньше указанной записи.');
+  }
+  if (v && vialExpiry(v) < Date.now()) w.push('Срок использования выбранного запаса истёк.');
   return w;
 }
 
@@ -1704,7 +1849,7 @@ peptides   = load(LS.p, null) || DEFAULT_PEPTIDES;
 injections = load(LS.i, []);
 settings   = load(LS.s, { remindersEnabled: true, reminderMinutesBefore: 15 });
 delete settings.workerUrl;
-vials = load(LS.v, []); courses = load(LS.c, []); templates = load(LS.t, []); diary = load(LS.d, []);
+vials = (Array.isArray(load(LS.v, [])) ? load(LS.v, []) : []).filter(v => v && typeof v === 'object').map(normalizeStock); courses = load(LS.c, []); templates = load(LS.t, []); diary = load(LS.d, []);
 // Подтягиваем новые поля справочника в ранее сохранённые стандартные пептиды
 peptides.forEach(p => {
   if (p.isCustom) return;
