@@ -98,7 +98,7 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
 
 /* ====== Блок бэкапа (сворачиваемый) ====== */
 #backupSection{max-height:0; opacity:0; overflow:hidden; transition:max-height .3s ease, opacity .25s ease}
-#backupSection.open{max-height:230px; opacity:1}
+#backupSection.open{max-height:400px; opacity:1}
 
 /* ====== Дисклеймер ====== */
 .disclaimer{color:var(--muted); font-size:11.5px; line-height:1.5; padding:12px 2px 4px; text-align:center}
@@ -122,12 +122,28 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
 .tag.on{background:rgba(229,165,75,.18); border-color:var(--warn); color:var(--warn)}
 .fx{font-size:11px; color:var(--warn); margin-top:2px}
 #courseBox{display:none; margin-top:12px; border-color:rgba(77,163,255,.4)}
+.bar{height:6px; border-radius:3px; background:var(--panel2); overflow:hidden; margin:8px 0}
+.bar i{display:block; height:100%; background:var(--accent)}
+.bar i.low{background:var(--bad)}
+.heat{display:grid; grid-template-rows:repeat(7,1fr); grid-auto-flow:column; grid-auto-columns:1fr; gap:3px}
+.heat i{display:block; aspect-ratio:1; border-radius:3px; background:var(--panel2)}
+.heat .h1{background:rgba(76,195,138,.35)} .heat .h2{background:rgba(76,195,138,.65)} .heat .h3{background:var(--ok)}
+.heat .hb{background:var(--bad)} .heat .fut{opacity:.35}
+#lock{position:fixed; inset:0; z-index:100; background:var(--bg); display:none; flex-direction:column; align-items:center; justify-content:center; padding:24px}
+#lock.open{display:flex}
+#lockDots{font-size:28px; letter-spacing:10px; margin:14px 0 4px}
+#lockPad{display:grid; grid-template-columns:repeat(3,76px); gap:12px; margin-top:16px}
+#lockPad button{height:64px; border-radius:50%; background:var(--panel); border:1px solid var(--line); font-size:24px}
+#lockPad button:active{background:var(--panel2)}
 </style>
 </head>
 <body>
 
 <header>
   <h1 id="greeting">Peptide Tracker</h1>
+  <button class="icon-btn" id="btnStats" aria-label="Статистика">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>
+  </button>
   <button class="icon-btn" id="btnSettings" aria-label="Настройки">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 8.9 4.6 1.7 1.7 0 0 0 9.9 3.05V3a2 2 0 1 1 4 0v.09c0 .68.4 1.29 1 1.55a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87c.26.6.87 1 1.55 1H21a2 2 0 1 1 0 4h-.09c-.68 0-1.29.4-1.51 1z"/></svg>
   </button>
@@ -142,7 +158,9 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
   <section id="screen-today" class="screen active">
     <div class="screen-title" id="todayTitle">Сегодня</div>
     <div id="todayList"></div>
+    <div id="courseList"></div>
     <button class="btn btn-primary" id="btnAddToday" style="margin-top:6px">+ Добавить инъекцию</button>
+    <button class="btn" id="btnTpl" style="margin-top:10px">📋 Шаблоны и повтор вчерашнего</button>
   </section>
 
   <!-- ====== ЭКРАН «История» ====== -->
@@ -153,6 +171,7 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
       <button data-r="month">В этом месяце</button><button data-r="all" class="on">Всё время</button>
     </div>
     <button class="btn btn-danger" id="btnOverdueReset" style="display:none; margin-bottom:12px">Показаны только просроченные · показать все</button>
+    <button class="btn" id="btnOverdueAll" style="display:none; margin-bottom:12px">Отметить все просроченные как сделано</button>
     <label style="margin-top:0">Фильтр по пептиду</label>
     <select id="histFilter"><option value="">Все пептиды</option></select>
     <div id="histList" style="margin-top:12px"></div>
@@ -171,12 +190,44 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
     <div class="screen-title" id="chartTitle">Концентрация за 7 дней</div>
     <label style="margin-top:0">Пептид</label>
     <select id="chartPep"></select>
+    <label>Сравнить с (нормировано по масштабу)</label>
+    <select id="chartPep2"></select>
     <div id="chartWarn" class="chip warn" style="display:none; margin-top:10px; padding:8px 12px; white-space:normal; line-height:1.4">
       У пептида длительный период полувыведения — модель накопительная и упрощённая: реальные уровни зависят от многих факторов.
     </div>
     <div class="seg" id="chartTimeframe" style="margin-bottom:10px"><button data-range="7d" class="on">7 дней</button><button data-range="all">Всё время</button></div>
     <div class="card" style="margin-top:10px"><canvas id="chartCanvas" style="width:100%; height:260px; display:block"></canvas></div>
     <div class="card"><div class="muted small" id="chartNow">—</div></div>
+  </section>
+
+  <!-- ====== ЭКРАН «Флаконы» ====== -->
+  <section id="screen-vials" class="screen">
+    <div class="screen-title">Флаконы</div>
+    <div id="vialList"></div>
+    <button class="btn btn-primary" id="btnAddVial" style="margin-top:6px">+ Добавить флакон</button>
+  </section>
+
+  <!-- ====== ЭКРАН «Статистика» ====== -->
+  <section id="screen-stats" class="screen">
+    <div class="screen-title">Статистика</div>
+    <div class="row" style="gap:8px">
+      <div class="card grow"><div class="muted small">Выполнено за 30 дней</div><b id="stPct" style="font-size:22px">—</b></div>
+      <div class="card grow"><div class="muted small">Серия без пропусков</div><b id="stStreak" style="font-size:22px">—</b></div>
+    </div>
+    <div class="card"><div class="muted small" style="margin-bottom:8px">Последние 12 недель: зелёный — сделано, красный — пропуск</div><div class="heat" id="heat"></div></div>
+    <div class="screen-title">Побочки</div>
+    <div id="fxStats"></div>
+    <div class="screen-title">Дневник самочувствия</div>
+    <div class="card">
+      <div class="row">
+        <div class="grow"><label style="margin-top:0">Вес, кг</label><input type="number" id="d-w" step="any" inputmode="decimal"></div>
+        <div class="grow"><label style="margin-top:0">Сон, ч</label><input type="number" id="d-s" step="any" inputmode="decimal"></div>
+        <div class="grow"><label style="margin-top:0">Настроение</label><select id="d-m"><option value="">—</option><option value="1">😖</option><option value="2">😕</option><option value="3">😐</option><option value="4">🙂</option><option value="5">😄</option></select></div>
+      </div>
+      <button class="btn btn-primary" id="d-save" style="margin-top:12px">Сохранить за сегодня</button>
+    </div>
+    <div class="card"><div class="muted small" style="margin-bottom:6px">Вес; линии — дни с инъекциями</div><canvas id="weightCanvas" style="width:100%; height:160px; display:block"></canvas></div>
+    <div id="diaryList"></div>
   </section>
 
   <!-- ====== ЭКРАН «Настройки» ====== -->
@@ -190,6 +241,10 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
       <label>Напоминать за N минут</label>
       <input type="number" id="setMinutes" min="0" max="120" step="1">
     </div>
+    <div class="card">
+      <div class="row"><div class="grow"><b>Защита входом</b><div class="muted small" id="pinState">Выключена</div></div>
+      <button class="btn" id="btnPin" style="width:auto; min-height:40px; padding:8px 14px">Включить</button></div>
+    </div>
     <button class="btn btn-danger" id="btnWipe">Очистить все данные</button>
     <button class="btn" id="btnBackupToggle" style="margin-top:10px">Резервное копирование</button>
     <div id="backupSection">
@@ -198,6 +253,8 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
         <button class="btn" id="btnBackupImport">Загрузить бэкап</button>
       </div>
       <div class="btn-row"><button class="btn" id="btnExportCsv">Экспорт в CSV</button></div>
+      <div class="btn-row"><button class="btn" id="btnIcs">📆 Напоминания в календарь (.ics)</button></div>
+      <div class="btn-row"><button class="btn" id="btnCloudRestore">☁️ Восстановить из облака Telegram</button></div>
       <input type="file" id="fileBackup" accept=".json,application/json" hidden>
     </div>
     <p class="disclaimer">Приложение не является медицинским советом. Дозы и схемы согласовывайте с врачом. Информация носит справочный характер.</p>
@@ -210,6 +267,7 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
   <button data-screen="history"><svg viewBox="0 0 24 24"><path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>История</button>
   <button data-screen="peptides"><svg viewBox="0 0 24 24"><path d="M10 3h4M11 3v6l-5.5 8.2A2.6 2.6 0 0 0 7.7 21h8.6a2.6 2.6 0 0 0 2.2-3.8L13 9V3"/><path d="M8.5 15h7"/></svg>Пептиды</button>
   <button data-screen="chart"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="m7 15 4-5 3 3 4-6"/></svg>График</button>
+  <button data-screen="vials"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v3h4V3M8 6h8v13a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2z"/><path d="M8 12h8"/></svg>Флаконы</button>
 </nav>
 
 <!-- ====== Модалка: инъекция ====== -->
@@ -226,10 +284,14 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
         <select id="f-unit"><option>мкг</option><option>мг</option><option>МЕ</option></select>
       </div>
     </div>
+    <label>Флакон (необязательно)</label>
+    <select id="f-vial"></select>
+    <div class="muted small" id="f-uhint" style="margin-top:6px"></div>
     <label>Дата и время</label>
     <input type="datetime-local" id="f-dt">
     <label>Место инъекции</label>
     <select id="f-site"><option>Живот</option><option>Бедро</option><option>Плечо</option><option>Ягодица</option></select>
+    <div class="muted small" id="f-sitehint" style="margin-top:6px"></div>
     <label>Заметка</label>
     <textarea id="f-note" placeholder="Необязательно"></textarea>
     <label>Ощущения / Побочки</label>
@@ -298,6 +360,47 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
   </div>
 </div>
 
+<!-- ====== Модалка: шаблоны ====== -->
+<div class="modal" id="mTpl">
+  <div class="backdrop" data-close></div>
+  <div class="sheet">
+    <div class="grab"></div><h2>Шаблоны</h2>
+    <button class="btn" id="tpl-yday">↺ Повторить вчерашнее на сегодня</button>
+    <div id="tplList" style="margin-top:12px"></div>
+    <label>Сохранить сегодняшние инъекции как шаблон</label>
+    <input id="tpl-name" placeholder="Например: Утренний стек" autocomplete="off">
+    <div class="err" id="tpl-err"></div>
+    <div class="btn-row"><button class="btn" data-close>Закрыть</button><button class="btn btn-primary" id="tpl-save">Сохранить шаблон</button></div>
+  </div>
+</div>
+
+<!-- ====== Блокировка PIN ====== -->
+<div id="lock">
+  <b id="lockTitle" style="font-size:18px"></b>
+  <div id="lockDots"></div>
+  <div class="err show" id="lockErr" style="min-height:20px"></div>
+  <div id="lockPad"></div>
+  <button class="btn" id="lockBio" style="width:220px; margin-top:16px; display:none">Войти по биометрии</button>
+  <button class="btn" id="lockCancel" style="width:220px; margin-top:10px; display:none">Отмена</button>
+</div>
+
+<!-- ====== Модалка: флакон ====== -->
+<div class="modal" id="mVial">
+  <div class="backdrop" data-close></div>
+  <div class="sheet">
+    <div class="grab"></div><h2>Новый флакон</h2>
+    <label>Пептид</label><select id="v-pep"></select>
+    <div class="row">
+      <div class="grow"><label>Объём флакона, мг</label><input type="number" id="v-mg" min="0" step="any" inputmode="decimal"></div>
+      <div class="grow"><label>Добавлено воды, мл</label><input type="number" id="v-water" min="0" step="any" inputmode="decimal"></div>
+    </div>
+    <label>Дата разведения</label><input type="date" id="v-date">
+    <label>Срок годности после разведения, дней</label><input type="number" id="v-shelf" min="1" value="28">
+    <div class="err" id="v-err"></div>
+    <div class="btn-row"><button class="btn" data-close>Отмена</button><button class="btn btn-primary" id="v-save">Сохранить</button></div>
+  </div>
+</div>
+
 <!-- ====== Модалка: подтверждение очистки ====== -->
 <div class="modal" id="mWipe">
   <div class="backdrop" data-close></div>
@@ -338,16 +441,21 @@ const userName = TG && TG.initDataUnsafe && TG.initDataUnsafe.user ? TG.initData
 if (userName) document.getElementById('greeting').textContent = 'Привет, ' + userName + '!';
 
 /* ================= Хранилище ================= */
-const LS = { p:'pt_peptides', i:'pt_injections', s:'pt_settings' };
+const LS = { p:'pt_peptides', i:'pt_injections', s:'pt_settings', v:'pt_vials', c:'pt_courses', t:'pt_templates', d:'pt_diary' };
 function load(key, def){
   try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? def : v; }
   catch(e){ return def; }
 }
-let peptides, injections, settings; // заполняются в разделе «Запуск» после DEFAULT_PEPTIDES
+let peptides, injections, settings, vials = [], courses = [], templates = [], diary = []; // заполняются в разделе «Запуск» после DEFAULT_PEPTIDES
 function saveAll(){
   localStorage.setItem(LS.p, JSON.stringify(peptides));
   localStorage.setItem(LS.i, JSON.stringify(injections));
   localStorage.setItem(LS.s, JSON.stringify(settings));
+  localStorage.setItem(LS.v, JSON.stringify(vials));
+  localStorage.setItem(LS.c, JSON.stringify(courses));
+  localStorage.setItem(LS.t, JSON.stringify(templates));
+  localStorage.setItem(LS.d, JSON.stringify(diary));
+  cloudSync();
 }
 
 /* ================= Просрочка и баннер ================= */
@@ -492,7 +600,15 @@ function fmtDay(ts){
 }
 function localDTInput(ts){ const d = new Date(ts);
   return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-function toast(msg){ const t = $('#toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, 2500); }
+function toast(msg, undo){
+  const t = $('#toast'); t.textContent = msg; t.style.opacity = 1; t.style.pointerEvents = 'none'; clearTimeout(t._h);
+  if (undo){
+    const b = document.createElement('button'); b.textContent = 'Отменить'; b.style.cssText = 'color:var(--accent); font-weight:600; margin-left:12px';
+    b.onclick = () => { t.style.opacity = 0; t.style.pointerEvents = 'none'; undo(); };
+    t.appendChild(b); t.style.pointerEvents = 'auto';
+  }
+  t._h = setTimeout(() => { t.style.opacity = 0; t.style.pointerEvents = 'none'; }, undo ? 5000 : 2500);
+}
 function haptic(type){ try { if (TG && TG.HapticFeedback) TG.HapticFeedback.impactOccurred(type || 'light'); } catch(e){} }
 
 // Подтверждение: в Telegram — showPopup, вне — обычный confirm
@@ -503,14 +619,15 @@ function askConfirm(title, text, onYes, onNo){
 }
 
 /* ================= Навигация ================= */
-const screens = ['today','history','peptides','chart'];
+const screens = ['today','history','peptides','chart','vials'];
 function show(name){
   screens.forEach(s => $('#screen-' + s).classList.toggle('active', s === name));
-  $('#screen-settings').classList.remove('active');
+  $('#screen-settings').classList.remove('active'); $('#screen-stats').classList.remove('active');
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.screen === name));
   if (name === 'chart') drawChart();
   if (name === 'today'){ renderToday(); renderBanner(); }
   if (name === 'history') renderHistory();
+  if (name === 'vials') renderVials();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { overdueOnly = false; show(b.dataset.screen); });
@@ -589,6 +706,9 @@ function openInjection(id){
     $('#f-site').value = 'Живот'; $('#f-note').value = '';
     injStatus = 'pending';
   }
+  if (!editingId){ const sg = suggestSite(); $('#f-site').value = sg.site; $('#f-sitehint').textContent = sg.text; }
+  else $('#f-sitehint').textContent = '';
+  fillVialSelect(inj && inj.vialId);
   const fx = (inj && inj.effects) || [];
   const known = [].map.call(document.querySelectorAll('#f-fx .tag'), b => b.dataset.t);
   document.querySelectorAll('#f-fx .tag').forEach(b => b.classList.toggle('on', fx.includes(b.dataset.t)));
@@ -629,7 +749,7 @@ $('#c-gen').onclick = () => {
   else if (days * times.length > 1000) err = 'Слишком много инъекций (максимум 1000 за раз).';
   else if (!start) err = 'Укажите дату начала.';
   if (err){ const e = $('#f-err'); e.textContent = err; e.classList.add('show'); return; }
-  const p = start.split('-').map(Number), made = [];
+  const p = start.split('-').map(Number), made = [], cid = uid();
   let n = 0;
   for (let k = 0; k < days; k++){
     times.forEach(t => {
@@ -637,10 +757,11 @@ $('#c-gen').onclick = () => {
       const ts = new Date(p[0], p[1] - 1, p[2] + k, hm[0], hm[1]).getTime();
       made.push({ id: uid() + (n++), peptideId: pepId, dose: dose, unit: $('#f-unit').value,
         datetimeISO: localDTInput(ts) + ':00', site: $('#f-site').value, note: $('#f-note').value.trim(),
-        status: 'pending', effects: [] });
+        status: 'pending', effects: [], courseId: cid, vialId: $('#f-vial').value || '' });
     });
   }
   injections = injections.concat(made);
+  courses.push({ id: cid, name: pepName(pepId) + ' · ' + days + ' дн. · ' + times.join(', ') });
   haptic('medium'); saveAll(); closeModal(modalInj); renderAll();
   toast('Создано инъекций: ' + made.length);
 };
@@ -656,6 +777,11 @@ function saveInjection(){
   else if (!(dose > 0)) err = 'Доза должна быть больше нуля.';
   else if (isNaN(ts)) err = 'Укажите дату и время.';
   if (err){ const e = $('#f-err'); e.textContent = err; e.classList.add('show'); return; }
+  const warns = doseWarnings(pepId, dose, $('#f-unit').value, ts, $('#f-vial').value);
+  if (warns.length && !forceSave){
+    askConfirm('Проверьте данные', warns.join('\n') + '\n\nСохранить всё равно?', () => { forceSave = true; saveInjection(); forceSave = false; });
+    return;
+  }
   haptic('medium');
   const rec = {
     id: editingId || uid(),
@@ -666,10 +792,12 @@ function saveInjection(){
     site: $('#f-site').value,
     note: $('#f-note').value.trim(),
     status: injStatus,
-    effects: collectEffects()
+    effects: collectEffects(),
+    vialId: $('#f-vial').value || ''
   };
-  if (editingId){ const old = byId(injections, editingId); if (old) Object.assign(old, rec); }
+  if (editingId){ const old = byId(injections, editingId); if (old){ syncVial(old, old.status, 'pending'); Object.assign(old, rec); } }
   else injections.push(rec);
+  syncVial(rec, 'pending', rec.status);
   saveAll();
   closeModal(modalInj);
   renderAll();
@@ -710,11 +838,13 @@ function renderToday(){
   });
 }
 // Смена статуса инъекции
-function setStatus(id, status){
+function setStatus(id, status, silent){
   const inj = byId(injections, id); if (!inj) return;
-  inj.status = status;
+  const prev = inj.status;
+  syncVial(inj, prev, status); inj.status = status;
   if (status !== 'pending') inj.remindedAt = undefined;
-  saveAll(); haptic('light'); renderToday(); renderHistory(); renderBanner();
+  saveAll(); haptic('light'); renderToday(); renderHistory(); renderBanner(); renderVials(); renderCourses();
+  if (!silent) toast(STATUS_LABEL[status], () => setStatus(id, prev, true));
 }
 
 /* ================= Экран «История» ================= */
@@ -745,6 +875,7 @@ function renderHistory(){
   fillHistFilter();
   const f = $('#histFilter').value;
   $('#btnOverdueReset').style.display = overdueOnly ? 'flex' : 'none';
+  $('#btnOverdueAll').style.display = overdueOnly ? 'flex' : 'none';
   const list = injections
     .filter(i => !f || i.peptideId === f)
     .filter(i => inRange(new Date(i.datetimeISO).getTime()))
@@ -801,7 +932,7 @@ const CALC_HTML =
   '<div class="row"><div class="grow"><label>Объём флакона, мг</label><input id="c-vial" type="number" min="0" step="any" inputmode="decimal" placeholder="5"></div>' +
   '<div class="grow"><label>Добавлено воды, мл</label><input id="c-water" type="number" min="0" step="any" inputmode="decimal" placeholder="2"></div></div>' +
   '<label>Желаемая доза, мкг</label><input id="c-dose" type="number" min="0" step="any" inputmode="decimal">' +
-  '<div id="c-out" style="margin-top:12px"></div></div>';
+  '<div id="c-out" style="margin-top:12px"></div><button class="btn" id="c-save-vial" style="margin-top:10px">💾 Сохранить как флакон</button></div>';
 // Юниты U-100: (доза / (флакон·1000)) · (вода·100)
 function initCalc(p){
   $('#c-dose').value = p.unit === 'мкг' ? p.typicalDose : p.unit === 'мг' ? p.typicalDose * 1000 : '';
@@ -816,6 +947,7 @@ function initCalc(p){
   };
   ['c-vial', 'c-water', 'c-dose'].forEach(id => $('#' + id).oninput = calc);
   calc();
+  $('#c-save-vial').onclick = () => { closeModal($('#mPepCard')); openVialForm(p.id, $('#c-vial').value, $('#c-water').value); };
 }
 // Карточка пептида с подробностями
 function openPepCard(id){
@@ -869,6 +1001,8 @@ $('#p-save').onclick = () => {
 function renderSettings(){
   $('#setReminders').checked = !!settings.remindersEnabled;
   $('#setMinutes').value = settings.reminderMinutesBefore;
+  $('#pinState').textContent = settings.pinHash ? 'Включена' : 'Выключена';
+  $('#btnPin').textContent = settings.pinHash ? 'Отключить' : 'Включить';
 }
 $('#setReminders').onchange = () => { settings.remindersEnabled = $('#setReminders').checked; saveAll(); };
 $('#setMinutes').onchange = () => {
@@ -885,7 +1019,7 @@ $('#btnWipe').onclick = () => { $('#wipe-input').value = ''; $('#wipe-ok').disab
 $('#wipe-input').oninput = () => { $('#wipe-ok').disabled = !wipeOk(); };
 $('#wipe-ok').onclick = () => {
   if (!wipeOk()) return;
-  injections = [];
+  injections = []; vials = []; courses = []; templates = []; diary = [];
   peptides = DEFAULT_PEPTIDES.map(p => Object.assign({}, p));
   settings = { remindersEnabled: true, reminderMinutesBefore: 15 };
   overdueOnly = false;
@@ -893,6 +1027,7 @@ $('#wipe-ok').onclick = () => {
 };
 $('#btnSettings').onclick = () => {
   screens.forEach(s => $('#screen-' + s).classList.remove('active'));
+  $('#screen-stats').classList.remove('active');
   $('#screen-settings').classList.add('active');
   document.querySelectorAll('#nav button').forEach(b => b.classList.remove('active'));
   window.scrollTo(0, 0);
@@ -900,7 +1035,7 @@ $('#btnSettings').onclick = () => {
 
 /* ================= Бэкап ================= */
 function exportBackup(){
-  const data = { app: 'peptide-tracker', version: 1, exportedAt: new Date().toISOString(), peptides, injections, settings };
+  const data = { app: 'peptide-tracker', version: 3, exportedAt: new Date().toISOString(), peptides, injections, settings: Object.assign({}, settings, { pinHash: undefined }), vials, courses, templates, diary };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   const d = new Date(), pad = n => String(n).padStart(2, '0');
@@ -982,7 +1117,9 @@ $('#fileBackup').onchange = e => {
     askConfirm('Загрузить бэкап?', 'Текущие пептиды, инъекции и настройки будут перезаписаны данными из файла.', () => {
       peptides = data.peptides;
       injections = data.injections;
-      settings = data.settings;
+      settings = Object.assign({}, data.settings, { pinHash: settings.pinHash });
+      vials = Array.isArray(data.vials) ? data.vials : []; courses = Array.isArray(data.courses) ? data.courses : [];
+      templates = Array.isArray(data.templates) ? data.templates : []; diary = Array.isArray(data.diary) ? data.diary : [];
       saveAll();
       renderAll();
       renderBadge();
@@ -992,6 +1129,364 @@ $('#fileBackup').onchange = e => {
   reader.onerror = () => toast('Не удалось прочитать файл');
   reader.readAsText(file);
 };
+
+/* ================= Облако Telegram ================= */
+const CS = TG && TG.CloudStorage;
+let _cloudT;
+function cloudSync(){
+  if (!CS) return;
+  clearTimeout(_cloudT);
+  _cloudT = setTimeout(() => {
+    const json = JSON.stringify({ v: 3, peptides: peptides.filter(p => p.isCustom), injections, settings: Object.assign({}, settings, { pinHash: undefined }), vials, courses, templates, diary });
+    const items = {}; let n = 0;
+    for (let k = 0; k < json.length; k += 3000) items['pt_c' + (n++)] = json.slice(k, k + 3000);
+    items.pt_n = String(n);
+    try { CS.setItems(items, err => { if (err) console.warn('cloud', err); }); } catch(e){ console.warn(e); }
+  }, 1500);
+}
+function cloudRestore(auto){
+  if (!CS || !CS.getItem){ if (!auto) toast('Облако Telegram недоступно'); return; }
+  CS.getItem('pt_n', (e, nRaw) => {
+    const n = parseInt(nRaw, 10);
+    if (e || !(n > 0)){ if (!auto) toast('В облаке нет данных'); return; }
+    const keys = []; for (let k = 0; k < n; k++) keys.push('pt_c' + k);
+    CS.getItems(keys, (e2, vals) => {
+      try {
+        if (e2) throw e2;
+        const d = JSON.parse(keys.map(k => vals[k] || '').join(''));
+        if (!validInjections(d.injections) || !validSettings(d.settings)) throw new Error('bad');
+        const go = () => {
+          peptides = DEFAULT_PEPTIDES.map(p => Object.assign({}, p)).concat(d.peptides || []);
+          injections = d.injections; settings = Object.assign({}, d.settings, { pinHash: settings.pinHash }); vials = d.vials || []; courses = d.courses || []; templates = d.templates || []; diary = d.diary || [];
+          saveAll(); renderAll(); toast('Данные восстановлены из облака');
+        };
+        if (auto) go(); else askConfirm('Восстановить из облака?', 'Текущие данные будут перезаписаны.', go);
+      } catch(err){ toast('Не удалось прочитать облако'); }
+    });
+  });
+}
+
+/* ================= Флаконы ================= */
+const toMcg = (d, u) => u === 'мкг' ? d : u === 'мг' ? d * 1000 : null;
+const vialExpiry = v => new Date(v.openedISO).getTime() + v.shelfDays * 24 * HOUR;
+// Списание/возврат остатка при смене статуса «Сделано»
+function syncVial(inj, from, to){
+  const v = byId(vials, inj.vialId), m = toMcg(inj.dose, inj.unit);
+  if (!v || m == null) return;
+  if (from !== 'done' && to === 'done') v.remainingMcg = Math.max(0, v.remainingMcg - m);
+  if (from === 'done' && to !== 'done') v.remainingMcg = Math.min(v.mg * 1000, v.remainingMcg + m);
+}
+function renderVials(){
+  const el = $('#vialList'); if (!el) return; el.innerHTML = '';
+  if (!vials.length){ el.innerHTML = '<div class="card muted" style="text-align:center">Флаконов пока нет.<br>Добавьте флакон, чтобы видеть остаток, срок годности и количество юнитов.</div>'; return; }
+  vials.forEach(v => {
+    const total = v.mg * 1000, pct = Math.max(0, Math.round(v.remainingMcg / total * 100));
+    const left = Math.ceil((vialExpiry(v) - Date.now()) / (24 * HOUR)), expired = left <= 0, low = pct <= 20;
+    const p = byId(peptides, v.peptideId), t = p ? toMcg(p.typicalDose, p.unit) : null;
+    const div = document.createElement('div'); div.className = 'card';
+    div.innerHTML =
+      '<div class="row"><div class="grow"><b>' + esc(pepName(v.peptideId)) + '</b> ' +
+      (expired ? '<span class="chip bad">Срок истёк</span>' : '<span class="chip' + (left <= 5 ? ' warn' : '') + '">Годен ещё ' + left + ' дн.</span>') +
+      (low ? '<span class="chip bad">Заканчивается</span>' : '') + '</div></div>' +
+      '<div class="bar"><i class="' + (low ? 'low' : '') + '" style="width:' + pct + '%"></i></div>' +
+      '<div class="muted small">Осталось ' + Math.round(v.remainingMcg) + ' из ' + total + ' мкг (' + pct + '%)</div>' +
+      '<div class="muted small">' + v.mg + ' мг + ' + v.waterMl + ' мл · ' + (+(total / v.waterMl).toFixed(1)) + ' мкг/мл · разведён ' + fmtDay(new Date(v.openedISO).getTime()) + '</div>' +
+      (t ? '<div class="muted small">Типичная доза ≈ ' + (+(t / total * v.waterMl * 100).toFixed(1)) + ' U</div>' : '') +
+      '<div class="btn-row"><button class="btn btn-danger">Удалить флакон</button></div>';
+    div.querySelector('button').onclick = () => askConfirm('Удалить флакон?', 'Записи инъекций останутся.', () => { vials = vials.filter(x => x.id !== v.id); saveAll(); renderAll(); });
+    el.appendChild(div);
+  });
+}
+function openVialForm(pepId, mg, water){
+  const sel = $('#v-pep'); sel.innerHTML = '';
+  peptides.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
+  if (pepId) sel.value = pepId;
+  $('#v-mg').value = mg || ''; $('#v-water').value = water || ''; $('#v-shelf').value = 28;
+  $('#v-date').value = localDTInput(Date.now()).slice(0, 10); $('#v-err').classList.remove('show');
+  openModal('mVial');
+}
+$('#btnAddVial').onclick = () => openVialForm();
+$('#v-save').onclick = () => {
+  const n = id => parseFloat(String($('#' + id).value).replace(',', '.'));
+  const mg = n('v-mg'), w = n('v-water'), sh = parseInt($('#v-shelf').value, 10), d = $('#v-date').value;
+  let err = '';
+  if (!(mg > 0)) err = 'Укажите объём флакона в мг.';
+  else if (!(w > 0)) err = 'Укажите количество воды.';
+  else if (!d) err = 'Укажите дату разведения.';
+  else if (!(sh > 0)) err = 'Укажите срок годности в днях.';
+  if (err){ const e = $('#v-err'); e.textContent = err; e.classList.add('show'); return; }
+  vials.push({ id: uid(), peptideId: $('#v-pep').value, mg, waterMl: w, openedISO: d + 'T00:00:00', shelfDays: sh, remainingMcg: mg * 1000 });
+  saveAll(); closeModal($('#mVial')); renderAll(); toast('Флакон добавлен');
+};
+// Выбор флакона в форме инъекции + подсказка «сколько набрать»
+function fillVialSelect(selected){
+  const sel = $('#f-vial'), pid = $('#f-pep').value;
+  sel.innerHTML = '<option value="">Без флакона</option>';
+  vials.filter(v => v.peptideId === pid && (v.id === selected || (v.remainingMcg > 0 && vialExpiry(v) > Date.now()))).forEach(v => {
+    const o = document.createElement('option'); o.value = v.id;
+    o.textContent = v.mg + ' мг / ' + v.waterMl + ' мл · осталось ' + Math.round(v.remainingMcg) + ' мкг';
+    sel.appendChild(o);
+  });
+  if (selected) sel.value = selected; else if (sel.options.length > 1 && !editingId) sel.selectedIndex = 1;
+  updateUHint();
+}
+function updateUHint(){
+  const v = byId(vials, $('#f-vial').value), h = $('#f-uhint');
+  const m = toMcg(parseFloat(String($('#f-dose').value).replace(',', '.')), $('#f-unit').value);
+  h.textContent = (v && m > 0) ? '💉 Набрать ≈ ' + (+(m / (v.mg * 1000) * v.waterMl * 100).toFixed(1)) + ' U (шприц U-100)' : '';
+}
+$('#f-pep').addEventListener('change', () => fillVialSelect());
+['f-dose', 'f-unit', 'f-vial'].forEach(id => { $('#' + id).addEventListener('input', updateUHint); $('#' + id).addEventListener('change', updateUHint); });
+
+/* ================= Проверка дозы ================= */
+let forceSave = false;
+function doseWarnings(pepId, dose, unit, ts, vialId){
+  const w = [], p = byId(peptides, pepId), m = toMcg(dose, unit);
+  if (p){
+    let r = null;
+    if (unit === p.unit) r = dose / p.typicalDose;
+    else if (m != null && toMcg(p.typicalDose, p.unit) > 0) r = m / toMcg(p.typicalDose, p.unit);
+    if (r != null && r >= 3) w.push('Доза в ' + (+r.toFixed(1)) + ' раз выше типичной (' + p.typicalDose + ' ' + p.unit + '). Проверьте единицу (мкг/мг).');
+  }
+  const dup = injections.find(i => i.id !== editingId && i.peptideId === pepId && i.status !== 'skipped' && Math.abs(new Date(i.datetimeISO).getTime() - ts) < 2 * HOUR);
+  if (dup) w.push('Похожая инъекция уже есть: ' + fmtDT(new Date(dup.datetimeISO).getTime()) + '.');
+  const v = byId(vials, vialId);
+  if (v && m != null && m > v.remainingMcg) w.push('В флаконе осталось ' + Math.round(v.remainingMcg) + ' мкг — меньше дозы.');
+  if (v && vialExpiry(v) < Date.now()) w.push('Срок годности флакона истёк.');
+  return w;
+}
+
+/* ================= Ротация мест ================= */
+const SITES = ['Живот', 'Бедро', 'Плечо', 'Ягодица'];
+function suggestSite(){
+  const last = {};
+  injections.forEach(i => { const t = new Date(i.datetimeISO).getTime(); if (i.status !== 'skipped' && i.site && t <= Date.now() && (!last[i.site] || t > last[i.site])) last[i.site] = t; });
+  let best = SITES[0], bt = Infinity;
+  SITES.forEach(x => { const t = last[x] || 0; if (t < bt){ bt = t; best = x; } });
+  return { site: best, text: '↻ Ротация: ' + best + (bt ? ' (последний раз ' + Math.floor((Date.now() - bt) / (24 * HOUR)) + ' дн. назад)' : ' (ещё не использовалось)') };
+}
+
+/* ================= Курсы ================= */
+function renderCourses(){
+  const el = $('#courseList'); if (!el) return; el.innerHTML = '';
+  courses = courses.filter(c => injections.some(i => i.courseId === c.id));
+  courses.forEach(c => {
+    const mine = injections.filter(i => i.courseId === c.id);
+    const done = mine.filter(i => i.status === 'done').length, pend = mine.filter(i => i.status === 'pending').length;
+    const keys = Array.from(new Set(mine.map(i => dayKey(new Date(i.datetimeISO).getTime())))).sort();
+    const day = Math.min(keys.length, keys.filter(k => k <= dayKey(Date.now())).length);
+    const div = document.createElement('div'); div.className = 'card';
+    div.innerHTML =
+      '<div class="row"><div class="grow"><b>📅 ' + esc(c.name) + '</b><div class="muted small">' +
+      (pend ? (day ? 'День ' + day + ' из ' + keys.length : 'Ещё не начался') : 'Курс завершён') + ' · сделано ' + done + ' из ' + mine.length + '</div></div></div>' +
+      '<div class="bar"><i style="width:' + Math.round(done / mine.length * 100) + '%"></i></div>' +
+      '<div class="btn-row">' + (pend ? '<button class="btn" data-a="shift">Сдвинуть на +1 день</button>' : '') + '<button class="btn btn-danger" data-a="del">' + (pend ? 'Удалить курс' : 'Убрать') + '</button></div>';
+    const sh = div.querySelector('[data-a="shift"]');
+    if (sh) sh.onclick = () => {
+      mine.filter(i => i.status === 'pending').forEach(i => { const t = new Date(i.datetimeISO); t.setDate(t.getDate() + 1); i.datetimeISO = localDTInput(t.getTime()) + ':00'; });
+      saveAll(); renderAll(); toast('Курс сдвинут на день');
+    };
+    div.querySelector('[data-a="del"]').onclick = () => askConfirm('Удалить курс?', 'Невыполненные инъекции курса будут удалены, выполненные останутся в истории.', () => {
+      injections = injections.filter(i => i.courseId !== c.id || i.status !== 'pending');
+      injections.forEach(i => { if (i.courseId === c.id) delete i.courseId; });
+      saveAll(); renderAll(); toast('Курс удалён');
+    });
+    el.appendChild(div);
+  });
+}
+
+/* ================= Шаблоны ================= */
+function autoVial(pid){ const v = vials.find(x => x.peptideId === pid && x.remainingMcg > 0 && vialExpiry(x) > Date.now()); return v ? v.id : ''; }
+function mkInj(it, ts){
+  return { id: uid(), peptideId: it.peptideId, dose: it.dose, unit: it.unit, datetimeISO: localDTInput(ts) + ':00',
+    site: it.site || 'Живот', note: '', status: 'pending', effects: [], vialId: autoVial(it.peptideId) };
+}
+function renderTpl(){
+  const el = $('#tplList'); el.innerHTML = '';
+  templates.forEach(t => {
+    const div = document.createElement('div'); div.className = 'card';
+    div.innerHTML = '<b>' + esc(t.name) + '</b><div class="muted small">' + t.items.map(i => esc(pepName(i.peptideId)) + ' ' + i.dose + ' ' + esc(i.unit)).join(', ') + '</div>' +
+      '<div class="btn-row"><button class="btn" data-a="add">Добавить на сейчас</button><button class="btn btn-danger" data-a="del">Удалить</button></div>';
+    div.querySelector('[data-a="add"]').onclick = () => {
+      const now = Date.now(); t.items.forEach(it => injections.push(mkInj(it, now)));
+      saveAll(); closeModal($('#mTpl')); renderAll(); toast('Добавлено: ' + t.items.length);
+    };
+    div.querySelector('[data-a="del"]').onclick = () => { templates = templates.filter(x => x.id !== t.id); saveAll(); renderTpl(); };
+    el.appendChild(div);
+  });
+}
+$('#btnTpl').onclick = () => { $('#tpl-name').value = ''; $('#tpl-err').classList.remove('show'); renderTpl(); openModal('mTpl'); };
+$('#tpl-save').onclick = () => {
+  const name = $('#tpl-name').value.trim(), k = dayKey(Date.now());
+  const items = injections.filter(i => i.status !== 'skipped' && dayKey(new Date(i.datetimeISO).getTime()) === k)
+    .map(i => ({ peptideId: i.peptideId, dose: i.dose, unit: i.unit, site: i.site }));
+  let err = !name ? 'Введите название шаблона.' : !items.length ? 'Сегодня нет инъекций, из которых можно собрать шаблон.' : '';
+  if (err){ const e = $('#tpl-err'); e.textContent = err; e.classList.add('show'); return; }
+  templates.push({ id: uid(), name, items }); saveAll(); $('#tpl-name').value = ''; renderTpl(); toast('Шаблон сохранён');
+};
+$('#tpl-yday').onclick = () => {
+  const n = new Date(), y = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1), k = dayKey(y.getTime());
+  const src = injections.filter(i => i.status !== 'skipped' && dayKey(new Date(i.datetimeISO).getTime()) === k);
+  if (!src.length){ toast('Вчера записей не было'); return; }
+  src.forEach(i => { const d = new Date(i.datetimeISO); injections.push(mkInj(i, new Date(n.getFullYear(), n.getMonth(), n.getDate(), d.getHours(), d.getMinutes()).getTime())); });
+  saveAll(); closeModal($('#mTpl')); renderAll(); toast('Добавлено: ' + src.length);
+};
+
+/* ================= Статистика и дневник ================= */
+function dayStats(){
+  const m = {}, now = Date.now();
+  injections.forEach(i => {
+    const t = new Date(i.datetimeISO).getTime(), k = dayKey(t), d = m[k] || (m[k] = { done: 0, missed: 0, next: 0 });
+    if (i.status === 'done') d.done++; else if (i.status === 'skipped' || t < now) d.missed++; else d.next++;
+  });
+  return m;
+}
+function renderStats(){
+  const m = dayStats(), now = Date.now(); let dn = 0, ms = 0;
+  for (let k = 0; k < 30; k++){ const d = m[dayKey(now - k * 24 * HOUR)]; if (d){ dn += d.done; ms += d.missed; } }
+  $('#stPct').textContent = dn + ms ? Math.round(dn / (dn + ms) * 100) + '%' : '—';
+  let streak = 0;
+  const ks = Object.keys(m).filter(k => m[k].done + m[k].missed > 0).sort().reverse();
+  for (const k of ks){ if (m[k].missed > 0) break; streak++; }
+  $('#stStreak').textContent = streak + ' дн.';
+  // Тепловая карта: 12 недель, колонки — недели, строки — Пн–Вс
+  const n = new Date(), mon = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7) - 77);
+  let h = '';
+  for (let c = 0; c < 84; c++){
+    const d = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + c), k = dayKey(d.getTime()), st = m[k]; let cls = '';
+    if (st){ if (st.missed) cls = 'hb'; else if (st.done) cls = 'h' + Math.min(3, st.done); }
+    if (d.getTime() > now) cls += ' fut';
+    h += '<i class="' + cls + '" title="' + k + '"></i>';
+  }
+  $('#heat').innerHTML = h;
+  // Побочки по пептидам и местам (считаются только выполненные инъекции)
+  const fx = $('#fxStats'); fx.innerHTML = ''; let any = false;
+  const bar = (label, a, b) => '<div class="muted small" style="margin-top:6px">' + esc(label) + ': ' + a + ' из ' + b + ' (' + Math.round(a / b * 100) + '%)</div><div class="bar"><i class="' + (a / b >= .5 ? 'low' : '') + '" style="width:' + Math.round(a / b * 100) + '%"></i></div>';
+  peptides.forEach(p => {
+    const mine = injections.filter(i => i.peptideId === p.id && i.status === 'done'), cnt = {};
+    mine.forEach(i => (i.effects || []).forEach(e => cnt[e] = (cnt[e] || 0) + 1));
+    const ent = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]); if (!ent.length) return;
+    any = true;
+    const div = document.createElement('div'); div.className = 'card';
+    div.innerHTML = '<b>' + esc(p.name) + '</b><span class="muted small"> · сделано ' + mine.length + '</span>' + ent.map(e => bar(e, cnt[e], mine.length)).join('');
+    fx.appendChild(div);
+  });
+  const done = injections.filter(i => i.status === 'done');
+  const sites = SITES.map(x => { const a = done.filter(i => i.site === x); return a.length ? bar(x, a.filter(i => i.effects && i.effects.length).length, a.length) : ''; }).join('');
+  if (sites){ any = true; const div = document.createElement('div'); div.className = 'card'; div.innerHTML = '<b>По местам инъекций</b><div class="muted small">Доля инъекций с побочками</div>' + sites; fx.appendChild(div); }
+  if (!any) fx.innerHTML = '<div class="card muted" style="text-align:center">Побочки не отмечены. Отмечайте их в форме инъекции — здесь появится сводка.</div>';
+  // Дневник
+  const today = diary.find(x => x.date === dayKey(now));
+  ['d-w', 'd-s', 'd-m'].forEach((id, n2) => $('#' + id).value = today ? (today[['weight', 'sleep', 'mood'][n2]] || '') : '');
+  const MOOD = ['', '😖', '😕', '😐', '🙂', '😄'];
+  $('#diaryList').innerHTML = diary.slice().sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 7).map(e =>
+    '<div class="card muted small">' + esc(fmtDay(new Date(e.date + 'T00:00:00').getTime())) + ' · ' + (e.weight ? '⚖ ' + e.weight + ' кг · ' : '') + (e.sleep ? '😴 ' + e.sleep + ' ч · ' : '') + (MOOD[e.mood] || '') + '</div>').join('');
+  drawWeight();
+}
+$('#d-save').onclick = () => {
+  const n = id => parseFloat(String($('#' + id).value).replace(',', '.'));
+  const w = n('d-w'), sl = n('d-s'), mo = parseInt($('#d-m').value, 10), k = dayKey(Date.now());
+  if (!(w > 0) && !(sl > 0) && !mo){ toast('Заполните хотя бы одно поле'); return; }
+  let e = diary.find(x => x.date === k); if (!e){ e = { id: uid(), date: k }; diary.push(e); }
+  e.weight = w > 0 ? w : undefined; e.sleep = sl > 0 ? sl : undefined; e.mood = mo || undefined;
+  saveAll(); renderStats(); toast('Записано');
+};
+function drawWeight(){
+  const c = $('#weightCanvas'), ctx = c.getContext('2d'), dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = 160;
+  c.width = W * dpr; c.height = H * dpr; ctx.scale(dpr, dpr); ctx.clearRect(0, 0, W, H);
+  ctx.font = '11px sans-serif'; ctx.fillStyle = cssVar('--muted'); ctx.textAlign = 'center';
+  const e = diary.filter(d => d.weight > 0).sort((a, b) => a.date < b.date ? -1 : 1);
+  if (e.length < 2){ ctx.fillText('Нужно минимум две записи веса', W / 2, H / 2); return; }
+  const T = d => new Date(d + 'T00:00:00').getTime(), t0 = T(e[0].date), t1 = T(e[e.length - 1].date), span = Math.max(t1 - t0, 1);
+  let lo = Math.min.apply(null, e.map(d => d.weight)), hi = Math.max.apply(null, e.map(d => d.weight));
+  if (hi - lo < 0.5){ lo -= 0.5; hi += 0.5; }
+  const pl = 38, pr = 10, pt = 10, pb = 22, x = t => pl + (t - t0) / span * (W - pl - pr), y = w => pt + (1 - (w - lo) / (hi - lo)) * (H - pt - pb);
+  ctx.strokeStyle = hexA(cssVar('--accent'), .3);
+  new Set(injections.filter(i => i.status === 'done').map(i => dayKey(new Date(i.datetimeISO).getTime()))).forEach(k => {
+    const t = T(k); if (t >= t0 && t <= t1){ ctx.beginPath(); ctx.moveTo(x(t), pt); ctx.lineTo(x(t), H - pb); ctx.stroke(); }
+  });
+  ctx.textAlign = 'right'; ctx.fillText(hi.toFixed(1), pl - 5, pt + 8); ctx.fillText(lo.toFixed(1), pl - 5, H - pb);
+  ctx.textAlign = 'center';
+  [e[0], e[e.length - 1]].forEach(d => { const dt = new Date(T(d.date)); ctx.fillText(pad(dt.getDate()) + '.' + pad(dt.getMonth() + 1), x(T(d.date)), H - 6); });
+  ctx.beginPath(); e.forEach((d, n) => n ? ctx.lineTo(x(T(d.date)), y(d.weight)) : ctx.moveTo(x(T(d.date)), y(d.weight)));
+  ctx.strokeStyle = cssVar('--accent'); ctx.lineWidth = 2; ctx.stroke();
+  e.forEach(d => { ctx.beginPath(); ctx.arc(x(T(d.date)), y(d.weight), 3, 0, 6.283); ctx.fillStyle = cssVar('--accent'); ctx.fill(); });
+}
+$('#btnStats').onclick = () => {
+  screens.forEach(s => $('#screen-' + s).classList.remove('active'));
+  $('#screen-settings').classList.remove('active'); $('#screen-stats').classList.add('active');
+  document.querySelectorAll('#nav button').forEach(b => b.classList.remove('active'));
+  renderStats(); window.scrollTo(0, 0);
+};
+
+/* ================= Календарь (.ics) ================= */
+function exportICS(){
+  const pend = injections.filter(i => i.status === 'pending' && new Date(i.datetimeISO).getTime() > Date.now());
+  if (!pend.length){ toast('Нет будущих инъекций'); return; }
+  const f = iso => iso.replace(/[-:]/g, '').slice(0, 15), esc2 = t => String(t).replace(/([,;\\])/g, '\\$1');
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Peptide Tracker//RU', 'CALSCALE:GREGORIAN'];
+  pend.forEach(i => {
+    const t = new Date(i.datetimeISO).getTime();
+    L.push('BEGIN:VEVENT', 'UID:' + i.id + '@peptide-tracker', 'DTSTAMP:' + stamp, 'DTSTART:' + f(i.datetimeISO), 'DTEND:' + f(localDTInput(t + 15 * MIN) + ':00'),
+      'SUMMARY:' + esc2('💉 ' + pepName(i.peptideId) + ' ' + i.dose + ' ' + i.unit), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Инъекция',
+      'TRIGGER:-PT' + (settings.reminderMinutesBefore || 0) + 'M', 'END:VALARM', 'END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([L.join('\r\n')], { type: 'text/calendar;charset=utf-8' }));
+  a.download = 'peptide-tracker.ics'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('Календарь скачан (' + pend.length + ')');
+}
+$('#btnIcs').onclick = exportICS;
+
+/* ================= PIN и биометрия ================= */
+const BM = TG && TG.BiometricManager;
+let lockMode = 'unlock', lockBuf = '', lockFirst = '', hiddenAt = 0;
+async function hashPin(p){
+  try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('pt:' + p)); return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join(''); }
+  catch(e){ return 'x' + btoa(p); }
+}
+function lockDots(){ $('#lockDots').textContent = '●'.repeat(lockBuf.length) + '○'.repeat(4 - lockBuf.length); }
+function lockShow(mode){
+  lockMode = mode; lockBuf = ''; lockFirst = ''; $('#lockErr').textContent = '';
+  $('#lockTitle').textContent = mode === 'unlock' ? 'Введите PIN' : 'Придумайте PIN из 4 цифр';
+  $('#lockBio').style.display = mode === 'unlock' && BM ? 'block' : 'none';
+  $('#lockCancel').style.display = mode === 'unlock' ? 'none' : 'block';
+  $('#lock').classList.add('open'); lockDots();
+}
+function lockHide(){ $('#lock').classList.remove('open'); }
+async function lockKey(k){
+  $('#lockErr').textContent = '';
+  if (k === '<'){ lockBuf = lockBuf.slice(0, -1); lockDots(); return; }
+  if (lockBuf.length >= 4) return;
+  lockBuf += k; lockDots(); if (lockBuf.length < 4) return;
+  const h = await hashPin(lockBuf), entered = lockBuf; lockBuf = ''; lockDots();
+  if (lockMode === 'unlock'){ if (h === settings.pinHash) lockHide(); else { $('#lockErr').textContent = 'Неверный PIN'; haptic('heavy'); } }
+  else if (lockMode === 'set1'){ lockFirst = entered; lockMode = 'set2'; $('#lockTitle').textContent = 'Повторите PIN'; }
+  else if (entered === lockFirst){ settings.pinHash = h; saveAll(); lockHide(); renderSettings(); toast('PIN включён'); }
+  else { lockMode = 'set1'; $('#lockTitle').textContent = 'Придумайте PIN из 4 цифр'; $('#lockErr').textContent = 'PIN не совпал, попробуйте снова'; }
+}
+$('#lockPad').innerHTML = ['1','2','3','4','5','6','7','8','9','_','0','<'].map(k => k === '_' ? '<span></span>' : '<button type="button" data-k="' + k + '">' + (k === '<' ? '⌫' : k) + '</button>').join('');
+$('#lockPad').onclick = e => { const b = e.target.closest('button'); if (b) lockKey(b.dataset.k); };
+$('#lockCancel').onclick = lockHide;
+$('#lockBio').onclick = () => {
+  if (!BM) return;
+  BM.init(() => {
+    if (!BM.isBiometricAvailable){ toast('Биометрия недоступна'); return; }
+    const go = () => BM.authenticate({ reason: 'Вход в Peptide Tracker' }, ok => { if (ok) lockHide(); });
+    if (BM.isAccessGranted) go(); else BM.requestAccess({ reason: 'Быстрый вход по биометрии' }, g => { if (g) go(); });
+  });
+};
+$('#btnPin').onclick = () => {
+  if (settings.pinHash) askConfirm('Отключить PIN?', 'Приложение будет открываться без кода.', () => { delete settings.pinHash; saveAll(); renderSettings(); toast('PIN отключён'); });
+  else lockShow('set1');
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (settings.pinHash && hiddenAt && Date.now() - hiddenAt > 60000) lockShow('unlock');
+});
 
 /* ================= График ================= */
 function fillChartSelect(){
@@ -1138,7 +1633,36 @@ function drawChart(){
   ctx.beginPath(); ctx.moveTo(x(pts[0].t), y(pts[0].c));
   pts.forEach(p => ctx.lineTo(x(p.t), y(p.c)));
   ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.stroke();
+  // Сравнение со вторым пептидом (нормировано по масштабу первого)
+  const pep2 = byId(peptides, $('#chartPep2').value);
+  let legend = pep.name;
+  if (pep2 && pep2.id !== pep.id){
+    const c2 = pts.map(p => concAt(pep2, p.t)), m2 = Math.max.apply(null, c2);
+    if (m2 > 0){
+      const k = maxC / m2;
+      ctx.beginPath(); ctx.setLineDash([5, 4]); ctx.strokeStyle = cssVar('--warn'); ctx.lineWidth = 1.6;
+      pts.forEach((p, n) => { const yy = y(c2[n] * k); n ? ctx.lineTo(x(p.t), yy) : ctx.moveTo(x(p.t), yy); });
+      ctx.stroke(); ctx.setLineDash([]);
+      legend += ' · пунктир: ' + pep2.name + ' (норм.)';
+    }
+  }
+  // Маркеры инъекций: зелёные — сделано, оранжевые — с побочками, серые — ожидают
+  myInjs.forEach(i => {
+    const t0 = new Date(i.datetimeISO).getTime(); if (t0 < start || t0 > now) return;
+    ctx.beginPath(); ctx.arc(x(t0), y(concAt(pep, t0)), 3.5, 0, 6.283);
+    ctx.fillStyle = (i.effects && i.effects.length) ? cssVar('--warn') : i.status === 'done' ? cssVar('--ok') : cssVar('--muted'); ctx.fill();
+  });
+  ctx.fillStyle = cssVar('--muted'); ctx.font = '11px sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText(legend + ' · точки: инъекции', padL + 4, padT + 10);
 }
+function fillChart2(){
+  const sel = $('#chartPep2'), cur = sel.value;
+  sel.innerHTML = '<option value="">Не сравнивать</option>';
+  const used = new Set(injections.map(i => i.peptideId));
+  peptides.filter(p => used.has(p.id)).forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
+  sel.value = [].some.call(sel.options, o => o.value === cur) ? cur : '';
+}
+$('#chartPep2').onchange = drawChart;
 // Достать значение CSS-переменной
 function cssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 // Добавить прозрачность к hex-цвету; если цвет не hex — вернуть как есть
@@ -1180,6 +1704,7 @@ peptides   = load(LS.p, null) || DEFAULT_PEPTIDES;
 injections = load(LS.i, []);
 settings   = load(LS.s, { remindersEnabled: true, reminderMinutesBefore: 15 });
 delete settings.workerUrl;
+vials = load(LS.v, []); courses = load(LS.c, []); templates = load(LS.t, []); diary = load(LS.d, []);
 // Подтягиваем новые поля справочника в ранее сохранённые стандартные пептиды
 peptides.forEach(p => {
   if (p.isCustom) return;
@@ -1187,8 +1712,9 @@ peptides.forEach(p => {
   if (d) ['storage', 'reconstitution', 'cycle', 'stackWith'].forEach(k => { if (p[k] == null) p[k] = d[k]; });
 });
 function renderAll(){
-  renderToday(); renderHistory(); renderPeptides(); fillChartSelect(); renderSettings(); renderBanner();
+  renderToday(); renderHistory(); renderPeptides(); fillChartSelect(); renderSettings(); renderBanner(); renderVials(); renderCourses(); fillChart2();
   if ($('#screen-chart').classList.contains('active')) drawChart();
+  if ($('#screen-stats').classList.contains('active')) renderStats();
 }
 $('#btnAddToday').onclick = () => openInjection();
 // Баннер просрочки: открыть историю только с просроченными инъекциями
@@ -1196,6 +1722,10 @@ $('#overdueBanner').onclick = () => { overdueOnly = true; setHistRange('all'); $
 renderAll();
 renderBadge();
 checkReminders();
+if (!localStorage.getItem(LS.i)) cloudRestore(true);
+$('#btnCloudRestore').onclick = () => cloudRestore(false);
+if (settings.pinHash) lockShow('unlock');
+$('#btnOverdueAll').onclick = () => askConfirm('Отметить все?', 'Все просроченные инъекции будут отмечены как сделанные.', () => { injections.filter(isOverdue).forEach(i => setStatus(i.id, 'done', true)); toast('Отмечено'); });
 </script>
 </body>
 </html>
