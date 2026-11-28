@@ -270,7 +270,7 @@ DEFAULT_COMPOUNDS.push(
 );
 const ARCHIVED_CATALOG_IDS = new Set(["d21"]);
 const FEATURED_CATALOG_IDS = new Set([
- "d1","d2","d3","d4","d7","d8","d10","d11","d13","d14","d15","d18","d19","d20",
+ "d1","d2","d3","d4","d6","d7","d8","d9","d10","d11","d13","d14","d15","d16","d18","d19","d20",
  "d39","d40","d41","d42","d43","d44","d45","d48","d49","d50","d51","d52","d53","d54","d55","d56"
 ]);
 DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(item=>{
