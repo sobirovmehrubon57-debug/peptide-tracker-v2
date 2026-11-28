@@ -96,6 +96,10 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
 .err{color:var(--bad); font-size:13px; margin-top:8px; display:none}
 .err.show{display:block}
 
+/* ====== Блок бэкапа (сворачиваемый) ====== */
+#backupSection{max-height:0; opacity:0; overflow:hidden; transition:max-height .3s ease, opacity .25s ease}
+#backupSection.open{max-height:140px; opacity:1}
+
 /* ====== Дисклеймер ====== */
 .disclaimer{color:var(--muted); font-size:11.5px; line-height:1.5; padding:12px 2px 4px; text-align:center}
 </style>
@@ -138,12 +142,13 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
 
   <!-- ====== ЭКРАН «График» ====== -->
   <section id="screen-chart" class="screen">
-    <div class="screen-title">Концентрация за 7 дней</div>
+    <div class="screen-title" id="chartTitle">Концентрация за 7 дней</div>
     <label style="margin-top:0">Пептид</label>
     <select id="chartPep"></select>
     <div id="chartWarn" class="chip warn" style="display:none; margin-top:10px; padding:8px 12px; white-space:normal; line-height:1.4">
       У пептида длительный период полувыведения — модель накопительная и упрощённая: реальные уровни зависят от многих факторов.
     </div>
+    <div class="seg" id="chartTimeframe" style="margin-bottom:10px"><button data-range="7d" class="on">7 дней</button><button data-range="all">Всё время</button></div>
     <div class="card" style="margin-top:10px"><canvas id="chartCanvas" style="width:100%; height:260px; display:block"></canvas></div>
     <div class="card"><div class="muted small" id="chartNow">—</div></div>
   </section>
@@ -161,11 +166,14 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
       <p class="muted small" style="margin-bottom:0">Надёжные push-уведомления возможны только в нативном приложении. Здесь напоминания работают, пока Mini App открыт.</p>
     </div>
     <button class="btn btn-danger" id="btnWipe">Очистить все данные</button>
-    <div class="btn-row">
-      <button class="btn" id="btnBackupExport">Скачать бэкап</button>
-      <button class="btn" id="btnBackupImport">Загрузить бэкап</button>
+    <button class="btn" id="btnBackupToggle" style="margin-top:10px">Резервное копирование</button>
+    <div id="backupSection">
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn" id="btnBackupExport">Скачать бэкап</button>
+        <button class="btn" id="btnBackupImport">Загрузить бэкап</button>
+      </div>
+      <input type="file" id="fileBackup" accept=".json,application/json" hidden>
     </div>
-    <input type="file" id="fileBackup" accept=".json,application/json" hidden>
     <p class="disclaimer">Приложение не является медицинским советом. Дозы и схемы согласовывайте с врачом. Информация носит справочный характер.</p>
   </section>
 </main>
@@ -352,7 +360,23 @@ const DEFAULT_PEPTIDES = [
  {id:'d17', name:'Mod GRF 1-29', halfLifeHours:0.5, typicalDose:100, unit:'мкг', frequency:'1–2 раза в день, натощак', isCustom:false,
   pros:['Аналог GHRH, стабильнее природного гормона','Часто комбинируется с Ipamorelin'],
   cons:['Покраснение и зуд в месте укола','Головная боль','Короткий эффект — нужны частые введения'],
-  notes:'Также известен как «CJC-1295 без DAC» в узком смысле.'}
+  notes:'Также известен как «CJC-1295 без DAC» в узком смысле.'},
+ {id:'d18', name:'Tirzepatide', halfLifeHours:120, typicalDose:2.5, unit:'мг', frequency:'1 раз в неделю', isCustom:false,
+  pros:['Снижение веса','Контроль глюкозы'],
+  cons:['Тошнота','Риск панкреатита'],
+  notes:'Двойной агонист GIP/GLP-1. Действует около недели, уровень накапливается курс за курсом — доза наращивается постепенно.'},
+ {id:'d19', name:'Retatrutide', halfLifeHours:144, typicalDose:2, unit:'мг', frequency:'1 раз в неделю', isCustom:false,
+  pros:['Мощное сжигание жира'],
+  cons:['Тошнота','Учащение пульса'],
+  notes:'Тройной агонист GIP/GLP-1/GCG (исследуется). Эффект накопительный: уровень растёт в течение нескольких недель.'},
+ {id:'d20', name:'Semaglutide', halfLifeHours:168, typicalDose:0.25, unit:'мг', frequency:'1 раз в неделю', isCustom:false,
+  pros:['Доказанная эффективность'],
+  cons:['ЖКТ-побочки','Усталость'],
+  notes:'Агонист GLP-1 (Ozempic/Wegovy). Период полувыведения около недели — равновесная концентрация достигается за 4–5 недель.'},
+ {id:'d21', name:'Testosterone Enanthate', halfLifeHours:120, typicalDose:250, unit:'мг', frequency:'1 раз в неделю', isCustom:false,
+  pros:['Рост мышц'],
+  cons:['Подавление ГСПГ'],
+  notes:'Эфиры тестостерона действуют долго, концентрация в крови — накопительная. Не пептид: добавлен для отслеживания инъекций.'}
 ];
 
 /* ================= Утилиты ================= */
@@ -418,11 +442,26 @@ function renderPepOptions(filter){
   });
 }
 // Автозаполнение дозы и единицы по выбранному пептиду
+// prevUnit — предыдущая единица, нужна для пересчёта дозы при смене единиц
+let prevUnit = null;
+function setUnit(u){ $('#f-unit').value = u; prevUnit = u; }
 $('#f-pep').onchange = () => {
   const p = byId(peptides, $('#f-pep').value);
-  if (p){ $('#f-dose').value = p.typicalDose; $('#f-unit').value = p.unit; }
+  if (p){ $('#f-dose').value = p.typicalDose; setUnit(p.unit); }
 };
 $('#f-search').oninput = () => renderPepOptions($('#f-search').value);
+
+// Пересчёт дозы при смене единиц: мкг↔мг ×1000, при участии МЕ — очистить поле
+$('#f-unit').addEventListener('change', () => {
+  const sel = $('#f-unit'), cur = sel.value, old = prevUnit;
+  prevUnit = cur;
+  if (!old || old === cur) return;
+  if (old === 'МЕ' || cur === 'МЕ'){ $('#f-dose').value = ''; return; }
+  const v = parseFloat(String($('#f-dose').value).replace(',', '.'));
+  if (!isFinite(v) || !(v > 0)) return;
+  if (old === 'мкг' && cur === 'мг') $('#f-dose').value = String(v / 1000);
+  else if (old === 'мг' && cur === 'мкг') $('#f-dose').value = String(v * 1000);
+});
 
 // Сегмент выбора статуса
 $('#f-status').onclick = e => {
@@ -440,7 +479,7 @@ function openInjection(id){
   const inj = editingId ? byId(injections, editingId) : null;
   if (inj){
     $('#f-pep').value = inj.peptideId;
-    $('#f-dose').value = inj.dose; $('#f-unit').value = inj.unit;
+    $('#f-dose').value = inj.dose; setUnit(inj.unit);
     $('#f-dt').value = inj.datetimeISO.slice(0, 16);
     $('#f-site').value = inj.site || 'Живот';
     $('#f-note').value = inj.note || '';
@@ -449,7 +488,7 @@ function openInjection(id){
     if ($('#f-pep').options.length){
       $('#f-pep').selectedIndex = 0;
       const p = byId(peptides, $('#f-pep').value);
-      if (p){ $('#f-dose').value = p.typicalDose; $('#f-unit').value = p.unit; }
+      if (p){ $('#f-dose').value = p.typicalDose; setUnit(p.unit); }
     }
     $('#f-dt').value = localDTInput(Date.now());
     $('#f-site').value = 'Живот'; $('#f-note').value = '';
@@ -697,6 +736,7 @@ function validSettings(v){
     typeof v.reminderMinutesBefore === 'number' && isFinite(v.reminderMinutesBefore);
 }
 
+$('#btnBackupToggle').onclick = () => $('#backupSection').classList.toggle('open');
 $('#btnBackupExport').onclick = exportBackup;
 $('#btnBackupImport').onclick = () => $('#fileBackup').click();
 $('#fileBackup').onchange = e => {
@@ -730,10 +770,37 @@ $('#fileBackup').onchange = e => {
 function fillChartSelect(){
   const sel = $('#chartPep'), cur = sel.value;
   sel.innerHTML = '';
-  peptides.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
-  if (![].some.call(sel.options, o => o.value === cur)) sel.value = peptides.length ? peptides[0].id : '';
+  // Только пептиды, по которым есть хотя бы одна инъекция
+  const used = new Set(injections.map(i => i.peptideId));
+  const list = peptides.filter(p => used.has(p.id));
+  if (!list.length){
+    const o = document.createElement('option'); o.value = ''; o.textContent = 'Нет данных об инъекциях'; sel.appendChild(o);
+    return;
+  }
+  list.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
+  if (![].some.call(sel.options, o => o.value === cur)) sel.value = list[0].id;
 }
 $('#chartPep').onchange = drawChart;
+
+// Диапазон графика: 7 дней или всё время (накопление)
+let chartRange = '7d';
+document.querySelectorAll('#chartTimeframe button').forEach(b => b.onclick = () => {
+  if (chartRange === b.dataset.range) return;
+  chartRange = b.dataset.range;
+  document.querySelectorAll('#chartTimeframe button').forEach(x => x.classList.toggle('on', x === b));
+  drawChart();
+});
+
+// Заглушка на пустом канвасе
+function chartPlaceholder(canvas, msg){
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.clientWidth, H = canvas.clientHeight || 260;
+  canvas.width = W * dpr; canvas.height = H * dpr; ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = cssVar('--muted'); ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(msg, W / 2, H / 2);
+}
 
 // Концентрация в момент T: сумма остатков всех инъекций пептида до T
 // remaining = dose * 0.5^(hoursSinceInjection / halfLifeHours)
@@ -749,8 +816,14 @@ function concAt(pep, ts){
 }
 function drawChart(){
   const pep = byId(peptides, $('#chartPep').value);
-  const canvas = $('#chartCanvas'), warn = $('#chartWarn'), nowBox = $('#chartNow');
-  if (!pep){ nowBox.textContent = 'Добавьте пептид, чтобы построить график'; warn.style.display = 'none'; return; }
+  const canvas = $('#chartCanvas'), warn = $('#chartWarn'), nowBox = $('#chartNow'), titleEl = $('#chartTitle');
+  if (titleEl) titleEl.textContent = chartRange === 'all' ? 'Концентрация за всё время' : 'Концентрация за 7 дней';
+  if (!pep){
+    nowBox.textContent = 'Нет данных об инъекциях — отметьте инъекцию, чтобы построить график';
+    warn.style.display = 'none';
+    chartPlaceholder(canvas, 'Нет данных об инъекциях');
+    return;
+  }
   // Для пептидов с t1/2 > 48 ч — предупреждение о накопительной модели
   warn.style.display = pep.halfLifeHours > 48 ? 'inline-block' : 'none';
   const ctx = canvas.getContext('2d');
@@ -758,14 +831,38 @@ function drawChart(){
   const W = canvas.clientWidth, H = canvas.clientHeight || 260;
   canvas.width = W * dpr; canvas.height = H * dpr; ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, W, H);
-  const now = Date.now(), start = now - 7 * 24 * HOUR, stepMs = 30 * MIN;
+  const now = Date.now();
+  // Диапазон по времени: 7 дней или от первой инъекции выбранного пептида (минус сутки)
+  const myInjs = injections.filter(i => i.peptideId === pep.id && i.status !== 'skipped');
+  let start = now - 7 * 24 * HOUR;
+  if (chartRange === 'all' && myInjs.length){
+    let earliest = Infinity;
+    myInjs.forEach(i => { const t0 = new Date(i.datetimeISO).getTime(); if (t0 < earliest) earliest = t0; });
+    start = Math.min(earliest - 24 * HOUR, now - 7 * 24 * HOUR);
+  }
+  const spanMs = now - start;
+  // Точки кривой: равномерная сетка; для «Всё время» добавляем сами моменты
+  // инъекций (t0-1 и t0), чтобы «пила» накопления не сглаживалась сеткой
+  const times = [];
+  const N = chartRange === 'all' ? 240 : Math.round(spanMs / (30 * MIN));
+  const stepMs = spanMs / Math.max(1, N);
+  for (let t = start; t <= now; t += stepMs) times.push(t);
+  times.push(now);
+  if (chartRange === 'all'){
+    myInjs.forEach(i => {
+      const t0 = new Date(i.datetimeISO).getTime();
+      if (t0 >= start && t0 <= now){ times.push(t0 - 1); times.push(t0); }
+    });
+  }
+  times.sort((a, b) => a - b);
   const pts = [];
-  for (let t = start; t <= now; t += stepMs) pts.push({ t, c: concAt(pep, t) });
+  let lastT = -Infinity;
+  for (const t of times){ if (t - lastT > 0.5){ pts.push({ t, c: concAt(pep, t) }); lastT = t; } }
   const maxC = Math.max.apply(null, pts.map(p => p.c));
   nowBox.textContent = 'Сейчас в организме ≈ ' + concAt(pep, now).toFixed(2) + ' ' + pep.unit + ' (упрощённая модель)';
   if (maxC === 0){
     ctx.fillStyle = cssVar('--muted'); ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('Нет инъекций за последние 7 дней', W / 2, H / 2);
+    ctx.fillText(chartRange === 'all' ? 'Нет инъекций за выбранное время' : 'Нет инъекций за последние 7 дней', W / 2, H / 2);
     return;
   }
   // Красивый максимум оси Y
@@ -782,11 +879,25 @@ function drawChart(){
     ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(W - padR, yy); ctx.stroke();
     ctx.fillText(val >= 100 ? val.toFixed(0) : val.toFixed(val < 1 ? 2 : 1), padL - 6, yy + 4);
   }
-  // Метки оси X — раз в сутки
+  // Метки оси X: раз в сутки; при «Всё время» длиннее 14 дней — реже (3–7+ дней), формат DD.MM
   ctx.textAlign = 'center';
-  for (let d = 7; d >= 0; d--){
-    const t = now - d * 24 * HOUR, dt = new Date(t);
-    ctx.fillText(pad(dt.getDate()) + '.' + pad(dt.getMonth() + 1), x(t), H - 8);
+  const spanDays = spanMs / (24 * HOUR);
+  if (chartRange === 'all' && spanDays > 14){
+    const labelEvery = spanDays <= 21 ? 3 : spanDays <= 70 ? 7 : Math.ceil(spanDays / 10);
+    const d0 = new Date(start); d0.setHours(0, 0, 0, 0);
+    for (let t = d0.getTime() + labelEvery * 24 * HOUR; t <= now; t += labelEvery * 24 * HOUR){
+      if (t < start + HOUR) continue;
+      const dt = new Date(t);
+      ctx.fillText(pad(dt.getDate()) + '.' + pad(dt.getMonth() + 1), x(t), H - 8);
+    }
+  } else {
+    const nd = Math.max(1, Math.floor(spanDays));
+    for (let d = nd; d >= 0; d--){
+      const t = now - d * 24 * HOUR;
+      if (t < start) continue;
+      const dt = new Date(t);
+      ctx.fillText(pad(dt.getDate()) + '.' + pad(dt.getMonth() + 1), x(t), H - 8);
+    }
   }
   // Заливка под кривой
   const accent = cssVar('--accent');
