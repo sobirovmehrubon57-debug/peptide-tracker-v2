@@ -157,7 +157,7 @@ test("FGFR inhibitor cards expose their molecule-specific PK and disclose infigr
   assert.equal(erdafitinib.halfLifeHours,59);
   assert.match(erdafitinib.pkDetails.human.tmax,/2.5/);
   assert.equal(infigratinib.halfLifeHours,33.5);
-  assert.match(infigratinib.pkDetails.human.note,/11.6 ч/);
+  assert.match(infigratinib.pkDetails.human.note,/11.6 h/);
   assert.equal(pemigatinib.halfLifeHours,15.4);
   assert.equal(futibatinib.halfLifeHours,2.9);
   assert.match(futibatinib.pkDetails.human.excretion,/91%/);
