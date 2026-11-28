@@ -6,8 +6,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const source=readFileSync(resolve(root,"js/catalog-data.js"),"utf8");
-const ctx=createContext({});
-runInContext(source+"\nglobalThis.snapshot={peptides:DEFAULT_PEPTIDES,compounds:DEFAULT_COMPOUNDS,eligible:hasValidatedHumanPK};",ctx);
+const ctx=createContext({window:{}});
+runInContext(source+"\nglobalThis.snapshot={peptides:window.PT_CATALOG.DEFAULT_PEPTIDES,compounds:window.PT_CATALOG.DEFAULT_COMPOUNDS,eligible:window.PT_CATALOG.hasValidatedHumanPK};",ctx);
 const all=[...ctx.snapshot.peptides,...ctx.snapshot.compounds],get=id=>all.find(p=>p.id===id);
 
 test("built-in IDs are unique",()=>{const ids=all.map(p=>p.id);assert.equal(new Set(ids).size,ids.length);});
