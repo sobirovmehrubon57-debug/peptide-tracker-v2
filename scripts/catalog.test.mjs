@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createContext, runInContext } from "node:vm";
+import { createContext, runInContext, Script } from "node:vm";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const source=readFileSync(resolve(root,"js/catalog-data.js"),"utf8");
-const ctx=createContext({});
-runInContext(source+"\nglobalThis.snapshot={peptides:DEFAULT_PEPTIDES,compounds:DEFAULT_COMPOUNDS,eligible:hasValidatedHumanPK};",ctx);
+const ctx=createContext({window:{}});
+runInContext(source+"\nglobalThis.snapshot={peptides:window.PT_CATALOG.DEFAULT_PEPTIDES,compounds:window.PT_CATALOG.DEFAULT_COMPOUNDS,eligible:window.PT_CATALOG.hasValidatedHumanPK};",ctx);
 const all=[...ctx.snapshot.peptides,...ctx.snapshot.compounds],get=id=>all.find(p=>p.id===id);
 
 test("built-in IDs are unique",()=>{const ids=all.map(p=>p.id);assert.equal(new Set(ids).size,ids.length);});
@@ -20,3 +20,9 @@ test("CJC-1295 DAC is separate from no-DAC",()=>{assert.equal(get("d3").halfLife
 test("kisspeptin clinical IV data are not treated as SC or self-tracking advice",()=>{const p=get("d51");assert.ok(p);assert.equal(p.trackable,false);assert.equal(p.pkDetails.human.graphEligible,undefined);});
 test("low-priority records are archived but not deleted",()=>{for(const id of ["d6","d9","d16","d21","d41","d42","d43","d44","d45"]){assert.ok(get(id));assert.equal(get(id).catalogVisible,false);}});
 test("no built-in has preset doses or preparation/cycle instructions",()=>{for(const p of all){assert.equal(p.doseDefault,false,p.name);for(const k of ["typicalDose","frequency","cycle","stackWith","reconstitution","storage"])assert.equal(Object.hasOwn(p,k),false,p.name+" "+k);}});
+
+test("catalog and app scripts parse together in one browser global scope",()=>{
+  const appSource=readFileSync(resolve(root,"js/app.js"),"utf8");
+  assert.doesNotThrow(()=>new Script(source + String.fromCharCode(10) + appSource),
+    "Separate classic script tags share a global lexical scope; declarations must not collide");
+});
