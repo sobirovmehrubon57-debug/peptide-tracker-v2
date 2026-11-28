@@ -126,3 +126,39 @@ test("device inventory module is loaded and calculator UI has persistence / copy
   assert.equal(app.includes("mlPerUnit"),false);
   assert.ok(device.includes("function validatePen"));
 });
+
+test("legacy approved peptide medicines expose label-backed human PK fields",()=>{
+  const exenatide=get("d22"),liraglutide=get("d23"),dulaglutide=get("d24"),lixisenatide=get("d25"),pramlintide=get("d26"),teriparatide=get("d27");
+  for(const p of [exenatide,liraglutide,dulaglutide,lixisenatide,pramlintide,teriparatide]){
+    assert.ok(p.pkDetails.human.halfLifeText,p.name);
+    assert.ok(p.pkDetails.human.sourceUrl,p.name);
+    assert.equal(p.pkDetails.human.graphEligible,true,p.name);
+  }
+  assert.equal(exenatide.halfLifeHours,2.4);
+  assert.match(exenatide.pkDetails.human.halfLifeText,/2.4 ч/);
+  assert.equal(liraglutide.halfLifeHours,13);
+  assert.equal(liraglutide.pkDetails.human.proteinBinding,">98%");
+  assert.equal(dulaglutide.halfLifeHours,120);
+  assert.match(dulaglutide.pkDetails.human.tmax,/24–72/);
+  assert.equal(lixisenatide.halfLifeHours,3);
+  assert.equal(lixisenatide.pkDetails.human.volumeDistribution,"Vz/F ~100 л");
+  assert.equal(pramlintide.halfLifeHours,0.8);
+  assert.match(pramlintide.pkDetails.human.halfLifeText,/48 мин/);
+  assert.equal(teriparatide.halfLifeHours,1);
+  assert.equal(teriparatide.pkDetails.human.bioavailability,"~95%");
+});
+
+test("FGFR inhibitor cards expose their molecule-specific PK and disclose infigratinib source discrepancy",()=>{
+  const erdafitinib=get("d30"),infigratinib=get("d31"),pemigatinib=get("d46"),futibatinib=get("d47");
+  for(const p of [erdafitinib,infigratinib,pemigatinib,futibatinib]){
+    assert.ok(p.pkDetails.human.halfLifeText,p.name);
+    assert.ok(p.pkDetails.human.sourceUrl,p.name);
+  }
+  assert.equal(erdafitinib.halfLifeHours,59);
+  assert.match(erdafitinib.pkDetails.human.tmax,/2.5/);
+  assert.equal(infigratinib.halfLifeHours,33.5);
+  assert.match(infigratinib.pkDetails.human.note,/11.6 ч/);
+  assert.equal(pemigatinib.halfLifeHours,15.4);
+  assert.equal(futibatinib.halfLifeHours,2.9);
+  assert.match(futibatinib.pkDetails.human.excretion,/91%/);
+});
