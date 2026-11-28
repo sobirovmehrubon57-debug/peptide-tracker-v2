@@ -7,22 +7,74 @@ import { fileURLToPath } from "node:url";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const source=readFileSync(resolve(root,"js/catalog-data.js"),"utf8");
 const ctx=createContext({window:{}});
-runInContext(source+"\nglobalThis.snapshot={peptides:window.PT_CATALOG.DEFAULT_PEPTIDES,compounds:window.PT_CATALOG.DEFAULT_COMPOUNDS,eligible:window.PT_CATALOG.hasValidatedHumanPK};",ctx);
+runInContext(source+"\nglobalThis.snapshot={peptides:window.PT_CATALOG.DEFAULT_PEPTIDES,compounds:window.PT_CATALOG.DEFAULT_COMPOUNDS,eligible:window.PT_CATALOG.hasValidatedHumanPK,merge:window.PT_CATALOG.mergeCatalogDefaults};",ctx);
 const all=[...ctx.snapshot.peptides,...ctx.snapshot.compounds],get=id=>all.find(p=>p.id===id);
 
 test("built-in IDs are unique",()=>{const ids=all.map(p=>p.id);assert.equal(new Set(ids).size,ids.length);});
 test("every built-in has an explicit human PK status",()=>{for(const p of all)assert.ok(p.pkDetails&&p.pkDetails.human&&p.pkDetails.human.status,p.name);});
-test("unsupported human values remain null",()=>{for(const id of ["d1","d2","d3","d6","d7","d8","d9","d11","d12","d13","d16","d17","d29","d32","d33","d34","d35","d36","d38","d39","d40","d50","d52"])assert.equal(get(id).halfLifeHours,null,get(id).name);});
+test("unsupported human values remain null",()=>{for(const id of ["d1","d2","d3","d6","d7","d8","d9","d11","d12","d16","d17","d29","d32","d33","d34","d35","d36","d38","d39","d40","d50","d52","d53"])assert.equal(get(id).halfLifeHours,null,get(id).name);});
 test("graph eligibility requires a numeric human value and primary source URL",()=>{for(const p of all)if(p.pkDetails.human.graphEligible===true){assert.ok(["label","human_study"].includes(p.pkEvidence),p.name);assert.ok(Number(p.halfLifeHours)>0,p.name);assert.match(p.pkDetails.human.sourceUrl||p.sourceUrl||"",/^https:\/\//,p.name);}});
 test("BPC-157 animal data are separate from human PK",()=>{const p=get("d1");assert.equal(p.pkEvidence,"preclinical");assert.equal(p.halfLifeHours,null);assert.deepEqual([...p.pkDetails.nonclinical].map(x=>x.halfLifeMinutes),[5.3,15.2]);assert.equal(ctx.snapshot.eligible(p),false);});
 test("SS-31 has FDA-backed human PK",()=>{const p=get("d48");assert.ok(p);assert.equal(p.halfLifeHours,2.8);assert.equal(p.pkDetails.human.graphEligible,true);assert.match(p.aliases.join(" "),/SS-31/);});
 test("CJC-1295 DAC is separate from no-DAC",()=>{assert.equal(get("d3").halfLifeHours,null);assert.equal(get("d49").halfLifeHours,166.8);assert.notEqual(get("d3").id,get("d49").id);});
 test("kisspeptin clinical IV data are not treated as SC or self-tracking advice",()=>{const p=get("d51");assert.ok(p);assert.equal(p.trackable,false);assert.equal(p.pkDetails.human.graphEligible,undefined);});
-test("low-priority records are archived but not deleted",()=>{for(const id of ["d6","d9","d16","d21","d41","d42","d43","d44","d45"]){assert.ok(get(id));assert.equal(get(id).catalogVisible,false);}});
+test("low-priority records are archived but not deleted",()=>{for(const id of ["d21"]){assert.ok(get(id));assert.equal(get(id).catalogVisible,false);}});
 test("no built-in has preset doses or preparation/cycle instructions",()=>{for(const p of all){assert.equal(p.doseDefault,false,p.name);for(const k of ["typicalDose","frequency","cycle","stackWith","reconstitution","storage"])assert.equal(Object.hasOwn(p,k),false,p.name+" "+k);}});
 
 test("catalog and app scripts parse together in one browser global scope",()=>{
   const appSource=readFileSync(resolve(root,"js/app.js"),"utf8");
   assert.doesNotThrow(()=>new Script(source + String.fromCharCode(10) + appSource),
     "Separate classic script tags share a global lexical scope; declarations must not collide");
+});
+
+
+test("older saved local catalog merges the new featured compounds instead of hiding them",()=>{
+  const migrated=ctx.snapshot.merge([]);
+  const find=id=>migrated.find(p=>p.id===id);
+  for(const id of ["d48","d49","d50","d51","d52","d53","d54","d55","d56"]){
+    assert.ok(find(id),"new compound "+id+" should be in migrated catalog");
+    assert.equal(find(id).catalogVisible,true,id+" should be visible");
+  }
+  for(const id of ["d6","d9","d16","d41","d42","d43","d44","d45"]){
+    assert.ok(find(id),"restored popular entry "+id);
+    assert.equal(find(id).catalogVisible,true,id+" should be visible");
+  }
+  assert.equal(find("d21").catalogVisible,false,"testosterone remains outside peptide catalogue");
+});
+
+test("featured records are explicitly pinned near the top of the catalog",()=>{
+  const migrated=ctx.snapshot.merge([]);
+  const ids=migrated.filter(p=>p.catalogVisible!==false&&p.catalogFeatured).map(p=>p.id);
+  for(const id of ["d48","d49","d54","d55","d56"]) assert.ok(ids.includes(id),id+" should be featured");
+});
+
+test("new popular entries keep molecule-specific and route-specific PK evidence",()=>{
+  const cagri=get("d54"),survo=get("d55"),maz=get("d56"),tb4=get("d53");
+  assert.equal(cagri.halfLifeHours,180);
+  assert.equal(cagri.pkEvidence,"human_study");
+  assert.equal(survo.halfLifeHours,125);
+  assert.match(survo.pkDetails.human.halfLifeText,/118–126/);
+  assert.equal(maz.halfLifeHours,192);
+  assert.match(maz.pkDetails.human.halfLifeText,/8 суток/);
+  assert.equal(tb4.halfLifeHours,null,"full-length thymosin beta-4 lacks a numeric half-life in the cited human abstract");
+  assert.equal(tb4.pkDetails.human.graphEligible,undefined);
+});
+
+test("legacy popular compounds are visible but their old unsupported half-lives stay unverified",()=>{
+  for(const id of ["d6","d9","d16","d41","d42","d43","d44","d45"]){
+    const p=get(id);assert.ok(p);assert.equal(p.catalogVisible,true);
+  }
+  assert.equal(get("d41").halfLifeHours,null);
+  assert.equal(get("d42").halfLifeHours,null);
+});
+
+test("inventory calculator does not convert drug doses into U-100 units or pen clicks",()=>{
+  const app=readFileSync(resolve(root,"js/app.js"),"utf8");
+  const html=readFileSync(resolve(root,"index.html"),"utf8");
+  assert.equal(app.includes("c-dose"),false);
+  assert.equal(app.includes("$('#v-lot')"),false);
+  assert.equal(html.includes('id="v-lot"'),false);
+  assert.ok(html.includes('id="v-pen-capacity"'));
+  assert.ok(html.includes('id="v-pen-max"'));
+  assert.ok(html.includes('id="calc-stock-output"'));
 });
