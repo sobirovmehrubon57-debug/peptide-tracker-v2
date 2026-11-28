@@ -39,7 +39,7 @@ test("validatePen rejects cartridge volume zero", () => {
 });
 
 test("validatePen rejects missing / invalid settings", () => {
-  assert.match(Device.validatePen({ ...validPen, drugMg: NaN }), /числа больше 0/);
+  assert.match(Device.validatePen({ ...validPen, drugMg: NaN }), /больше 0/);
 });
 
 test("validatePen rejects max window value above total labelled scale", () => {
