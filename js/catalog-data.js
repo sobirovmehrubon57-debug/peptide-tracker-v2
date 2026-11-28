@@ -347,4 +347,4 @@ global.PT_CATALOG = {
   mergeCatalogDefaults,
   hasValidatedHumanPK
 };
-},)(window);
+})(window);
