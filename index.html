@@ -129,6 +129,22 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
 .heat i{display:block; aspect-ratio:1; border-radius:3px; background:var(--panel2)}
 .heat .h1{background:rgba(76,195,138,.35)} .heat .h2{background:rgba(76,195,138,.65)} .heat .h3{background:var(--ok)}
 .heat .hb{background:var(--bad)} .heat .fut{opacity:.35}
+.catalog-chip{display:inline-block;padding:3px 8px;border-radius:999px;border:1px solid var(--line);font-size:11px;color:var(--muted);margin:2px 4px 2px 0}
+.catalog-source{display:inline-block;color:var(--accent);font-size:12px;margin:6px 10px 0 0;text-decoration:none}
+.catalog-card{cursor:pointer}
+.catalog-card:active{border-color:var(--accent)}
+#chartWarn{display:block}
+@media print{
+  body{background:#fff!important;color:#111!important;padding:0!important}
+  header,#nav,#badge,#overdueBanner,.disclaimer,#btnPrintReport,button,input,select,textarea{display:none!important}
+  main{padding:0!important}
+  .screen{display:none!important;animation:none!important}
+  #screen-stats{display:block!important}
+  .card{background:#fff!important;color:#111!important;border:1px solid #bbb!important;break-inside:avoid}
+  .muted,.small{color:#444!important}
+  .bar{border:1px solid #bbb}
+  canvas{max-width:100%;print-color-adjust:exact}
+}
 #lock{position:fixed; inset:0; z-index:100; background:var(--bg); display:none; flex-direction:column; align-items:center; justify-content:center; padding:24px}
 #lock.open{display:flex}
 #lockDots{font-size:28px; letter-spacing:10px; margin:14px 0 4px}
@@ -179,7 +195,25 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
 
   <!-- ====== ЭКРАН «Пептиды» ====== -->
   <section id="screen-peptides" class="screen">
-    <div class="screen-title">Справочник пептидов</div>
+    <div class="screen-title">Каталог соединений</div>
+    <label style="margin-top:0" for="catalogSearch">Поиск по названию, синониму, коду, мишени или механизму</label>
+    <input id="catalogSearch" type="search" placeholder="Например: KK8398, BPC-157, FGFR3, GLP-1" autocomplete="off">
+    <div class="row" style="gap:8px; margin-top:8px">
+      <select id="catalogCategory" aria-label="Категория каталога">
+        <option value="all">Все категории</option>
+        <option value="peptide">Пептиды</option>
+        <option value="small_molecule">Малые молекулы</option>
+        <option value="hormone">Гормоны и другие</option>
+      </select>
+      <select id="catalogStatus" aria-label="Статус разработки">
+        <option value="all">Любой статус</option>
+        <option value="approved">Одобрено для отдельных показаний</option>
+        <option value="clinical">Клинические исследования</option>
+        <option value="preclinical">Доклинические данные</option>
+        <option value="research">Исследовательское / статус ограничен</option>
+      </select>
+    </div>
+    <div class="muted small" id="catalogCount" style="margin:8px 2px"></div>
     <div id="pepList"></div>
     <button class="btn" id="btnAddPeptide" style="margin-top:6px">Добавить свой пептид</button>
     <p class="disclaimer">Приложение не является медицинским советом. Дозы и схемы согласовывайте с врачом. Информация носит справочный характер.</p>
@@ -187,29 +221,37 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
 
   <!-- ====== ЭКРАН «График» ====== -->
   <section id="screen-chart" class="screen">
-    <div class="screen-title" id="chartTitle">Концентрация за 7 дней</div>
-    <label style="margin-top:0">Пептид</label>
+    <div class="screen-title" id="chartTitle">Модель остаточного эквивалента</div>
+    <label style="margin-top:0">Соединение</label>
     <select id="chartPep"></select>
-    <label>Сравнить с (нормировано по масштабу)</label>
+    <label>Сравнить профиль с (каждый нормирован к 100%)</label>
     <select id="chartPep2"></select>
-    <div id="chartWarn" class="chip warn" style="display:none; margin-top:10px; padding:8px 12px; white-space:normal; line-height:1.4">
-      У пептида длительный период полувыведения — модель накопительная и упрощённая: реальные уровни зависят от многих факторов.
+    <div id="chartWarn" class="chip warn" style="display:none; margin-top:10px; padding:8px 12px; white-space:normal; line-height:1.4"></div>
+    <div class="seg wrap" id="chartTimeframe" style="margin-bottom:10px">
+      <button data-range="7d" class="on">7 дней</button><button data-range="30d">30 дней</button>
+      <button data-range="90d">90 дней</button><button data-range="all">Всё время</button>
     </div>
-    <div class="seg" id="chartTimeframe" style="margin-bottom:10px"><button data-range="7d" class="on">7 дней</button><button data-range="all">Всё время</button></div>
-    <div class="card" style="margin-top:10px"><canvas id="chartCanvas" style="width:100%; height:260px; display:block"></canvas></div>
-    <div class="card"><div class="muted small" id="chartNow">—</div></div>
+    <div class="card" style="margin-top:10px">
+      <canvas id="chartCanvas" style="width:100%; height:290px; display:block; touch-action:pan-y"></canvas>
+      <div class="muted small" id="chartTooltip" style="margin-top:8px">Наведите курсор или коснитесь графика для значения в выбранной точке.</div>
+    </div>
+    <div class="card">
+      <div class="muted small" id="chartNow">—</div>
+      <div class="muted small" style="margin-top:8px">Это упрощённый расчётный остаточный эквивалент дозы, а не измеренная концентрация в крови и не прогноз эффекта. Модель использует только терминальный период полувыведения и не моделирует полностью всасывание, биодоступность, распределение, метаболиты или особенности лекарственной формы. Учитываются только записи со статусом «Сделано». Для неизвестных PK-параметров график не строится.</div>
+    </div>
   </section>
 
   <!-- ====== ЭКРАН «Флаконы» ====== -->
   <section id="screen-vials" class="screen">
-    <div class="screen-title">Флаконы и картриджи</div>
+    <div class="screen-title">Препараты и расходники</div>
     <div id="vialList"></div>
-    <button class="btn btn-primary" id="btnAddVial" style="margin-top:6px">+ Добавить флакон или картридж</button>
+    <button class="btn btn-primary" id="btnAddVial" style="margin-top:6px">+ Добавить запас</button>
   </section>
 
   <!-- ====== ЭКРАН «Статистика» ====== -->
   <section id="screen-stats" class="screen">
-    <div class="screen-title">Статистика</div>
+    <div class="screen-title">Статистика и отчёт</div>
+    <button class="btn" id="btnPrintReport" style="margin-bottom:12px">🖨 Печать / сохранить отчёт в PDF</button>
     <div class="row" style="gap:8px">
       <div class="card grow"><div class="muted small">Выполнено за 30 дней</div><b id="stPct" style="font-size:22px">—</b></div>
       <div class="card grow"><div class="muted small">Серия без пропусков</div><b id="stStreak" style="font-size:22px">—</b></div>
@@ -224,6 +266,8 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
         <div class="grow"><label style="margin-top:0">Сон, ч</label><input type="number" id="d-s" step="any" inputmode="decimal"></div>
         <div class="grow"><label style="margin-top:0">Настроение</label><select id="d-m"><option value="">—</option><option value="1">😖</option><option value="2">😕</option><option value="3">😐</option><option value="4">🙂</option><option value="5">😄</option></select></div>
       </div>
+      <label>Симптомы / самочувствие (необязательно)</label><textarea id="d-symptom" placeholder="Что заметили, когда началось, сколько продолжалось"></textarea>
+      <label>Выраженность симптома</label><select id="d-severity"><option value="">Не указана</option><option value="0">0 — нет</option><option value="1">1 — минимальная</option><option value="2">2 — лёгкая</option><option value="3">3 — умеренная</option><option value="4">4 — сильная</option><option value="5">5 — очень сильная</option></select>
       <button class="btn btn-primary" id="d-save" style="margin-top:12px">Сохранить за сегодня</button>
     </div>
     <div class="card"><div class="muted small" style="margin-bottom:6px">Вес; линии — дни с инъекциями</div><canvas id="weightCanvas" style="width:100%; height:160px; display:block"></canvas></div>
@@ -284,14 +328,20 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
         <select id="f-unit"><option>мкг</option><option>мг</option><option>МЕ</option></select>
       </div>
     </div>
-    <label>Флакон / картридж ручки (необязательно)</label>
-    <select id="f-vial"></select>
-    <div class="muted small" id="f-uhint" style="margin-top:6px"></div>
-    <label>Дата и время</label>
+    <div id="f-stock-fields">
+      <label>Флакон / картридж ручки (необязательно)</label>
+      <select id="f-vial"></select>
+      <div class="muted small" id="f-uhint" style="margin-top:6px"></div>
+      <label>Расходники для этой инъекции (необязательно)</label>
+      <div id="f-supply-list" class="card" style="padding:8px 12px"><span class="muted small">Добавьте шприцы, иглы и другие расходники на экране «Запасы».</span></div>
+    </div>
+    <label id="f-date-label">Дата и время</label>
     <input type="datetime-local" id="f-dt">
-    <label>Место инъекции</label>
-    <select id="f-site"><option>Живот</option><option>Бедро</option><option>Плечо</option><option>Ягодица</option></select>
-    <div class="muted small" id="f-sitehint" style="margin-top:6px"></div>
+    <div id="f-site-fields">
+      <label>Место инъекции</label>
+      <select id="f-site"><option>Живот</option><option>Бедро</option><option>Плечо</option><option>Ягодица</option></select>
+      <div class="muted small" id="f-sitehint" style="margin-top:6px"></div>
+    </div>
     <label>Заметка</label>
     <textarea id="f-note" placeholder="Необязательно"></textarea>
     <label>Ощущения / Побочки</label>
@@ -340,21 +390,27 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
 <div class="modal" id="mPepForm">
   <div class="backdrop" data-close></div>
   <div class="sheet">
-    <div class="grab"></div><h2>Новый пептид</h2>
+    <div class="grab"></div><h2>Новое соединение для личного учёта</h2>
     <label>Название</label><input id="p-name">
     <div class="row">
-      <div class="grow"><label>Период полувыведения, ч</label><input type="number" id="p-hl" min="0.05" step="any"></div>
-      <div class="grow"><label>Типичная доза</label><input type="number" id="p-dose" min="0" step="any"></div>
+      <div class="grow"><label>Тип</label><select id="p-kind"><option value="peptide">Пептид / белок</option><option value="small_molecule">Малая молекула</option><option value="hormone">Гормон / другое</option></select></div>
+      <div class="grow"><label>Путь</label><select id="p-route"><option value="subcutaneous">Подкожно</option><option value="intramuscular">Внутримышечно</option><option value="intranasal">Интраназально</option><option value="oral">Перорально</option><option value="other">Другой / не указан</option></select></div>
+    </div>
+    <label>Синонимы и кодовые названия (через запятую)</label><input id="p-aliases" placeholder="Например: исследовательский код, торговое название">
+    <label>Мишень / путь</label><input id="p-target" placeholder="Например: FGFR3, GLP-1R">
+    <label>Механизм действия (если подтверждён)</label><textarea id="p-mechanism"></textarea>
+    <label>Статус и источник сведений</label><input id="p-regulatory" placeholder="Например: исследуется; URL источника — в заметках">
+    <div class="row">
+      <div class="grow"><label>Период полувыведения, ч (если известен)</label><input type="number" id="p-hl" min="0.05" step="any"></div>
+      <div class="grow"><label>Личная отметка дозы (необязательно)</label><input type="number" id="p-dose" min="0" step="any"></div>
       <div style="width:110px"><label>Единица</label><select id="p-unit"><option>мкг</option><option>мг</option><option>МЕ</option></select></div>
     </div>
-    <label>Частота приёма</label><input id="p-freq" placeholder="Например: 1 раз в день">
-    <label>Плюсы (каждый с новой строки)</label><textarea id="p-pros"></textarea>
-    <label>Минусы и побочки (каждый с новой строки)</label><textarea id="p-cons"></textarea>
-    <label>Заметки</label><textarea id="p-notes"></textarea>
-    <label>Хранение</label><input id="p-stor" placeholder="Например: Холодильник 2–8°C">
-    <label>Чем разводить</label><input id="p-recon" placeholder="Например: Бактериостатическая вода">
-    <label>Длительность курса</label><input id="p-cycle" placeholder="Например: 4–6 недель">
-    <label>С чем комбинируют (через запятую)</label><input id="p-stack">
+    <div class="muted small">Приложение не предлагает дозировки или схемы. Параметр PK можно вводить только при наличии источника; без него график не будет строиться.</div>
+    <label>Личная заметка</label><textarea id="p-notes"></textarea>
+    <div style="display:none">
+      <input id="p-freq"><textarea id="p-pros"></textarea><textarea id="p-cons"></textarea>
+      <input id="p-stor"><input id="p-recon"><input id="p-cycle"><input id="p-stack">
+    </div>
     <div class="err" id="p-err"></div>
     <div class="btn-row"><button class="btn" data-close>Отмена</button><button class="btn btn-primary" id="p-save">Сохранить</button></div>
   </div>
@@ -389,7 +445,8 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
   <div class="backdrop" data-close></div>
   <div class="sheet">
     <div class="grab"></div><h2 id="v-title">Новый запас</h2>
-    <div class="seg" id="v-kind" style="margin-bottom:6px"><button data-k="vial" class="on">Флакон</button><button data-k="pen">Картридж ручки</button></div>
+    <div class="seg wrap" id="v-kind" style="margin-bottom:6px"><button data-k="vial" class="on">Флакон</button><button data-k="pen">Картридж</button><button data-k="supply">Расходник</button></div>
+    <div id="v-drugbox">
     <label>Пептид</label><select id="v-pep"></select>
     <div class="row">
       <div class="grow"><label id="v-mgLbl">Количество вещества, мг</label><input type="number" id="v-mg" min="0" step="any" inputmode="decimal"></div>
@@ -403,6 +460,15 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
     <label id="v-dateLbl">Дата разведения</label><input type="date" id="v-date">
     <label>Срок после вскрытия / разведения, дней (по инструкции; 0 — не задан)</label><input type="number" id="v-shelf" min="0" step="1" value="0">
     <label>Срок годности на упаковке (необязательно)</label><input type="date" id="v-expiry">
+    </div>
+    <div id="v-supplybox" style="display:none">
+      <label>Категория расходника</label><select id="v-category"><option value="syringe">Обычный шприц</option><option value="needle">Игла</option><option value="wipe">Спиртовая салфетка</option><option value="swab">Тампон / марля</option><option value="other">Другое</option></select>
+      <label>Название / размер / описание</label><input id="v-name" maxlength="120" placeholder="Например: шприц 1 мл, игла 30G">
+      <div class="row"><div class="grow"><label>Количество в наличии</label><input type="number" id="v-qty" min="0" step="any" inputmode="decimal"></div><div class="grow"><label>Единица учёта</label><select id="v-supply-unit"><option value="шт.">Шт.</option><option value="упак.">Упаковка</option></select></div></div>
+      <label>Порог низкого остатка</label><input type="number" id="v-low" min="0" step="any" value="5">
+      <label>Срок годности на упаковке (необязательно)</label><input type="date" id="v-supply-expiry">
+      <div class="muted small">Количество списывается при переводе инъекции в статус «Сделано» и возвращается при отмене или удалении записи.</div>
+    </div>
     <div class="err" id="v-err"></div>
     <div class="btn-row"><button class="btn" data-close>Отмена</button><button class="btn btn-primary" id="v-save">Сохранить</button></div>
   </div>
@@ -423,6 +489,82 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
 
 <script>
 'use strict';
+
+/* ================= Поиск и метаданные каталога ================= */
+function normalizeCatalogText(value){
+  return String(value == null ? '' : value).toLowerCase().replace(/ё/g, 'е').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+}
+function catalogSearchScore(item, query){
+  const q = normalizeCatalogText(query);
+  if (!q) return 1;
+  const tokens = q.split(/\s+/).filter(Boolean);
+  const name = normalizeCatalogText(item.name || '');
+  const aliases = normalizeCatalogText((item.aliases || []).join(' '));
+  const targets = normalizeCatalogText(item.target || '');
+  const mechanism = normalizeCatalogText(item.mechanism || '');
+  const body = [name, aliases, targets, mechanism, item.regulatoryStatus || '', item.catalogType || '', item.catalogStatus || ''].map(normalizeCatalogText).join(' ');
+  if (!tokens.every(t => body.includes(t))) return 0;
+  let score = 10;
+  if (name === q) score += 100;
+  else if (name.startsWith(q)) score += 50;
+  if (aliases.split(' ').some(a => a === q)) score += 25;
+  if (targets.includes(q)) score += 15;
+  return score;
+}
+function applyCatalogMetadata(item){
+  const meta = LEGACY_CATALOG_META[item.id] || {};
+  Object.keys(meta).forEach(k => { if (item[k] == null) item[k] = Array.isArray(meta[k]) ? meta[k].slice() : meta[k]; });
+  if (!item.catalogType) item.catalogType = item.id === 'd21' ? 'hormone' : 'peptide';
+  if (!item.catalogStatus) item.catalogStatus = item.isCustom ? 'research' : 'research';
+  if (!item.route) item.route = 'subcutaneous';
+  if (!Array.isArray(item.aliases)) item.aliases = [];
+  if (!item.pkEvidence) item.pkEvidence = 'unverified';
+  if (item.isCustom && item.doseDefault == null) item.doseDefault = Number(item.typicalDose) > 0;
+  if (!item.isCustom) item.doseDefault = false;
+  return item;
+}
+function routeIsOral(item){ return !!item && item.route === 'oral'; }
+function configureAdministrationForm(item){
+  const oral = routeIsOral(item);
+  $('#injTitle').textContent = editingId ? 'Редактировать запись' : (oral ? 'Добавить приём препарата' : 'Добавить введение');
+  $('#f-date-label').textContent = oral ? 'Дата и время приёма' : 'Дата и время введения';
+  $('#f-site-fields').style.display = oral ? 'none' : 'block';
+  $('#f-stock-fields').style.display = oral ? 'none' : 'block';
+  $('#btnCourse').textContent = oral ? '📅 Создать напоминания по введённой схеме' : '📅 Создать расписание по введённой схеме';
+}
+/* ================= Расчёт остаточного эквивалента =================
+   Это не концентрация плазмы. Сумма доз в эквиваленте мг, умноженная на
+   экспоненциальное снижение по проверенному терминальному t1/2.
+   Записи pending/skipped и неподдерживаемые единицы не включаются. */
+function doseToMg(dose, unit){
+  const n = Number(dose);
+  if (!(n > 0) || !Number.isFinite(n)) return null;
+  const u = normalizeCatalogText(unit);
+  if (u === 'мг' || u === 'mg') return n;
+  if (u === 'мкг' || u === 'µg' || u === 'ug' || u === 'mcg') return n / 1000;
+  if (u === 'г' || u === 'g') return n * 1000;
+  return null;
+}
+function calculateResidualMg(item, records, timestamp){
+  if (!item || !(Number(item.halfLifeHours) > 0) || !['label','human_study'].includes(item.pkEvidence)) {
+    return { value: null, ignoredUnits: 0, eligible: false };
+  }
+  const halfLife = Number(item.halfLifeHours);
+  const lag = Number(item.absorptionLagHours) > 0 ? Number(item.absorptionLagHours) : 0;
+  let value = 0, ignoredUnits = 0;
+  (Array.isArray(records) ? records : []).forEach(record => {
+    if (!record || record.peptideId !== item.id || record.status !== 'done') return;
+    const t0 = new Date(record.datetimeISO).getTime();
+    if (!Number.isFinite(t0) || t0 > timestamp) return;
+    const mass = doseToMg(record.dose, record.unit);
+    if (mass == null) { ignoredUnits++; return; }
+    const elapsedHours = (timestamp - t0) / HOUR - lag;
+    if (elapsedHours < 0) return;
+    value += mass * Math.pow(0.5, elapsedHours / halfLife);
+  });
+  return { value, ignoredUnits, eligible: true };
+}
+
 /* ================= Telegram ================= */
 const TG = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 const isTG = !!(TG && TG.initData);
@@ -587,6 +729,61 @@ const DEFAULT_PEPTIDES = [
   notes:'Эфиры тестостерона действуют долго, концентрация в крови — накопительная. Не пептид: добавлен для отслеживания инъекций.'}
 ];
 
+
+/* ================= Расширенный научный каталог =================
+   Это справочник, не список назначений. Дозы/курсы намеренно не задаются.
+   Статусы сверены по указанным источникам на 2026-11-29. */
+const DEFAULT_COMPOUNDS = [
+ {id:'d22',name:'Exenatide (immediate-release)',catalogType:'peptide',catalogStatus:'approved',regulatoryStatus:'Препарат с одобрением FDA для определённых показаний; эта карточка относится к форме немедленного высвобождения BYETTA. Статус и доступность зависят от страны.',aliases:['Byetta','эксенатид'],target:'GLP-1 receptor (GLP-1R)',mechanism:'Агонист рецептора GLP-1',route:'subcutaneous',unit:'мкг',halfLifeHours:2.4,pkEvidence:'label',absorptionLagHours:0,trackable:true,sourceUrl:'https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/021773Orig1s051lbl.pdf',sourceLabel:'FDA label BYETTA'},
+ {id:'d23',name:'Liraglutide',catalogType:'peptide',catalogStatus:'approved',regulatoryStatus:'Препарат с одобрением FDA для отдельных показаний; показание зависит от бренда и страны.',aliases:['Victoza','Saxenda','лираглутид'],target:'GLP-1R',mechanism:'Агонист рецептора GLP-1',route:'subcutaneous',unit:'мг',halfLifeHours:13,pkEvidence:'label',absorptionLagHours:0,trackable:true,sourceUrl:'https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/022341s043lbl.pdf',sourceLabel:'FDA label liraglutide'},
+ {id:'d24',name:'Dulaglutide',catalogType:'peptide',catalogStatus:'approved',regulatoryStatus:'Препарат с одобрением FDA для определённых показаний при диабете 2 типа; региональная регистрация зависит от страны.',aliases:['Trulicity','дулаглутид'],target:'GLP-1R',mechanism:'Агонист рецептора GLP-1',route:'subcutaneous',unit:'мг',halfLifeHours:120,pkEvidence:'label',absorptionLagHours:0,trackable:true,sourceUrl:'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=463050bd-2b1c-40f5-b3c3-0a04bb433309',sourceLabel:'DailyMed Trulicity'},
+ {id:'d25',name:'Lixisenatide',catalogType:'peptide',catalogStatus:'approved',regulatoryStatus:'FDA label exists for selected type 2 diabetes indication; check current authorization and availability in the relevant country.',aliases:['Adlyxin','Lyxumia','ликсисенатид'],target:'GLP-1R',mechanism:'Агонист рецептора GLP-1',route:'subcutaneous',unit:'мкг',halfLifeHours:3,pkEvidence:'label',absorptionLagHours:0,trackable:true,sourceUrl:'https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/208471s012lbl.pdf',sourceLabel:'FDA label ADLYXIN'},
+ {id:'d26',name:'Pramlintide',catalogType:'peptide',catalogStatus:'approved',regulatoryStatus:'FDA-approved product information exists for selected diabetes indications; current product availability may differ by country.',aliases:['Symlin','прамлинтид'],target:'Amylin receptor / calcitonin receptor complex',mechanism:'Аналог амилина',route:'subcutaneous',unit:'мкг',halfLifeHours:0.8,pkEvidence:'label',absorptionLagHours:0,trackable:true,sourceUrl:'https://medicalinformation.astrazeneca-us.com/prescribing-information/symlin.html',sourceLabel:'Manufacturer prescribing information'},
+ {id:'d27',name:'Teriparatide',catalogType:'peptide',catalogStatus:'approved',regulatoryStatus:'FDA-approved PTH analogue for defined osteoporosis indications; verify local product authorization.',aliases:['Forteo','Forsteo','терипаратид','PTH 1-34'],target:'PTH1 receptor',mechanism:'Аналог паратиреоидного гормона 1–34',route:'subcutaneous',unit:'мкг',halfLifeHours:1,pkEvidence:'label',absorptionLagHours:0,trackable:true,sourceUrl:'https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/021318Orig1s059lbl.pdf',sourceLabel:'FDA label FORTEO'},
+ {id:'d28',name:'Calcitonin salmon (injectable)',catalogType:'peptide',catalogStatus:'approved',regulatoryStatus:'FDA-approved injectable formulation for limited indications when alternatives are unsuitable; nasal and injectable forms have different PK.',aliases:['Miacalcin injection','кальцитонин лосося'],target:'Calcitonin receptor',mechanism:'Агонист рецептора кальцитонина',route:'subcutaneous',unit:'МЕ',halfLifeHours:1,pkEvidence:'label',absorptionLagHours:0,trackable:true,sourceUrl:'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0365ebf8-0cb6-49ce-bfde-707d42b9ab00',sourceLabel:'DailyMed calcitonin salmon injection'},
+ {id:'d29',name:'Glucagon',catalogType:'peptide',catalogStatus:'approved',regulatoryStatus:'FDA-approved in multiple formulations for specific indications; route/formulation affect PK.',aliases:['глюкагон','Baqsimi','Gvoke'],target:'Glucagon receptor (GCGR)',mechanism:'Агонист рецептора глюкагона',route:'subcutaneous',unit:'мг',halfLifeHours:null,pkEvidence:'label',trackable:true,sourceUrl:'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8cc40354-b5ac-45b6-a211-93b44444f2a3',sourceLabel:'DailyMed glucagon'},
+ {id:'d30',name:'Erdafitinib',catalogType:'small_molecule',catalogStatus:'approved',regulatoryStatus:'Одобрен FDA и разрешён в ЕС для определённых взрослых пациентов с уротелиальным раком и подходящими изменениями FGFR3; это не универсальный ингибитор для самостоятельного применения.',aliases:['Balversa','эрдафитиниб','JNJ-42756493'],target:'FGFR1, FGFR2, FGFR3, FGFR4',mechanism:'Пероральный тирозинкиназный ингибитор FGFR1–4',route:'oral',unit:'мг',halfLifeHours:59,pkEvidence:'label',absorptionLagHours:2.5,trackable:true,sourceUrl:'https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/212018s011lbl.pdf',sourceLabel:'FDA label BALVERSA',sources:[{label:'EMA product information',url:'https://www.ema.europa.eu/en/medicines/human/EPAR/balversa'}]},
+ {id:'d31',name:'Infigratinib',catalogType:'small_molecule',catalogStatus:'clinical',regulatoryStatus:'KK8398: фаза III в Японии при ахондроплазии (реестр jRCT; актуальная запись 16.10.2026). Прежнее ускоренное одобрение FDA для FGFR2-положительной холангиокарциномы отозвано 16.05.2024; это отдельное показание.',aliases:['KK8398','NVP-BGJ398','BGJ398','Truseltiq','инфигратиниб'],target:'FGFR1, FGFR2, FGFR3',mechanism:'Малая молекула — ингибитор FGFR1–3',route:'oral',unit:'мг',halfLifeHours:null,pkEvidence:'not_used',trackable:true,sourceUrl:'https://www.kyowakirin.com/what_we_do/pipeline/index.html',sourceLabel:'Kyowa Kirin pipeline (30 Sep 2026)',sources:[{label:'jRCT2031240562',url:'https://jrct.mhlw.go.jp/en-latest-detail/jRCT2031240562'},{label:'FDA withdrawal notice',url:'https://www.fda.gov/drugs/cancer-approvals/withdrawn-fda-grants-accelerated-approval-infigratinib-metastatic-cholangiocarcinoma'}]},
+ {id:'d32',name:'Dabogratinib',catalogType:'small_molecule',catalogStatus:'clinical',regulatoryStatus:'Исследуемый селективный ингибитор FGFR3; по данным компании, несколько программ находились в фазе II на осень 2026 года. Не одобрен как лекарство.',aliases:['TYRA-300','дабогратиниб'],target:'FGFR3 (селективный)',mechanism:'Обратимый селективный ингибитор FGFR3, в том числе разрабатываемый против отдельных резистентных вариантов',route:'oral',unit:'мг',halfLifeHours:null,pkEvidence:'not_used',trackable:true,sourceUrl:'https://tyra.bio/pipeline/',sourceLabel:'Tyra Biosciences pipeline',sources:[{label:'Tyra SEC filing 2026',url:'https://www.sec.gov/Archives/edgar/data/1863127/000119312526454481/tyra-20260930.htm'}]},
+ {id:'d33',name:'Vepugratinib',catalogType:'small_molecule',catalogStatus:'clinical',regulatoryStatus:'Исследуемый селективный ингибитор FGFR3; FORAGER-1 — фаза I, запись ClinicalTrials.gov обновлялась 20.08.2026, статус набора указан как Recruiting. Не одобрен.',aliases:['LOXO-435','LY3866288','вепугратиниб'],target:'FGFR3 (селективный)',mechanism:'Ковалентный селективный ингибитор FGFR3',route:'oral',unit:'мг',halfLifeHours:null,pkEvidence:'not_used',trackable:true,sourceUrl:'https://clinicaltrials.gov/study/NCT05614739',sourceLabel:'ClinicalTrials.gov NCT05614739'},
+ {id:'d34',name:'KIN-3248',catalogType:'small_molecule',catalogStatus:'research',regulatoryStatus:'Программа фазы I NCT05242822 была досрочно прекращена по коммерческим причинам; рекомендуемая фаза II доза не была установлена. Исторический исследовательский кандидат, не одобрен.',aliases:['KN-4802'],target:'FGFR1, FGFR2, FGFR3, FGFR4',mechanism:'Необратимый пероральный ингибитор FGFR1–4',route:'oral',unit:'мг',halfLifeHours:null,pkEvidence:'not_used',trackable:false,sourceUrl:'https://pubmed.ncbi.nlm.nih.gov/38602417/',sourceLabel:'Phase I publication / PubMed'},
+ {id:'d35',name:'KNT-0919',catalogType:'small_molecule',catalogStatus:'preclinical',regulatoryStatus:'Доклиническая молекула, описанная в публикации 2026 года; клинический статус не подтверждён. Не одобрена.',aliases:['KNT0919'],target:'FGFR2, FGFR3',mechanism:'Ковалентный ингибитор FGFR2/3; опубликованы in-vitro и животные модели',route:'other',unit:'мг',halfLifeHours:null,pkEvidence:'not_used',trackable:false,sourceUrl:'https://pubmed.ncbi.nlm.nih.gov/42258344/',sourceLabel:'2026 preclinical publication / PubMed'},
+ {id:'d36',name:'Lavengratinib',catalogType:'small_molecule',catalogStatus:'clinical',regulatoryStatus:'Исследуемый селективный ингибитор FGFR2/3 (ABSK061); фаза II при ахондроплазии, предварительные данные компании опубликованы 21.09.2026. Не одобрен.',aliases:['ABSK061','лавенгратиниб'],target:'FGFR2, FGFR3',mechanism:'Пероральный селективный ингибитор FGFR2/3',route:'oral',unit:'мг',halfLifeHours:null,pkEvidence:'not_used',trackable:true,sourceUrl:'https://www.abbisko.com/newsDetail/256.html',sourceLabel:'Abbisko company update (21 Sep 2026)'},
+ {id:'d38',name:'BGP-31172',catalogType:'small_molecule',catalogStatus:'preclinical',regulatoryStatus:'Доклинический кандидат из научного обзора 2026 года; клиническая разработка не подтверждена.',aliases:['BGP31172'],target:'FGFR3',mechanism:'Ковалентный ингибитор FGFR3; доклинический уровень',route:'other',unit:'мг',halfLifeHours:null,pkEvidence:'not_used',trackable:false,sourceUrl:'https://aacrjournals.org/mct/article/24/10_Supplement/B067/766516/Abstract-B067-Discovery-of-a-highly-potent-and',sourceLabel:'AACR 2025 abstract'},
+ {id:'d39',name:'MOTS-c',catalogType:'peptide',catalogStatus:'research',regulatoryStatus:'Экспериментальный митохондриально-кодируемый пептид; клиническая применимость и стандартизованная PK-модель не установлены.',aliases:['MOTSc'],target:'AMPK-related metabolic signaling (preclinical)',mechanism:'Исследуемый митохондриальный пептид; эффекты описаны преимущественно в доклинических моделях',route:'other',unit:'мкг',halfLifeHours:null,pkEvidence:'unverified',trackable:false,sourceUrl:'https://pubmed.ncbi.nlm.nih.gov/?term=MOTS-c+peptide',sourceLabel:'PubMed literature search'},
+ {id:'d40',name:'KPV',catalogType:'peptide',catalogStatus:'research',regulatoryStatus:'Исследовательский трипептид; клинические PK-данные и одобренные лекарственные формы не подтверждены.',aliases:['Lys-Pro-Val'],target:'Melanocortin / inflammatory signaling (preclinical)',mechanism:'Исследуемый фрагмент α-MSH; механизм и эффекты зависят от модели',route:'other',unit:'мкг',halfLifeHours:null,pkEvidence:'unverified',trackable:false,sourceUrl:'https://pubmed.ncbi.nlm.nih.gov/?term=KPV+peptide',sourceLabel:'PubMed literature search'},
+ {id:'d41',name:'AOD-9604',catalogType:'peptide',catalogStatus:'research',regulatoryStatus:'Исследовательский фрагмент гормона роста; не одобрен как лекарство FDA/EMA.',aliases:['AOD9604','hGH fragment 176-191'],target:'Исследуемые метаболические пути',mechanism:'Фрагмент hGH 176–191; клиническая эффективность не установлена',route:'other',unit:'мкг',halfLifeHours:null,pkEvidence:'unverified',trackable:false,sourceUrl:'https://pubmed.ncbi.nlm.nih.gov/?term=AOD-9604',sourceLabel:'PubMed literature search'},
+ {id:'d42',name:'LL-37',catalogType:'peptide',catalogStatus:'research',regulatoryStatus:'Исследовательский антимикробный пептид; не одобрен как системное лекарство.',aliases:['Cathelicidin antimicrobial peptide','CAMP'],target:'Microbial membranes / innate immune signaling',mechanism:'Эндогенный антимикробный пептид; эффекты и безопасность зависят от ткани и модели',route:'other',unit:'мкг',halfLifeHours:null,pkEvidence:'unverified',trackable:false,sourceUrl:'https://pubmed.ncbi.nlm.nih.gov/?term=LL-37+peptide',sourceLabel:'PubMed literature search'},
+ {id:'d43',name:'Follistatin-344',catalogType:'peptide',catalogStatus:'research',regulatoryStatus:'Исследовательский белок/пептидный вариант; клинические PK и безопасность для самостоятельного применения не установлены.',aliases:['FS344','FST-344'],target:'Myostatin / activin family',mechanism:'Связывает миостатин и активины в экспериментальных системах',route:'other',unit:'мкг',halfLifeHours:null,pkEvidence:'unverified',trackable:false,sourceUrl:'https://pubmed.ncbi.nlm.nih.gov/?term=follistatin+344',sourceLabel:'PubMed literature search'},
+ {id:'d44',name:'IGF-1 LR3',catalogType:'peptide',catalogStatus:'research',regulatoryStatus:'Экспериментальный аналог IGF-1; не одобрен как лекарство для самостоятельного применения.',aliases:['Long R3 IGF-1','LR3 IGF-1'],target:'IGF-1 receptor',mechanism:'Модифицированный аналог IGF-1; клиническая PK и безопасность не установлены',route:'other',unit:'мкг',halfLifeHours:null,pkEvidence:'unverified',trackable:false,sourceUrl:'https://pubmed.ncbi.nlm.nih.gov/?term=Long+R3+IGF-1',sourceLabel:'PubMed literature search'},
+ {id:'d45',name:'PEG-MGF',catalogType:'peptide',catalogStatus:'research',regulatoryStatus:'Исследовательский пептидный вариант MGF; клинические PK и безопасность не установлены.',aliases:['PEG mechano growth factor','PEGylated MGF'],target:'IGF-1 / muscle repair signaling (preclinical)',mechanism:'PEG-модифицированный исследовательский вариант MGF',route:'other',unit:'мкг',halfLifeHours:null,pkEvidence:'unverified',trackable:false,sourceUrl:'https://pubmed.ncbi.nlm.nih.gov/?term=PEG-MGF',sourceLabel:'PubMed literature search'},
+ {id:'d46',name:'Pemigatinib',catalogType:'small_molecule',catalogStatus:'approved',regulatoryStatus:'Одобрен FDA/EMA для определённых взрослых пациентов с FGFR2 fusion/rearrangement-положительной холангиокарциномой; это не FGFR3-селективный препарат.',aliases:['Pemazyre','пемигатиниб','INCB054828'],target:'FGFR1, FGFR2, FGFR3',mechanism:'Пероральный ингибитор FGFR1–3 с клинически значимой активностью преимущественно по FGFR2',route:'oral',unit:'мг',halfLifeHours:15.4,pkEvidence:'label',absorptionLagHours:1.5,trackable:true,sourceUrl:'https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/213736s009lbl.pdf',sourceLabel:'FDA label PEMAZYRE'},
+ {id:'d47',name:'Futibatinib',catalogType:'small_molecule',catalogStatus:'approved',regulatoryStatus:'Одобрен FDA для определённых взрослых пациентов с FGFR2 fusion/rearrangement-положительной холангиокарциномой; не является FGFR3-селективным препаратом.',aliases:['Lytgobi','футибатиниб','TAS-120'],target:'FGFR1, FGFR2, FGFR3, FGFR4',mechanism:'Ковалентный необратимый ингибитор FGFR1–4',route:'oral',unit:'мг',halfLifeHours:null,pkEvidence:'not_used',trackable:true,sourceUrl:'https://www.accessdata.fda.gov/drugsatfda_docs/label/2022/214801s000lbl.pdf',sourceLabel:'FDA label LYTGOBI'}
+];
+const LEGACY_CATALOG_META = {
+ d1:{aliases:['Body Protection Compound-157'],target:'Не установлена валидированная клиническая мишень',mechanism:'Исследовательский пептид; механизм у человека не установлен',catalogStatus:'research',regulatoryStatus:'Исследовательский продукт; надёжная доказательная база и клинический статус ограничены.',pkEvidence:'unverified'},
+ d2:{aliases:['Thymosin beta-4 fragment'],target:'Актиновая регуляция / тканевые процессы (исследовательские данные)',mechanism:'Исследовательский фрагмент/производное тимозина β4',catalogStatus:'research',regulatoryStatus:'Не следует считать одобренным лекарством; человеческие PK-данные ограничены.',pkEvidence:'unverified'},
+ d3:{aliases:['CJC-1295 no DAC'],target:'GHRH receptor',mechanism:'Аналог/фрагмент GHRH; точное соответствие кода и структуры следует проверять по продукту',catalogStatus:'research',regulatoryStatus:'Исследовательское соединение; не отображать схемы применения как рекомендации.',pkEvidence:'unverified'},
+ d4:{aliases:['Ipamorelin'],target:'GHSR1a',mechanism:'Агонист рецептора грелина / секретагог GH',catalogStatus:'research',regulatoryStatus:'Исследовательское соединение; одобрение FDA/EMA не подтверждено.',pkEvidence:'unverified'},
+ d5:{aliases:['GHRP-2','Pralmorelin (related, not assumed synonym)'],target:'GHSR1a',mechanism:'Пептидный секретагог GH',catalogStatus:'research',regulatoryStatus:'Исследовательское соединение; продуктовые формы и качество источников различаются.',pkEvidence:'unverified'},
+ d6:{aliases:['GHRP-6'],target:'GHSR1a',mechanism:'Пептидный секретагог GH',catalogStatus:'research',regulatoryStatus:'Исследовательское соединение; продуктовые формы и качество источников различаются.',pkEvidence:'unverified'},
+ d7:{aliases:['Semax','Семакс'],target:'Не установлена общепринятая клиническая мишень',mechanism:'Синтетический пептид; клиническая PK-модель не подтверждена',route:'intranasal',catalogStatus:'research',regulatoryStatus:'Региональный статус зависит от страны и конкретного продукта; не считать автоматически одобренным в ЕС/США.',pkEvidence:'unverified'},
+ d8:{aliases:['Selank','Селанк'],target:'Не установлена общепринятая клиническая мишень',mechanism:'Синтетический пептид; клиническая PK-модель не подтверждена',route:'intranasal',catalogStatus:'research',regulatoryStatus:'Региональный статус зависит от страны и конкретного продукта; не считать автоматически одобренным в ЕС/США.',pkEvidence:'unverified'},
+ d9:{aliases:['Melanotan II','MT-II'],target:'Melanocortin receptors',mechanism:'Агонист меланокортиновых рецепторов',catalogStatus:'research',regulatoryStatus:'Не одобрен как лекарство FDA/EMA; существуют предупреждения по безопасности.',pkEvidence:'unverified'},
+ d10:{aliases:['Bremelanotide','Vyleesi'],target:'Melanocortin receptors',mechanism:'Агонист меланокортиновых рецепторов; лекарственная форма и путь введения имеют значение',catalogStatus:'approved',regulatoryStatus:'Бремеланотид/Vyleesi имеет одобрение FDA для ограниченного показания; не переносить статус на несанкционированные PT-141 продукты.',pkEvidence:'unverified'},
+ d11:{aliases:['Copper tripeptide-1','GHK Cu'],target:'Многочисленные исследовательские пути',mechanism:'Медно-связывающий трипептид; наружные косметические формы не равны инъекционным',catalogStatus:'research',regulatoryStatus:'Косметические и экспериментальные формы нельзя считать взаимозаменяемыми лекарствами.',pkEvidence:'unverified'},
+ d12:{aliases:['Epithalon'],target:'Не установлена валидированная клиническая мишень',mechanism:'Исследовательский тетрапептид',catalogStatus:'research',regulatoryStatus:'Качественные клинические данные и стандартизованная PK-модель отсутствуют.',pkEvidence:'unverified'},
+ d13:{aliases:['Thymosin alpha-1','Thymalfasin','Zadaxin'],target:'Иммунные клетки / TLR-регуляция (описано в литературе)',mechanism:'Иммуномодулирующий пептид; регистрационный статус различается по странам',catalogStatus:'research',regulatoryStatus:'Региональные разрешения/исследования зависят от юрисдикции; не считать универсально одобренным FDA/EMA.',pkEvidence:'unverified'},
+ d14:{aliases:['Egrifta','Tesamorelin'],target:'GHRH receptor',mechanism:'Аналог GHRH',catalogStatus:'approved',regulatoryStatus:'FDA-approved для конкретного показания при ВИЧ-ассоциированной липодистрофии; не является универсальным средством для снижения жира.',pkEvidence:'unverified'},
+ d15:{aliases:['Sermorelin'],target:'GHRH receptor',mechanism:'Аналог GHRH',catalogStatus:'research',regulatoryStatus:'Регуляторный и рыночный статус зависит от формы/страны; не использовать универсальные схемы.',pkEvidence:'unverified'},
+ d16:{aliases:['Hexarelin'],target:'GHSR1a',mechanism:'Пептидный секретагог GH',catalogStatus:'research',regulatoryStatus:'Исследовательское соединение; нет проверенной стандартной схемы для самостоятельного применения.',pkEvidence:'unverified'},
+ d17:{aliases:['Mod GRF 1-29','Modified GRF 1-29'],target:'GHRH receptor',mechanism:'Аналог/фрагмент GHRH; не объединять автоматически с каждым продуктом, маркированным CJC-1295 без DAC',catalogStatus:'research',regulatoryStatus:'Исследовательское соединение; точную структуру следует проверять по спецификации.',pkEvidence:'unverified'},
+ d18:{aliases:['Mounjaro','Zepbound','Tirzepatide'],target:'GIP receptor and GLP-1 receptor',mechanism:'Двойной агонист GIP/GLP-1',catalogStatus:'approved',regulatoryStatus:'Одобрен FDA/EMA для отдельных показаний; режим зависит от конкретного бренда, показания и инструкции.',pkEvidence:'label'},
+ d19:{aliases:['LY3437943','Retatrutide'],target:'GIPR, GLP-1R, GCGR',mechanism:'Тройной агонист GIP/GLP-1/глюкагоновых рецепторов',catalogStatus:'clinical',regulatoryStatus:'Исследуемый препарат; по состоянию на 2026-11-29 не является одобренным лекарством.',pkEvidence:'unverified'},
+ d20:{aliases:['Ozempic','Wegovy','Rybelsus','Semaglutide'],target:'GLP-1R',mechanism:'Агонист рецептора GLP-1; пероральная и инъекционная формы имеют различные профили',catalogStatus:'approved',regulatoryStatus:'Одобрен FDA/EMA для конкретных показаний и лекарственных форм; использовать локальную официальную инструкцию.',pkEvidence:'label'},
+ d21:{aliases:['Testosterone enanthate','Тестостерона энантат'],catalogType:'hormone',target:'Androgen receptor',mechanism:'Эфир тестостерона; это не пептид',catalogStatus:'approved',regulatoryStatus:'Рецептурный гормональный препарат; регистрация и показания различаются по странам.',pkEvidence:'unverified'}
+};
+
 /* ================= Утилиты ================= */
 const $ = s => document.querySelector(s);
 const uid = () => 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -652,11 +849,11 @@ let editingId = null, injStatus = 'pending';
 // Заполняем select пептидов с учётом поискового фильтра
 function renderPepOptions(filter){
   const sel = $('#f-pep'); sel.innerHTML = '';
-  const f = (filter || '').trim().toLowerCase();
-  peptides.filter(p => !f || p.name.toLowerCase().includes(f)).forEach(p => {
+  const f = (filter || '').trim();
+  peptides.filter(p => p.trackable !== false && catalogSearchScore(p, f) > 0).forEach(p => {
     const o = document.createElement('option');
     o.value = p.id;
-    o.textContent = p.name + ' — ' + p.typicalDose + ' ' + p.unit;
+    o.textContent = p.name + (p.doseDefault && Number(p.typicalDose) > 0 ? ' — личная отметка ' + p.typicalDose + ' ' + p.unit : ' — дозу введите по назначению / инструкции');
     sel.appendChild(o);
   });
 }
@@ -666,7 +863,7 @@ let prevUnit = null;
 function setUnit(u){ $('#f-unit').value = u; prevUnit = u; }
 $('#f-pep').onchange = () => {
   const p = byId(peptides, $('#f-pep').value);
-  if (p){ $('#f-dose').value = p.typicalDose; setUnit(p.unit); }
+  if (p){ $('#f-dose').value = p.doseDefault && Number(p.typicalDose) > 0 ? p.typicalDose : ''; setUnit(p.unit || 'мг'); configureAdministrationForm(p); }
 };
 $('#f-search').oninput = () => renderPepOptions($('#f-search').value);
 
@@ -692,7 +889,6 @@ $('#f-status').onclick = e => {
 // Открыть форму: без id — новая инъекция, с id — редактирование
 function openInjection(id){
   editingId = id || null;
-  $('#injTitle').textContent = editingId ? 'Редактировать инъекцию' : 'Добавить инъекцию';
   $('#f-search').value = '';
   renderPepOptions('');
   const inj = editingId ? byId(injections, editingId) : null;
@@ -707,15 +903,18 @@ function openInjection(id){
     if ($('#f-pep').options.length){
       $('#f-pep').selectedIndex = 0;
       const p = byId(peptides, $('#f-pep').value);
-      if (p){ $('#f-dose').value = p.typicalDose; setUnit(p.unit); }
+      if (p){ $('#f-dose').value = p.doseDefault && Number(p.typicalDose) > 0 ? p.typicalDose : ''; setUnit(p.unit || 'мг'); }
     }
     $('#f-dt').value = localDTInput(Date.now());
     $('#f-site').value = 'Живот'; $('#f-note').value = '';
     injStatus = 'pending';
   }
-  if (!editingId){ const sg = suggestSite(); $('#f-site').value = sg.site; $('#f-sitehint').textContent = sg.text; }
+  const selectedItem = byId(peptides, $('#f-pep').value);
+  configureAdministrationForm(selectedItem);
+  if (!editingId && !routeIsOral(selectedItem)){ const sg = suggestSite(); $('#f-site').value = sg.site; $('#f-sitehint').textContent = sg.text; }
   else $('#f-sitehint').textContent = '';
   fillVialSelect(inj && (inj.stockId || inj.vialId));
+  fillConsumables(inj && inj.consumables);
   const fx = (inj && inj.effects) || [];
   const known = [].map.call(document.querySelectorAll('#f-fx .tag'), b => b.dataset.t);
   document.querySelectorAll('#f-fx .tag').forEach(b => b.classList.toggle('on', fx.includes(b.dataset.t)));
@@ -740,6 +939,10 @@ function collectEffects(){
   return tags.concat(other);
 }
 const fxLine = i => (i.effects && i.effects.length) ? '<div class="fx">⚠ ' + esc(i.effects.join(', ')) + '</div>' : '';
+const consumablesLine = i => {
+  const rows = (Array.isArray(i.consumables) ? i.consumables : []).map(c => { const v = byId(vials, c.stockId); return v && v.kind === 'supply' ? esc(v.name) + ' × ' + esc(c.quantity) + ' ' + esc(v.unit) : ''; }).filter(Boolean);
+  return rows.length ? '<div class="muted small">Расходники: ' + rows.join(', ') + '</div>' : '';
+};
 
 /* ================= Конструктор курсов ================= */
 $('#btnCourse').onclick = () => { const b = $('#courseBox'); b.style.display = b.style.display === 'block' ? 'none' : 'block'; };
@@ -791,12 +994,14 @@ function saveInjection(){
     dose: dose,
     unit: $('#f-unit').value,
     datetimeISO: dtVal.length === 16 ? dtVal + ':00' : dtVal,
-    site: $('#f-site').value,
+    site: routeIsOral(byId(peptides, pepId)) ? '' : $('#f-site').value,
+    route: (byId(peptides, pepId) || {}).route || 'subcutaneous',
     note: $('#f-note').value.trim(),
     status: injStatus,
     effects: collectEffects(),
-    stockId: $('#f-vial').value || '',
-    vialId: $('#f-vial').value || '' // backward compatibility with older records
+    stockId: routeIsOral(byId(peptides, pepId)) ? '' : ($('#f-vial').value || ''),
+    vialId: routeIsOral(byId(peptides, pepId)) ? '' : ($('#f-vial').value || ''), // backward compatibility
+    consumables: routeIsOral(byId(peptides, pepId)) ? [] : collectConsumables()
   };
   const stockErr = inventoryGuard(rec, old);
   if (stockErr){ const e = $('#f-err'); e.textContent = stockErr; e.classList.add('show'); return; }
@@ -837,7 +1042,7 @@ function renderToday(){
     const div = document.createElement('div'); div.className = 'card';
     div.innerHTML =
       '<div class="row"><div class="grow"><b>' + esc(pepName(i.peptideId)) + '</b>' +
-      '<div class="muted small">' + fmtTime(ts) + ' · ' + i.dose + ' ' + esc(i.unit) + ' · ' + esc(i.site || '') + (i.note ? ' · ' + esc(i.note) : '') + '</div>' + fxLine(i) + '</div>' +
+      '<div class="muted small">' + fmtTime(ts) + ' · ' + i.dose + ' ' + esc(i.unit) + ' · ' + esc(i.site || '') + (i.note ? ' · ' + esc(i.note) : '') + '</div>' + fxLine(i) + consumablesLine(i) + '</div>' +
       '<span class="' + chipCls + '">' + (due ? 'Пора!' : STATUS_LABEL[i.status] || '') + '</span></div>' +
       '<div class="btn-row">' +
       (i.status === 'pending'
@@ -913,7 +1118,7 @@ function renderHistory(){
     div.innerHTML =
       '<div class="row"><div class="grow"><b>' + esc(pepName(i.peptideId)) + '</b> ' +
       '<span class="' + cls + '">' + label + '</span>' +
-      '<div class="muted small">' + fmtTime(ts) + ' · ' + i.dose + ' ' + esc(i.unit) + ' · ' + esc(i.site || '') + (i.note ? ' · ' + esc(i.note) : '') + '</div>' + fxLine(i) + '</div></div>' +
+      '<div class="muted small">' + fmtTime(ts) + ' · ' + i.dose + ' ' + esc(i.unit) + ' · ' + esc(i.site || '') + (i.note ? ' · ' + esc(i.note) : '') + '</div>' + fxLine(i) + consumablesLine(i) + '</div></div>' +
       (i.status === 'pending' ? '<div class="btn-row"><button class="btn" data-act="done">Сделано</button><button class="btn" data-act="skipped">Пропустить</button></div>' : '') +
       '<div class="btn-row"><button class="btn" data-act="edit">Изменить</button><button class="btn btn-danger" data-act="del">Удалить</button></div>';
     ['done', 'skipped'].forEach(a => { const b = div.querySelector('[data-act="' + a + '"]'); if (b) b.onclick = () => setStatus(i.id, a); });
@@ -930,16 +1135,33 @@ $('#histFilter').onchange = renderHistory;
 /* ================= Экран «Пептиды» ================= */
 function renderPeptides(){
   const el = $('#pepList'); el.innerHTML = '';
-  peptides.forEach(p => {
-    const div = document.createElement('div'); div.className = 'card';
+  const q = $('#catalogSearch') ? $('#catalogSearch').value : '';
+  const cat = $('#catalogCategory') ? $('#catalogCategory').value : 'all';
+  const status = $('#catalogStatus') ? $('#catalogStatus').value : 'all';
+  const list = peptides.map(applyCatalogMetadata).filter(p =>
+    (cat === 'all' || p.catalogType === cat) &&
+    (status === 'all' || p.catalogStatus === status) &&
+    catalogSearchScore(p, q) > 0
+  ).sort((a,b) => catalogSearchScore(b,q) - catalogSearchScore(a,q) || a.name.localeCompare(b.name, 'ru'));
+  $('#catalogCount').textContent = 'Найдено: ' + list.length + ' из ' + peptides.length + ' · поиск учитывает синонимы, коды и мишени';
+  if (!list.length){ el.innerHTML = '<div class="card muted" style="text-align:center">Ничего не найдено. Проверьте написание или снимите фильтры.</div>'; return; }
+  list.forEach(p => {
+    const kind = p.catalogType === 'small_molecule' ? 'Малая молекула' : p.catalogType === 'hormone' ? 'Гормон / другое' : 'Пептид / белок';
+    const statusLabel = {approved:'Одобрено для отдельных показаний',clinical:'Клиническое исследование',preclinical:'Доклинические данные',research:'Исследовательское / ограниченные данные'}[p.catalogStatus] || 'Статус не проверен';
+    const pkLabel = ['label','human_study'].includes(p.pkEvidence) && Number(p.halfLifeHours) > 0 ? 't½ ' + p.halfLifeHours + ' ч · источник PK' : 'PK не подтверждена';
+    const div = document.createElement('div'); div.className = 'card catalog-card';
     div.innerHTML = '<div class="row"><div class="grow"><b>' + esc(p.name) + '</b>' +
-      (p.isCustom ? ' <span class="chip">свой</span>' : '') +
-      '<div class="muted small">t½ ≈ ' + p.halfLifeHours + ' ч · ' + p.typicalDose + ' ' + esc(p.unit) + '</div></div>' +
+      (p.isCustom ? ' <span class="chip">личная запись</span>' : '') +
+      '<div style="margin-top:4px"><span class="catalog-chip">' + esc(kind) + '</span><span class="catalog-chip">' + esc(statusLabel) + '</span></div>' +
+      '<div class="muted small">' + esc((p.target || 'Мишень не указана')) + ' · ' + esc(pkLabel) + '</div></div>' +
       '<span class="muted">›</span></div>';
     div.onclick = () => openPepCard(p.id);
     el.appendChild(div);
   });
 }
+$('#catalogSearch').oninput = renderPeptides;
+$('#catalogCategory').onchange = renderPeptides;
+$('#catalogStatus').onchange = renderPeptides;
 // Строка «ключ — значение» для карточки
 const kv = (k, v) => '<div class="kv"><span>' + k + '</span><b>' + esc(v || '—') + '</b></div>';
 const CALC_HTML =
@@ -947,7 +1169,7 @@ const CALC_HTML =
   '<div class="row"><div class="grow"><label>Объём флакона, мг</label><input id="c-vial" type="number" min="0" step="any" inputmode="decimal" placeholder="5"></div>' +
   '<div class="grow"><label>Добавлено воды, мл</label><input id="c-water" type="number" min="0" step="any" inputmode="decimal" placeholder="2"></div></div>' +
   '<label>Желаемая доза, мкг</label><input id="c-dose" type="number" min="0" step="any" inputmode="decimal">' +
-  '<label>Делений обычного шприца на 1 мл (U-100 = 100; сверяйте маркировку)</label><input id="c-upm" type="number" min="1" step="any" value="100" inputmode="decimal">' +
+  '<div class="muted small">Расчёт объёма дан только для обычного шприца с маркировкой U-100. Для ручек, других шкал и устройств используйте инструкцию производителя.</div>' +
   '<div id="c-out" style="margin-top:12px"></div><button class="btn" id="c-save-vial" style="margin-top:10px">💾 Сохранить как флакон</button></div>';
 // Юниты U-100: (доза / (флакон·1000)) · (вода·100)
 function initCalc(p){
@@ -956,31 +1178,55 @@ function initCalc(p){
     const n = id => parseFloat(String($('#' + id).value).replace(',', '.'));
     const v = n('c-vial'), w = n('c-water'), d = n('c-dose'), out = $('#c-out');
     if (!(v > 0 && w > 0 && d > 0)){ out.innerHTML = '<span class="muted small">Введите объём флакона, количество воды и дозу</span>'; return; }
-    const upm = n('c-upm') > 0 ? n('c-upm') : 100;
-    const u = (d / (v * 1000)) * (w * upm);
+    const u = (d / (v * 1000)) * (w * 100);
     out.innerHTML = '<div class="calc-big">' + (+u.toFixed(1)) + ' U</div>' +
-      '<div class="muted small">≈ ' + (+(u / upm).toFixed(3)) + ' мл · концентрация ' + (+(v * 1000 / w).toFixed(1)) + ' мкг/мл (' + (upm === 100 ? 'шприц U-100' : upm + ' ед./мл') + ')</div>' +
-      (upm === 100 && u > 100 ? '<div class="err show">Больше 100 U — не поместится в шприц 1 мл. Увеличьте воду или разделите дозу.</div>' : '');
+      '<div class="muted small">≈ ' + (+(u / 100).toFixed(3)) + ' мл · концентрация ' + (+(v * 1000 / w).toFixed(1)) + ' мкг/мл (' + 'обычный шприц U-100' + ')</div>' +
+      (u > 100 ? '<div class="err show">Больше 100 U — не поместится в шприц 1 мл. Увеличьте воду или разделите дозу.</div>' : '');
   };
-  ['c-vial', 'c-water', 'c-dose', 'c-upm'].forEach(id => $('#' + id).oninput = calc);
+  ['c-vial', 'c-water', 'c-dose'].forEach(id => $('#' + id).oninput = calc);
   calc();
   $('#c-save-vial').onclick = () => { closeModal($('#mPepCard')); openVialForm(p.id, $('#c-vial').value, $('#c-water').value); };
 }
-// Карточка пептида с подробностями
+// Карточка соединения: научные поля отделены от личных записей.
 function openPepCard(id){
   const p = byId(peptides, id); if (!p) return;
-  const li = arr => (arr || []).map(x => '<li>' + esc(x) + '</li>').join('');
+  applyCatalogMetadata(p);
+  const kind = p.catalogType === 'small_molecule' ? 'Малая молекула' : p.catalogType === 'hormone' ? 'Гормон / другое' : 'Пептид / белок';
+  const status = {approved:'Одобрено для отдельных показаний',clinical:'Клиническое исследование',preclinical:'Доклинические данные',research:'Исследовательское / статус ограничен'}[p.catalogStatus] || 'Статус не проверен';
+  const pk = ['label','human_study'].includes(p.pkEvidence) && Number(p.halfLifeHours) > 0
+    ? 't½ ≈ ' + p.halfLifeHours + ' ч (терминальный период полувыведения; не полноценная концентрационная модель)'
+    : 'Валидированные человеческие PK-параметры для графика не заданы';
+  const sourceRows = [];
+  if (p.sourceUrl) sourceRows.push('<a class="catalog-source" href="' + esc(p.sourceUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(p.sourceLabel || 'Источник') + ' ↗</a>');
+  (p.sources || []).forEach(s => { if (s && /^https:\/\//.test(s.url || '')) sourceRows.push('<a class="catalog-source" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">' + esc(s.label || 'Источник') + ' ↗</a>'); });
   $('#pepCardBody').innerHTML =
     '<h2>' + esc(p.name) + '</h2>' +
-    '<div><span class="chip">t½ ≈ ' + p.halfLifeHours + ' ч</span><span class="chip">' + p.typicalDose + ' ' + esc(p.unit) + '</span>' + (p.isCustom ? '<span class="chip">свой</span>' : '') + '</div>' +
-    '<label>Частота</label><div>' + esc(p.frequency || '—') + '</div>' +
-    '<div class="kvbox">' + kv('🧊 Хранение', p.storage) + kv('💧 Чем разводить', p.reconstitution) + kv('⏱ Длительность курса', p.cycle) + '</div>' +
-    '<label>С чем комбинируют</label><div>' + ((p.stackWith || '').split(',').map(x => x.trim()).filter(Boolean).map(x => '<span class="chip">' + esc(x) + '</span>').join('') || '—') + '</div>' +
-    '<label>Плюсы</label><ul style="margin:0; padding-left:18px">' + li(p.pros) + '</ul>' +
-    '<label>Минусы при долгом применении</label><ul style="margin:0; padding-left:18px">' + li(p.cons) + '</ul>' +
-    '<label>Заметки</label><div class="muted">' + esc(p.notes || '—') + '</div>' + CALC_HTML;
-  initCalc(p);
+    '<div><span class="chip">' + esc(kind) + '</span><span class="chip">' + esc(status) + '</span>' + (p.isCustom ? '<span class="chip">личная запись</span>' : '') + '</div>' +
+    '<div class="kvbox">' +
+    kv('Регуляторный / исследовательский статус', p.regulatoryStatus || 'Не проверен') +
+    kv('Синонимы и кодовые названия', (p.aliases || []).join(', ') || '—') +
+    kv('Мишень', p.target || 'Не указана') +
+    kv('Механизм действия', p.mechanism || 'Не подтверждён / не указан') +
+    kv('Путь / форма', p.route || 'Не указан') +
+    kv('Фармакокинетика', pk) +
+    kv('Качество PK-данных', p.pkEvidence === 'label' ? 'Официальная инструкция' : p.pkEvidence === 'human_study' ? 'Опубликованные данные у людей' : p.pkEvidence === 'user_entered' ? 'Введено пользователем; требует проверки' : 'Нет проверенного источника') +
+    kv('Последняя проверка карточки', p.lastVerified || (p.isCustom ? 'Пользовательская запись' : '29.11.2026')) +
+    '</div>' +
+    (sourceRows.length ? '<div style="margin-top:8px">' + sourceRows.join('') + '</div>' : '') +
+    '<div class="muted small" style="margin-top:10px">Справочная карточка не является назначением. Для препаратов с одобрением важны конкретные показания, лекарственная форма, страна и актуальная официальная инструкция. Для экспериментальных соединений не приводятся дозы, курсы или рекомендации по сочетанию.</div>' +
+    (p.notes ? '<label>Личная / справочная заметка</label><div class="muted">' + esc(p.notes) + '</div>' : '') +
+    (p.isCustom ? '<label>Личная отметка дозы</label><div class="muted">' + (Number(p.typicalDose) > 0 ? esc(p.typicalDose + ' ' + p.unit) : 'Не задана') + '</div>' : '') +
+    (p.trackable !== false ? '<button class="btn btn-primary" id="pep-use" style="margin-top:12px">＋ Добавить запись приёма / введения</button>' : '<div class="muted small" style="margin-top:12px">Доклиническая / архивная запись: добавление в журнал отключено.</div>');
   $('#btnDelPep').style.display = p.isCustom ? 'flex' : 'none';
+  const useBtn = $('#pep-use');
+  if (useBtn) useBtn.onclick = () => {
+    closeModal($('#mPepCard'));
+    openInjection();
+    $('#f-pep').value = p.id;
+    $('#f-dose').value = p.doseDefault && Number(p.typicalDose) > 0 ? p.typicalDose : '';
+    setUnit(p.unit || 'мг');
+    configureAdministrationForm(p);
+  };
   $('#btnDelPep').onclick = () => {
     if (injections.some(i => i.peptideId === p.id)){ toast('Сначала удалите связанные инъекции'); return; }
     askConfirm('Удалить пептид?', p.name + ' будет удалён из справочника.', () => {
@@ -992,26 +1238,30 @@ function openPepCard(id){
 
 /* ================= Форма нового пептида ================= */
 $('#btnAddPeptide').onclick = () => {
-  ['p-name','p-hl','p-dose','p-freq','p-pros','p-cons','p-notes','p-stor','p-recon','p-cycle','p-stack'].forEach(id => $('#' + id).value = '');
-  $('#p-unit').value = 'мкг';
+  ['p-name','p-hl','p-dose','p-aliases','p-target','p-mechanism','p-regulatory','p-notes','p-freq','p-pros','p-cons','p-stor','p-recon','p-cycle','p-stack'].forEach(id => { const el = $('#' + id); if (el) el.value = ''; });
+  $('#p-kind').value = 'peptide'; $('#p-route').value = 'subcutaneous'; $('#p-unit').value = 'мкг';
   $('#p-err').classList.remove('show');
   openModal('mPepForm');
 };
 $('#p-save').onclick = () => {
   const name = $('#p-name').value.trim();
-  const hl = parseFloat(String($('#p-hl').value).replace(',', '.'));
-  const dose = parseFloat(String($('#p-dose').value).replace(',', '.'));
-  const lines = v => v.split('\n').map(s => s.trim()).filter(Boolean);
+  const hlRaw = $('#p-hl').value.trim(), doseRaw = $('#p-dose').value.trim();
+  const hl = hlRaw ? parseFloat(String(hlRaw).replace(',', '.')) : null;
+  const dose = doseRaw ? parseFloat(String(doseRaw).replace(',', '.')) : null;
+  const lines = v => String(v || '').split('\n').map(s => s.trim()).filter(Boolean);
   let err = '';
   if (!name) err = 'Укажите название.';
-  else if (!(hl > 0)) err = 'Период полувыведения должен быть больше нуля.';
-  else if (!(dose > 0)) err = 'Типичная доза должна быть больше нуля.';
+  else if (hlRaw && !(hl > 0)) err = 'Период полувыведения должен быть больше нуля или оставьте поле пустым.';
+  else if (doseRaw && !(dose > 0)) err = 'Проверьте личную отметку дозы или оставьте поле пустым.';
   if (err){ const e = $('#p-err'); e.textContent = err; e.classList.add('show'); return; }
-  peptides.push({ id: uid(), name, halfLifeHours: hl, typicalDose: dose, unit: $('#p-unit').value,
-    frequency: $('#p-freq').value.trim(), pros: lines($('#p-pros').value), cons: lines($('#p-cons').value),
-    notes: $('#p-notes').value.trim(), isCustom: true,
-    storage: $('#p-stor').value.trim(), reconstitution: $('#p-recon').value.trim(), cycle: $('#p-cycle').value.trim(), stackWith: $('#p-stack').value.trim() });
-  saveAll(); closeModal($('#mPepForm')); renderAll(); toast('Пептид добавлен');
+  const kind = $('#p-kind').value, route = $('#p-route').value;
+  peptides.push({ id: uid(), name, catalogType: kind, catalogStatus: 'research', regulatoryStatus: $('#p-regulatory').value.trim() || 'Пользовательская запись; регуляторный статус не проверен.',
+    aliases: $('#p-aliases').value.split(',').map(x => x.trim()).filter(Boolean), target: $('#p-target').value.trim(), mechanism: $('#p-mechanism').value.trim(),
+    route, halfLifeHours: hl, pkEvidence: hl ? 'user_entered' : 'unverified', typicalDose: dose, doseDefault: dose != null,
+    unit: $('#p-unit').value, frequency: '', pros: lines($('#p-pros').value), cons: lines($('#p-cons').value),
+    notes: $('#p-notes').value.trim(), isCustom: true, trackable: true,
+    storage: '', reconstitution: '', cycle: '', stackWith: '' });
+  saveAll(); closeModal($('#mPepForm')); renderAll(); toast('Соединение добавлено');
 };
 
 /* ================= Настройки ================= */
@@ -1069,9 +1319,10 @@ function validPeptides(v){
   return Array.isArray(v) && v.every(p => p && typeof p === 'object' &&
     typeof p.id === 'string' && p.id !== '' &&
     typeof p.name === 'string' && p.name !== '' &&
-    typeof p.halfLifeHours === 'number' && isFinite(p.halfLifeHours) && p.halfLifeHours > 0 &&
+    (p.halfLifeHours == null || (typeof p.halfLifeHours === 'number' && isFinite(p.halfLifeHours) && p.halfLifeHours > 0)) &&
     typeof p.unit === 'string' &&
-    typeof p.typicalDose === 'number' && isFinite(p.typicalDose));
+    (p.typicalDose == null || (typeof p.typicalDose === 'number' && isFinite(p.typicalDose) && p.typicalDose > 0)) &&
+    (p.typicalDose == null || typeof p.doseDefault === 'boolean' || p.isCustom === false || p.isCustom == null));
 }
 
 function validInjections(v){
@@ -1081,19 +1332,22 @@ function validInjections(v){
     typeof r.dose === 'number' && isFinite(r.dose) && r.dose > 0 &&
     typeof r.unit === 'string' &&
     typeof r.datetimeISO === 'string' && !isNaN(new Date(r.datetimeISO).getTime()) &&
-    ['pending', 'done', 'skipped'].includes(r.status));
+    ['pending', 'done', 'skipped'].includes(r.status) &&
+    (r.consumables == null || (Array.isArray(r.consumables) && r.consumables.every((c, i, a) => c && typeof c.stockId === 'string' && c.stockId !== '' && typeof c.quantity === 'number' && isFinite(c.quantity) && c.quantity > 0 && a.findIndex(x => x && x.stockId === c.stockId) === i))));
 }
 
 
 function validVials(v){
-  return Array.isArray(v) && v.every(x => x && typeof x === 'object' &&
-    typeof x.id === 'string' && x.id !== '' && typeof x.peptideId === 'string' &&
-    typeof x.mg === 'number' && isFinite(x.mg) && x.mg > 0 &&
-    (x.remainingMcg == null || (typeof x.remainingMcg === 'number' && isFinite(x.remainingMcg) && x.remainingMcg >= 0 && x.remainingMcg <= x.mg * 1000 + 1e-6)) &&
-    (x.pen == null || typeof x.pen === 'boolean') &&
-    (x.shelfDays == null || (typeof x.shelfDays === 'number' && isFinite(x.shelfDays) && x.shelfDays >= 0)) &&
-    (x.openedISO == null || x.openedISO === '' || !isNaN(new Date(x.openedISO).getTime())) &&
-    (x.expiryISO == null || x.expiryISO === '' || !isNaN(new Date(x.expiryISO).getTime())));
+  return Array.isArray(v) && v.every(x => {
+    if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !x.id) return false;
+    if (x.kind === 'supply') return typeof x.name === 'string' && !!x.name.trim() && typeof x.quantity === 'number' && isFinite(x.quantity) && x.quantity >= 0 && typeof x.unit === 'string' && !!x.unit && (x.lowThreshold == null || (typeof x.lowThreshold === 'number' && isFinite(x.lowThreshold) && x.lowThreshold >= 0)) && (x.expiryISO == null || x.expiryISO === '' || !isNaN(new Date(x.expiryISO).getTime()));
+    return typeof x.peptideId === 'string' && typeof x.mg === 'number' && isFinite(x.mg) && x.mg > 0 &&
+      (x.remainingMcg == null || (typeof x.remainingMcg === 'number' && isFinite(x.remainingMcg) && x.remainingMcg >= 0 && x.remainingMcg <= x.mg * 1000 + 1e-6)) &&
+      (x.pen == null || typeof x.pen === 'boolean') &&
+      (x.shelfDays == null || (typeof x.shelfDays === 'number' && isFinite(x.shelfDays) && x.shelfDays >= 0)) &&
+      (x.openedISO == null || x.openedISO === '' || !isNaN(new Date(x.openedISO).getTime())) &&
+      (x.expiryISO == null || x.expiryISO === '' || !isNaN(new Date(x.expiryISO).getTime()));
+  });
 }
 
 function validSettings(v){
@@ -1110,11 +1364,11 @@ function csvCell(v){
 }
 function exportCSV(){
   if (!injections.length){ toast('Нет данных для экспорта'); return; }
-  const head = ['Дата', 'Время', 'Пептид', 'Доза', 'Единица', 'Место', 'Источник', 'Модель / LOT', 'Побочки', 'Заметка', 'Статус'];
+  const head = ['Дата', 'Время', 'Пептид', 'Доза', 'Единица', 'Место', 'Источник', 'Модель / LOT', 'Расходники', 'Побочки', 'Заметка', 'Статус'];
   const rows = injections.slice().sort((a, b) => new Date(a.datetimeISO) - new Date(b.datetimeISO)).map(i => {
     const d = new Date(i.datetimeISO);
     return [pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear(), fmtTime(d.getTime()), pepName(i.peptideId),
-      i.dose, i.unit, i.site || '', (byId(vials, stockIdOf(i)) ? (byId(vials, stockIdOf(i)).pen ? 'Картридж' : 'Флакон') : ''), (byId(vials, stockIdOf(i)) ? [byId(vials, stockIdOf(i)).model, byId(vials, stockIdOf(i)).lot].filter(Boolean).join(' / ') : ''), (i.effects || []).join(', '), i.note || '', STATUS_LABEL[i.status] || i.status];
+      i.dose, i.unit, i.site || '', (byId(vials, stockIdOf(i)) ? (byId(vials, stockIdOf(i)).pen ? 'Картридж' : 'Флакон') : ''), (byId(vials, stockIdOf(i)) ? [byId(vials, stockIdOf(i)).model, byId(vials, stockIdOf(i)).lot].filter(Boolean).join(' / ') : ''), (i.consumables || []).map(c => { const q = byId(vials, c.stockId); return q ? q.name + ' × ' + c.quantity + ' ' + q.unit : ''; }).filter(Boolean).join(', '), (i.effects || []).join(', '), i.note || '', STATUS_LABEL[i.status] || i.status];
   });
   const csv = '\uFEFF' + [head].concat(rows).map(r => r.map(csvCell).join(';')).join('\r\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -1224,43 +1478,79 @@ const vPrimeMcg = v => (v.pen && Number(v.prime) > 0 && Number(v.unitsPerMl) > 0
   ? Number(v.prime) / (Number(v.unitsPerMl) * Number(v.waterMl)) * vTotal(v) : 0;
 const vUse = (v, m) => m + vPrimeMcg(v);
 function normalizeStock(v){
+  if (v.kind === 'supply') return Object.assign({}, v, {
+    kind: 'supply', name: String(v.name || '').trim(), category: v.category || 'other',
+    quantity: Number.isFinite(Number(v.quantity)) ? Math.max(0, Number(v.quantity)) : 0,
+    unit: v.unit || 'шт.', lowThreshold: Number.isFinite(Number(v.lowThreshold)) ? Math.max(0, Number(v.lowThreshold)) : 0,
+    expiryISO: v.expiryISO || ''
+  });
   const total = Number(v.mg) * 1000;
   return Object.assign({}, v, {
     pen: !!v.pen,
     remainingMcg: typeof v.remainingMcg === 'number' && Number.isFinite(v.remainingMcg) ? Math.max(0, Math.min(total, v.remainingMcg)) : Math.max(0, total - (Array.isArray(injections) ? injections.filter(i => i.status === 'done' && stockIdOf(i) === v.id).reduce((sum, i) => { const m = toMcg(Number(i.dose), i.unit); return sum + (m == null ? 0 : vUse(v, m)); }, 0) : 0)),
-    shelfDays: v.shelfDays != null && v.shelfDays !== '' && Number.isFinite(Number(v.shelfDays)) ? Math.max(0, Number(v.shelfDays)) : (v.pen ? 0 : 28),
+    shelfDays: v.shelfDays != null && v.shelfDays !== '' && Number.isFinite(Number(v.shelfDays)) ? Math.max(0, Number(v.shelfDays)) : 0,
     openedISO: v.openedISO || '', expiryISO: v.expiryISO || '', model: v.model || '', lot: v.lot || ''
   });
 }
 function inventoryGuard(inj, oldInj){
   const id = stockIdOf(inj);
-  if (!id) return '';
-  const v = byId(vials, id);
-  if (!v) return 'Выбранный запас не найден. Снимите его выбор или выберите существующий флакон / картридж.';
-  if (v.peptideId !== inj.peptideId) return 'Выбранный флакон или картридж относится к другому пептиду.';
-  if (inj.status !== 'done') return '';
-  const m = toMcg(Number(inj.dose), inj.unit);
-  if (m == null) return 'Для учёта остатка нужны единицы мг или мкг. Единицы МЕ нельзя автоматически переводить в массу вещества.';
-  let available = vRemaining(v);
-  if (oldInj && oldInj.status === 'done' && stockIdOf(oldInj) === id){
-    const oldMcg = toMcg(Number(oldInj.dose), oldInj.unit);
-    if (oldMcg != null) available += vUse(v, oldMcg);
+  if (id){
+    const v = byId(vials, id);
+    if (!v || v.kind === 'supply') return 'Выбранный запас препарата не найден. Выберите флакон или картридж.';
+    if (v.peptideId !== inj.peptideId) return 'Выбранный флакон или картридж относится к другому пептиду.';
+    if (inj.status === 'done'){
+      const m = toMcg(Number(inj.dose), inj.unit);
+      if (m == null) return 'Для учёта остатка нужны единицы мг или мкг. Единицы МЕ нельзя автоматически переводить в массу вещества.';
+      let available = vRemaining(v);
+      if (oldInj && oldInj.status === 'done' && stockIdOf(oldInj) === id){ const oldMcg = toMcg(Number(oldInj.dose), oldInj.unit); if (oldMcg != null) available += vUse(v, oldMcg); }
+      const needed = vUse(v, m);
+      if (needed > available + 1e-7) return 'Недостаточно остатка: доступно ' + (+(available / 1000).toFixed(3)) + ' мг, требуется ' + (+(needed / 1000).toFixed(3)) + ' мг. Проверьте выбранный запас и запись.';
+      if (vialExpiry(v) < Date.now()) return 'Срок использования этого запаса истёк. Проверьте маркировку и не отмечайте его как использованный.';
+    }
   }
-  const needed = vUse(v, m);
-  if (needed > available + 1e-7) return 'Недостаточно остатка: доступно ' + (+(available / 1000).toFixed(3)) + ' мг, требуется ' + (+(needed / 1000).toFixed(3)) + ' мг. Проверьте выбранный запас и запись.';
-  if (vialExpiry(v) < Date.now()) return 'Срок использования этого запаса истёк. Проверьте маркировку и не отмечайте его как использованный.';
+  const used = Array.isArray(inj.consumables) ? inj.consumables : [];
+  const seenConsumables = new Set();
+  for (const item of used){
+    if (item && seenConsumables.has(item.stockId)) return 'Один расходник выбран дважды. Удалите повтор и укажите суммарное количество.';
+    if (item) seenConsumables.add(item.stockId);
+    if (!item || typeof item.stockId !== 'string' || !(Number(item.quantity) > 0) || !Number.isFinite(Number(item.quantity))) return 'Проверьте количество выбранных расходников.';
+    const supply = byId(vials, item.stockId);
+    if (!supply || supply.kind !== 'supply') return 'Один из выбранных расходников больше не найден в запасах.';
+    if (inj.status !== 'done') continue;
+    let available = Number(supply.quantity) || 0;
+    if (oldInj && oldInj.status === 'done'){
+      const previous = (Array.isArray(oldInj.consumables) ? oldInj.consumables : []).find(c => c.stockId === item.stockId);
+      if (previous) available += Number(previous.quantity) || 0;
+    }
+    if (Number(item.quantity) > available + 1e-9) return 'Недостаточно расходника «' + supply.name + '»: осталось ' + available + ' ' + supply.unit + ', требуется ' + item.quantity + '.';
+    if (supply.expiryISO && dateEndOfDay(String(supply.expiryISO).slice(0,10)) < Date.now()) return 'Срок годности расходника «' + supply.name + '» истёк.';
+  }
   return '';
 }
 // Списание / возврат выполняется только при переходе через статус «Сделано».
 function syncVial(inj, from, to){
+  if (from === to) return;
+  const movingToDone = from !== 'done' && to === 'done';
+  const movingFromDone = from === 'done' && to !== 'done';
+  if (!movingToDone && !movingFromDone) return;
   const v = byId(vials, stockIdOf(inj)), m = toMcg(Number(inj.dose), inj.unit);
-  if (!v || m == null) return;
-  const used = vUse(v, m), before = vRemaining(v);
-  if (from !== 'done' && to === 'done'){
-    v.remainingMcg = Math.max(0, before - used);
-    if (v.pen && !v.openedISO) v.openedISO = new Date().toISOString();
+  if (v && v.kind !== 'supply' && m != null){
+    const used = vUse(v, m), before = vRemaining(v);
+    if (movingToDone){
+      v.remainingMcg = Math.max(0, before - used);
+      if (v.pen && !v.openedISO) v.openedISO = new Date().toISOString();
+    }
+    if (movingFromDone) v.remainingMcg = Math.min(vTotal(v), before + used);
   }
-  if (from === 'done' && to !== 'done') v.remainingMcg = Math.min(vTotal(v), before + used);
+  const syncedConsumables = new Set();
+  (Array.isArray(inj.consumables) ? inj.consumables : []).forEach(item => {
+    if (!item || syncedConsumables.has(item.stockId)) return;
+    syncedConsumables.add(item.stockId);
+    const supply = byId(vials, item.stockId); if (!supply || supply.kind !== 'supply') return;
+    const qty = Number(item.quantity); if (!(qty > 0) || !Number.isFinite(qty)) return;
+    if (movingToDone) supply.quantity = Math.max(0, Number(supply.quantity) - qty);
+    if (movingFromDone) supply.quantity = Math.max(0, Number(supply.quantity) + qty);
+  });
 }
 function activateStock(id){
   const v = byId(vials, id); if (!v || v.openedISO) return;
@@ -1269,8 +1559,26 @@ function activateStock(id){
 }
 function renderVials(){
   const el = $('#vialList'); if (!el) return; el.innerHTML = '';
-  if (!vials.length){ el.innerHTML = '<div class="card muted" style="text-align:center">Запасов пока нет.<br>Добавьте флакон или отдельный картридж, чтобы видеть остаток и сроки использования.</div>'; return; }
+  if (!vials.length){ el.innerHTML = '<div class="card muted" style="text-align:center">Запасов пока нет.<br>Добавьте флакон, картридж ручки, шприц, иглы или другие расходники.</div>'; return; }
   vials.forEach(v => {
+    if (v.kind === 'supply'){
+      const q = Number(v.quantity) || 0, low = q <= Number(v.lowThreshold || 0);
+      const expired = !!(v.expiryISO && dateEndOfDay(String(v.expiryISO).slice(0,10)) < Date.now());
+      const pct = Number(v.lowThreshold) > 0 ? Math.max(0, Math.min(100, Math.round(q / (Number(v.lowThreshold) * 3) * 100))) : (q > 0 ? 100 : 0);
+      const category = {syringe:'Шприц',needle:'Игла',wipe:'Спиртовая салфетка',swab:'Тампон / марля',other:'Другое'}[v.category] || 'Расходник';
+      const div = document.createElement('div'); div.className = 'card';
+      div.innerHTML = '<div class="row"><div class="grow"><b>🧰 ' + esc(v.name) + '</b> <span class="chip">' + category + '</span> ' + (expired ? '<span class="chip bad">Срок истёк</span>' : '') + (low ? '<span class="chip warn">Мало остатка</span>' : '') + '</div></div>' +
+        '<div class="bar"><i class="' + (low ? 'low' : '') + '" style="width:' + pct + '%"></i></div>' +
+        '<div class="muted small">Осталось ' + q + ' ' + esc(v.unit) + ' · порог: ' + Number(v.lowThreshold || 0) + ' ' + esc(v.unit) + '</div>' +
+        (v.expiryISO ? '<div class="muted small">Срок годности: ' + esc(fmtDay(dateEndOfDay(String(v.expiryISO).slice(0,10)))) + '</div>' : '') +
+        '<div class="btn-row"><button class="btn" data-act="edit">Изменить остаток</button><button class="btn btn-danger" data-act="del">Удалить</button></div>';
+      div.querySelector('[data-act="edit"]').onclick = () => openVialForm(null, null, null, v.id);
+      div.querySelector('[data-act="del"]').onclick = () => {
+        if (injections.some(i => (i.consumables || []).some(c => c.stockId === v.id))){ toast('Нельзя удалить расходник, пока с ним связаны записи инъекций.'); return; }
+        askConfirm('Удалить расходник?', 'Запись будет удалена из запасов.', () => { vials = vials.filter(x => x.id !== v.id); saveAll(); renderAll(); });
+      };
+      el.appendChild(div); return;
+    }
     const total = vTotal(v), remaining = vRemaining(v), pct = total > 0 ? Math.max(0, Math.min(100, Math.round(remaining / total * 100))) : 0;
     const expiry = vialExpiry(v), hasExpiry = Number.isFinite(expiry), left = hasExpiry ? Math.ceil((expiry - Date.now()) / (24 * HOUR)) : null;
     const expired = hasExpiry && left <= 0, low = pct <= 20;
@@ -1305,7 +1613,9 @@ let vKind = 'vial', editingStockId = null;
 function setVKind(k){
   vKind = k;
   document.querySelectorAll('#v-kind button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  $('#v-drugbox').style.display = k === 'supply' ? 'none' : 'block';
   $('#v-penbox').style.display = k === 'pen' ? 'block' : 'none';
+  $('#v-supplybox').style.display = k === 'supply' ? 'block' : 'none';
   $('#v-mgLbl').textContent = k === 'pen' ? 'Вещество в одном картридже, мг' : 'Объём флакона, мг';
   $('#v-waterLbl').textContent = k === 'pen' ? 'Объём картриджа, мл (необязательно)' : 'Добавлено воды, мл';
   $('#v-dateLbl').textContent = k === 'pen' ? 'Дата вскрытия (оставьте пустым для запечатанного картриджа)' : 'Дата разведения';
@@ -1314,19 +1624,26 @@ $('#v-kind').onclick = e => { const b = e.target.closest('button'); if (b && !ed
 function openVialForm(pepId, mg, water, editId){
   editingStockId = editId || null;
   const existing = editingStockId ? byId(vials, editingStockId) : null;
+  const isSupply = !!(existing && existing.kind === 'supply');
   const sel = $('#v-pep'); sel.innerHTML = '';
   peptides.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
   if (pepId) sel.value = pepId;
-  if (existing) setVKind(existing.pen ? 'pen' : 'vial'); else setVKind('vial');
+  setVKind(isSupply ? 'supply' : existing ? (existing.pen ? 'pen' : 'vial') : 'vial');
   $('#v-title').textContent = existing ? 'Изменить данные запаса' : 'Новый запас';
-  $('#v-mg').value = existing ? existing.mg : (mg || '');
-  $('#v-water').value = existing ? (existing.waterMl || '') : (water || '');
-  $('#v-model').value = existing ? (existing.model || '') : '';
-  $('#v-lot').value = existing ? (existing.lot || '') : '';
-  $('#v-date').value = existing && existing.openedISO ? existing.openedISO.slice(0,10) : '';
-  $('#v-expiry').value = existing && existing.expiryISO ? existing.expiryISO.slice(0,10) : '';
-  $('#v-shelf').value = existing ? (existing.shelfDays || 0) : 0;
-  $('#v-pep').disabled = !!existing; $('#v-mg').disabled = !!existing; $('#v-water').disabled = !!existing;
+  $('#v-mg').value = existing && !isSupply ? existing.mg : (mg || '');
+  $('#v-water').value = existing && !isSupply ? (existing.waterMl || '') : (water || '');
+  $('#v-model').value = existing && !isSupply ? (existing.model || '') : '';
+  $('#v-lot').value = existing && !isSupply ? (existing.lot || '') : '';
+  $('#v-date').value = existing && !isSupply && existing.openedISO ? existing.openedISO.slice(0,10) : '';
+  $('#v-expiry').value = existing && !isSupply && existing.expiryISO ? existing.expiryISO.slice(0,10) : '';
+  $('#v-shelf').value = existing && !isSupply ? (existing.shelfDays || 0) : 0;
+  $('#v-category').value = isSupply ? existing.category || 'other' : 'syringe';
+  $('#v-name').value = isSupply ? existing.name : '';
+  $('#v-qty').value = isSupply ? existing.quantity : '';
+  $('#v-supply-unit').value = isSupply ? existing.unit || 'шт.' : 'шт.';
+  $('#v-low').value = isSupply ? (existing.lowThreshold || 0) : 5;
+  $('#v-supply-expiry').value = isSupply && existing.expiryISO ? existing.expiryISO.slice(0,10) : '';
+  $('#v-pep').disabled = !!existing && !isSupply; $('#v-mg').disabled = !!existing && !isSupply; $('#v-water').disabled = !!existing && !isSupply;
   $('#v-kind').style.opacity = existing ? '.5' : '1';
   $('#v-err').classList.remove('show');
   openModal('mVial');
@@ -1337,6 +1654,18 @@ $('#v-save').onclick = () => {
   const mg = n('v-mg'), w = n('v-water'), sh = parseInt($('#v-shelf').value, 10), d = $('#v-date').value, expiry = $('#v-expiry').value;
   const pen = vKind === 'pen', existing = editingStockId ? byId(vials, editingStockId) : null;
   let err = '';
+  if (vKind === 'supply'){
+    const name = $('#v-name').value.trim(), qty = n('v-qty'), low = n('v-low'), unit = $('#v-supply-unit').value, exp = $('#v-supply-expiry').value;
+    if (!name) err = 'Укажите название расходника.';
+    else if (!(qty >= 0) || !Number.isFinite(qty)) err = 'Количество должно быть числом не меньше нуля.';
+    else if (!(low >= 0) || !Number.isFinite(low)) err = 'Порог остатка должен быть числом не меньше нуля.';
+    else if (exp && !/^\d{4}-\d{2}-\d{2}$/.test(exp)) err = 'Проверьте дату срока годности.';
+    if (err){ const e = $('#v-err'); e.textContent = err; e.classList.add('show'); return; }
+    const rec = { id: existing ? existing.id : uid(), kind: 'supply', category: $('#v-category').value, name, quantity: qty, unit, lowThreshold: low, expiryISO: exp ? exp + 'T00:00:00' : '' };
+    if (existing) Object.assign(existing, rec); else vials.push(rec);
+    saveAll(); closeModal($('#mVial')); $('#v-pep').disabled = false; $('#v-mg').disabled = false; $('#v-water').disabled = false;
+    editingStockId = null; renderAll(); toast(existing ? 'Расходник обновлён' : 'Расходник добавлен'); return;
+  }
   if (!existing && !(mg > 0)) err = pen ? 'Укажите количество вещества в картридже по маркировке, мг.' : 'Укажите объём флакона в мг.';
   else if (!existing && !pen && !(w > 0)) err = 'Укажите количество воды.';
   else if (!pen && !d) err = 'Укажите дату разведения.';
@@ -1359,7 +1688,7 @@ $('#v-save').onclick = () => {
 function fillVialSelect(selected){
   const sel = $('#f-vial'), pid = $('#f-pep').value;
   sel.innerHTML = '<option value="">Без флакона / картриджа</option>';
-  vials.filter(v => v.peptideId === pid && (v.id === selected || (vRemaining(v) > 0 && vialExpiry(v) > Date.now()))).forEach(v => {
+  vials.filter(v => v.kind !== 'supply' && v.peptideId === pid && (v.id === selected || (vRemaining(v) > 0 && vialExpiry(v) > Date.now()))).forEach(v => {
     const o = document.createElement('option'); o.value = v.id;
     o.textContent = (v.pen ? '🖊 ' + (v.model || 'Картридж') : '🧪 Флакон') + ' · ' + (+(vRemaining(v) / 1000).toFixed(3)) + ' мг осталось';
     sel.appendChild(o);
@@ -1372,10 +1701,34 @@ function updateUHint(){
   const m = toMcg(parseFloat(String($('#f-dose').value).replace(',', '.')), $('#f-unit').value);
   if (!v || !(m > 0)){ h.textContent = ''; return; }
   if (v.pen){ h.textContent = '🖊 Остаток картриджа спишется по мг / мкг. Перевод в клики или деления ручки не рассчитывается.'; return; }
-  h.textContent = '💉 Для флакона: ≈ ' + (+((m / vTotal(v)) * Number(v.waterMl || 0) * 100).toFixed(1)) + ' U при условии U-100 (обычный шприц).';
+  h.textContent = '💉 Остаток флакона учитывается по мг / мкг. Объём и деления обычного шприца сверяйте с концентрацией и маркировкой конкретного шприца.';
 }
 $('#f-pep').addEventListener('change', () => fillVialSelect());
 ['f-dose', 'f-unit', 'f-vial'].forEach(id => { $('#' + id).addEventListener('input', updateUHint); $('#' + id).addEventListener('change', updateUHint); });
+
+function fillConsumables(selected){
+  const el = $('#f-supply-list'); if (!el) return;
+  el.innerHTML = '';
+  const chosen = Array.isArray(selected) ? selected : [];
+  const items = vials.filter(v => v.kind === 'supply' && ((Number(v.quantity) > 0) || chosen.some(c => c.stockId === v.id)));
+  if (!items.length){ const msg = document.createElement('span'); msg.className = 'muted small'; msg.textContent = 'Нет расходников в наличии. Добавьте их на экране «Запасы».'; el.appendChild(msg); return; }
+  items.forEach(item => {
+    const saved = chosen.find(c => c.stockId === item.id);
+    const row = document.createElement('div'); row.className = 'row'; row.style.padding = '6px 0';
+    const check = document.createElement('input'); check.type = 'checkbox'; check.style.width = '20px'; check.style.flex = '0 0 20px'; check.checked = !!saved; check.dataset.stockId = item.id;
+    const title = document.createElement('div'); title.className = 'grow muted small'; title.textContent = item.name + ' · осталось ' + item.quantity + ' ' + item.unit;
+    const qty = document.createElement('input'); qty.type = 'number'; qty.min = '0.01'; qty.step = 'any'; qty.inputMode = 'decimal'; qty.style.width = '88px'; qty.value = saved ? saved.quantity : '1'; qty.disabled = !saved; qty.setAttribute('aria-label', 'Количество расходника ' + item.name);
+    check.addEventListener('change', () => { qty.disabled = !check.checked; });
+    row.appendChild(check); row.appendChild(title); row.appendChild(qty); el.appendChild(row);
+  });
+}
+function collectConsumables(){
+  const el = $('#f-supply-list'); if (!el) return [];
+  return Array.from(el.querySelectorAll('input[type="checkbox"]')).filter(c => c.checked).map(c => {
+    const row = c.closest('.row'), qty = Number(row.querySelector('input[type="number"]').value);
+    return { stockId: c.dataset.stockId, quantity: qty };
+  });
+}
 
 /* ================= Проверка дозы ================= */
 let forceSave = false;
@@ -1383,9 +1736,11 @@ function doseWarnings(pepId, dose, unit, ts, stockId){
   const w = [], p = byId(peptides, pepId), m = toMcg(dose, unit);
   if (p){
     let r = null;
-    if (unit === p.unit) r = dose / p.typicalDose;
-    else if (m != null && toMcg(p.typicalDose, p.unit) > 0) r = m / toMcg(p.typicalDose, p.unit);
-    if (r != null && r >= 3) w.push('Доза в ' + (+r.toFixed(1)) + ' раз выше типичной (' + p.typicalDose + ' ' + p.unit + '). Проверьте единицу.');
+    if (p.doseDefault === true && Number(p.typicalDose) > 0){
+      if (unit === p.unit) r = dose / p.typicalDose;
+      else if (m != null && toMcg(p.typicalDose, p.unit) > 0) r = m / toMcg(p.typicalDose, p.unit);
+    }
+    if (r != null && r >= 3) w.push('Введённая доза заметно отличается от вашей личной отметки. Проверьте запись и назначение.');
   }
   const dup = injections.find(i => i.id !== editingId && i.peptideId === pepId && i.status !== 'skipped' && Math.abs(new Date(i.datetimeISO).getTime() - ts) < 2 * HOUR);
   if (dup) w.push('Похожая инъекция уже есть: ' + fmtDT(new Date(dup.datetimeISO).getTime()) + '.');
@@ -1523,18 +1878,32 @@ function renderStats(){
   // Дневник
   const today = diary.find(x => x.date === dayKey(now));
   ['d-w', 'd-s', 'd-m'].forEach((id, n2) => $('#' + id).value = today ? (today[['weight', 'sleep', 'mood'][n2]] || '') : '');
+  $('#d-symptom').value = today ? (today.symptom || '') : '';
+  $('#d-severity').value = today && today.symptomSeverity != null ? String(today.symptomSeverity) : '';
   const MOOD = ['', '😖', '😕', '😐', '🙂', '😄'];
   $('#diaryList').innerHTML = diary.slice().sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 7).map(e =>
-    '<div class="card muted small">' + esc(fmtDay(new Date(e.date + 'T00:00:00').getTime())) + ' · ' + (e.weight ? '⚖ ' + e.weight + ' кг · ' : '') + (e.sleep ? '😴 ' + e.sleep + ' ч · ' : '') + (MOOD[e.mood] || '') + '</div>').join('');
+    '<div class="card muted small">' + esc(fmtDay(new Date(e.date + 'T00:00:00').getTime())) + ' · ' + (e.weight ? '⚖ ' + e.weight + ' кг · ' : '') + (e.sleep ? '😴 ' + e.sleep + ' ч · ' : '') + (MOOD[e.mood] || '') + (e.symptom ? '<div style="margin-top:6px">' + esc(e.symptom) + (e.symptomSeverity != null ? ' · выраженность ' + e.symptomSeverity + '/5' : '') + '</div>' : '') + '</div>').join('');
   drawWeight();
 }
 $('#d-save').onclick = () => {
   const n = id => parseFloat(String($('#' + id).value).replace(',', '.'));
   const w = n('d-w'), sl = n('d-s'), mo = parseInt($('#d-m').value, 10), k = dayKey(Date.now());
-  if (!(w > 0) && !(sl > 0) && !mo){ toast('Заполните хотя бы одно поле'); return; }
+  const symptom = $('#d-symptom').value.trim(), severityRaw = $('#d-severity').value;
+  const severity = severityRaw === '' ? undefined : Number(severityRaw);
+  if (!(w > 0) && !(sl > 0) && !mo && !symptom && severity == null){ toast('Заполните хотя бы одно поле'); return; }
   let e = diary.find(x => x.date === k); if (!e){ e = { id: uid(), date: k }; diary.push(e); }
   e.weight = w > 0 ? w : undefined; e.sleep = sl > 0 ? sl : undefined; e.mood = mo || undefined;
+  e.symptom = symptom || undefined; e.symptomSeverity = severity;
   saveAll(); renderStats(); toast('Записано');
+};
+$('#btnPrintReport').onclick = () => {
+  const statsScreen = $('#screen-stats');
+  if (!statsScreen.classList.contains('active')) {
+    screens.forEach(s => $('#screen-' + s).classList.remove('active'));
+    $('#screen-settings').classList.remove('active');
+    statsScreen.classList.add('active');
+  }
+  window.print();
 };
 function drawWeight(){
   const c = $('#weightCanvas'), ctx = c.getContext('2d'), dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = 160;
@@ -1649,8 +2018,7 @@ function fillChartSelect(){
 }
 $('#chartPep').onchange = drawChart;
 
-// Диапазон графика: 7 дней или всё время (накопление)
-let chartRange = '7d';
+// Диапазон графика объявлен в новом PK-разделе ниже.
 document.querySelectorAll('#chartTimeframe button').forEach(b => b.onclick = () => {
   if (chartRange === b.dataset.range) return;
   chartRange = b.dataset.range;
@@ -1669,142 +2037,172 @@ function chartPlaceholder(canvas, msg){
   ctx.fillText(msg, W / 2, H / 2);
 }
 
-// Концентрация в момент T: сумма остатков всех инъекций пептида до T
-// remaining = dose * 0.5^(hoursSinceInjection / halfLifeHours)
+// Совместимость с прежними вызовами: значение — только модельный остаточный эквивалент в мг.
 function concAt(pep, ts){
-  let c = 0;
-  injections.forEach(i => {
-    if (i.peptideId !== pep.id || i.status === 'skipped') return;
-    const t0 = new Date(i.datetimeISO).getTime();
-    if (t0 > ts) return;
-    c += i.dose * Math.pow(0.5, (ts - t0) / HOUR / pep.halfLifeHours);
-  });
-  return c;
+  const result = calculateResidualMg(pep, injections, ts);
+  return result.value == null ? 0 : result.value;
+}
+let chartRange = '7d', chartHoverPoints = [];
+document.querySelectorAll('#chartTimeframe button').forEach(b => b.onclick = () => {
+  if (chartRange === b.dataset.range) return;
+  chartRange = b.dataset.range;
+  document.querySelectorAll('#chartTimeframe button').forEach(x => x.classList.toggle('on', x === b));
+  drawChart();
+});
+function chartPlaceholder(canvas, msg){
+  const ctx = canvas.getContext('2d'), dpr = window.devicePixelRatio || 1;
+  const W = Math.max(1, canvas.clientWidth), H = canvas.clientHeight || 290;
+  canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H); ctx.fillStyle = cssVar('--muted'); ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(msg, W/2, H/2);
+  chartHoverPoints = [];
 }
 function drawChart(){
   const pep = byId(peptides, $('#chartPep').value);
   const canvas = $('#chartCanvas'), warn = $('#chartWarn'), nowBox = $('#chartNow'), titleEl = $('#chartTitle');
-  if (titleEl) titleEl.textContent = chartRange === 'all' ? 'Концентрация за всё время' : 'Концентрация за 7 дней';
+  const tooltip = $('#chartTooltip'), now = Date.now();
+  const rangeDays = chartRange === '30d' ? 30 : chartRange === '90d' ? 90 : chartRange === 'all' ? null : 7;
+  if (titleEl) titleEl.textContent = chartRange === 'all' ? 'Модель остаточного эквивалента · вся история' : 'Модельный остаточный эквивалент · ' + rangeDays + ' дней истории';
   if (!pep){
-    nowBox.textContent = 'Нет данных об инъекциях — отметьте инъекцию, чтобы построить график';
+    nowBox.textContent = 'Выберите соединение для построения модели.';
     warn.style.display = 'none';
-    chartPlaceholder(canvas, 'Нет данных об инъекциях');
+    chartPlaceholder(canvas, 'Нет выбранного соединения');
     return;
   }
-  // Для пептидов с t1/2 > 48 ч — предупреждение о накопительной модели
-  warn.style.display = pep.halfLifeHours > 48 ? 'inline-block' : 'none';
-  const ctx = canvas.getContext('2d');
-  const dpr = window.devicePixelRatio || 1;
-  const W = canvas.clientWidth, H = canvas.clientHeight || 260;
-  canvas.width = W * dpr; canvas.height = H * dpr; ctx.scale(dpr, dpr);
-  ctx.clearRect(0, 0, W, H);
-  const now = Date.now();
-  // Диапазон по времени: 7 дней или от первой инъекции выбранного пептида (минус сутки)
-  const myInjs = injections.filter(i => i.peptideId === pep.id && i.status !== 'skipped');
-  let start = now - 7 * 24 * HOUR;
-  if (chartRange === 'all' && myInjs.length){
-    let earliest = Infinity;
-    myInjs.forEach(i => { const t0 = new Date(i.datetimeISO).getTime(); if (t0 < earliest) earliest = t0; });
+  const canModel = ['label','human_study'].includes(pep.pkEvidence) && Number(pep.halfLifeHours) > 0;
+  if (!canModel){
+    warn.style.display = 'block';
+    warn.textContent = 'Для «' + pep.name + '» нет проверенного человеческого периода полувыведения. График не будет подставлять приблизительное или животное значение.';
+    nowBox.textContent = 'Модель не рассчитана. Добавьте источник PK только после проверки официальной инструкции или исследования у людей.';
+    chartPlaceholder(canvas, 'Нет валидированных PK-данных');
+    if (tooltip) tooltip.textContent = 'Для этого соединения модель недоступна.';
+    return;
+  }
+  const ctx = canvas.getContext('2d'), dpr = window.devicePixelRatio || 1;
+  const W = Math.max(1, canvas.clientWidth), H = canvas.clientHeight || 290;
+  canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  const done = injections.filter(i => i.peptideId === pep.id && i.status === 'done' && new Date(i.datetimeISO).getTime() <= now);
+  const future = injections.filter(i => i.peptideId === pep.id && i.status === 'pending' && new Date(i.datetimeISO).getTime() > now);
+  let start = now - (rangeDays || 365) * 24 * HOUR;
+  if (chartRange === 'all' && done.length){
+    const earliest = Math.min.apply(null, done.map(i => new Date(i.datetimeISO).getTime()));
     start = Math.min(earliest - 24 * HOUR, now - 7 * 24 * HOUR);
   }
-  const spanMs = now - start;
-  // Точки кривой: равномерная сетка; для «Всё время» добавляем сами моменты
-  // инъекций (t0-1 и t0), чтобы «пила» накопления не сглаживалась сеткой
+  const latestFuture = future.length ? Math.min(Math.max.apply(null, future.map(i => new Date(i.datetimeISO).getTime())), now + 7 * 24 * HOUR) : now;
+  const end = Math.max(now, latestFuture);
+  const span = Math.max(1, end - start);
   const times = [];
-  const N = chartRange === 'all' ? 240 : Math.round(spanMs / (30 * MIN));
-  const stepMs = spanMs / Math.max(1, N);
-  for (let t = start; t <= now; t += stepMs) times.push(t);
+  const count = chartRange === 'all' ? 360 : Math.max(160, Math.min(900, Math.ceil((now-start)/(3*HOUR))));
+  for (let n=0;n<=count;n++) times.push(start + (now-start)*n/count);
   times.push(now);
-  if (chartRange === 'all'){
-    myInjs.forEach(i => {
-      const t0 = new Date(i.datetimeISO).getTime();
-      if (t0 >= start && t0 <= now){ times.push(t0 - 1); times.push(t0); }
-    });
-  }
-  times.sort((a, b) => a - b);
-  const pts = [];
-  let lastT = -Infinity;
-  for (const t of times){ if (t - lastT > 0.5){ pts.push({ t, c: concAt(pep, t) }); lastT = t; } }
-  const maxC = Math.max.apply(null, pts.map(p => p.c));
-  nowBox.textContent = 'Сейчас в организме ≈ ' + concAt(pep, now).toFixed(2) + ' ' + pep.unit + ' (упрощённая модель)';
-  if (maxC === 0){
-    ctx.fillStyle = cssVar('--muted'); ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(chartRange === 'all' ? 'Нет инъекций за выбранное время' : 'Нет инъекций за последние 7 дней', W / 2, H / 2);
+  done.forEach(i => {
+    const t = new Date(i.datetimeISO).getTime();
+    if (t >= start && t <= now){ times.push(t); times.push(t-1); }
+  });
+  times.sort((a,b)=>a-b);
+  const points=[]; let last=-Infinity;
+  times.forEach(t=>{
+    if (t-last > .5){
+      const res = calculateResidualMg(pep,injections,t);
+      points.push({t,v:res.value || 0,ignored:res.ignoredUnits || 0});
+      last=t;
+    }
+  });
+  const maxValue = points.reduce((m,p)=>Math.max(m,p.v),0);
+  const nowResult = calculateResidualMg(pep,injections,now);
+  const ignoredUnits = nowResult.ignoredUnits || 0;
+  if (!done.length || !(maxValue > 0)){
+    chartPlaceholder(canvas, 'Нет завершённых записей с поддерживаемыми единицами');
+    nowBox.textContent = 'Нет фактических записей для расчёта. Будущие планы не считаются выполненными.';
+    warn.style.display = ignoredUnits ? 'block' : 'none';
+    if (ignoredUnits) warn.textContent = 'Часть записей в МЕ или другой несопоставимой единице исключена: автоматический перевод в массу небезопасен.';
+    if (tooltip) tooltip.textContent = 'Записи со статусом «Ожидает» и «Пропущено» не входят в расчёт.';
     return;
   }
-  // Красивый максимум оси Y
-  const pow = Math.pow(10, Math.floor(Math.log10(maxC)));
-  let nice = pow * 10;
-  [1, 2, 2.5, 5, 10].some(m => { if (maxC <= m * pow){ nice = m * pow; return true; } return false; });
-  const padL = 46, padR = 10, padT = 12, padB = 26;
-  const x = t => padL + (t - start) / (now - start) * (W - padL - padR);
-  const y = c => padT + (1 - c / nice) * (H - padT - padB);
-  // Сетка и подписи оси Y
-  ctx.strokeStyle = cssVar('--line'); ctx.fillStyle = cssVar('--muted'); ctx.font = '11px sans-serif'; ctx.textAlign = 'right';
-  for (let g = 0; g <= 4; g++){
-    const val = nice * g / 4, yy = y(val);
-    ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(W - padR, yy); ctx.stroke();
-    ctx.fillText(val >= 100 ? val.toFixed(0) : val.toFixed(val < 1 ? 2 : 1), padL - 6, yy + 4);
+  warn.style.display = ignoredUnits ? 'block' : 'none';
+  if (ignoredUnits) warn.textContent = 'Исключено записей с неподдерживаемыми единицами (например, МЕ): для них нельзя автоматически рассчитать массу.';
+  else warn.textContent = '';
+  const pow = Math.pow(10,Math.floor(Math.log10(maxValue)));
+  let nice = pow*10;
+  [1,2,2.5,5,10].some(m=>{if(maxValue<=m*pow){nice=m*pow;return true;}return false;});
+  const pl=52, pr=38, pt=18, pb=32, plotH=H-pt-pb, plotW=W-pl-pr;
+  const x=t=>pl+(t-start)/span*plotW;
+  const y=v=>pt+(1-v/nice)*plotH;
+  ctx.strokeStyle=cssVar('--line'); ctx.fillStyle=cssVar('--muted'); ctx.font='10px sans-serif'; ctx.textAlign='right';
+  for(let g=0;g<=4;g++){
+    const v=nice*g/4, yy=y(v);
+    ctx.beginPath();ctx.moveTo(pl,yy);ctx.lineTo(W-pr,yy);ctx.stroke();
+    ctx.fillText(v>=10?v.toFixed(1):v.toFixed(v<.1?3:2),pl-6,yy+3);
   }
-  // Метки оси X: раз в сутки; при «Всё время» длиннее 14 дней — реже (3–7+ дней), формат DD.MM
-  ctx.textAlign = 'center';
-  const spanDays = spanMs / (24 * HOUR);
-  if (chartRange === 'all' && spanDays > 14){
-    const labelEvery = spanDays <= 21 ? 3 : spanDays <= 70 ? 7 : Math.ceil(spanDays / 10);
-    const d0 = new Date(start); d0.setHours(0, 0, 0, 0);
-    for (let t = d0.getTime() + labelEvery * 24 * HOUR; t <= now; t += labelEvery * 24 * HOUR){
-      if (t < start + HOUR) continue;
-      const dt = new Date(t);
-      ctx.fillText(pad(dt.getDate()) + '.' + pad(dt.getMonth() + 1), x(t), H - 8);
-    }
-  } else {
-    const nd = Math.max(1, Math.floor(spanDays));
-    for (let d = nd; d >= 0; d--){
-      const t = now - d * 24 * HOUR;
-      if (t < start) continue;
-      const dt = new Date(t);
-      ctx.fillText(pad(dt.getDate()) + '.' + pad(dt.getMonth() + 1), x(t), H - 8);
-    }
+  ctx.textAlign='left';ctx.fillText('мг-экв.',4,pt+2);
+  ctx.textAlign='right';
+  [0,0.5,1].forEach(r=>ctx.fillText(Math.round(r*100)+'%',W-3,pt+(1-r)*plotH+3));
+  ctx.textAlign='center';
+  const ticks=6;
+  for(let j=0;j<=ticks;j++){
+    const t=start+span*j/ticks, dt=new Date(t);
+    const label=pad(dt.getDate())+'.'+pad(dt.getMonth()+1)+(dt.getFullYear()!==new Date(now).getFullYear()?' '+String(dt.getFullYear()).slice(-2):'');
+    ctx.fillText(label,x(t),H-8);
   }
-  // Заливка под кривой
-  const accent = cssVar('--accent');
-  const grad = ctx.createLinearGradient(0, padT, 0, H - padB);
-  grad.addColorStop(0, hexA(accent, .35)); grad.addColorStop(1, hexA(accent, 0));
-  ctx.beginPath(); ctx.moveTo(x(pts[0].t), y(pts[0].c));
-  pts.forEach(p => ctx.lineTo(x(p.t), y(p.c)));
-  ctx.lineTo(x(now), H - padB); ctx.lineTo(x(start), H - padB); ctx.closePath();
-  ctx.fillStyle = grad; ctx.fill();
-  // Сама кривая
-  ctx.beginPath(); ctx.moveTo(x(pts[0].t), y(pts[0].c));
-  pts.forEach(p => ctx.lineTo(x(p.t), y(p.c)));
-  ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.stroke();
-  // Сравнение со вторым пептидом (нормировано по масштабу первого)
-  const pep2 = byId(peptides, $('#chartPep2').value);
-  let legend = pep.name;
-  if (pep2 && pep2.id !== pep.id){
-    const c2 = pts.map(p => concAt(pep2, p.t)), m2 = Math.max.apply(null, c2);
-    if (m2 > 0){
-      const k = maxC / m2;
-      ctx.beginPath(); ctx.setLineDash([5, 4]); ctx.strokeStyle = cssVar('--warn'); ctx.lineWidth = 1.6;
-      pts.forEach((p, n) => { const yy = y(c2[n] * k); n ? ctx.lineTo(x(p.t), yy) : ctx.moveTo(x(p.t), yy); });
-      ctx.stroke(); ctx.setLineDash([]);
-      legend += ' · пунктир: ' + pep2.name + ' (норм.)';
-    }
+  // Вертикальная отметка текущего времени.
+  ctx.save();ctx.setLineDash([3,4]);ctx.strokeStyle=cssVar('--muted');ctx.beginPath();ctx.moveTo(x(now),pt);ctx.lineTo(x(now),H-pb);ctx.stroke();ctx.restore();
+  // Фактическая модель заканчивается на «сейчас»; будущее не экстраполируется.
+  const actualPoints=points.filter(p=>p.t<=now);
+  const accent=cssVar('--accent');
+  if(actualPoints.length){
+    const grad=ctx.createLinearGradient(0,pt,0,H-pb);
+    grad.addColorStop(0,hexA(accent,.28));grad.addColorStop(1,hexA(accent,0));
+    ctx.beginPath();ctx.moveTo(x(actualPoints[0].t),y(actualPoints[0].v));
+    actualPoints.forEach(p=>ctx.lineTo(x(p.t),y(p.v)));
+    ctx.lineTo(x(actualPoints[actualPoints.length-1].t),H-pb);ctx.lineTo(x(actualPoints[0].t),H-pb);ctx.closePath();
+    ctx.fillStyle=grad;ctx.fill();
+    ctx.beginPath();ctx.moveTo(x(actualPoints[0].t),y(actualPoints[0].v));
+    actualPoints.forEach(p=>ctx.lineTo(x(p.t),y(p.v)));
+    ctx.strokeStyle=accent;ctx.lineWidth=2;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();
   }
-  // Маркеры инъекций: зелёные — сделано, оранжевые — с побочками, серые — ожидают
-  myInjs.forEach(i => {
-    const t0 = new Date(i.datetimeISO).getTime(); if (t0 < start || t0 > now) return;
-    ctx.beginPath(); ctx.arc(x(t0), y(concAt(pep, t0)), 3.5, 0, 6.283);
-    ctx.fillStyle = (i.effects && i.effects.length) ? cssVar('--warn') : i.status === 'done' ? cssVar('--ok') : cssVar('--muted'); ctx.fill();
+  // Planned future administrations are dashed markers, never added to the actual curve.
+  future.filter(i=>new Date(i.datetimeISO).getTime()<=end).forEach(i=>{
+    const t=new Date(i.datetimeISO).getTime(), xx=x(t);
+    ctx.save();ctx.setLineDash([4,3]);ctx.strokeStyle=cssVar('--warn');ctx.beginPath();ctx.moveTo(xx,pt);ctx.lineTo(xx,H-pb);ctx.stroke();ctx.restore();
   });
-  ctx.fillStyle = cssVar('--muted'); ctx.font = '11px sans-serif'; ctx.textAlign = 'left';
-  ctx.fillText(legend + ' · точки: инъекции', padL + 4, padT + 10);
+  // Completed administration markers.
+  done.forEach(i=>{
+    const t=new Date(i.datetimeISO).getTime();if(t<start||t>now)return;
+    const v=calculateResidualMg(pep,[i],t).value || 0;
+    ctx.beginPath();ctx.arc(x(t),y(v),3.5,0,Math.PI*2);
+    ctx.fillStyle=(i.effects&&i.effects.length)?cssVar('--warn'):cssVar('--ok');ctx.fill();
+  });
+  // Optional comparison: each compound is scaled independently to 100%, right axis.
+  const pep2=byId(peptides,$('#chartPep2').value);
+  let compareLabel='';
+  if(pep2&&pep2.id!==pep.id&&['label','human_study'].includes(pep2.pkEvidence)&&Number(pep2.halfLifeHours)>0){
+    const c2=actualPoints.map(p=>calculateResidualMg(pep2,injections,p.t).value||0);
+    const m2=c2.reduce((m,v)=>Math.max(m,v),0);
+    if(m2>0){
+      ctx.save();ctx.beginPath();ctx.setLineDash([6,4]);ctx.strokeStyle=cssVar('--warn');ctx.lineWidth=1.8;
+      c2.forEach((v,n)=>{const yy=pt+(1-v/m2)*plotH;n?ctx.lineTo(x(actualPoints[n].t),yy):ctx.moveTo(x(actualPoints[n].t),yy);});
+      ctx.stroke();ctx.restore();compareLabel=' · пунктир: '+pep2.name+' (свой масштаб 0–100%)';
+    }
+  }
+  const peak=actualPoints.reduce((best,p)=>p.v>best.v?p:best,actualPoints[0]);
+  const current=nowResult.value || 0;
+  const futureLabel=future.length?' · будущих планов: '+future.length:'';
+  nowBox.textContent='Сейчас: '+current.toFixed(4)+' мг-экв. · максимум на графике: '+peak.v.toFixed(4)+' мг-экв.'+futureLabel+
+    ' · t½ '+pep.halfLifeHours+' ч · модель: экспоненциальный остаточный индекс, не концентрация';
+  ctx.fillStyle=cssVar('--muted');ctx.font='10px sans-serif';ctx.textAlign='left';
+  ctx.fillText(pep.name+compareLabel,pl+4,pt+11);
+  ctx.fillStyle=cssVar('--ok');ctx.fillRect(pl+4,pt+20,7,7);ctx.fillStyle=cssVar('--muted');ctx.fillText('фактическая запись',pl+15,pt+27);
+  if(future.length){ctx.fillStyle=cssVar('--warn');ctx.fillRect(pl+122,pt+20,7,7);ctx.fillStyle=cssVar('--muted');ctx.fillText('план (пунктир)',pl+133,pt+27);}
+  chartHoverPoints=actualPoints.map(p=>({x:x(p.t),t:p.t,v:p.v}));
+  if(tooltip) tooltip.textContent='Сейчас: '+current.toFixed(4)+' мг-экв. · кривая построена только по выполненным записям.';
 }
 function fillChart2(){
   const sel = $('#chartPep2'), cur = sel.value;
   sel.innerHTML = '<option value="">Не сравнивать</option>';
   const used = new Set(injections.map(i => i.peptideId));
-  peptides.filter(p => used.has(p.id)).forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
+  peptides.filter(p => used.has(p.id) && ['label','human_study'].includes(p.pkEvidence) && Number(p.halfLifeHours)>0)
+    .forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
   sel.value = [].some.call(sel.options, o => o.value === cur) ? cur : '';
 }
 $('#chartPep2').onchange = drawChart;
@@ -1817,6 +2215,16 @@ function hexA(hex, a){
   const n = parseInt(m[1], 16);
   return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')';
 }
+$('#chartCanvas').addEventListener('pointermove', e => {
+  if (!chartHoverPoints.length) return;
+  const rect = $('#chartCanvas').getBoundingClientRect(), px = e.clientX - rect.left;
+  let best = chartHoverPoints[0];
+  chartHoverPoints.forEach(p => { if (Math.abs(p.x-px) < Math.abs(best.x-px)) best=p; });
+  if ($('#chartTooltip')) $('#chartTooltip').textContent = new Date(best.t).toLocaleString('ru-RU') + ' · ' + best.v.toFixed(4) + ' мг-экв. (расчётный остаток)';
+});
+$('#chartCanvas').addEventListener('pointerleave', () => {
+  if ($('#chartTooltip')) $('#chartTooltip').textContent = 'Коснитесь или наведите курсор для значения в точке графика.';
+});
 window.addEventListener('resize', () => { if ($('#screen-chart').classList.contains('active')) drawChart(); });
 
 /* ================= Напоминания (MVP) =================
@@ -1845,7 +2253,19 @@ setInterval(() => { checkReminders(); renderBanner(); renderToday(); }, 60000);
 
 /* ================= Запуск ================= */
 // Загружаем данные: сохранённые или стартовый справочник
-peptides   = load(LS.p, null) || DEFAULT_PEPTIDES;
+const savedPeptides = load(LS.p, null);
+peptides = Array.isArray(savedPeptides) ? savedPeptides : DEFAULT_PEPTIDES.map(p => Object.assign({}, p));
+DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(def => {
+  const existing = byId(peptides, def.id);
+  if (!existing) peptides.push(Object.assign({}, def));
+  else Object.keys(def).forEach(k => { if (existing[k] == null) existing[k] = Array.isArray(def[k]) ? def[k].slice() : def[k]; });
+});
+peptides.forEach(p => {
+  applyCatalogMetadata(p);
+  if (p.isCustom && p.doseDefault == null) p.doseDefault = Number(p.typicalDose) > 0;
+  if (!p.isCustom) p.doseDefault = false;
+  if (!p.lastVerified && !p.isCustom) p.lastVerified = '29.11.2026';
+});
 injections = load(LS.i, []);
 settings   = load(LS.s, { remindersEnabled: true, reminderMinutesBefore: 15 });
 delete settings.workerUrl;
