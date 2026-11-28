@@ -622,6 +622,14 @@ async function copyStockCalculatorSummary(){
 function initStockCalculator(){
   const form = $('#stock-calc-form');
   if (!form) return;
+  const stockDetails = $('#stockCalculator');
+  if (stockDetails) stockDetails.addEventListener('toggle', () => {
+    if (!stockDetails.open) return;
+    const firstField = $('#calc-total-mg');
+    if (firstField) setTimeout(() => {
+      try { firstField.focus({ preventScroll: true }); } catch (error) { firstField.focus(); }
+    }, 120);
+  });
   loadStockCalculatorSettings();
   form.addEventListener('submit', event => { event.preventDefault(); renderStockCalculator(); });
   ['calc-total-units','calc-total-mg','calc-total-ml','calc-max-single','calc-remaining-ml','calc-custom-ml'].forEach(id => {
