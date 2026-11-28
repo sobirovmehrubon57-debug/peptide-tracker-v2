@@ -3,6 +3,8 @@
 
 // Catalogue data is isolated in its own closure to prevent browser global lexical collisions.
 const { DEFAULT_PEPTIDES, DEFAULT_COMPOUNDS, LEGACY_CATALOG_META, PK_VERIFIED_ON, mergeCatalogDefaults, hasValidatedHumanPK } = window.PT_CATALOG;
+const DEVICE_INVENTORY = window.PT_DEVICE_INVENTORY;
+if (!DEVICE_INVENTORY) throw new Error('Device inventory module did not load');
 
 /* ================= Поиск и метаданные каталога ================= */
 function normalizeCatalogText(value){
@@ -523,34 +525,124 @@ $('#catalogStatus').onchange = renderPeptides;
 const kv = (k, v) => '<div class="kv"><span>' + k + '</span><b>' + esc(v || '—') + '</b></div>';
 // Inventory-only calculator: tracks label contents and remaining stock.
 // It intentionally does not calculate an administration dose, syringe marks or pen clicks.
-function renderStockCalculator(){
-  const out=$('#calc-stock-output'); if(!out)return;
-  const read=id=>String($('#'+id).value||'').trim()===''?null:Number(String($('#'+id).value).replace(',','.'));
-  const totalMg=read('calc-total-mg'),totalMl=read('calc-total-ml');
-  const remainingRaw=read('calc-remaining-ml'),remainingMl=remainingRaw==null?totalMl:remainingRaw;
-  const type=$('#calc-syringe-type').value;
-  $('#calc-custom-wrap').hidden=type!=='custom';
-  const syringeMl=type==='custom'?read('calc-custom-ml'):Number(type);
-  if(totalMg==null&&totalMl==null&&remainingRaw==null){out.innerHTML='<span class="muted small">Введите данные с маркировки запаса, чтобы увидеть его остаток.</span>';return;}
-  if(!(totalMg>0)||!(totalMl>0)||remainingMl==null||!(remainingMl>=0)||remainingMl>totalMl+1e-9){
-    out.innerHTML='<span class="err show">Проверьте маркировку: масса должна быть больше нуля, объём — больше нуля, остаток — от 0 до исходного объёма.</span>';return;
-  }
-  if(!(syringeMl>0)){out.innerHTML='<span class="err show">Укажите вместимость шприца по его упаковке.</span>';return;}
-  const remainingMg=totalMg*(remainingMl/totalMl);
-  const number=n=>Number(n.toFixed(3)).toLocaleString('ru-RU',{maximumFractionDigits:3});
-  const comparison=totalMl>syringeMl?'Полный объём запаса больше номинальной вместимости выбранного шприца.':'Полный объём запаса не превышает номинальную вместимость выбранного шприца.';
-  out.innerHTML='<div class="calc-output-grid">'+
-    '<div><span class="muted small">Всего по маркировке</span><b>'+number(totalMg)+' мг</b></div>'+
-    '<div><span class="muted small">Расчётный остаток вещества</span><b>'+number(remainingMg)+' мг</b></div>'+
-    '<div><span class="muted small">Общий объём</span><b>'+number(totalMl)+' мл</b></div>'+
-    '<div><span class="muted small">Остаток жидкости</span><b>'+number(remainingMl)+' мл</b></div>'+
-    '<div><span class="muted small">Вместимость выбранного шприца</span><b>'+number(syringeMl)+' мл</b></div></div>'+
-    '<div class="muted small" style="margin-top:8px">'+comparison+'</div>'+
-    '<div class="muted small">Это инвентарный расчёт содержимого и геометрической вместимости, не инструкция по набору или введению.</div>';
+let stockCalcSummary = null;
+function stockCalcOptionalNum(id){
+  const value = $('#' + id).value;
+  return String(value == null ? '' : value).trim() === '' ? null : DEVICE_INVENTORY.parseNum(value);
 }
-['calc-total-mg','calc-total-ml','calc-remaining-ml','calc-custom-ml'].forEach(id=>{const el=$('#'+id);if(el)el.addEventListener('input',renderStockCalculator);});
-$('#calc-syringe-type').addEventListener('change',renderStockCalculator);
-renderStockCalculator();
+function stockCalcPenFields(){
+  return {
+    totalUnits: stockCalcOptionalNum('calc-total-units'),
+    cartridgeMl: stockCalcOptionalNum('calc-total-ml'),
+    drugMg: stockCalcOptionalNum('calc-total-mg'),
+    maxSingleUnits: stockCalcOptionalNum('calc-max-single')
+  };
+}
+function stockCalcSyringeMl(){
+  const type = $('#calc-syringe-type').value;
+  $('#calc-custom-wrap').hidden = type !== 'custom';
+  return type === 'custom' ? DEVICE_INVENTORY.parseNum($('#calc-custom-ml').value) : DEVICE_INVENTORY.parseNum(type);
+}
+function renderStockCalculator(){
+  const out = $('#calc-stock-output');
+  if (!out) return;
+  const pen = stockCalcPenFields();
+  const remainingRaw = stockCalcOptionalNum('calc-remaining-ml');
+  const syringeMl = stockCalcSyringeMl();
+  const empty = ['calc-total-mg','calc-total-ml','calc-total-units','calc-max-single','calc-remaining-ml']
+    .every(id => String($('#' + id).value || '').trim() === '');
+  stockCalcSummary = null;
+  if (empty){
+    out.innerHTML = '<span class="muted small">Введите значения с маркировки и фактический остаток, чтобы сверить запас.</span>';
+    return;
+  }
+  const result = DEVICE_INVENTORY.summarizeInventory(pen, remainingRaw, syringeMl);
+  if (!result.ok){
+    out.innerHTML = '<span class="err show">' + esc(result.error) + '</span>';
+    return;
+  }
+  stockCalcSummary = result;
+  const fmt = DEVICE_INVENTORY.format;
+  const scaleRow = result.totalUnits != null
+    ? '<div><span class="muted small">Общая шкала по маркировке</span><b>' + fmt(result.totalUnits, 2) + ' ед.</b></div>' +
+      '<div><span class="muted small">Максимум окна по инструкции</span><b>' + fmt(result.maxSingleUnits, 2) + ' ед.</b></div>'
+    : '';
+  const compare = result.totalVolumeFits
+    ? 'Полный объём картриджа не превышает номинальную вместимость выбранного цилиндра.'
+    : 'Полный объём картриджа больше номинальной вместимости выбранного цилиндра.';
+  out.innerHTML =
+    '<div class="calc-output-grid">' +
+      '<div><span class="muted small">Всего вещества по маркировке</span><b>' + fmt(result.totalDrugMg, 3) + ' мг</b></div>' +
+      '<div><span class="muted small">Остаток вещества (оценка запасов)</span><b>' + fmt(result.remainingDrugMg, 3) + ' мг</b></div>' +
+      '<div><span class="muted small">Объём картриджа</span><b>' + fmt(result.cartridgeMl, 3) + ' мл</b></div>' +
+      '<div><span class="muted small">Остаток жидкости</span><b>' + fmt(result.remainingMl, 3) + ' мл</b></div>' +
+      '<div><span class="muted small">Вместимость цилиндра шприца</span><b>' + fmt(result.syringeCapacityMl, 3) + ' мл</b></div>' +
+      scaleRow +
+    '</div>' +
+    '<div class="muted small" style="margin-top:8px">' + compare + '</div>' +
+    '<div class="muted small">Шкала и максимум показаны только как паспортные данные устройства. Расчёт не связывает единицы шкалы с массой препарата, не определяет дозу и не считает щелчки.</div>';
+}
+function loadStockCalculatorSettings(){
+  const saved = DEVICE_INVENTORY.loadPen();
+  if (!saved) return;
+  $('#calc-total-units').value = saved.totalUnits;
+  $('#calc-total-ml').value = saved.cartridgeMl;
+  $('#calc-total-mg').value = saved.drugMg;
+  $('#calc-max-single').value = saved.maxSingleUnits;
+}
+function saveStockCalculatorSettings(){
+  const pen = stockCalcPenFields();
+  const result = DEVICE_INVENTORY.savePen(pen);
+  if (!result.ok){ toast(result.error); haptic('light'); return; }
+  toast('Паспортные параметры устройства сохранены');
+  haptic('light');
+  renderStockCalculator();
+}
+async function copyStockCalculatorSummary(){
+  if (!stockCalcSummary){ toast('Сначала введите корректные данные'); haptic('light'); return; }
+  const p = stockCalcPenFields(), r = stockCalcSummary, fmt = DEVICE_INVENTORY.format;
+  const lines = [
+    'Сверка маркировки и остатка запаса',
+    'Всего: ' + fmt(r.totalDrugMg, 3) + ' мг / ' + fmt(r.cartridgeMl, 3) + ' мл',
+    'Остаток: ' + fmt(r.remainingMl, 3) + ' мл; оценка остатка вещества: ' + fmt(r.remainingDrugMg, 3) + ' мг',
+    'Номинальная вместимость цилиндра: ' + fmt(r.syringeCapacityMl, 3) + ' мл',
+    p.totalUnits != null ? 'Общая шкала по маркировке: ' + fmt(p.totalUnits, 2) + ' ед.' : '',
+    p.maxSingleUnits != null ? 'Максимум окна по инструкции: ' + fmt(p.maxSingleUnits, 2) + ' ед.' : '',
+    'Сводка предназначена только для учёта запасов; не является расчётом дозы.'
+  ].filter(Boolean).join('\n');
+  try {
+    await navigator.clipboard.writeText(lines);
+    toast('Сводка скопирована');
+    haptic('light');
+  } catch (error) {
+    toast('Буфер обмена недоступен в этом окне');
+    haptic('light');
+  }
+}
+function initStockCalculator(){
+  const form = $('#stock-calc-form');
+  if (!form) return;
+  loadStockCalculatorSettings();
+  form.addEventListener('submit', event => { event.preventDefault(); renderStockCalculator(); });
+  ['calc-total-units','calc-total-mg','calc-total-ml','calc-max-single','calc-remaining-ml','calc-custom-ml'].forEach(id => {
+    $('#' + id).addEventListener('input', renderStockCalculator);
+  });
+  $('#calc-syringe-type').addEventListener('change', renderStockCalculator);
+  $('#calc-save-pen').addEventListener('click', saveStockCalculatorSettings);
+  $('#calc-copy').addEventListener('click', copyStockCalculatorSummary);
+  $('#calc-reset').addEventListener('click', () => {
+    form.reset();
+    DEVICE_INVENTORY.clearPen();
+    stockCalcSummary = null;
+    renderStockCalculator();
+    toast('Поля калькулятора очищены');
+    haptic('light');
+  });
+  renderStockCalculator();
+}
+initStockCalculator();
+
+// Карточка соединения: научные поля отделены от личных записей.
 
 // Карточка соединения: научные поля отделены от личных записей.
 
