@@ -1,6 +1,6 @@
 # Peptide Tracker
 
-Static Telegram Mini App frontend for personal medication records and a source-linked peptide / compound catalogue. The Telegram bot backend and settings are managed separately.
+Static Telegram Mini App frontend for personal medication records and a source-linked peptide / compound reference catalogue. The Telegram bot backend and its settings are managed separately.
 
 ## Live application
 - GitHub Pages: https://sobirovmehrubon57-debug.github.io/peptide-tracker-v2/
@@ -14,7 +14,7 @@ Publishing this repository updates the website. It does not change the Mini App 
 - js/catalog-data.js — built-in catalogue and source-linked pharmacokinetic data
 - js/app.js — UI, local/cloud storage, records, inventory and chart logic
 - scripts/validate.mjs — HTML, asset and JavaScript syntax validation
-- scripts/catalog.test.mjs — catalogue and PK evidence tests
+- scripts/catalog.test.mjs — catalogue, PK evidence and app bootstrap regression tests
 
 Run locally with:
 
@@ -31,18 +31,25 @@ Requires Node.js 22 or newer:
 GitHub Actions runs checks on pull requests and publishes GitHub Pages after successful validation on pushes to main.
 
 ## Pharmacokinetic evidence policy
-Each built-in item has an explicit human-PK evidence status. When available, cards show t½, Tmax, bioavailability, volume of distribution, protein binding, clearance, accumulation, metabolism and excretion as supported by sources.
+Each built-in item has an explicit human-PK evidence status. When supported by its source, cards display terminal half-life (t½), Tmax, bioavailability, volume of distribution, protein binding, clearance, accumulation, metabolism and excretion.
 
 - Regulatory label, published human study, partial evidence, preclinical-only and unknown are distinct.
 - Animal half-lives are displayed separately and are never substituted into the human graph.
-- Missing human values remain unknown; they are not guessed.
-- CJC-1295 with DAC is kept separate from no-DAC / Mod GRF variants.
+- Missing human values remain unknown; they are not guessed or copied from related molecules.
+- CJC-1295 with DAC is kept separate from no-DAC / Mod GRF variants. Full-length thymosin beta-4 is kept separate from TB-500 fragments.
 - PK values are specific to molecular form, salt, formulation, route and studied population.
 - The graph is a simplified residual-dose-equivalent model, not measured plasma concentration or a prediction of clinical effect.
 
-Research compounds contain no preset dose, cycle, stack or reconstitution instructions. Clinical PK and regulatory status must be reviewed from primary or authoritative sources before changes are merged. Status depends on indication, formulation and jurisdiction.
+The catalogue is curated around commonly searched / clinically studied entries. Legacy popular records previously hidden from the default list are restored; testosterone remains outside the peptide catalogue. Experimental compounds contain no preset dose, cycle, stack or reconstitution instructions. Clinical PK and regulatory status must be reviewed from primary or authoritative sources before changes are merged. Status depends on indication, formulation and jurisdiction.
+
+## Inventory and device calculations
+The calculator on the catalogue screen is for inventory reconciliation only: total active ingredient on the label, product volume, remaining stock and nominal barrel capacity. It does not calculate an administration dose or convert medication amounts into U-100/U-500 marks.
+
+Pen records may store manufacturer-labelled cartridge contents, total dial-window capacity and the maximum value shown in one setting when the device instructions explicitly provide them. These are stored as device metadata only; the app does not infer a dose from clicks, dial increments, cartridge volume or total units. Users must follow the exact product instructions and prescribed dose.
+
+U-100 describes a specific insulin concentration/compatible scale, not a general peptide unit. A 0.3 ml / 0.5 ml / 1 ml barrel capacity is shown separately from the scale. Do not mix U-100, U-500 or other device systems.
 
 ## Catalogue maintenance
-The visible list is curated toward commonly searched compounds. Low-priority legacy entries are hidden from the default catalogue rather than deleted, so historic records remain linked. Additions and retirements should be source-backed and proposed through pull requests.
+Additions and retirements should be source-backed and proposed through pull requests. Popular entries are pinned in the default list; old records are hidden rather than deleted only where they are clearly outside the peptide catalogue, so historical references remain intact.
 
 Never commit Telegram bot tokens, API keys, passwords, private health records or identifying medication records.
