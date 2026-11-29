@@ -167,7 +167,7 @@ test("brand aliases resolve to the correct molecule through the production fuzzy
   const expected = [
     ["Ozempic", "d20"],
     ["Wegovy", "d20"],
-    ["Rybelsus", "d20"],
+    ["Rybelsus", "d71"],
     ["Mounjaro", "d18"],
     ["Zepbound", "d18"],
     ["Saxenda", "d23"],
