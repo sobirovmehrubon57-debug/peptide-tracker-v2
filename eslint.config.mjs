@@ -1,6 +1,6 @@
 export default [
   {
-    files: ["js/**/*.js", "scripts/**/*.mjs"],
+    files: ["js/**/*.js", "scripts/**/*.mjs", "worker/**/*.js"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module"
