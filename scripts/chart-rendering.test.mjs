@@ -174,12 +174,35 @@ test("personal journal graph uses saved injection records and does not depend on
 });
 
 
-test("injection search uses a visible native select instead of custom tappable result buttons",()=>{
+test("injection search uses a hidden form value and large native radio-label rows",()=>{
   const html=readFileSync(resolve(root,"index.html"),"utf8");
-  assert.match(html,/<select id="f-pep"[^>]*size="5"[^>]*>/);
-  assert.ok(!html.includes('id="f-pep-results"'));
-  assert.ok(!html.includes('pep-search-result'));
-  assert.ok(app.includes("sel.size = 5;"));
-  assert.ok(app.includes("$('#f-pep').onchange = () => updateSelectedPeptide();"));
-  assert.ok(app.includes("$('#f-search').oninput = () =>"));
+  assert.match(html,/<select id="f-pep" hidden aria-hidden="true"/);
+  assert.ok(html.includes('id="f-pep-results"'));
+  assert.ok(html.includes('role="radiogroup"'));
+  assert.ok(app.includes("row.className = 'pep-search-result';"));
+  assert.ok(app.includes("radio.type = 'radio';"));
+  assert.ok(app.includes("radio.name = 'f-pep-choice';"));
+  assert.ok(app.includes("peptideResults.addEventListener('change'"));
+  assert.ok(app.includes("$('#f-pep').dispatchEvent(new Event('change'"));
+  assert.ok(app.includes("addEventListener('input',refreshInjectionPeptideSearch)"));
+  assert.ok(app.includes("addEventListener('search',refreshInjectionPeptideSearch)"));
+});
+
+test("injection search handles punctuation-free peptide aliases",()=>{
+  const ux=readFileSync(resolve(root,"js/catalog-enhancements.js"),"utf8");
+  assert.ok(ux.includes("const compactQuery = q.replace"));
+  assert.ok(ux.includes("compactText.includes(compactQuery)"));
+});
+
+test("journal timeline is independent from eligibility for the scientific PK model",()=>{
+  const html=readFileSync(resolve(root,"index.html"),"utf8");
+  assert.ok(html.includes("Хронология записей — доступна и без PK-модели"));
+  assert.match(app,/function renderChartNow\(\)[\s\S]*?renderJournalTimeline\(\);\s*renderHalfLifeReference\(\);/);
+  assert.ok(html.includes("Научная PK-модель"));
+});
+
+test("PK chart does not claim an uncertainty band when only one nominal profile is available",()=>{
+  assert.ok(app.includes("const curveExplanation = scenarios.length === 1"));
+  assert.ok(app.includes("статистический диапазон неопределённости не построен"));
+  assert.ok(app.includes("а не доверительный интервал"));
 });
