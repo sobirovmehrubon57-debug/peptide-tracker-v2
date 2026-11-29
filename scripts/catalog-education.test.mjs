@@ -9,14 +9,16 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const context = createContext({ window: {}, encodeURIComponent });
 runInContext(readFileSync(resolve(root, "js/catalog-data.js"), "utf8"), context);
 runInContext(readFileSync(resolve(root, "js/catalog-education.js"), "utf8"), context);
+runInContext(readFileSync(resolve(root, "js/user-submitted-catalogue.js"), "utf8"), context);
 const catalogue = context.window.PT_CATALOG;
 const education = context.window.PT_CATALOG_EDUCATION;
 const records = [...catalogue.DEFAULT_PEPTIDES, ...catalogue.DEFAULT_COMPOUNDS];
 const levels = new Set(["approved", "human_trial", "human_pharm", "limited_human", "animal", "cell", "hypothesis"]);
 
 test("every built-in catalogue entry has its own education and safety profile", () => {
-  assert.equal(records.length, 68);
+  assert.equal(records.length, 113);
   assert.equal(education.count, records.length);
+  assert.equal(records.filter(item => item.recordOrigin === "user_submitted").length, 45);
   assert.deepEqual([...education.ids].sort(), records.map(item => item.id).sort());
   for (const item of records) {
     const info = education.get(item.id);
@@ -76,6 +78,22 @@ test("education records do not carry prescription schedule or preparation fields
   }
 });
 
+test("all imported records have explicit target/mechanism descriptions and a useful class label", () => {
+  const imported = records.filter(item => item.recordOrigin === "user_submitted");
+  assert.equal(imported.length, 45);
+  for (const item of imported) {
+    assert.ok(typeof item.target === "string" && item.target.trim().length > 8, item.name + " target");
+    assert.ok(typeof item.mechanism === "string" && item.mechanism.trim().length > 30, item.name + " mechanism");
+    assert.ok(item.actionClass && item.actionClassLabel, item.name + " action class");
+    assert.doesNotMatch(item.actionClassLabel, /Механизм не подтверждён/i, item.name);
+    assert.equal(item.catalogCuration?.status, "curated", item.name + " curation");
+  }
+  assert.match(records.find(item => item.id === "user_adipotide").mechanism, /prohibitin/i);
+  assert.match(records.find(item => item.id === "user_aicar").mechanism, /ZMP/);
+  assert.match(records.find(item => item.id === "user_des_1_3_igf1").mechanism, /IGF1R/);
+  assert.match(records.find(item => item.id === "user_dsip").mechanism, /адренергической/);
+});
+
 test("catalogue detail renderer displays effects, evidence labels and HTTPS references", () => {
   const app = readFileSync(resolve(root, "js/app.js"), "utf8");
   const html = readFileSync(resolve(root, "index.html"), "utf8");
@@ -86,6 +104,9 @@ test("catalogue detail renderer displays effects, evidence labels and HTTPS refe
   assert.ok(app.includes("catalogEducationMarkup(p)"));
   assert.ok(app.includes("info.effects"));
   assert.ok(app.includes("CatalogEducation.effectLevelLabels"));
+  assert.ok(!app.includes('id="pep-share"'));
+  assert.ok(!app.includes('id="pep-copy-link"'));
+  assert.ok(!app.includes("function sharePepCard"));
   assert.ok(css.includes(".catalog-effect-row"));
   assert.ok(readme.includes("two individually evidence-labelled effects"));
 });

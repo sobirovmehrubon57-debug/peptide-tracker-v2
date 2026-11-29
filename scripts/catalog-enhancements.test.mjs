@@ -82,7 +82,7 @@ test("large-text preference persists and gracefully handles unavailable storage"
   assert.equal(UX.setLargeText(false, blocked), false);
 });
 
-test("app integrates favorites, recent cards, deep links, share and field-level sources", () => {
+test("app integrates favorites, recent cards, deep links and field-level sources without card share actions", () => {
   const app = readFileSync(resolve(root, "js/app.js"), "utf8");
   const html = readFileSync(resolve(root, "index.html"), "utf8");
   assert.ok(html.includes('js/catalog-enhancements.js'));
@@ -90,7 +90,9 @@ test("app integrates favorites, recent cards, deep links, share and field-level 
   assert.ok(html.includes('id="catalogRecent"'));
   assert.ok(html.includes('id="btnTextSize"'));
   assert.ok(app.includes("openCompoundDeepLink"));
-  assert.ok(app.includes("sharePepCard"));
+  assert.ok(!app.includes("sharePepCard"));
+  assert.ok(!app.includes('id="pep-share"'));
+  assert.ok(!app.includes('id="pep-copy-link"'));
   assert.ok(app.includes("human.fieldSources"));
   assert.ok(app.includes("CatalogUX.searchScore"));
 });

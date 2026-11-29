@@ -602,7 +602,7 @@
   });
   curateRecord('user_gonadorelin', {
     catalogType: 'hormone', catalogStatus: 'approved',
-    target: 'GNRHR', mechanism: 'Эндогенный GnRH; агонист рецептора гонадотропин-рилизинг-гормона.',
+    target: 'Рецептор гонадотропин-рилизинг-гормона (GnRHR/GNRHR) на гонадотрофах гипофиза', mechanism: 'Эндогенный GnRH; агонист рецептора гонадотропин-рилизинг-гормона, регулирующий секрецию LH и FSH.',
     route: 'IV/SC; intranasal pump only where a specific registered product supports it',
     halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'unverified',
     pkDetails: { human: pk('not_established', 'Secondary sources describe distribution 2–10 min and terminal 10–40 min, but the supplied source is not a primary human PK report; no numeric value admitted.', 'IV/SC; formulation-specific', 'Не использовать Wikipedia как первоисточник для числовой human PK.'), nonclinical: [] },
@@ -658,7 +658,7 @@
   // Weak estimates are preserved only as text. No scalar is used by the PK graph.
   curateRecord('user_melanotan_1', {
     catalogType: 'peptide', catalogStatus: 'research',
-    target: 'MC1R', mechanism: 'Исследовательский аналог α-MSH; отдельно от afamelanotide (Scenesse) и MT-II.',
+    target: 'Меланокортиновый рецептор 1 (MC1R) меланоцитов', mechanism: 'Исследовательский аналог α-MSH; отдельно от afamelanotide (Scenesse) и MT-II.',
     route: 'SC (small early human PK series)',
     halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'unverified',
     pkDetails: { human: pk('weak_estimate', '0.8–1.7 ч сообщалось в очень маленькой серии (n=3); оставить только текстом, не числом для графика.', 'SC', 'Данные слишком малочисленны для high/moderate numeric catalog tier; не переносить t½ afamelanotide.', { graphEligible: false }), nonclinical: [] },
@@ -816,8 +816,15 @@
   const markMixture = (id, type, status, note, componentIds) => {
     curateRecord(id, {
       catalogType: type || 'blend', catalogStatus: status || 'product',
-      target: 'No single validated molecular target for this product composition',
-      mechanism: 'Продукт/смесь; не считать одной молекулой и не выводить механизм или PK из компонентов.',
+      target: componentIds && componentIds.length
+        ? 'Разные молекулярные мишени отдельных компонентов: ' + componentIds.map(componentId => {
+            const component = allRecords.find(entry => entry.id === componentId);
+            return component ? component.target : componentId;
+          }).filter(Boolean).join('; ') + '. Единой мишени смеси не установлено.'
+        : 'Молекулярная мишень не установлена: точный состав продукта не подтверждён.',
+      mechanism: componentIds && componentIds.length
+        ? 'Комбинированный продукт с несколькими компонентами. Ниже отдельно описаны предполагаемые/изученные механизмы каждого указанного компонента; объединённый механизм, синергия и клинический эффект именно смеси не исследованы.'
+        : 'Механизм нельзя надёжно определить без подтверждённого состава и идентичности активных компонентов. Рекламное название и заявленная область применения сами по себе не доказывают биологическую мишень или эффект.',
       route: 'product-specific; verify exact registered/product instruction',
       halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used',
       mixture: true, componentIds: componentIds || [], compositionNote: note,
@@ -873,7 +880,7 @@
   curateRecord('user_afamelanotide', {
     catalogType: 'peptide', catalogStatus: 'approved',
     regulatoryStatus: 'Scenesse is FDA/EMA-authorised for erythropoietic protoporphyria, in a controlled-release SC implant.',
-    target: 'MC1R', mechanism: 'Long-acting α-MSH analogue; melanocortin-1 receptor agonist.',
+    target: 'Melanocortin-1 receptor (MC1R) on melanocytes', mechanism: 'Long-acting α-MSH analogue; melanocortin-1 receptor agonist.',
     route: 'subcutaneous implant',
     halfLifeHours: 15, halfLifeRangeHours: null, pkEvidence: 'label',
     sourceUrl: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=94f53286-11dd-7fbb-e053-2a95a90a7c48',
@@ -886,4 +893,95 @@
     curationNote: 'Создан отдельный record для афамеланотид-импланта; не объединён с MT-I/MT-II.'
   });
 
+
+
+  // Complete the four remaining identifiable records that were imported as
+  // navigation-only entries. Human PK stays unknown unless a primary source supports it.
+  curateRecord('user_adipotide', {
+    catalogType: 'peptide', catalogStatus: 'preclinical',
+    regulatoryStatus: 'Исследовательский пептидомиметик; одобренного лекарственного показания и подтверждённого применения у людей нет.',
+    target: 'Prohibitin on white-adipose-tissue vascular endothelium (preclinical targeting motif)',
+    mechanism: 'Пептидомиметик CKGGRAKDC-GG-D(KLAKLAK)2: мотив CKGGRAKDC связывает prohibitin на сосудистом эндотелии белой жировой ткани, а D-KLA домен после клеточного захвата нарушает митохондриальные мембраны и запускает апоптоз эндотелиальных клеток. Это экспериментальная адресная цитотоксическая стратегия, а не селективное «сжигание жира» без риска для других тканей.',
+    route: 'Preclinical systemic administration; no validated human route',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'preclinical',
+    sourceUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3666164/',
+    sourceLabel: 'A peptidomimetic targeting white fat, 2011',
+    pkDetails: { human: pk('not_established', 'Human PK не установлена: опубликованные данные относятся к клеткам, животным и нечеловеческим приматам.', 'No validated human route', 'Не переносить primate exposure или предполагаемую продолжительность биологического эффекта в человеческий t½.'), nonclinical: [] },
+    curationNote: 'Добавлена точная peptidomimetic identity и prohibitin-targeting mechanism; человеческая эффективность/PK не заявляется.'
+  });
+  curateRecord('user_aicar', {
+    catalogType: 'small_molecule', catalogStatus: 'clinical',
+    regulatoryStatus: 'AICAR/acadesine изучался в клинических исследованиях, в том числе в кардиохирургии и метаболической физиологии; это не одобренное средство для спортивного или самостоятельного применения.',
+    target: 'AMPK γ-subunit nucleotide-sensing domains (after intracellular conversion to ZMP); adenosine transport/metabolism also contribute',
+    mechanism: 'Аденозиновый аналог AICAR (acadesine/riboside), который проникает в клетки через нуклеозидные транспортёры и фосфорилируется до ZMP — AMP-миметика. ZMP связывается с регуляторным γ-субъединичным доменом AMPK и может усиливать AMPK-сигнализацию. У AICAR также описаны AMPK-независимые и аденозиновые эффекты, поэтому его нельзя считать специфическим «чистым активатором AMPK».',
+    route: 'Human studies included IV exposure; research formulations/indications differ',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'human_study',
+    sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/17513706/',
+    sourceLabel: 'Human skeletal-muscle glucose uptake study, 2007',
+    pkDetails: { human: pk('not_established', 'Человеческое фармакологическое исследование есть, но единое валидированное значение терминального t½ для всех AICAR/acadesine formulations здесь не устанавливается.', 'IV research exposure; formulation-specific', 'Не смешивать AICAR riboside, intracellular ZMP exposure и клиническую формуляцию acadesine.'), nonclinical: [] },
+    curationNote: 'Добавлена молекулярная идентичность AICAR/ZMP и оговорка о AMPK-independent effects; human t½ не придуман.'
+  });
+  curateRecord('user_des_1_3_igf1', {
+    catalogType: 'peptide', catalogStatus: 'preclinical',
+    regulatoryStatus: 'Экспериментальный укороченный аналог IGF-1; одобренного лекарственного показания и валидированной клинической эффективности нет.',
+    target: 'IGF-1 receptor (IGF1R); reduced binding to IGF-binding proteins (IGFBPs)',
+    mechanism: 'Укороченный вариант IGF-1 без N-концевого трипептида Gly-Pro-Glu (Des(1-3)). Сохраняет сродство к IGF1R, но заметно слабее связывается с IGF-binding proteins, поэтому в экспериментальных системах может оставаться большая доля свободного биологически активного IGF-пептида. Далее активируются IGF1R-сигналы PI3K–AKT и MAPK; повышенная активность в клетках и животных не равна доказанному лечебному эффекту у человека.',
+    route: 'Preclinical / experimental; no validated human route',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'preclinical',
+    sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/8930132/',
+    sourceLabel: 'Des(1-3)IGF-I review and molecular comparison, 1996',
+    pkDetails: { human: pk('not_established', 'Human PK для отдельного Des(1-3)IGF-I лекарственного продукта не установлена.', 'No validated human route', 'Не подменять данными native IGF-1 или mecasermin.'), nonclinical: [] },
+    curationNote: 'Добавлено различие native IGF-1 vs Des(1-3) analogue и механизм сниженного связывания IGFBP.'
+  });
+  curateRecord('user_dsip', {
+    catalogType: 'peptide', catalogStatus: 'research',
+    regulatoryStatus: 'Исследовательский нейропептид; зарегистрированного международного лекарственного показания для лечения бессонницы не установлено.',
+    target: 'Валидированный молекулярный рецептор не установлен; исторически обсуждалась модуляция адренергической/нейроэндокринной передачи.',
+    mechanism: 'Delta-sleep-inducing peptide (DSIP), эндогенно описываемый нейропептид. Несмотря на название, его рецептор и единый механизм сна не установлены. В старой литературе обсуждались циркадно-зависимая регуляция сна, автономные и эндокринные эффекты и возможная модуляция адренергической передачи; это гипотезы, а не подтверждённый рецепторный механизм.',
+    route: 'Historical human research included IV infusion; commercial formulations are not interchangeable with study material',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'unverified',
+    sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/6895513/',
+    sourceLabel: 'Controlled human sleep study, 1981',
+    pkDetails: { human: pk('not_established', 'Небольшие старые исследования у людей оценивали физиологические эффекты; валидированное плазменное терминальное t½ для конкретной современной формуляции не установлено.', 'Historical IV research only', 'Время изменения сна/EEG не является периодом полувыведения пептида.'), nonclinical: [] },
+    curationNote: 'Добавлены известные человеческие исследования сна и существенная оговорка: механизм DSIP остаётся нерешённым, результаты противоречивы.'
+  });
+
+  // Replace generic navigation-only action badges with a useful mechanism class.
+  // This remains a broad navigation label, not a medical efficacy grade.
+  const importedActionClassById = Object.freeze({
+    user_5_amino_1mq:'other_research', user_ace_031:'myostatin_activin',
+    user_adamax:'other_research', user_adipotide:'other_research', user_aicar:'mitochondrial',
+    user_ahk_cu:'copper_signalling', user_bam15:'mitochondrial', user_cartalax:'tissue_repair',
+    user_cerebrolysin:'neuroactive_peptides', user_cortagen:'neuroactive_peptides',
+    user_cortexin:'neuroactive_peptides', user_des_1_3_igf1:'igf_growth',
+    user_dihexa:'neuroactive_peptides', user_dsip:'neuroactive_peptides',
+    user_foxo4_dri:'uncertain_cellular', user_glutathione:'other_research',
+    user_gonadorelin:'reproductive', user_hep_1:'other_research', user_hhb:'other_research',
+    user_lc526:'other_research', user_lemon_bottle:'other_research', user_l_carnitine:'mitochondrial',
+    user_matrixyl:'copper_signalling', user_melanotan_1:'melanocortin', user_nad_plus:'mitochondrial',
+    user_oxytocin:'reproductive', user_p21:'neuroactive_peptides', user_pe_22_28:'neuroactive_peptides',
+    user_pinealon:'neuroactive_peptides', user_shb:'other_research', user_slu_pp_332:'mitochondrial',
+    user_snap_8:'other_research', user_tesofensine:'other_research', user_thymalin:'immunomodulatory',
+    user_vesugen:'other_research', user_vip:'neuroactive_peptides', user_glow:'other_research',
+    user_klow:'other_research', user_gk_ambiguous:'other_research',
+    user_bpc_tb500_combo:'tissue_repair', user_cjc_ipamorelin_combo:'growth_hormone_axis',
+    user_glp_gip_unspecified:'incretin_metabolic', user_afamelanotide:'melanocortin',
+    user_deltaran:'neuroactive_peptides', user_oxytocin_in:'reproductive'
+  });
+  allRecords.filter(item => item.recordOrigin === 'user_submitted').forEach(item => {
+    const actionClass = importedActionClassById[item.id] || 'other_research';
+    item.actionClass = actionClass;
+    item.actionClassLabel = catalogue.ACTION_CLASSES[actionClass] || catalogue.ACTION_CLASSES.other_research;
+  });
+  const mixtureMechanismNotes = {
+    user_glow: 'В исходном перечне заявлены BPC-157, TB-500 и GHK-Cu. Их отдельные гипотезы и доклинические механизмы описаны в индивидуальных карточках; механизм, эффективность, совместимость и клинические исходы всей смеси не изучены.',
+    user_klow: 'В исходном перечне заявлены KPV, BPC-157, TB-500 и GHK-Cu. Ни один результат по отдельному компоненту не доказывает эффект комбинации; проверенная формула/партия не представлена.',
+    user_bpc_tb500_combo: 'Комбинация BPC-157 + TB-500. Отдельные эффекты компонентов не подтверждают синергию; фармакология, совместимость и клинические исходы смеси не установлены.',
+    user_cjc_ipamorelin_combo: 'Комбинация GHRH-аналога CJC-1295 без DAC и агониста GHS-R1a ipamorelin. Возможное совместное влияние на ось GH теоретически предполагается, но безопасность и результат комбинации у людей не установлены.',
+    user_glp_gip_unspecified: 'Маркетинговое описание GLP/GIP не идентифицирует конкретную молекулу, последовательность, лекарственную форму или продукт. Нельзя автоматически приравнять его к tirzepatide, mazdutide или другой известной молекуле.'
+  };
+  Object.entries(mixtureMechanismNotes).forEach(([id, mechanism]) => {
+    const item = allRecords.find(entry => entry.id === id);
+    if (item) item.mechanism = mechanism;
+  });
 })(window);
