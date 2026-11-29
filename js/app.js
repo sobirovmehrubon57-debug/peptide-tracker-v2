@@ -2333,7 +2333,7 @@ function suggestSite(){
 }
 
 /* ================= Курсы ================= */
-function renderCourseCalendar(container,course,mine,offset){
+function renderCourseCalendar(container,mine,offset){
   const now=new Date(),month=new Date(now.getFullYear(),now.getMonth()+offset,1);
   const year=month.getFullYear(),monthIndex=month.getMonth(),daysInMonth=new Date(year,monthIndex+1,0).getDate();
   const leading=(month.getDay()+6)%7,eventsByDate={};
@@ -2380,11 +2380,11 @@ function renderCourses(){
     const calendar=div.querySelector('.course-calendar');
     calendar.addEventListener('click',event=>{
       const button=event.target.closest('[data-month]');if(!button)return;
-      renderCourseCalendar(calendar,course,mine,Number(calendar.dataset.offset||0)+Number(button.dataset.month));
+      renderCourseCalendar(calendar,mine,Number(calendar.dataset.offset||0)+Number(button.dataset.month));
     });
     div.querySelector('[data-a="calendar"]').onclick=()=>{
       calendar.hidden=!calendar.hidden;
-      if(!calendar.hidden)renderCourseCalendar(calendar,course,mine,0);
+      if(!calendar.hidden)renderCourseCalendar(calendar,mine,0);
     };
     const shift=div.querySelector('[data-a="shift"]');
     if(shift)shift.onclick=()=>{
