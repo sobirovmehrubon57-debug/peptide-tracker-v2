@@ -39,6 +39,14 @@ Requires Node.js 22 or newer:
 
 GitHub Actions runs tests and ESLint on pull requests and publishes GitHub Pages after successful validation on pushes to main. At deploy time, every local CSS and JavaScript URL receives the current commit SHA as its cache key, so manually maintained version strings cannot leave users on stale assets.
 
+## Backup, restore and personal data
+
+The Settings screen includes a JSON backup export and restore flow. A backup contains the catalogue snapshot, administration records, settings, stock, courses, templates and diary entries. The app PIN hash is deliberately excluded; restoring a backup keeps the PIN currently configured on that device. The PIN is an app access lock, not encryption for the downloaded file or browser storage.
+
+Restore accepts the current `peptide-tracker` version 4 format only. It checks that every collection is present, record IDs are unique, and course, template and diary structures are valid before allowing replacement. An invalid or partial file is rejected without changing the current data. Before importing a valid file, keep a separate copy of the current data when you may need to roll back.
+
+The JSON backup contains personal administration dates, amounts, notes, reported effects, stock and diary information. Treat it as sensitive personal data and store it somewhere private. Telegram Cloud Storage and the Worker/D1 service are synchronization paths, not a substitute for an independently retained backup. This repository does not currently configure or verify scheduled D1 exports or a production database restore. Provider-level database backups and a restore drill must be configured and checked separately; CI success does not prove that production data can be recovered.
+
 ## Pen calculator
 
 The catalogue screen includes a pen calculator that derives a device-scale setting and corresponding liquid volume from the prescribed amount and the total active-ingredient content, cartridge volume and total dose scale printed for the same pen/cartridge. The user must explicitly confirm that the figures refer to the same device and that its scale is proportional to the labelled contents. The calculator checks the stated device increment and maximum window value; it does not round an unachievable setting or automatically split a dose. Device-specific instructions and the prescription remain authoritative.
