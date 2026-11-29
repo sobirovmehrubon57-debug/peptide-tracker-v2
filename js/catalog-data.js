@@ -530,6 +530,27 @@ DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(item=>{
  item.doseDefault=false;
  ["typicalDose","frequency","cycle","stackWith","reconstitution","storage","pros","cons","notes"].forEach(k=>delete item[k]);
 });
+const FOCUS_AREA_LABELS = Object.freeze({
+  weight_loss: "Снижение веса",
+  recovery: "Восстановление",
+  muscle_growth: "Мышцы / ГР",
+  neuro: "Нейро",
+  antiaging: "Антивозраст",
+  immunity: "Иммунитет",
+  skin: "Кожа",
+  libido: "Либидо"
+});
+const FOCUS_LABELS = FOCUS_AREA_LABELS;
+const CATALOG_TYPE_LABELS = Object.freeze({
+  peptide: "Пептид / белок",
+  small_molecule: "Малая молекула",
+  hormone: "Гормон / другое",
+  blend: "Смесь / комплекс",
+  other: "Не классифицировано"
+});
+function catalogTypeLabel(type) {
+  return CATALOG_TYPE_LABELS[type] || CATALOG_TYPE_LABELS.peptide;
+}
 function cloneCatalogRecord(record){return record==null?record:JSON.parse(JSON.stringify(record));}
 function mergeCatalogDefaults(saved){
  const source=Array.isArray(saved)?saved.filter(p=>p&&typeof p.id==="string"):[];
@@ -561,6 +582,10 @@ global.PT_CATALOG = {
   LEGACY_CATALOG_META,
   PK_VERIFIED_ON,
   ACTION_CLASSES,
+  FOCUS_AREA_LABELS,
+  FOCUS_LABELS,
+  CATALOG_TYPE_LABELS,
+  catalogTypeLabel,
   mergeCatalogDefaults,
   hasValidatedHumanPK
 };

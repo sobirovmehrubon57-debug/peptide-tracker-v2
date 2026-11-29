@@ -1,5 +1,7 @@
 # Peptide Tracker
 
+[![Validate and deploy GitHub Pages](https://github.com/sobirovmehrubon57-debug/peptide-tracker-v2/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/sobirovmehrubon57-debug/peptide-tracker-v2/actions/workflows/pages.yml)
+
 Static Telegram Mini App frontend for personal medication records and a source-linked peptide / compound reference catalogue. The Telegram bot backend and its settings are managed separately.
 
 ## Live application
@@ -16,6 +18,8 @@ Publishing this repository updates the website. It does not change the Mini App 
 - js/device-inventory.js — strict input parsing, manufacturer-label validation, pen-scale dose conversion, inventory summaries and safe local-storage helpers
 - js/catalog-enhancements.js — fuzzy search/transliteration, favorites, recently viewed entries, deep-link resolution and accessibility preference storage
 - scripts/validate.mjs — HTML, asset and JavaScript syntax validation
+- scripts/cache-bust.mjs — commit-based cache-busting for every local CSS/JS asset in the published site
+- eslint.config.mjs — baseline static lint rules, including unused-variable warnings
 - scripts/catalog.test.mjs — catalogue, PK evidence and app bootstrap regression tests
 
 Run locally with:
@@ -28,9 +32,10 @@ Then open http://localhost:8000.
 Requires Node.js 22 or newer:
 
     node scripts/validate.mjs
-    node --test scripts/catalog.test.mjs scripts/device-inventory.test.mjs scripts/catalog-enhancements.test.mjs
+    node --test scripts/catalog.test.mjs scripts/catalog-schema.test.mjs scripts/device-inventory.test.mjs scripts/catalog-enhancements.test.mjs scripts/cache-bust.test.mjs
+    npx --yes eslint@10.16.0 --config eslint.config.mjs "js/**/*.js" "scripts/**/*.mjs"
 
-GitHub Actions runs checks on pull requests and publishes GitHub Pages after successful validation on pushes to main.
+GitHub Actions runs tests and ESLint on pull requests and publishes GitHub Pages after successful validation on pushes to main. At deploy time, every local CSS and JavaScript URL receives the current commit SHA as its cache key, so manually maintained version strings cannot leave users on stale assets.
 
 ## Pen calculator
 
@@ -66,6 +71,14 @@ The catalogue supports side-by-side comparison of two records. It highlights dif
 
 Never commit Telegram bot tokens, API keys, passwords, private health records or identifying medication records.
 
+
+## License
+
+The application source code is licensed under **GNU Affero General Public License v3.0 only (AGPL-3.0-only)**. See [LICENSE](./LICENSE) for the complete license text. Under section 13, operators of a modified version that supports remote network interaction must offer its Corresponding Source to users interacting with that version remotely. AGPL does not prohibit commercial use, paid distribution, hosting or support.
+
+The catalogue/reference-data licensing status is separate. This repository does not currently grant a CC BY 4.0 license or another blanket reuse license for the catalogue database. Third-party source materials remain subject to their own rights and terms. See [DATA-LICENSE.md](./DATA-LICENSE.md) before reusing catalogue contents.
+
+This is a project licensing notice, not legal advice. Dual licensing or a separate commercial license requires control of all relevant copyright and database rights, including rights in any external contributions.
 
 ## Scheduled source-link audit
 The read-only workflow `.github/workflows/data-audit.yml` runs weekly and can also be started manually. It deduplicates HTTPS URLs in the built-in catalogue, checks them with HEAD requests and a small ranged GET fallback, and writes a GitHub Actions summary with healthy, broken (confirmed 404/410), blocked/rate-limited and temporary results. Only confirmed 404/410 responses are treated as broken; access restrictions and server errors are reported separately.

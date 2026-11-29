@@ -224,6 +224,7 @@ test("all supplied time references are attached to the matching catalogue cards"
   for (const record of dataset.entries) {
     const item = records.find(value => value.name === record.name);
     assert.ok(item, record.name + " should have a catalogue card");
+    assert.equal(record.id, item.id, record.name + " should carry its stable catalogue ID");
     assert.ok(item.userReportedTime, record.name + " should carry its submitted time entry");
     assert.equal(item.userReportedTime.source, "user_supplied_list");
     assert.equal(item.userReportedTime.verified, false);
@@ -259,4 +260,35 @@ test("combination cards retain component-specific times instead of one synthetic
   assert.deepEqual(Array.from(combo.userReportedTime.entries, entry => entry.component), ["KPV", "BPC-157", "TB-500", "GHK-Cu"]);
   assert.equal(combo.halfLifeHours, null);
   assert.equal(combo.pkDetails.human.graphEligible, false);
+});
+
+
+test("catalogue labels are centralized and shared by imported records", () => {
+  assert.equal(catalogue.FOCUS_LABELS, catalogue.FOCUS_AREA_LABELS);
+  assert.equal(catalogue.FOCUS_AREA_LABELS.weight_loss, "Снижение веса");
+  assert.equal(catalogue.FOCUS_AREA_LABELS.recovery, "Восстановление");
+  assert.equal(catalogue.catalogTypeLabel("blend"), "Смесь / комплекс");
+  assert.equal(catalogue.catalogTypeLabel("small_molecule"), "Малая молекула");
+  assert.equal(catalogue.catalogTypeLabel("unknown"), "Пептид / белок");
+  assert.match(userCatalogueSource, /const areas = focusById\[item\.id\]/);
+  assert.doesNotMatch(userCatalogueSource, /const focusByName/);
+  const focusMap = catalogue.FOCUS_AREAS_BY_ID;
+  assert.ok(focusMap && Object.keys(focusMap).length >= 34);
+  for (const [id, areas] of Object.entries(focusMap)) {
+    assert.ok(records.some(item => item.id === id), id + " focus metadata must reference a catalogue ID");
+    assert.ok(areas.length > 0 && areas.every(area => Object.hasOwn(catalogue.FOCUS_AREA_LABELS, area)), id + " must use known focus labels");
+  }
+});
+
+test("reported-time rows and compound selectors use stable catalogue IDs", () => {
+  const dataset = context.window.PT_USER_REPORTED_TIME;
+  for (const record of dataset.entries) {
+    const item = records.find(value => value.name === record.name);
+    assert.ok(item);
+    assert.equal(record.id, item.id, record.name + " should have its stable catalogue ID");
+  }
+  assert.match(appSource, /byId\(peptides,record\.id\)/);
+  assert.doesNotMatch(appSource, /peptides\.find\(value=>value\.name===record\.name\)/);
+  assert.match(appSource, /pkAllReportedTimesRendered = false/);
+  assert.match(appSource, /catalogSearchDebounceTimer/);
 });
