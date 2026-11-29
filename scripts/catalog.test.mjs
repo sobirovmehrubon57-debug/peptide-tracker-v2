@@ -129,10 +129,11 @@ test("device inventory module is loaded and calculator UI has persistence / copy
   assert.ok(html.includes('id="stock-calc-form"'));
   for(const id of ["calc-total-units","calc-max-single","calc-save-pen","calc-copy","calc-reset"]) assert.ok(html.includes('id="'+id+'"'),id);
   assert.ok(app.includes("DEVICE_INVENTORY.savePen"));
-  assert.ok(app.includes("event.preventDefault(); renderStockCalculator();"));
-  assert.equal(app.includes("mgPerUnit"),false);
-  assert.equal(app.includes("mlPerUnit"),false);
+  assert.ok(app.includes("form.addEventListener('submit', event => {"));
+  assert.ok(app.includes("renderPenDoseCalculator();"));
+  assert.ok(app.includes("DEVICE_INVENTORY.calculatePenDose"));
   assert.ok(device.includes("function validatePen"));
+  assert.ok(device.includes("function calculatePenDose"));
 });
 
 test("legacy approved peptide medicines expose label-backed human PK fields",()=>{
