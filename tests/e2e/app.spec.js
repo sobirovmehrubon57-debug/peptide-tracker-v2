@@ -4,6 +4,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://telegram.org/**', route => route.abort());
   await page.goto('/');
   await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
+  await page.locator('#nav button[data-screen="peptides"]').click();
 });
 
 test('all primary navigation screens open', async ({ page }) => {
@@ -53,6 +54,7 @@ test('favorites and two-card comparison are interactive', async ({ page }) => {
 });
 
 test('entry modal supports focus, Escape and close button', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
   const trigger = page.locator('#btnAddToday');
   await trigger.click();
   const dialog = page.locator('#mInj');
