@@ -2367,39 +2367,56 @@ function renderAllUserReportedTimes(){
 function renderHalfLifeRegistry(){
  const panel=$('#pkHalfLifeRows');
  if(!panel)return;
- const ids=[...new Set(injections.map(record=>record&&record.peptideId).filter(Boolean))];
- const items=ids.map(id=>byId(peptides,id)).filter(Boolean);
+ const items=peptides.filter(item=>item&&item.catalogVisible!==false);
  if(!items.length){
-  panel.innerHTML='<p class="muted small">Пока нет препаратов в журнале.</p>';
+  panel.innerHTML='<p class="muted small">Каталог не содержит доступных соединений.</p>';
   return;
  }
- const humanRows=[],userRows=[];
+ const verifiedRows=[],limitedHumanRows=[],userRows=[],unknownRows=[];
  items.forEach(item=>{
   const params=PKModel.resolveParameters(item);
   const human=item.pkDetails&&item.pkDetails.human||{};
   const userEntered=!!(item.isCustom||item.pkEvidence==='user_entered')&&Number(item.halfLifeHours)>0;
   let value='Нет подтверждённых данных на людях';
-  let status='Не используется в абсолютной модели';
-  if(params.eligible){
-   value=human.halfLifeText||PKModel.formatRange(params.halfLifeHours,'ч',1);
-   status=params.concentrationEligible?'Человеческий PK подтверждён; проверка полной модели пройдена':'Человеческий t½ подтверждён; полного набора для мг/л пока нет';
-  } else if(userEntered){
+  let status='Человеческий t½ не установлен; абсолютная модель недоступна';
+  let group='unknown';
+  if(userEntered){
    value=formatUserReportedHours(Number(item.halfLifeHours));
    status='Личное значение — не подтверждено; не используется в модели';
-  } else if(human.halfLifeText&&human.status!=='not_established'){
-   value=human.halfLifeText;
-   status='Недостаточно проверенных данных для человеческой модели';
+   group='user';
+  } else if(params.eligible){
+   value=human.halfLifeText||PKModel.formatRange(params.halfLifeHours,'ч',1);
+   status=params.concentrationEligible
+    ?'Человеческий t½ подтверждён; полный набор параметров прошёл проверку'
+    :'Человеческий t½ подтверждён; нет полного набора для расчёта мг/л';
+   group='verified';
+  } else {
+   const reported=String(human.halfLifeText||'').trim();
+   const hasHumanReportedTime=['label','human_study'].includes(item.pkEvidence)&&reported&&
+    !/(не установлен|не подтвержд|не указан|нет проверенных)/i.test(reported);
+   if(hasHumanReportedTime||params.depotRelease){
+    value=reported||'Человеческий период депо-высвобождения';
+    status=params.depotRelease
+     ?'Человеческие данные есть; depot-release нельзя моделировать как обычное выведение'
+     :'Есть человеческое PK-упоминание, но терминальный t½ не допущен к модели';
+    group='limited';
+   }
   }
   const row='<button type="button" class="pk-half-life-row" data-compound-id="'+esc(item.id)+'" aria-current="'+(item.id===$('#chartPep').value?'true':'false')+'">'+
    '<span><span class="pk-half-life-name">'+esc(item.name)+'</span><span class="pk-half-life-status">'+esc(status)+'</span></span>'+
    '<span class="pk-half-life-value">'+esc(value)+'</span></button>';
-  if(userEntered)userRows.push(row); else humanRows.push(row);
+  if(group==='verified')verifiedRows.push(row);
+  else if(group==='limited')limitedHumanRows.push(row);
+  else if(group==='user')userRows.push(row);
+  else unknownRows.push(row);
  });
- const group=(title,rows,empty)=>'<section class="pk-half-life-group"><b>'+title+'</b>'+
+ const group=(title,rows,empty)=>'<section class="pk-half-life-group"><b>'+title+' ('+rows.length+')</b>'+
   (rows.length?rows.join(''):'<p class="muted small">'+empty+'</p>')+'</section>';
  panel.innerHTML=
-  group('Подтверждённые человеческие данные',humanRows,'В журнале пока нет соединений с подтверждённым человеческим t½.')+
-  group('Пользовательские значения t½',userRows,'Пользовательские значения t½ не добавлены.');
+  group('Подтверждённый человеческий t½',verifiedRows,'Подтверждённых человеческих значений пока нет.')+
+  group('Человеческие сведения, не допущенные к обычной модели',limitedHumanRows,'Нет частичных человеческих PK-записей.')+
+  group('Пользовательские значения t½',userRows,'Пользовательские значения t½ не добавлены.')+
+  group('Нет подтверждённых данных на людях',unknownRows,'Все доступные записи имеют человеческие PK-источники.');
  panel.querySelectorAll('button[data-compound-id]').forEach(button=>{
   button.onclick=()=>{
    const id=button.getAttribute('data-compound-id');
