@@ -1371,6 +1371,26 @@ function activateStock(id){
   if (vialExpiry(v) < Date.now()){ toast('Срок годности на упаковке истёк.'); return; }
   v.openedISO = new Date().toISOString(); saveAll(); renderAll(); toast('Картридж отмечен как вскрытый');
 }
+function penForecastHtml(v){
+  const forecast = DEVICE_INVENTORY.forecastPenStock(v, injections, Date.now(), 30);
+  if (!forecast.ok){
+    const message = forecast.reason === 'need-more-history'
+      ? 'Для прогноза нужны минимум 2 выполненные инъекции, привязанные к этому картриджу, за последние 30 дней.'
+      : forecast.reason === 'need-time-span'
+        ? 'Пока записи слишком близко по времени: нужен интервал не менее 24 часов.'
+        : 'Недостаточно корректных данных об остатке или расходе для прогноза.';
+    return '<div class="muted small" style="margin-top:8px">📊 Прогноз расхода: ' + message + '</div>';
+  }
+  const daysText = forecast.daysRemaining < 1 ? 'менее 1 дня' : DEVICE_INVENTORY.format(forecast.daysRemaining, 1) + ' дн.';
+  const dateText = esc(fmtDay(forecast.expectedEmptyAt));
+  const averageText = DEVICE_INVENTORY.format(forecast.averageDailyMg, 3) + ' мг/день';
+  const ignoredText = forecast.ignoredUnitCount
+    ? '<div class="muted small">Не вошло в расчёт записей с неподдерживаемыми единицами: ' + forecast.ignoredUnitCount + '.</div>'
+    : '';
+  return '<div class="muted small" style="margin-top:8px">📊 По текущему темпу картриджа ориентировочно хватит ещё на ' + daysText + ' · прогнозируемое исчерпание: ' + dateText + '.</div>' +
+    '<div class="muted small">Средний расход: ' + averageText + ' · выполненных введений: ' + forecast.injectionCount + ' · период наблюдения: ' + DEVICE_INVENTORY.format(forecast.periodDays, 1) + ' дн.</div>' +
+    '<div class="muted small">Расчёт основан только на выполненных записях, привязанных к этому картриджу. Запланированные и пропущенные введения не учитываются; это оценка, а не гарантия.</div>' + ignoredText;
+}
 function renderVials(){
   const el = $('#vialList'); if (!el) return; el.innerHTML = '';
   if (!vials.length){ el.innerHTML = '<div class="card muted" style="text-align:center">Запасов пока нет.<br>Добавьте флакон, картридж ручки, шприц, иглы или другие расходники.</div>'; return; }
@@ -1407,6 +1427,7 @@ function renderVials(){
       (low ? '<span class="chip bad">Мало остатка</span>' : '') + '</div></div>' +
       '<div class="bar"><i class="' + (low ? 'low' : '') + '" style="width:' + pct + '%"></i></div>' +
       '<div class="muted small">Осталось ' + remainingText + ' из ' + (+(total / 1000).toFixed(3)) + ' мг (' + pct + '%)</div>' +
+      (v.pen ? penForecastHtml(v) : '') +
       '<div class="muted small">' + kind + ': ' + name + '</div>' +
       (v.waterMl > 0 ? '<div class="muted small">' + (v.pen ? 'Объём картриджа: ' : 'Объём жидкости: ') + Number(v.waterMl) + ' мл</div>' : '') +
       (v.pen && Number(v.penCapacityUnits)>0 ? '<div class="muted small">Заявленная вместимость по маркировке: ' + Number(v.penCapacityUnits) + ' ед.</div>' : '') +
