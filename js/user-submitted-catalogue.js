@@ -6,16 +6,8 @@
     throw new Error('PT_CATALOG must load before user-submitted catalogue');
   }
 
-  const FOCUS_LABELS = Object.freeze({
-    weight_loss: 'Снижение веса',
-    recovery: 'Восстановление',
-    muscle_growth: 'Мышцы / ГР',
-    neuro: 'Нейро',
-    antiaging: 'Антивозраст',
-    immunity: 'Иммунитет',
-    skin: 'Кожа',
-    libido: 'Либидо'
-  });
+  const FOCUS_LABELS = catalogue.FOCUS_LABELS;
+  if (!FOCUS_LABELS) throw new Error('Shared focus labels are missing from PT_CATALOG');
 
   function makeRecord(id, name, type, focusAreas, aliases, note) {
     const labels = focusAreas.map(key => FOCUS_LABELS[key]).filter(Boolean);
@@ -170,45 +162,37 @@
   });
 
   // Navigation tags are applied to already-catalogued entries too.
-  const focusByName = {
-    'BPC-157': ['recovery'],
-    'TB-500': ['recovery', 'muscle_growth'],
-    'CJC-1295 (без DAC)': ['muscle_growth', 'antiaging', 'recovery'],
-    'CJC-1295 (с DAC)': ['muscle_growth', 'antiaging', 'recovery'],
-    'Ipamorelin': ['muscle_growth', 'recovery'],
-    'GHRP-2': ['muscle_growth', 'recovery'],
-    'GHRP-6': ['muscle_growth', 'recovery'],
-    'Semax': ['neuro'],
-    'Selank': ['neuro'],
-    'Melanotan II': ['skin'],
-    'PT-141': ['libido'],
-    'GHK-Cu': ['recovery', 'antiaging', 'skin'],
-    'Epitalon': ['antiaging', 'immunity'],
-    'Thymosin Alpha-1': ['immunity'],
-    'Tesamorelin': ['weight_loss', 'muscle_growth'],
-    'Sermorelin': ['muscle_growth', 'antiaging'],
-    'Hexarelin': ['muscle_growth'],
-    'Mod GRF 1-29': ['muscle_growth'],
-    'Tirzepatide': ['weight_loss'],
-    'Retatrutide': ['weight_loss'],
-    'Semaglutide': ['weight_loss'],
-    'MOTS-c': ['weight_loss'],
-    'KPV': ['immunity', 'skin'],
-    'AOD-9604': ['weight_loss'],
-    'LL-37': ['recovery', 'immunity', 'skin'],
-    'Follistatin-344': ['muscle_growth'],
-    'IGF-1 LR3': ['muscle_growth', 'recovery'],
-    'Elamipretide (SS-31)': ['antiaging'],
-    'Humanin': ['antiaging'],
-    'Kisspeptin-10': ['libido'],
-    'Cibinetide (ARA-290)': ['recovery', 'neuro'],
-    'Cagrilintide': ['weight_loss'],
-    'Survodutide': ['weight_loss'],
-    'Mazdutide': ['weight_loss']
-  };
+  const focusById = Object.freeze({
+    'd1': ['recovery'],
+    'd2': ['recovery', 'muscle_growth'],
+    'd3': ['muscle_growth', 'antiaging', 'recovery'],
+    'd4': ['muscle_growth', 'recovery'],
+    'd5': ['muscle_growth', 'recovery'],
+    'd6': ['muscle_growth', 'recovery'],
+    'd7': ['neuro'],
+    'd8': ['neuro'],
+    'd9': ['skin'],
+    'd10': ['libido'],
+    'd11': ['recovery', 'antiaging', 'skin'],
+    'd12': ['antiaging', 'immunity'],
+    'd13': ['immunity'],
+    'd14': ['weight_loss', 'muscle_growth'],
+    'd15': ['muscle_growth', 'antiaging'],
+    'd16': ['muscle_growth'],
+    'd17': ['muscle_growth'],
+    'd18': ['weight_loss'],
+    'd19': ['weight_loss'],
+    'd20': ['weight_loss'],
+    'd39': ['weight_loss'],
+    'd40': ['immunity', 'skin'],
+    'd41': ['weight_loss'],
+    'd42': ['recovery', 'immunity', 'skin'],
+    'd43': ['muscle_growth'],
+    'd44': ['muscle_growth', 'recovery']
+  });
   const allRecords = catalogue.DEFAULT_PEPTIDES.concat(catalogue.DEFAULT_COMPOUNDS);
   allRecords.forEach(item => {
-    const areas = focusByName[item.name];
+    const areas = focusById[item.id];
     if (areas) item.focusAreas = areas.slice();
   });
 
