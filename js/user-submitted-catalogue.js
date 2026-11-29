@@ -228,8 +228,9 @@
   addAliases('CJC-1295 (без DAC)', ['CJC-1295 no DAC']);
   addAliases('Kisspeptin-10', ['Kisspeptin 10']);
   addAliases('Elamipretide (SS-31)', ['SS31']);
-  addAliases('PT-141 (bremelanotide)', ['Bremelanotide', 'Vyleesi']);
-  addAliases('Thymosin Alpha-1 (thymalfasin)', ['Thymalfasin', 'Zadaxin']);
+  addAliases('PT-141', ['Bremelanotide', 'Vyleesi']);
+  addAliases('Thymosin Alpha-1', ['Thymalfasin', 'Zadaxin']);
+  addAliases('Hexarelin', ['Examorelin']);
   addAliases('Afamelanotide (Scenesse)', ['Afamelanotide', 'Scenesse']);
 
 
@@ -324,7 +325,6 @@
     curationNote: 'Прежние 2 ч удалены: человеческая элиминационная PK для MT-II не установлена.'
   });
   curateRecord('d10', {
-    name: 'PT-141 (bremelanotide)', catalogStatus: 'approved',
     regulatoryStatus: 'FDA-approved Vyleesi для конкретного показания HSDD у определённой популяции; не обобщать одобрение на все продукты PT-141.',
     target: 'MC4R (меланокортиновые рецепторы)',
     mechanism: 'Агонист меланокортиновых рецепторов; зарегистрированная форма bremelanotide.',
@@ -348,7 +348,6 @@
     curationNote: 'Старое 0.2 ч удалено; форма и путь не дают права выводить системный t½.'
   });
   curateRecord('d13', {
-    name: 'Thymosin Alpha-1 (thymalfasin)', catalogStatus: 'approved',
     regulatoryStatus: 'Thymalfasin зарегистрирован более чем в 35 странах по отдельным показаниям; FDA/EMA approval не заявляется.',
     target: 'Иммунная регуляция; взаимодействие с дендритными клетками и T-клеточным звеном',
     mechanism: 'Иммуномодулирующий пептид thymalfasin (Thymosin Alpha-1).',
@@ -378,7 +377,6 @@
     curationNote: 'Значение 11 мин привязано к Egrifta WR; 26–38 мин старой формуляции оставлено как отдельная оговорка.'
   });
   curateRecord('d16', {
-    name: 'Hexarelin (examorelin)', catalogStatus: 'research',
     target: 'GHS-R1a', mechanism: 'Пептидный секретагог гормона роста; агонист GHS-R1a.',
     route: 'IV bolus (human PK); SC also studied',
     halfLifeHours: 2, halfLifeRangeHours: null, pkEvidence: 'human_study',
@@ -477,6 +475,24 @@
       population: 'Phase 1; 32 participants, PK analysis in 21', graphEligible: true, halfLifeType: 'terminal'
     }), nonclinical: [] },
     curationNote: 'Исправлен статус clinical на approved только для Китая; число 192 ч остаётся привязано к первичному Phase 1, не выдается за label.'
+  });
+
+  // ACE-031: discontinued clinical candidate, but direct human SC PK is published.
+  curateRecord('user_ace_031', {
+    catalogType: 'peptide', catalogStatus: 'research',
+    regulatoryStatus: 'Clinical development was discontinued; the source study is human Phase 1, not an approval.',
+    target: 'ActRIIB / activin receptor type IIB ligand binding',
+    mechanism: 'Soluble ActRIIB-Fc ligand trap that binds myostatin/activin-family ligands; not a receptor agonist.',
+    route: 'subcutaneous',
+    halfLifeHours: null, halfLifeRangeHours: [240, 360], pkEvidence: 'human_study',
+    sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/23169607/',
+    sourceLabel: 'Attie et al., Muscle & Nerve, 2013, PMID 23169607',
+    pkDetails: { human: pk('reported_range', 'Terminal t½ approximately 10–15 days after SC administration in the clinical study; preserve the range, not a midpoint.', 'SC', 'Human Phase 1, 48 healthy postmenopausal women. Development discontinued; clinical PK evidence does not imply approval.', {
+      sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/23169607/',
+      confidence: 'moderate', confidenceLabel: 'Умеренный: опубликованное исследование у людей',
+      population: '48 healthy postmenopausal women', graphEligible: true, halfLifeType: 'terminal'
+    }), nonclinical: [] },
+    curationNote: 'Человеческая SC PK добавлена по первичному Phase 1; статус остаётся not approved / development discontinued.'
   });
 
   // Block B: registered complex medicines; route kept separate from PK, which remains null.
@@ -698,7 +714,7 @@
   });
   curateRecord('user_5_amino_1mq', {
     catalogType: 'small_molecule', catalogStatus: 'preclinical',
-    target: 'NNMT', mechanism: 'Экспериментальный ингибитор nicotinamide N-methyltransferase; human clinical PK not established.',
+    target: 'NNMT; навигационные категории: снижение веса и восстановление (это метки поиска, не дополнительные биологические мишени)', mechanism: 'Экспериментальный ингибитор nicotinamide N-methyltransferase; human clinical PK not established.',
     route: 'preclinical models only',
     halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'preclinical',
     pkDetails: { human: pk('not_established', 'Human PK отсутствует; клеточные и мышиные результаты не переносятся на человека.', 'preclinical only', 'Не называть пептидом; это малая молекула.'), nonclinical: [] },
@@ -841,21 +857,18 @@
     pkDetails: { human: pk('not_established', 'Secondary sources mention ~220 h (metabolite NS2360 ~374 h), but the supplied source is not a primary human PK paper; no numeric t½ is promoted.', 'oral', 'CYP3A4 metabolism is reported; Wikipedia is not an acceptable primary PK source for the numeric catalogue value.'), nonclinical: [] },
     curationNote: 'Число ~220 ч оставлено только в тексте как secondary claim; tesofensine is not a peptide.'
   });
-  markMixture('user_oxytocin_in', 'hormone', 'research', 'Route-specific single active molecule rather than a mixture.', []);
-  // The intranasal oxytocin route record is not a mixture: restore its correct class and null PK.
-  const oxytocinIn = allRecords.find(entry => entry.id === 'user_oxytocin_in');
-  oxytocinIn.mixture = false;
-  oxytocinIn.componentIds = [];
-  oxytocinIn.compositionNote = 'Single active hormone; this separate card exists only to prevent IV/IN PK conflation.';
-  oxytocinIn.target = 'Oxytocin receptor (OXTR)';
-  oxytocinIn.mechanism = 'Endogenous peptide hormone; route-specific intranasal exposure profile.';
-  oxytocinIn.route = 'intranasal';
-  oxytocinIn.pkEvidence = 'human_study';
-  oxytocinIn.pkDetails = { human: pk('route_specific_no_scalar_t12', 'IN bioavailability ~0.66% in the human LC-MS study; high variability; no numeric intranasal terminal t½ assigned.', 'intranasal', 'Do not transfer IV half-life or CNS detection time to intranasal plasma kinetics.', { sourceUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12106900/', confidence: 'moderate', confidenceLabel: 'Умеренный: human PK model', graphEligible: false }), nonclinical: [] };
-  oxytocinIn.sourceUrl = 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12106900/';
-  oxytocinIn.sourceLabel = 'Shafer et al., Br J Anaesth, 2025';
-  oxytocinIn.catalogStatus = 'research';
-  oxytocinIn.catalogCuration.sourceReview = 'Separate IN route record; no scalar t½ assigned.';
+  curateRecord('user_oxytocin_in', {
+    catalogType: 'hormone', catalogStatus: 'research',
+    target: 'Oxytocin receptor (OXTR)', mechanism: 'Endogenous peptide hormone; route-specific intranasal exposure profile.',
+    route: 'intranasal',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'human_study',
+    sourceUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12106900/',
+    sourceLabel: 'Shafer et al., Br J Anaesth, 2025, PMID 40121179',
+    mixture: false, componentIds: [],
+    compositionNote: 'Single active hormone; separate card prevents IV/IN PK conflation.',
+    pkDetails: { human: pk('route_specific_no_scalar_t12', 'IN bioavailability ~0.66% in the human LC-MS study; high variability; no numeric intranasal terminal t½ assigned.', 'intranasal', 'Do not transfer IV half-life or CNS detection time to intranasal plasma kinetics.', { sourceUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12106900/', confidence: 'moderate', confidenceLabel: 'Умеренный: human PK model', graphEligible: false }), nonclinical: [] },
+    curationNote: 'Separate IN route record; no scalar t½ assigned.'
+  });
   // A separate afamelanotide card is distinct from Melanotan I and II.
   curateRecord('user_afamelanotide', {
     catalogType: 'peptide', catalogStatus: 'approved',
