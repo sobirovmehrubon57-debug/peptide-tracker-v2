@@ -183,6 +183,7 @@ test("plasma concentration scenarios require verified human volume and Tmax data
     pkDetails: { human: {
       graphEligible: true,
       tmaxHours: 4,
+      parameterEvidence: completeParameterEvidence({halfLife:24,tmax:4,volume:11}),
       concentrationModel: {
         type: "one_compartment_first_order_absorption",
         apparentVolumeL: [10, 12],
@@ -349,7 +350,7 @@ test("per-dose concentration scenarios preserve separate survodutide BMI populat
   assert.equal(scenarios.length,2);
   assert.deepEqual(scenarios.map(x=>x.halfLifeHours).sort((a,b)=>a-b),[118,126]);
   assert.deepEqual(scenarios.map(x=>x.apparentVolumeL).sort((a,b)=>a-b),[8.07,9.79]);
-  assert.deepEqual(scenarios.map(x=>x.population).length,2);
+  assert.equal(new Set(scenarios.map(x=>x.population)).size,2);
 });
 
 test("single-dose evidence records do not authorize concentration extrapolation beyond the studied dose",()=>{
