@@ -48,12 +48,8 @@ Each built-in item has an explicit human-PK evidence status. When supported by i
 
 The catalogue is curated around commonly searched / clinically studied entries. Legacy popular records previously hidden from the default list are restored; testosterone remains outside the peptide catalogue. Experimental compounds contain no preset dose, cycle, stack or reconstitution instructions. Clinical PK and regulatory status must be reviewed from primary or authoritative sources before changes are merged. Status depends on indication, formulation and jurisdiction.
 
-## Inventory and device calculations
-The calculator on the catalogue screen is for inventory reconciliation only: total active ingredient on the label, product volume, remaining stock, manufacturer-labelled device scale fields and nominal barrel capacity. It uses strict number parsing, validates labelled maximum settings against total scale capacity, supports Enter submission, copies an inventory summary and catches private-mode storage failures. It does not calculate an administration dose or convert medication amounts into U-100/U-500 marks, mg per dial unit or pen clicks.
 
-Pen records may store manufacturer-labelled cartridge contents, total dial-window capacity and the maximum value shown in one setting when the device instructions explicitly provide them. These are stored as device metadata only; the app does not infer a dose from clicks, dial increments, cartridge volume or total units. Users must follow the exact product instructions and prescribed dose.
 
-U-100 describes a specific insulin concentration/compatible scale, not a general peptide unit. A 0.3 ml / 0.5 ml / 1 ml barrel capacity is shown separately from the scale. Do not mix U-100, U-500 or other device systems.
 
 ## Catalogue maintenance
 Additions and retirements should be source-backed and proposed through pull requests. Popular entries are pinned in the default list; old records are hidden rather than deleted only where they are clearly outside the peptide catalogue, so historical references remain intact.
