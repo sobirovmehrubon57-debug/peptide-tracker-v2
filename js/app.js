@@ -211,10 +211,10 @@ document.addEventListener('click', event => {
     if (modalTriggerCandidate === target) modalTriggerCandidate = null;
   }, 0);
 }, true);
-function openModal(id){
+function openModal(id, trigger){
   const modal = $('#'+id);
   if (!modal) return;
-  lastModalTrigger = modalTriggerCandidate || document.activeElement;
+  lastModalTrigger = trigger || modalTriggerCandidate || document.activeElement;
   modalTriggerCandidate = null;
   modal.classList.add('open');
   modal.setAttribute('aria-hidden','false');
@@ -714,7 +714,7 @@ function renderPeptides(){
       '<div class="muted small">' + esc((p.target || 'Мишень не указана')) + ' · ' + esc(pkLabel) + '</div></div>' +
       '<div class="catalog-card-actions"><button type="button" class="catalog-fav-btn" aria-label="' + (favorite ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + (favorite ? 'true' : 'false') + '">' + (favorite ? '★' : '☆') + '</button>' +
       '<button type="button" class="catalog-compare-btn" aria-label="' + (compareSelected ? 'Убрать из сравнения' : 'Добавить в сравнение') + '" aria-pressed="' + (compareSelected ? 'true' : 'false') + '">' + (compareSelected ? '✓' : '⇄') + '</button></div></div>';
-    div.querySelector('.catalog-open-btn').onclick = () => openPepCard(p.id);
+    div.querySelector('.catalog-open-btn').onclick = event => openPepCard(p.id, event.currentTarget);
     div.querySelector('.catalog-fav-btn').onclick = () => toggleCatalogFavorite(p.id);
     div.querySelector('.catalog-compare-btn').onclick = () => toggleCatalogCompare(p.id);
     el.appendChild(div);
@@ -1055,7 +1055,7 @@ function catalogEducationMarkup(item){
    '</section>';
 }
 
-function openPepCard(id){
+function openPepCard(id, trigger){
   const p = byId(peptides, id); if (!p) return;
   CatalogUX.addRecent(id,catalogStorage());
   renderCatalogRecent();
@@ -1108,7 +1108,7 @@ function openPepCard(id){
       peptides = peptides.filter(x => x.id !== p.id); saveAll(); pkAllReportedTimesRendered = false; closeModal($('#mPepCard')); renderAll(); toast('Пептид удалён');
     });
   };
-  openModal('mPepCard');
+  openModal('mPepCard', trigger);
 }
 
 /* ================= Форма нового пептида ================= */
