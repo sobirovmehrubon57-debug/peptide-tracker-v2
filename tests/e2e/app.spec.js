@@ -98,13 +98,13 @@ test('injection peptide search shows results and makes the selected compound exp
   await dialog.getByRole('button', { name: 'Отмена' }).click();
 });
 
-test('PK model panel is open and clearly distinguishes its index from blood concentration', async ({ page }) => {
+test('PK model panel is open and labels the plasma concentration estimate', async ({ page }) => {
   await page.locator('#nav button[data-screen="history"]').click();
   await page.locator('#myInjectionTabs [data-my-view="chart"]').click();
   const panel = page.locator('#advancedPk');
   await expect(panel).toBeVisible();
   expect(await panel.evaluate(node => node.open)).toBe(true);
-  await expect(panel).toContainText('а не измеренная концентрация плазмы');
+  await expect(panel).toContainText('не результат лабораторного анализа крови');
   await expect(panel.locator('#pkIntervalModeHint')).toContainText('журнала');
 });
 
