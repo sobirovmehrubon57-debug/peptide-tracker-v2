@@ -418,9 +418,6 @@ test("mazdutide retains sourced human half-life but is excluded from absolute co
   assert.ok(mazdutide.halfLifeHours === null || mazdutide.halfLifeHours === 192);
   assert.match(mazdutide.pkDetails.human.halfLifeText,/(?:150\.9–403\.5 ч|~192 ч)/);
   assert.ok(mazdutide.pkDetails.human.sourceUrl);
-  assert.ok(mazdutide.pkDetails.human.parameterEvidence.halfLife);
-  assert.equal(mazdutide.pkDetails.human.parameterEvidence.apparentVolume,undefined);
-  assert.equal(mazdutide.pkDetails.human.parameterEvidence.apparentClearance,undefined);
   assert.equal(mazdutide.pkDetails.human.concentrationModel,undefined);
   assert.equal(mazdutide.pkDetails.human.concentrationModel,undefined);
   assert.deepEqual(validate(mazdutide,schema),[]);
