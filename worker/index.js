@@ -228,49 +228,6 @@ async function handleSync(request, env, origin, allowedOrigin) {
 }
 
 
-async function handleUsage(request, env, origin, allowedOrigin) {
-  const authorization = request.headers.get("Authorization") || "";
-  const match = authorization.match(/^tma (.+)$/);
-  if (!match) return jsonResponse({ error: "telegram_auth_required" }, 401, origin, allowedOrigin);
-  const maxAge = Number(env.INIT_DATA_MAX_AGE_SECONDS) || DEFAULT_INIT_DATA_MAX_AGE_SECONDS;
-  const identity = await verifyTelegramInitData(match[1], env.TELEGRAM_BOT_TOKEN, undefined, maxAge);
-  if (!identity) return jsonResponse({ error: "invalid_or_expired_telegram_init_data" }, 401, origin, allowedOrigin);
-  const token = env.CLOUDFLARE_ANALYTICS_TOKEN;
-  const accountId = env.CLOUDFLARE_ACCOUNT_ID;
-  const databaseId = env.CLOUDFLARE_D1_DATABASE_ID;
-  if (!token || !accountId || !databaseId) return jsonResponse({ error: "analytics_not_configured" }, 503, origin, allowedOrigin);
-  const now = new Date();
-  const dayStart = new Date(now);
-  dayStart.setUTCHours(0, 0, 0, 0);
-  const date = dayStart.toISOString().slice(0, 10);
-  const query = `query Usage($accountTag: String!, $start: Date!, $end: Date!, $datetimeStart: Time!, $datetimeEnd: Time!) {
-    viewer { accounts(filter: { accountTag: $accountTag }) {
-      d1AnalyticsAdaptiveGroups(limit: 10000, filter: { date_geq: $start, date_leq: $end }) { sum { rowsRead rowsWritten } }
-      workersInvocationsAdaptive(limit: 10000, filter: { datetime_geq: $datetimeStart, datetime_leq: $datetimeEnd }) { sum { requests errors } }
-    } }
-  }`;
-  const variables = { accountTag: accountId, start: date, end: date, datetimeStart: dayStart.toISOString(), datetimeEnd: now.toISOString() };
-  const [analyticsResponse, databaseResponse] = await Promise.all([
-    fetch("https://api.cloudflare.com/client/v4/graphql", { method:"POST", headers:{ "Authorization":"Bearer "+token, "Content-Type":"application/json" }, body:JSON.stringify({query,variables}) }),
-    fetch("https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(accountId)+"/d1/database/"+encodeURIComponent(databaseId), { headers:{ "Authorization":"Bearer "+token, "Accept":"application/json" } })
-  ]);
-  if (!analyticsResponse.ok || !databaseResponse.ok) return jsonResponse({ error:"cloudflare_analytics_unavailable" },502,origin,allowedOrigin);
-  const [analytics,database]=await Promise.all([analyticsResponse.json(),databaseResponse.json()]);
-  if (analytics.errors || !analytics.data || !database.success || !database.result) return jsonResponse({ error:"cloudflare_analytics_unavailable" },502,origin,allowedOrigin);
-  const account=analytics.data.viewer && analytics.data.viewer.accounts && analytics.data.viewer.accounts[0];
-  if (!account) return jsonResponse({ error:"cloudflare_account_metrics_unavailable" },502,origin,allowedOrigin);
-  const sum=(groups,field)=>(Array.isArray(groups)?groups:[]).reduce((total,group)=>{
-    const value=Number(group && group.sum && group.sum[field]);
-    return total+(Number.isFinite(value)?value:0);
-  },0);
-  return jsonResponse({
-    ok:true,plan:"free",collectedAt:now.toISOString(),resetsAt:new Date(dayStart.getTime()+86400000).toISOString(),
-    workers:{requests:sum(account.workersInvocationsAdaptive,"requests"),errors:sum(account.workersInvocationsAdaptive,"errors"),dailyLimit:100000,scope:"account"},
-    d1:{rowsRead:sum(account.d1AnalyticsAdaptiveGroups,"rowsRead"),rowsWritten:sum(account.d1AnalyticsAdaptiveGroups,"rowsWritten"),dailyRowsReadLimit:5000000,dailyRowsWrittenLimit:100000,databaseBytes:Number(database.result.file_size)||0,databaseLimitBytes:500*1024*1024,accountStorageLimitBytes:5*1024*1024*1024},
-    note:"Workers and D1 daily row counts are account-wide. Database size shown is for peptide-tracker-db only; account storage limit is 5 GB. Cloudflare analytics may be delayed."
-  },200,origin,allowedOrigin);
-}
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -301,11 +258,6 @@ export default {
       } catch {
         return jsonResponse({ ok: false, error: "database_unavailable" }, 503, origin, allowedOrigin);
       }
-    }
-
-    if (url.pathname === "/api/v1/usage" && request.method === "GET") {
-      try { return await handleUsage(request, env, origin, allowedOrigin); }
-      catch (error) { console.error("Usage check failed:", error); return jsonResponse({ error: "usage_check_failed" }, 502, origin, allowedOrigin); }
     }
 
     if (url.pathname === "/api/v1/sync") {

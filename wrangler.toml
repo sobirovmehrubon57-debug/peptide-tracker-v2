@@ -5,7 +5,6 @@ workers_dev = true
 
 [vars]
 APP_ORIGIN = "https://sobirovmehrubon57-debug.github.io"
-CLOUDFLARE_D1_DATABASE_ID = "d7321b58-7f66-4fe6-9f5c-81c64766f56a"
 
 [[d1_databases]]
 binding = "DB"

@@ -126,7 +126,13 @@ test("animal and in-vitro PK values never become human half-life values",()=>{
 });
 
 test("all built-in catalogue entries carry a human t½ status or explicit unknown",()=>{for(const p of all)assert.ok(p.pkDetails.human.halfLifeText,p.name);});
-test("catalogue filter and chart include every visible compound even without journal entries",()=>{const app=readFileSync(resolve(root,"js/app.js"),"utf8");assert.ok(app.includes("actionClass === 'all' || p.actionClass === actionClass"));assert.ok(app.includes("const list = peptides.filter(p => p.catalogVisible !== false)"));assert.ok(app.includes("function renderHalfLifeReference()"));});
+test("general catalogue remains complete while the personal chart lists only journal compounds",()=>{
+ const app=readFileSync(resolve(root,"js/app.js"),"utf8");
+ assert.ok(app.includes("actionClass === 'all' || p.actionClass === actionClass"));
+ assert.ok(app.includes("const usedIds = [...new Set(latestFirst.map(record => record.peptideId).filter(Boolean))]"));
+ assert.ok(app.includes("Сначала добавьте запись в свой журнал"));
+ assert.ok(app.includes("function renderHalfLifeReference()"));
+});
 test("every catalogue entry has a human half-life label or an explicit unknown statement",()=>{
   for(const p of all){
     assert.ok(p.pkDetails.human.halfLifeText && p.pkDetails.human.halfLifeText.length>0,p.name);

@@ -87,21 +87,6 @@ test("health endpoint confirms the D1 binding is reachable", async () => {
   });
 });
 
-test("usage endpoint requires Telegram authentication", async () => {
-  const response = await Worker.fetch(new Request("https://example.workers.dev/api/v1/usage"), { APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io" });
-  assert.equal(response.status, 401);
-  assert.deepEqual(await response.json(), { error: "telegram_auth_required" });
-});
-
-test("usage endpoint reports when analytics credentials are not configured", async () => {
-  const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
-  const response = await Worker.fetch(new Request("https://example.workers.dev/api/v1/usage", { headers: { Authorization: "tma " + initData } }), {
-    TELEGRAM_BOT_TOKEN: BOT_TOKEN, APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io"
-  });
-  assert.equal(response.status, 503);
-  assert.deepEqual(await response.json(), { error: "analytics_not_configured" });
-});
-
 test("sync endpoint requires Telegram authentication", async () => {
   const response = await Worker.fetch(
     new Request("https://example.workers.dev/api/v1/sync"),
