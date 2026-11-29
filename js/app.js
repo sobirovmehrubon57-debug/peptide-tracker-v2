@@ -76,7 +76,7 @@ function refreshOralDosageUI(){
   $('#f-oral-liquid-note').hidden=!(oral&&form==='liquid');
   const mlOption=$('#f-unit').querySelector('option[value="мл"]');
   if(mlOption)mlOption.hidden=!oral;
-  if(!oral&&$('#f-unit').value==='мл')setUnit('мг');
+  if(!oral&&$('#f-unit').value==='мл'){setUnit('мг');$('#f-dose').value='';}
   $('#f-standard-dose').hidden=solid;
   const count=Number($('#f-oral-count').value), strength=Number($('#f-oral-strength').value);
   const preview=$('#f-oral-dose-preview');
@@ -634,7 +634,7 @@ function saveInjection(){
   saveAll();
   closeModal(modalInj);
   renderAll();
-  toast('Инъекция сохранена');
+  toast(kind==='oral'?'Приём сохранён':injectable?'Инъекция сохранена':'Запись сохранена');
 }
 
 /* ================= Экран «Сегодня» ================= */
