@@ -17,6 +17,7 @@ Publishing this repository updates the website. It does not change the Mini App 
 - js/catalog-education.js — per-compound clinical context, evidence strength, safety notes, research duration and source links
 - js/app.js — UI, local/cloud storage, records, inventory and chart logic
 - js/device-inventory.js — strict input parsing, manufacturer-label validation, pen-scale dose conversion, inventory summaries and safe local-storage helpers
+- js/historical-entry.js — strict validation for bulk backdated journal entries without changing stock balances
 - js/catalog-enhancements.js — fuzzy search/transliteration, favorites, recently viewed entries, deep-link resolution and accessibility preference storage
 - scripts/validate.mjs — HTML, asset and JavaScript syntax validation
 - scripts/cache-bust.mjs — commit-based cache-busting for every local CSS/JS asset in the published site
@@ -100,3 +101,7 @@ This is a project licensing notice, not legal advice. Dual licensing or a separa
 The read-only workflow `.github/workflows/data-audit.yml` runs weekly and can also be started manually. It deduplicates HTTPS URLs in the built-in catalogue, checks them with HEAD requests and a small ranged GET fallback, and writes a GitHub Actions summary with healthy, broken (confirmed 404/410), blocked/rate-limited and temporary results. Only confirmed 404/410 responses are treated as broken; access restrictions and server errors are reported separately.
 
 This is a reachability check, not a scientific literature review or a verification of regulatory status, clinical claims, source freshness or PK accuracy. It never edits catalogue data, half-life values or confidence grades. A failed link should trigger manual source review and a pull request rather than an automatic data replacement.
+
+## Historical journal entries
+
+The administration form accepts one past date per line for bulk backfilling. The selected time is reused for every date; duplicate, invalid and future dates are rejected. Bulk backfilled records are marked completed so the journal timeline and PK chart use their actual timestamps. They do not consume current vial or consumable balances. Existing journal records can be edited or deleted from the history screen.
