@@ -243,11 +243,6 @@ test('backup import rejects an incomplete snapshot without changing saved record
   await page.locator('#btnSettings').click();
   await page.locator('#btnBackupToggle').click();
   const before = await page.evaluate(() => localStorage.getItem('pt_injections'));
-  let confirmationMessage = '';
-  page.once('dialog', async dialog => {
-    confirmationMessage = dialog.message();
-    await dialog.dismiss();
-  });
   await page.locator('#btnBackupImport').click();
   await page.locator('#fileBackup').setInputFiles({
     name: 'incomplete-backup.json',
@@ -262,6 +257,6 @@ test('backup import rejects an incomplete snapshot without changing saved record
       vials: []
     }))
   });
-  await expect.poll(() => confirmationMessage).toContain('текущему формату');
+  await expect(page.locator('#toast')).toContainText('не соответствует текущему формату');
   expect(await page.evaluate(() => localStorage.getItem('pt_injections'))).toBe(before);
 });
