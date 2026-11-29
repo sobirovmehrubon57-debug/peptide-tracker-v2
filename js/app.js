@@ -1386,6 +1386,7 @@ function clearLocalUserData(){
 }
 async function eraseSyncedUserData(){
   if (!TG || !TG.initData || !CS) throw new Error('telegram_sync_unavailable');
+  if (!serverSyncReady || serverSyncPaused) throw new Error('server_sync_not_ready');
   if (serverSyncInFlight) throw new Error('server_sync_in_progress');
 
   clearTimeout(_cloudT);
@@ -1454,8 +1455,16 @@ $('#wipe-ok').onclick = async () => {
       toast('Локальные данные на этом устройстве очищены.');
     }
   } catch(error) {
-    setSyncStatus('paused', 'Удаление не завершено. Текущие записи сохранены; откройте приложение заново и повторите.');
-    toast('Не удалось подтвердить удаление облачных копий. Записи на этом устройстве сохранены; повторите после переподключения.');
+    if (serverSyncPaused) {
+      setSyncStatus('paused', 'Удаление не завершено. Текущие записи сохранены; откройте приложение заново и повторите.');
+      toast('Не удалось подтвердить удаление облачных копий. Записи на этом устройстве сохранены; повторите после переподключения.');
+    } else if (error && error.message === 'server_sync_not_ready') {
+      toast('Сначала дождитесь подтверждения синхронизации с D1, затем повторите удаление.');
+    } else if (error && error.message === 'server_sync_in_progress') {
+      toast('Сейчас сохраняются изменения. Дождитесь завершения и повторите удаление.');
+    } else {
+      toast('Не удалось подключиться к облаку Telegram. Записи на этом устройстве не изменены.');
+    }
   } finally {
     wipeInProgress = false;
     $('#wipe-ok').disabled = !wipeOk();
