@@ -189,7 +189,6 @@ function show(name){
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.screen === activeNavScreen));
   document.querySelectorAll('#myInjectionTabs button, #myInjectionTabsChart button').forEach(b => b.classList.toggle('on', b.dataset.myView === name));
   if (name === 'chart') drawChart();
-  if (name === 'history') renderHistory();
   if (name === 'today'){ renderToday(); renderBanner(); }
   if (name === 'history') renderHistory();
   if (name === 'vials') renderVials();
