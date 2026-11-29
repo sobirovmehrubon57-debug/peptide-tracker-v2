@@ -116,7 +116,7 @@ test("PK curve excludes future plans and skipped entries, and documents incompat
 test("human and user-entered half-life values are displayed in separate registry groups",()=>{
   for(const fragment of [
     "function renderHalfLifeRegistry()",
-    "Подтверждённые человеческие данные",
+    "Подтверждённый человеческий t½",
     "Пользовательские значения t½",
     "Личное значение — не подтверждено; не используется в модели",
     "Нет подтверждённых данных на людях",
