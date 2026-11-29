@@ -145,6 +145,18 @@ test("sync endpoint requires Telegram authentication", async () => {
   assert.deepEqual(await response.json(), { error: "telegram_auth_required" });
 });
 
+test("CORS preflight allows the authenticated account deletion method", async () => {
+  const response = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/sync", {
+      method: "OPTIONS",
+      headers: { Origin: "https://sobirovmehrubon57-debug.github.io" }
+    }),
+    { APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io" }
+  );
+  assert.equal(response.status, 204);
+  assert.match(response.headers.get("Access-Control-Allow-Methods"), /DELETE/);
+});
+
 test("rejects browser requests from an unapproved origin", async () => {
   const response = await Worker.fetch(
     new Request("https://example.workers.dev/health", {
