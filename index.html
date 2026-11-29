@@ -443,16 +443,7 @@
       <button data-v="done">Сделано</button>
       <button data-v="skipped">Пропущено</button>
     </div>
-    <button class="btn" id="btnCourse" type="button" style="margin-top:14px">📅 Сгенерировать курс</button>
-    <div class="card" id="courseBox">
-      <div class="muted small">Пептид, доза, единица и место берутся из формы выше.</div>
-      <label>Время приёма (через запятую)</label><input id="c-times" value="09:00, 21:00" autocomplete="off">
-      <div class="row">
-        <div class="grow"><label>Дней</label><input type="number" id="c-days" min="1" max="365" value="14" inputmode="numeric"></div>
-        <div class="grow"><label>Начать с</label><input type="date" id="c-start"></div>
-      </div>
-      <button class="btn btn-primary" id="c-gen" type="button" style="margin-top:12px">Создать курс</button>
-    </div>
+    <button class="btn" id="btnCourse" type="button" style="margin-top:14px">📅 Создать расписание</button>
     <div class="err" id="f-err"></div>
     <div class="btn-row">
       <button class="btn" data-close>Отмена</button>
@@ -510,6 +501,56 @@
     <input id="tpl-name" placeholder="Например: Утренний стек" autocomplete="off">
     <div class="err" id="tpl-err"></div>
     <div class="btn-row"><button class="btn" data-close>Закрыть</button><button class="btn btn-primary" id="tpl-save">Сохранить шаблон</button></div>
+  </div>
+</div>
+
+<!-- ====== Мастер расписания ====== -->
+<div class="modal" id="mSchedule" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Мастер расписания">
+  <div class="backdrop" data-close></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <h2 id="scheduleEditorTitle">Мастер расписания</h2>
+    <div class="card" id="scheduleEditorCompound" style="margin-bottom:12px"></div>
+    <label for="c-repeat">Как повторять</label>
+    <select id="c-repeat">
+      <option value="daily">Каждый день</option>
+      <option value="weekdays">По выбранным дням недели</option>
+      <option value="interval">Через интервал</option>
+      <option value="dates">В конкретные даты</option>
+    </select>
+    <div class="row" id="c-period-fields">
+      <div class="grow"><label for="c-start">Начать с</label><input type="date" id="c-start"></div>
+      <div class="grow"><label for="c-days">Период, дней</label><input type="number" id="c-days" min="1" max="365" value="14" inputmode="numeric"></div>
+    </div>
+    <div id="c-weekday-fields" hidden>
+      <label>Дни недели</label>
+      <div class="schedule-weekdays">
+        <label><input type="checkbox" value="1">Пн</label>
+        <label><input type="checkbox" value="2">Вт</label>
+        <label><input type="checkbox" value="3">Ср</label>
+        <label><input type="checkbox" value="4">Чт</label>
+        <label><input type="checkbox" value="5">Пт</label>
+        <label><input type="checkbox" value="6">Сб</label>
+        <label><input type="checkbox" value="0">Вс</label>
+      </div>
+    </div>
+    <div id="c-interval-fields" hidden>
+      <label for="c-interval">Каждые N дней</label>
+      <input type="number" id="c-interval" min="1" max="365" value="2" inputmode="numeric">
+    </div>
+    <div id="c-date-fields" hidden>
+      <label for="c-dates">Конкретные даты (одна на строку)</label>
+      <textarea id="c-dates" rows="4" placeholder="2026-12-01"></textarea>
+    </div>
+    <label for="c-times">Время (ЧЧ:ММ через запятую)</label>
+    <input id="c-times" value="09:00, 21:00" autocomplete="off">
+    <div class="muted small" id="c-preview" style="margin-top:8px"></div>
+    <div class="err" id="c-err"></div>
+    <p class="muted small">Напоминание появится, пока Mini App открыто. Фоновые push-уведомления ботом не настроены.</p>
+    <div class="btn-row">
+      <button class="btn" data-close>Отмена</button>
+      <button class="btn btn-primary" id="c-gen" type="button">Создать расписание</button>
+    </div>
   </div>
 </div>
 
@@ -583,6 +624,7 @@
 <script src="./js/pk-model.js?v=20261129-absolute-pk-v2"></script>
 <script src="./js/journal-timeline.js?v=20261129-my-injections-v2"></script>
 <script src="./js/historical-entry.js?v=20261129-historical-entry-v1"></script>
+<script src="./js/schedule-builder.js?v=20261129-schedule-builder-v1"></script>
 <script src="./js/backup-validation.js?v=20261130-backup-guards-v1"></script>
 <script src="./js/app.js?v=20261130-backup-guards-v1"></script>
 <script src="./js/report-export.js?v=20261129-pdf-report-v1"></script>
