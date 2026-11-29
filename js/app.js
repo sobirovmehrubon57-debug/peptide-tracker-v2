@@ -906,6 +906,8 @@ function pkDetailsMarkup(item){
  add('Накопление',human.accumulation,'accumulation');
  add('Метаболизм',human.metabolism,'metabolism');
  add('Выведение',human.excretion,'excretion');
+ add('Оценка по родственной молекуле (не собственный t½)',details.referenceEstimate&&details.referenceEstimate.valueText,'referenceEstimate');
+ if(details.referenceEstimate&&details.referenceEstimate.relationship)add('Ограничения оценки',details.referenceEstimate.relationship,'referenceEstimate');
  add('Ограничения / примечания',human.note||details.evidenceNote,'note');
  (details.additional||[]).forEach(x=>add(x.label,x.value,x.key));
  const confidence=human.confidenceLabel||(
@@ -963,6 +965,7 @@ function openPepCard(id){
     '<div class="kvbox">' +
     kv('Регуляторный / исследовательский статус', p.regulatoryStatus || 'Не проверен') +
     kv('Синонимы и кодовые названия', (p.aliases || []).join(', ') || '—') +
+    kv('Класс действия', p.actionClassLabel || 'Не классифицирован') +
     kv('Мишень', p.target || 'Не указана') +
     kv('Механизм действия', p.mechanism || 'Не подтверждён / не указан') +
     kv('Путь / форма', p.route || 'Не указан') +
@@ -1901,7 +1904,7 @@ function renderChartNow(){
   const canModel = hasScalarHumanPK(pep);
   if (!canModel){
     warn.style.display = 'none';
-    nowBox.textContent = 'Модель недоступна: человеческий t½ не подтверждён для этой формы/пути. В PK-карточке показаны доступные сведения и пробелы.';
+    nowBox.textContent = hasValidatedHumanPK(pep) ? 'Человеческий t½ доступен как диапазон; модель остаточного эквивалента не сводит его к одной точке. Смотрите отдельный график t½ выше.' : 'Модель остаточного эквивалента недоступна: человеческий t½ не подтверждён для этой формы/пути. Смотрите отдельный график t½ и источник выше.';
     showChartEmpty((pep.pkDetails&&pep.pkDetails.human&&pep.pkDetails.halfLifeText)||('Для '+pep.name+' нет подтверждённого человеческого t½.'));
     if (tooltip) tooltip.textContent = 'Животные и неподтверждённые значения не включаются в человеческую модель.';
     return;
@@ -2041,7 +2044,7 @@ function fillChart2(){
   const sel = $('#chartPep2'), cur = sel.value;
   sel.innerHTML = '<option value="">Не сравнивать</option>';
   const used = new Set(injections.map(i => i.peptideId));
-  peptides.filter(p => used.has(p.id) && hasValidatedHumanPK(p))
+  peptides.filter(p => used.has(p.id) && hasScalarHumanPK(p))
     .forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
   sel.value = [].some.call(sel.options, o => o.value === cur) ? cur : '';
 }
