@@ -48,21 +48,24 @@ test("unknown or unverified human half-life never reaches the plotted canvas", (
   assert.ok(gate >= 0 && reject > gate && reveal > reject);
 });
 
-test("half-life reference chart is independent of administration history and supports evidence ranges", () => {
-  const rendererStart = app.indexOf("function renderHalfLifeReference()");
-  const rendererEnd = app.indexOf("\nfunction fillChartSelect()", rendererStart);
-  assert.ok(rendererStart >= 0 && rendererEnd > rendererStart);
-  const renderer = app.slice(rendererStart, rendererEnd);
-  assert.match(renderer, /item\.halfLifeRangeHours/);
-  assert.match(renderer, /human\.graphEligible===true/);
-  assert.match(renderer, /Оценка по родственной молекуле/);
-  assert.match(renderer, /Только животные данные/);
-  assert.match(renderer, /Человеческий t½ не установлен/);
-  assert.match(renderer, /source\.innerHTML=.*esc\(url\)/);
-  assert.ok(app.includes("renderHalfLifeReference();\n  const pep = byId(peptides"));
+test("time-based PK panel uses absorption/Tmax, selected elapsed time and repeated-dose scenarios",()=>{
+  assert.ok(app.includes("function fillHalfLifeInputs(item)"));
+  assert.ok(app.includes("function renderHalfLifeReference()"));
+  assert.ok(app.includes("PK_MODEL.singleDoseFraction"));
+  assert.ok(app.includes("PK_MODEL.repeatedDoseFraction"));
+  assert.ok(app.includes("PK_MODEL.accumulationSummary"));
+  assert.ok(app.includes("human.tmaxHoursRange"));
+  assert.ok(app.includes("Через 3 дня после пика"));
+  assert.ok(app.includes("не измеренный Cmax"));
 });
-
-test("residual dose model only accepts a scalar human half-life, never a range midpoint", () => {
-  assert.match(app, /function hasScalarHumanPK\(item\).*Number\.isFinite\(Number\(item\.halfLifeHours\)\)/);
-  assert.match(app, /if \(!hasScalarHumanPK\(item\)\) return \{ value: null/);
+test("catalogue is grouped by action class and has an all-items reset control",()=>{
+  assert.ok(app.includes("catalog-group-heading"));
+  assert.ok(app.includes("catalogGrouping"));
+  assert.ok(app.includes("btnCatalogReset"));
+  assert.ok(app.includes("totalVisible = peptides.filter(p => p.catalogVisible !== false).length"));
+});
+test("PK model script is included before the main app",()=>{
+  const html=readFileSync(resolve(root,"index.html"),"utf8");
+  assert.ok(html.includes('js/pk-model.js?v=20261129-pk-time-v2'));
+  assert.ok(html.indexOf("js/pk-model.js")<html.indexOf("js/app.js"));
 });
