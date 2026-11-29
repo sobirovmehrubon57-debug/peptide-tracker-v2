@@ -193,28 +193,36 @@
       ? Number(lookbackDays) : 30;
     const extraMcg = Number.isFinite(Number(extraUseMcg)) && Number(extraUseMcg) >= 0
       ? Number(extraUseMcg) : 0;
-    const remainingMcg = pen && Number.isFinite(pen.remainingMcg)
-      ? pen.remainingMcg : parseNum(pen && pen.mg) * 1000;
+    const totalMcg = parseNum(pen && pen.mg) * 1000;
+    const remainingMcg = pen && Number.isFinite(pen.remainingMcg) ? pen.remainingMcg : NaN;
     const stockId = pen && typeof pen.id === 'string' ? pen.id : '';
 
     if (!pen || pen.pen !== true || !stockId || !Array.isArray(injectionRecords) ||
-        !Number.isFinite(now) || !(Number.isFinite(remainingMcg) && remainingMcg >= 0)) {
+        !Number.isFinite(now) ||
+        !(Number.isFinite(totalMcg) && totalMcg > 0) ||
+        !(Number.isFinite(remainingMcg) && remainingMcg >= 0 && remainingMcg <= totalMcg)) {
       return { ok: false, reason: 'invalid_stock', eventCount: 0 };
     }
 
     const dayMs = 24 * 60 * 60 * 1000;
     const cutoff = now - windowDays * dayMs;
     const usage = [];
+    let ignoredUnitCount = 0;
 
     injectionRecords.forEach(record => {
       if (!record || record.status !== 'done' ||
-          String(record.stockId || record.vialId || '') !== stockId) return;
+          String(record.stockId || record.vialId || '') !== stockId ||
+          (pen.peptideId && record.peptideId && record.peptideId !== pen.peptideId)) return;
       const timestamp = new Date(record.datetimeISO).getTime();
       if (!Number.isFinite(timestamp) || timestamp < cutoff || timestamp > now) return;
 
       const dose = parseNum(record.dose);
       if (!(Number.isFinite(dose) && dose > 0)) return;
-      const doseMcg = record.unit === 'мг' ? dose * 1000 : record.unit === 'мкг' ? dose : NaN;
+      const unit = String(record.unit || '').trim().toLowerCase();
+      let doseMcg = NaN;
+      if (unit === 'мг' || unit === 'mg') doseMcg = dose * 1000;
+      else if (unit === 'мкг' || unit === 'µg' || unit === 'ug' || unit === 'mcg') doseMcg = dose;
+      else { ignoredUnitCount++; return; }
       if (!(Number.isFinite(doseMcg) && doseMcg > 0)) return;
       usage.push({ timestamp, usedMcg: doseMcg + extraMcg });
     });
@@ -249,7 +257,8 @@
       projectedEmptyAt: now + daysLeft * dayMs,
       observationDays,
       eventCount: usage.length,
-      lookbackDays: windowDays
+      lookbackDays: windowDays,
+      ignoredUnitCount
     };
   }
 
