@@ -139,3 +139,25 @@ test('no uncaught JavaScript errors during startup and main-screen navigation', 
   }
   expect(errors).toEqual([]);
 });
+
+
+test('oral semaglutide and orforglipron are separate searchable catalogue forms', async ({ page }) => {
+  const search=page.locator('#catalogSearch');
+  await search.fill('RYBELSUS');
+  await expect(page.locator('.catalog-open-btn').filter({hasText:'Semaglutide (oral; RYBELSUS)'})).toBeVisible();
+  await search.fill('Ozempic');
+  await expect(page.locator('.catalog-open-btn').filter({hasText:'Semaglutide (oral; RYBELSUS)'})).toHaveCount(0);
+  await search.fill('FOUNDAYO');
+  await expect(page.locator('.catalog-open-btn').filter({hasText:'Orforglipron (oral; FOUNDAYO)'})).toBeVisible();
+});
+
+test('half-life registry includes BPC-157 and TB-500 without claiming human plasma models', async ({ page }) => {
+  await page.locator('#nav button[data-screen="history"]').click();
+  await page.locator('#myInjectionTabs [data-my-view="chart"]').click();
+  const registry=page.locator('#pkHalfLifeRows');
+  await expect(registry).toContainText('Подтверждённый человеческий t½');
+  await expect(registry).toContainText('Пользовательские значения t½');
+  await expect(registry).toContainText('Нет подтверждённых данных на людях');
+  await expect(registry).toContainText('BPC-157');
+  await expect(registry).toContainText('TB-500');
+});
