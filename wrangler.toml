@@ -9,5 +9,5 @@ APP_ORIGIN = "https://sobirovmehrubon57-debug.github.io"
 [[d1_databases]]
 binding = "DB"
 database_name = "peptide-tracker-db"
-database_id = "d7321b58-7f66-4fe9-5f5c-81c64766f56a"
+database_id = "d7321b58-7f66-4fe6-9f5c-81c64766f56a"
 migrations_dir = "migrations"
