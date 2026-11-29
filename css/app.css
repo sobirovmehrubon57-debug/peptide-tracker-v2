@@ -260,3 +260,23 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
  .pk-field-source{font-size:11px;max-width:92px;white-space:normal;text-align:right}
  .pep-card-actions .btn{flex:1 1 100%}
 }
+
+
+/* ====== Сравнение двух карточек ====== */
+.catalog-compare-bar[hidden],.catalog-compare-panel[hidden]{display:none!important}
+.catalog-compare-bar{display:flex;flex-direction:column;gap:8px;padding:10px 12px;margin:8px 0 10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
+.catalog-compare-actions{display:flex;gap:8px;flex-wrap:wrap}
+.catalog-compare-actions .btn{width:auto;flex:1;min-height:44px}
+.catalog-compare-actions .btn:disabled{opacity:.45;cursor:not-allowed}
+.catalog-compare-panel{overflow:hidden;padding:12px}
+.catalog-compare-btn{width:42px;min-width:42px;height:42px;min-height:42px;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--accent);font-size:19px;line-height:1}
+.catalog-compare-btn[aria-pressed="true"]{font-weight:700;border-color:var(--accent)}
+.compare-table-wrap{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.compare-table{width:100%;min-width:620px;border-collapse:collapse;table-layout:fixed;font-size:12px}
+.compare-table th,.compare-table td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left;overflow-wrap:anywhere}
+.compare-table thead th{background:var(--panel2);font-weight:700}
+.compare-table tbody th{width:160px;color:var(--muted);font-weight:600}
+.compare-table td.compare-different{border-left:2px solid var(--accent);font-weight:600}
+.catalog-compare-source{display:inline-block;margin-top:5px;color:var(--accent);font-size:11px;text-decoration:none}
+.catalog-compare-btn:focus-visible,.catalog-compare-actions button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:420px){.catalog-compare-actions{flex-direction:column}.catalog-compare-actions .btn{width:100%}}

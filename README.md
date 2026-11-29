@@ -62,4 +62,6 @@ The built-in catalogue data model is documented by `schemas/catalog-record.schem
 
 Brand aliases are search keys, not interchangeable product instructions. Current mappings include Ozempic/Wegovy/Rybelsus → semaglutide, Mounjaro/Zepbound → tirzepatide and Saxenda/Victoza → liraglutide. Product form, indication and local approval remain brand- and jurisdiction-specific.
 
+The catalogue supports side-by-side comparison of two records. It highlights differences in class, development/regulatory status, target, mechanism, studied route, human t½ wording, evidence tier and interpretation notes. It deliberately excludes dose schedules, preparation calculations and claims that products are interchangeable.
+
 Never commit Telegram bot tokens, API keys, passwords, private health records or identifying medication records.
