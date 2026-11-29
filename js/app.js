@@ -290,20 +290,38 @@ function renderSelectedPeptideStatus(matchCount, filter){
 }
 function renderPepOptions(filter, includeId, selectedId){
   const sel = $('#f-pep');
+  const results = $('#f-pep-results');
   const f = String(filter || '').trim();
   const wanted = arguments.length >= 3 ? String(selectedId || '') : String(sel.value || '');
   const matches = peptides.map((p,index) => ({p,index,score:catalogSearchScore(p,f)}))
     .filter(entry => entry.p.trackable !== false && (entry.p.catalogVisible !== false || entry.p.id === includeId) && entry.score > 0)
     .sort((a,b) => b.score - a.score || a.index - b.index);
 
-  // Keep the platform-native select: it opens and selects reliably in iOS/Android WebViews.
-  sel.size = 5;
+  // The select remains the form's internal value; users tap native radio rows.
   sel.innerHTML = '';
-  matches.forEach(({p}) => {
+  if (results) results.innerHTML = '';
+  matches.forEach(({p},index) => {
     const option = document.createElement('option');
     option.value = p.id;
     option.textContent = p.name;
     sel.appendChild(option);
+
+    if (results) {
+      const row = document.createElement('label');
+      row.className = 'pep-search-result';
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = 'f-pep-choice';
+      radio.id = 'f-pep-choice-' + index;
+      radio.value = p.id;
+      radio.checked = p.id === wanted;
+      const name = document.createElement('span');
+      name.textContent = p.name;
+      row.htmlFor = radio.id;
+      row.appendChild(radio);
+      row.appendChild(name);
+      results.appendChild(row);
+    }
   });
 
   if (!matches.length) {
@@ -313,12 +331,36 @@ function renderPepOptions(filter, includeId, selectedId){
     empty.disabled = true;
     sel.appendChild(empty);
     sel.selectedIndex = 0;
+    if (results) {
+      const message = document.createElement('div');
+      message.className = 'pep-search-empty';
+      message.textContent = f
+        ? 'Совпадений не найдено. Проверьте написание или попробуйте синоним.'
+        : 'Начните вводить название или синоним соединения.';
+      results.appendChild(message);
+    }
   } else if (wanted && matches.some(entry => entry.p.id === wanted)) {
     sel.value = wanted;
   } else {
-    sel.selectedIndex = -1;
+    sel.value = '';
   }
   renderSelectedPeptideStatus(matches.length,f);
+}
+const peptideResults = $('#f-pep-results');
+if (peptideResults) peptideResults.addEventListener('change', event => {
+  const radio = event.target;
+  if (!radio || radio.type !== 'radio' || radio.name !== 'f-pep-choice' || !radio.checked) return;
+  const id = radio.value;
+  if (!byId(peptides,id)) return;
+  $('#f-pep').value = id;
+  $('#f-pep').dispatchEvent(new Event('change',{bubbles:true}));
+});
+// Search fields of type=search fire "search" on the native clear control in iOS.
+function refreshInjectionPeptideSearch(){
+  const selectedId = $('#f-pep').value;
+  const current = editingId ? byId(injections,editingId) : null;
+  renderPepOptions($('#f-search').value,current && current.peptideId,selectedId);
+  if (!byId(peptides,$('#f-pep').value)) updateSelectedPeptide();
 }
 // prevUnit нужен для пересчёта дозы при смене единиц
 let prevUnit = null;
@@ -338,12 +380,8 @@ function updateSelectedPeptide(applyDefaults){
   return p;
 }
 $('#f-pep').onchange = () => updateSelectedPeptide();
-$('#f-search').oninput = () => {
-  const selectedId = $('#f-pep').value;
-  const current = editingId ? byId(injections,editingId) : null;
-  renderPepOptions($('#f-search').value,current && current.peptideId,selectedId);
-  if (!byId(peptides,$('#f-pep').value)) updateSelectedPeptide();
-};
+$('#f-search').addEventListener('input',refreshInjectionPeptideSearch);
+$('#f-search').addEventListener('search',refreshInjectionPeptideSearch);
 
 // Пересчёт дозы при смене единиц: мкг↔мг ×1000, при участии МЕ — очистить поле
 $('#f-unit').addEventListener('change', () => {
@@ -2637,8 +2675,11 @@ function renderHalfLifeReference(){
  ctx.save();ctx.strokeStyle=cssVar('--ok');ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x(elapsed),top);ctx.lineTo(x(elapsed),H-bottom);ctx.stroke();
  ctx.beginPath();ctx.arc(x(elapsed),selectedY,5,0,Math.PI*2);ctx.fillStyle=cssVar('--ok');ctx.fill();ctx.restore();
  const delta=currentAverage-selectedAverage;
+ const curveExplanation = scenarios.length === 1
+  ? 'синяя линия — один номинальный сценарий; статистический диапазон неопределённости не построен.'
+  : 'синяя линия — средняя оценка по '+scenarios.length+' сценариям; полоса показывает min–max этих сценариев, а не доверительный интервал.';
  label.textContent='Расчётное количество '+item.name+' в модельном распределительном компартменте (мг-экв.) по '+logged.length+
-  ' завершённым записям. Значение получается из модельной концентрации, умноженной на apparent V/F. Зелёные отметки — фактические даты введения; синяя линия — средняя оценка, полупрозрачная полоса — диапазон опубликованных сценариев.';
+  ' завершённым записям. Значение получается из модельной концентрации, умноженной на apparent V/F. Зелёные отметки — фактические даты введения; '+curveExplanation;
  const detailsParts=[
   'Выбранный момент: '+pkTimeLabel(selectedTime)+'.',
   'Расчётное количество в модельном компартменте: '+formatModelAmountMgRange(atSelection)+'.',
@@ -2646,7 +2687,8 @@ function renderHalfLifeReference(){
   'Изменение от выбранной точки до сейчас по средней кривой: '+(delta>=0?'+':'')+formatModelAmountMg(delta)+' мг-экв.',
   'Модель использует дозы в мг, точные даты/время завершённых записей и подтверждённые человеческие параметры этой формы/пути.',
   'Оценка количества рассчитывается как модельная концентрация × apparent V/F для соответствующего сценария.',
-  'Исключено из-за несовпадения пути: '+routeExcluded.length+'; неподдерживаемые единицы (например, МЕ): '+unitExcluded.length+'; дозы вне опубликованного исследованного диапазона: '+doseExcluded.length+'; будущие планы не включены: '+pending.length+'.',
+  curveExplanation,
+  'Исключено из-за несовпадения пути: '+routeExcluded.length+'; неподдерживаемых единиц (например, МЕ): '+unitExcluded.length+'; доз вне опубликованного исследованного диапазона: '+doseExcluded.length+'; будущие планы не включены: '+pending.length+'.',
   human.concentrationModel&&human.concentrationModel.note||'',
   'Это популяционная оценка количества в модельном компартменте (мг-экв.), а не точная масса препарата во всех тканях и органах и не результат измерения.'
  ].filter(Boolean);
