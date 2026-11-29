@@ -32,7 +32,7 @@ test('catalog filters, search and card detail work', async ({ page }) => {
   await expect(dialog.locator('#pepCardBody h2')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(page.locator('#catalogSearch')).toBeFocused();
+  await expect(page.locator('.catalog-open-btn').first()).toBeFocused();
 });
 
 test('favorites and two-card comparison are interactive', async ({ page }) => {
@@ -85,6 +85,8 @@ test('mobile layout has no horizontal page overflow and key controls meet 44px t
 test('no uncaught JavaScript errors during startup and main-screen navigation', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  await page.reload();
+  await expect(page.locator('#catalogCount')).toContainText('Найдено:');
   for (const screen of ['history', 'peptides', 'vials', 'today']) {
     await page.locator(`#nav button[data-screen="${screen}"]`).click();
   }
