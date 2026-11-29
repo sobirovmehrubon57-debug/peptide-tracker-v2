@@ -985,7 +985,7 @@ function openPepCard(id){
   CatalogUX.addRecent(id,catalogStorage());
   renderCatalogRecent();
   applyCatalogMetadata(p);
-  const kind = p.catalogType === 'small_molecule' ? 'Малая молекула' : p.catalogType === 'hormone' ? 'Гормон / другое' : 'Пептид / белок';
+  const kind = p.catalogType === 'small_molecule' ? 'Малая молекула' : p.catalogType === 'hormone' ? 'Гормон / другое' : p.catalogType === 'blend' ? 'Смесь / комплекс' : p.catalogType === 'other' ? 'Не классифицировано' : 'Пептид / белок';
   const status = {approved:'Одобрено для отдельных показаний',clinical:'Клиническое исследование',preclinical:'Доклинические данные',research:'Исследовательское / статус ограничен'}[p.catalogStatus] || 'Статус не проверен';
   const human = p.pkDetails && p.pkDetails.human;
   const pk = hasValidatedHumanPK(p) ? (human.halfLifeText || (p.halfLifeHours ? p.halfLifeHours + ' ч' : 'Диапазон: '+p.halfLifeRangeHours.join('–')+' ч')) : ((human && human.halfLifeText) || 'Человеческий t½ не установлен');
