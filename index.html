@@ -8,7 +8,7 @@
 <title>Peptide Tracker</title>
 <!-- Официальный скрипт Telegram Mini Apps -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="./css/app.css?v=20261129-half-life-reference-v1">
+<link rel="stylesheet" href="./css/app.css?v=20261129-cloud-usage-v1">
 </head>
 <body>
 
@@ -22,6 +22,8 @@
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 8.9 4.6 1.7 1.7 0 0 0 9.9 3.05V3a2 2 0 1 1 4 0v.09c0 .68.4 1.29 1 1.55a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87c.26.6.87 1 1.55 1H21a2 2 0 1 1 0 4h-.09c-.68 0-1.29.4-1.51 1z"/></svg>
   </button>
 </header>
+
+<div id="syncStatus" class="sync-status" data-state="checking" role="status" aria-live="polite">◌ Проверка синхронизации…</div>
 
 <!-- Бейдж для случая, когда открыто не в Telegram -->
 <div id="badge">Открыто вне Telegram — данные только локально</div>
@@ -277,6 +279,17 @@
   <!-- ====== ЭКРАН «Настройки» ====== -->
   <section id="screen-settings" class="screen">
     <div class="screen-title">Настройки</div>
+    <div class="card" id="cloudUsageCard">
+      <div class="row"><div class="grow"><b>Состояние сервера и лимиты</b><div class="muted small" id="cloudUsageUpdated">Проверка доступности…</div></div><button class="btn" id="btnRefreshCloudUsage" type="button" style="width:auto;min-height:40px;padding:8px 12px">Обновить</button></div>
+      <div id="cloudUsageStatus" class="muted small" style="margin-top:10px">Загружаем данные Cloudflare…</div>
+      <div id="cloudUsageMetrics" style="display:none;margin-top:10px">
+        <div class="usage-metric"><div><span>Workers — запросы за сутки</span><b id="usageWorkerText">—</b></div><div class="bar"><i id="usageWorkerBar"></i></div></div>
+        <div class="usage-metric"><div><span>D1 — прочитано строк</span><b id="usageReadText">—</b></div><div class="bar"><i id="usageReadBar"></i></div></div>
+        <div class="usage-metric"><div><span>D1 — записано строк</span><b id="usageWriteText">—</b></div><div class="bar"><i id="usageWriteBar"></i></div></div>
+        <div class="usage-metric"><div><span>Размер этой базы данных</span><b id="usageStorageText">—</b></div><div class="bar"><i id="usageStorageBar"></i></div></div>
+      </div>
+      <p class="muted small" id="cloudUsageNote" style="margin:10px 0 0">Показатели обновляются автоматически раз в 15 минут. Аналитика Cloudflare может поступать с задержкой.</p>
+    </div>
     <div class="card">
       <div class="row">
         <div class="grow"><b>Напоминания</b><div class="muted small">Работают, пока Mini App открыт</div></div>
@@ -497,7 +510,7 @@
 <script src="./js/catalog-enhancements.js?v=20261129-half-life-reference-v1"></script>
 <script src="./js/compare.js?v=20261129-half-life-reference-v1"></script>
 <script src="./js/pk-model.js?v=20261129-half-life-reference-v1"></script>
-<script src="./js/app.js?v=20261129-d1-sync-v1"></script>
+<script src="./js/app.js?v=20261129-cloud-usage-v1"></script>
 <script src="./js/report-export.js?v=20261129-pdf-report-v1"></script>
 </body>
 </html>

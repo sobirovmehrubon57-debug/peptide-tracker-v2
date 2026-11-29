@@ -1257,6 +1257,11 @@ async function hashSyncPayload(payload){
 function hasStoredAppData(){
   return [LS.p, LS.i, LS.s, LS.v, LS.c, LS.t, LS.d].some(key => localStorage.getItem(key) !== null);
 }
+function setSyncStatus(state, message){
+  const el=document.getElementById('syncStatus'); if(!el)return;
+  const labels={checking:'◌ Проверка синхронизации…',syncing:'↻ Синхронизация…',synced:'✓ Данные синхронизированы с сервером',error:'! Нет связи с сервером — данные сохранены на устройстве',paused:'! Синхронизация приостановлена',local:'Локальный режим — откройте приложение через Telegram'};
+  el.dataset.state=state; el.textContent=message||labels[state]||labels.checking;
+}
 function rememberServerSync(revision, hash){
   serverSyncRevision = Number(revision) || 0;
   localStorage.setItem(SERVER_REVISION_KEY, String(serverSyncRevision));
@@ -1294,6 +1299,7 @@ function validServerPayload(payload){
   );
 }
 async function writeServerSnapshot(expectedRevision){
+  setSyncStatus("syncing");
   const payload = buildSyncPayload();
   const encoded = new TextEncoder().encode(JSON.stringify(payload));
   if (encoded.byteLength > 512 * 1024) {
@@ -1304,6 +1310,7 @@ async function writeServerSnapshot(expectedRevision){
   const result = await serverRequest('PUT', { revision: expectedRevision, payload });
   const hash = await hashSyncPayload(payload);
   rememberServerSync(result.revision, hash);
+  setSyncStatus("synced");
   return result;
 }
 async function applyServerSnapshot(remote){
@@ -1335,14 +1342,17 @@ async function applyServerSnapshot(remote){
 function reportServerSyncError(error){
   if (error && error.status === 409) {
     serverSyncPaused = true;
+    setSyncStatus("paused");
     toast('Синхронизация приостановлена: данные изменились на другом устройстве. Перезапустите приложение, чтобы выбрать актуальную копию.');
     return;
   }
   if (error && error.status === 401) {
     serverSyncPaused = true;
+    setSyncStatus("paused");
     toast('Telegram не подтвердил вход. Закройте и заново откройте Mini App из бота.');
     return;
   }
+  setSyncStatus("error");
   if (!serverSyncNoticeShown) {
     serverSyncNoticeShown = true;
     const message = error && error.status === 413
@@ -1374,6 +1384,7 @@ function scheduleServerSync(){
 }
 async function enableServerSync(){
   serverSyncReady = true;
+  setSyncStatus("synced");
   const currentHash = await hashSyncPayload(buildSyncPayload());
   if (currentHash !== localStorage.getItem(SERVER_HASH_KEY)) scheduleServerSync();
 }
@@ -1398,7 +1409,8 @@ function chooseServerCopy(remote, title){
   );
 }
 async function initializeServerSync(){
-  if (!isTG || !TG.initData || typeof fetch !== 'function' || !crypto || !crypto.subtle) return;
+  if (!isTG || !TG.initData || typeof fetch !== 'function' || !crypto || !crypto.subtle) { setSyncStatus("local"); return; }
+  setSyncStatus("checking");
   let remote;
   try {
     remote = await serverRequest('GET');
@@ -1476,6 +1488,44 @@ async function initializeServerSync(){
     } catch(error) { reportServerSyncError(error); }
   }
 }
+
+const API_USAGE_URL='https://peptide-tracker-api.sobirovmehrubon57.workers.dev/api/v1/usage';
+let cloudUsageLoading=false;
+function formatUsageNumber(value){return Number(value||0).toLocaleString('ru-RU');}
+function setUsageBar(id,used,limit){
+ const bar=document.getElementById(id),ratio=limit>0?Math.min(100,Math.max(0,used/limit*100)):0;
+ bar.style.width=ratio.toFixed(1)+'%';bar.classList.toggle('warn',ratio>=80&&ratio<95);bar.classList.toggle('low',ratio>=95);
+}
+function setUsageMetric(textId,barId,used,limit){
+ document.getElementById(textId).textContent=formatUsageNumber(used)+' / '+formatUsageNumber(limit);setUsageBar(barId,used,limit);
+}
+async function loadCloudUsage(){
+ if(cloudUsageLoading)return;const status=document.getElementById('cloudUsageStatus');if(!status)return;
+ if(!isTG||!TG.initData){status.textContent='Мониторинг доступен при открытии приложения через Telegram.';return;}
+ cloudUsageLoading=true;status.textContent='Получаем показатели Cloudflare…';
+ try{
+  const response=await fetch(API_USAGE_URL,{method:'GET',headers:{Authorization:'tma '+TG.initData},cache:'no-store'}),data=await response.json();
+  if(!response.ok){
+   status.textContent=data.error==='analytics_not_configured'?'Для точных квот нужно подключить отдельный токен Cloudflare с правами Account Analytics Read и D1 Metadata Read. Синхронизация записей уже работает.':'Не удалось получить аналитику Cloudflare. Проверьте подключение и повторите попытку.';
+   document.getElementById('cloudUsageMetrics').style.display='none';return;
+  }
+  const d=data.d1,w=data.workers;document.getElementById('cloudUsageMetrics').style.display='block';
+  setUsageMetric('usageWorkerText','usageWorkerBar',w.requests,w.dailyLimit);
+  setUsageMetric('usageReadText','usageReadBar',d.rowsRead,d.dailyRowsReadLimit);
+  setUsageMetric('usageWriteText','usageWriteBar',d.rowsWritten,d.dailyRowsWrittenLimit);
+  setUsageMetric('usageStorageText','usageStorageBar',d.databaseBytes,d.databaseLimitBytes);
+  document.getElementById('usageStorageText').textContent=(d.databaseBytes/(1024*1024)).toFixed(2).replace('.',',')+' МБ / 500 МБ';
+  const warning=[w.requests/w.dailyLimit,d.rowsRead/d.dailyRowsReadLimit,d.rowsWritten/d.dailyRowsWrittenLimit,d.databaseBytes/d.databaseLimitBytes].some(x=>x>=.8);
+  status.textContent=warning?'Внимание: один из лимитов использован более чем на 80%.':'Сервер доступен. Использование пока в безопасном диапазоне.';
+  document.getElementById('cloudUsageUpdated').textContent='Обновлено: '+new Date(data.collectedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' · сброс суточных лимитов в 00:00 UTC';
+  document.getElementById('cloudUsageNote').textContent=data.note;
+ }catch(error){status.textContent='Нет связи с мониторингом Cloudflare. Синхронизация записей проверяется отдельно.';}
+ finally{cloudUsageLoading=false;}
+}
+document.getElementById('btnRefreshCloudUsage').addEventListener('click',loadCloudUsage);
+setInterval(loadCloudUsage,15*60*1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadCloudUsage();});
+
 function cloudSync(){
   if (CS) {
     clearTimeout(_cloudT);
@@ -1524,7 +1574,7 @@ function cloudRestore(auto){
     });
   });
 }
-window.addEventListener('online', scheduleServerSync);
+window.addEventListener('online', () => { setSyncStatus("syncing"); scheduleServerSync(); });
 
 /* ================= Инвентарь: флаконы и картриджи ================= */
 const toMcg = (d, u) => u === 'мкг' ? d : u === 'мг' ? d * 1000 : null;
@@ -2797,6 +2847,7 @@ $('#btnAddToday').onclick = () => openInjection();
 $('#overdueBanner').onclick = () => { overdueOnly = true; setHistRange('all'); $('#histFilter').value = ''; show('history'); };
 renderAll();
 renderBadge();
+setSyncStatus(isTG ? "checking" : "local");
 function openCompoundDeepLink(){
   const params = new URLSearchParams(window.location.search);
   const fromQuery = params.get('compound');
@@ -2809,7 +2860,7 @@ function openCompoundDeepLink(){
 openCompoundDeepLink();
 checkReminders();
 const initialTelegramRestore = !localStorage.getItem(LS.i) ? cloudRestore(true) : Promise.resolve(false);
-initialTelegramRestore.then(() => initializeServerSync());
+initialTelegramRestore.then(() => initializeServerSync()).then(() => loadCloudUsage());
 $('#btnCloudRestore').onclick = () => cloudRestore(false);
 if (settings.pinHash) lockShow('unlock');
 $('#btnOverdueAll').onclick = () => askConfirm('Отметить все?', 'Все просроченные инъекции будут отмечены как сделанные.', () => { injections.filter(isOverdue).forEach(i => setStatus(i.id, 'done', true)); toast('Отмечено'); });
