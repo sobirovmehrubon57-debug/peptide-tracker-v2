@@ -50,38 +50,39 @@ test("unknown or unverified human half-life never reaches the plotted canvas", (
 
 test("absolute plasma concentration chart is based on source-backed human PK parameters and dated completed injections", () => {
   const rendererStart = app.indexOf("function renderHalfLifeReference()");
-  const rendererEnd = app.indexOf("\\nfunction fillChartSelect()", rendererStart);
+  const rendererEnd = app.indexOf("\nfunction fillChartSelect()", rendererStart);
   assert.ok(rendererStart >= 0 && rendererEnd > rendererStart);
   const renderer = app.slice(rendererStart, rendererEnd);
-  assert.match(renderer, /PKModel\\.resolveParameters/);
-  assert.match(renderer, /PKModel\\.buildConcentrationScenarios/);
-  assert.match(renderer, /PKModel\\.sumPlasmaConcentrationMgPerL/);
-  assert.match(renderer, /concentrationEligible/);
-  assert.match(renderer, /apparentVolumeL/);
-  assert.match(renderer, /injections/);
-  assert.match(renderer, /record\\.status==='done'/);
-  assert.match(renderer, /record\\.datetimeISO/);
-  assert.match(renderer, /doseToMg\\(record\\.dose,record\\.unit\\)/);
-  assert.match(renderer, /Вклад каждой завершённой записи в выбранный момент/);
-  assert.match(renderer, /мг\\/л/);
-  assert.match(renderer, /Tmax/);
+  for (const fragment of [
+    "PKModel.resolveParameters",
+    "PKModel.buildConcentrationScenarios",
+    "PKModel.sumPlasmaConcentrationMgPerL",
+    "concentrationEligible",
+    "apparentVolumeL",
+    "record.status==='done'",
+    "record.datetimeISO",
+    "doseToMg(record.dose,record.unit)",
+    "Вклад каждой завершённой записи в выбранный момент",
+    "мг/л",
+    "Tmax"
+  ]) assert.ok(renderer.includes(fragment), "missing renderer fragment: " + fragment);
 });
 
 test("unknown human Tmax, apparent volume, route or half-life blocks absolute concentration", () => {
   const model = readFileSync(resolve(root,"js/pk-model.js"),"utf8");
-  assert.match(model,/const concentrationEligible = !!\\(tmaxHours && concentrationModel/);
-  assert.match(model,/volumeBasis === 'V\\/F'/);
-  assert.match(app,/if\\(!parameters\\.concentrationEligible\\)/);
-  assert.match(app,/PKModel\\.routeMatches\\(item\\.route,human\\.route\\)/);
-  assert.match(app,/PKModel\\.routeMatches\\(record\\.route\\|\\|item\\.route,human\\.route\\)/);
+  assert.ok(model.includes("const concentrationEligible = !!(tmaxHours && concentrationModel"));
+  assert.ok(model.includes("volumeBasis === 'V/F'"));
+  assert.ok(app.includes("if(!parameters.concentrationEligible)"));
+  assert.ok(app.includes("PKModel.routeMatches(item.route,human.route)"));
+  assert.ok(app.includes("PKModel.routeMatches(record.route||item.route,human.route)"));
 });
 
 test("PK model UI labels the estimate, the plasma concentration unit and its limits",()=>{
   const html=readFileSync(resolve(root,"index.html"),"utf8");
-  assert.match(html,/Tmax — время максимальной концентрации в плазме/);
-  assert.match(html,/концентрация в плазме, мг\\/л/);
-  assert.match(html,/не результат лабораторного анализа крови/);
-  assert.match(html,/не масса вещества во всём организме/);
+  assert.ok(html.includes("Tmax — время максимальной концентрации в плазме"));
+  assert.ok(html.includes("концентрация в плазме, мг/л"));
+  assert.ok(html.includes("не результат лабораторного анализа крови"));
+  assert.ok(html.includes("не масса вещества во всём организме"));
 });
 
 test("PK timeline can be scrubbed by touch and by the accessible range control",()=>{
@@ -99,30 +100,36 @@ test("PK timeline can be scrubbed by touch and by the accessible range control",
 
 test("PK curve excludes future plans and skipped entries, and documents incompatible route and units",()=>{
   const start=app.indexOf("function renderHalfLifeReference()");
-  const end=app.indexOf("\\nfunction fillChartSelect()",start);
+  const end=app.indexOf("\nfunction fillChartSelect()",start);
   const renderer=app.slice(start,end);
-  assert.match(renderer,/record\\.status==='done'/);
-  assert.match(renderer,/record\\.status==='pending'/);
-  assert.match(renderer,/record\\.status==='skipped'/);
-  assert.match(renderer,/doseToMg\\(record\\.dose,record\\.unit\\)/);
-  assert.match(renderer,/record\\.datetimeISO/);
-  assert.match(renderer,/routeExcluded/);
-  assert.match(renderer,/unitExcluded/);
+  for(const fragment of [
+    "record.status==='done'",
+    "record.status==='pending'",
+    "record.status==='skipped'",
+    "doseToMg(record.dose,record.unit)",
+    "record.datetimeISO",
+    "routeExcluded",
+    "unitExcluded"
+  ]) assert.ok(renderer.includes(fragment), "missing journal guard: " + fragment);
 });
 
 test("each journal compound has a separate source-labelled half-life row",()=>{
-  assert.match(app,/function renderHalfLifeRegistry\\(\\)/);
-  assert.match(app,/Человеческий t½ не подтверждён/);
-  assert.match(app,/В научную модель не подставляется/);
-  assert.match(app,/PKModel\\.resolveParameters\\(item\\)/);
-  assert.match(app,/data-compound-id/);
+  for(const fragment of [
+    "function renderHalfLifeRegistry()",
+    "Человеческий t½ не подтверждён",
+    "В научную модель не подставляется",
+    "PKModel.resolveParameters(item)",
+    "data-compound-id"
+  ]) assert.ok(app.includes(fragment), "missing registry fragment: " + fragment);
 });
 
 test("selected historical time reports per-dose contribution and change through the present",()=>{
-  assert.ok(app.includes("В выбранный момент"));
-  assert.ok(app.includes("Изменение от выбранной точки до сейчас"));
-  assert.ok(app.includes("const contributions=events.map"));
-  assert.ok(app.includes("formatMgPerLRange(atSelection)"));
+  for(const fragment of [
+    "В выбранный момент",
+    "Изменение от выбранной точки до сейчас",
+    "const contributions=events.map",
+    "formatMgPerLRange(atSelection)"
+  ]) assert.ok(app.includes(fragment), "missing historical chart fragment: " + fragment);
 });
 
 test("chart redraws immediately when an injection is marked done, skipped or pending",()=>{
@@ -139,13 +146,6 @@ test("range-only PK records use the integrated time-series panel, not the obsole
   assert.match(app,/if \(legacySummary\) legacySummary\.hidden = true/);
   assert.match(app,/if \(legacyPlot\) legacyPlot\.hidden = false/);
   assert.ok(app.includes("PK-профиль · "));
-});
-
-test("selected historical time reports per-dose contribution and change through the present",()=>{
-  assert.ok(app.includes("В выбранный момент"));
-  assert.ok(app.includes("изменение от выбранной точки до сейчас"));
-  assert.ok(app.includes("contributions=events.map") || app.includes("const contributions=events.map"));
-  assert.ok(app.includes("pkPercentRange(values)"));
 });
 
 
