@@ -113,14 +113,24 @@ test("PK curve excludes future plans and skipped entries, and documents incompat
   ]) assert.ok(renderer.includes(fragment), "missing journal guard: " + fragment);
 });
 
-test("each journal compound has a separate source-labelled half-life row",()=>{
+test("human and user-entered half-life values are displayed in separate registry groups",()=>{
   for(const fragment of [
     "function renderHalfLifeRegistry()",
-    "Человеческий t½ не подтверждён",
-    "В научную модель не подставляется",
+    "Подтверждённые человеческие данные",
+    "Пользовательские значения t½",
+    "Личное значение — не подтверждено; не используется в модели",
+    "Нет подтверждённых данных на людях",
     "PKModel.resolveParameters(item)",
     "data-compound-id"
   ]) assert.ok(app.includes(fragment), "missing registry fragment: " + fragment);
+});
+
+test("PK timeline uses UTC and excludes dose records outside the human evidence dose range",()=>{
+  assert.match(app,/timeZone:'UTC'/);
+  assert.match(app,/doseRangeMg/);
+  assert.match(app,/doseExcluded/);
+  assert.match(app,/реальные дата\/время \(UTC\)/);
+  assert.ok(app.includes("pkTimeLabel(selectedTime)"));
 });
 
 test("selected historical time reports per-dose contribution and change through the present",()=>{
