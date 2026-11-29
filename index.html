@@ -94,8 +94,8 @@
       </select>
     </div>
     <details class="card stock-calculator" id="stockCalculator">
-      <summary><b>Калькулятор паспорта ручки и остатка запаса</b></summary>
-      <p class="muted small">Сверяет значения с маркировкой устройства, проверяет максимум окна и считает остаток содержимого по объёму. Не переводит шкалу дозатора в мг, дозу, деления или щелчки.</p>
+      <summary><b>Калькулятор шприц-ручки и учёт остатков</b></summary>
+      <p class="muted small">Рассчитывает соответствие назначенной дозы шкале конкретной ручки по её маркировке, а также помогает учитывать остаток картриджа.</p>
       <form id="stock-calc-form" novalidate autocomplete="off">
         <div class="row">
           <div class="grow">
@@ -117,6 +117,26 @@
             <input id="calc-max-single" type="number" min="0" step="any" inputmode="decimal" placeholder="По инструкции устройства">
           </div>
         </div>
+        <div class="calc-dose-panel">
+          <h3>Расчёт по назначенной дозе</h3>
+          <p class="muted small">Введите дозу в мг из назначения. Результат действителен только для ручки и картриджа, чьи паспортные значения указаны выше.</p>
+          <div class="row">
+            <div class="grow">
+              <label for="calc-target-dose-mg">Назначенная доза, мг</label>
+              <input id="calc-target-dose-mg" type="number" min="0" step="any" inputmode="decimal" placeholder="Например, 15">
+            </div>
+            <div class="grow">
+              <label for="calc-step-units">Шаг установки, ед.</label>
+              <input id="calc-step-units" type="number" min="0" step="any" inputmode="decimal" value="1">
+            </div>
+          </div>
+          <label class="calc-confirm">
+            <input id="calc-label-confirm" type="checkbox">
+            <span>Подтверждаю, что мг, мл и полная шкала взяты с маркировки одного и того же картриджа, а шкала является дозовой шкалой этой модели ручки согласно инструкции производителя.</span>
+          </label>
+          <div id="calc-dose-output" class="calc-output" aria-live="polite"><span class="muted small">После ввода дозы и подтверждения маркировки здесь появится расчёт.</span></div>
+          <p class="calc-safety-note">Не используйте деления обычного шприца U-100 как единицы шприц-ручки. Если значение не совпадает с шагом установки или превышает максимум окна, не округляйте и не делите дозу самостоятельно — проверьте назначение и инструкцию конкретной модели у врача или фармацевта.</p>
+        </div>
         <label for="calc-remaining-ml">Фактический остаток жидкости, мл (для учёта запасов)</label>
         <input id="calc-remaining-ml" type="number" min="0" step="any" inputmode="decimal" placeholder="Введите по учёту остатка">
         <label for="calc-syringe-type">Обычный шприц — вместимость цилиндра</label>
@@ -131,7 +151,7 @@
           <input id="calc-custom-ml" type="number" min="0" step="any" inputmode="decimal">
         </div>
         <div class="btn-row stock-calc-actions">
-          <button type="submit" class="btn btn-primary">Проверить маркировку</button>
+          <button type="submit" class="btn btn-primary">Рассчитать и проверить</button>
           <button type="button" class="btn" id="calc-save-pen">Сохранить параметры</button>
         </div>
         <div class="btn-row stock-calc-actions">
