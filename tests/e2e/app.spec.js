@@ -1,0 +1,92 @@
+import { test, expect } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.route('https://telegram.org/**', route => route.abort());
+  await page.goto('/');
+  await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
+});
+
+test('all primary navigation screens open', async ({ page }) => {
+  for (const screen of ['history', 'peptides', 'vials', 'today']) {
+    await page.locator(`#nav button[data-screen="${screen}"]`).click();
+    await expect(page.locator(`#screen-${screen}`)).toHaveClass(/active/);
+  }
+  await page.locator('#myInjectionTabs [data-my-view="chart"]').click();
+  await expect(page.locator('#screen-chart')).toHaveClass(/active/);
+});
+
+test('catalog filters, search and card detail work', async ({ page }) => {
+  const category = page.locator('#catalogCategory');
+  for (const value of ['peptide', 'small_molecule', 'hormone', 'blend', 'other', 'all']) {
+    await category.selectOption(value);
+    await expect(page.locator('#catalogCount')).toContainText('Найдено:');
+  }
+  await category.selectOption('all');
+  await page.locator('#catalogSearch').fill('BPC-157');
+  await expect(page.locator('.catalog-card').first()).toBeVisible();
+  await page.locator('.catalog-open-btn').first().click();
+  const dialog = page.locator('#mPepCard');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute('role', 'dialog');
+  await expect(dialog).toHaveAttribute('aria-modal', 'true');
+  await expect(dialog.locator('#pepCardBody h2')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#catalogSearch')).toBeFocused();
+});
+
+test('favorites and two-card comparison are interactive', async ({ page }) => {
+  await page.locator('#catalogSearch').fill('');
+  const cards = page.locator('.catalog-card');
+  await expect(cards.nth(1)).toBeVisible();
+  await cards.nth(0).locator('.catalog-fav-btn').click();
+  await expect(cards.nth(0).locator('.catalog-fav-btn')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#catalogFavoritesToggle').click();
+  await expect(page.locator('.catalog-card')).toHaveCount(1);
+  await page.locator('#catalogFavoritesToggle').click();
+  await cards.nth(0).locator('.catalog-compare-btn').click();
+  await page.locator('.catalog-card').nth(1).locator('.catalog-compare-btn').click();
+  await expect(page.locator('#btnOpenCompare')).toBeEnabled();
+  await page.locator('#btnOpenCompare').click();
+  await expect(page.locator('#catalogComparePanel')).toBeVisible();
+  await page.locator('#btnClearCompare').click();
+});
+
+test('entry modal supports focus, Escape and close button', async ({ page }) => {
+  const trigger = page.locator('#btnAddToday');
+  await trigger.click();
+  const dialog = page.locator('#mInj');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute('aria-hidden', 'false');
+  await expect(dialog.locator('#f-search')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await dialog.getByRole('button', { name: 'Отмена' }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test('mobile layout has no horizontal page overflow and key controls meet 44px targets', async ({ page }) => {
+  const dimensions = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth
+  }));
+  expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport + 1);
+  expect(dimensions.body).toBeLessThanOrEqual(dimensions.viewport + 1);
+  const targetHeights = await page.locator('#nav button, #btnAddToday, .catalog-fav-btn, .catalog-compare-btn').evaluateAll(nodes =>
+    nodes.filter(node => node.getClientRects().length).map(node => Math.round(node.getBoundingClientRect().height))
+  );
+  expect(targetHeights.length).toBeGreaterThan(3);
+  expect(Math.min(...targetHeights)).toBeGreaterThanOrEqual(44);
+});
+
+test('no uncaught JavaScript errors during startup and main-screen navigation', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  for (const screen of ['history', 'peptides', 'vials', 'today']) {
+    await page.locator(`#nav button[data-screen="${screen}"]`).click();
+  }
+  expect(errors).toEqual([]);
+});
