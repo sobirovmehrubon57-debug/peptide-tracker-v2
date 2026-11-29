@@ -149,7 +149,17 @@
       'Комбинация двух отдельных записей; PK и безопасность комбинации не выводятся из профилей компонентов.'),
     makeRecord('glp_gip_unspecified', 'GLP/GIP dual agonist (identity unspecified)', 'other', ['weight_loss'],
       ['GLP+GIP', 'GLP GIP'],
-      'В исходном списке не указано конкретное действующее вещество; не подменять автоматически карточкой tirzepatide.')
+      'В исходном списке не указано конкретное действующее вещество; не подменять автоматически карточкой tirzepatide.'),
+
+    makeRecord('afamelanotide', 'Afamelanotide (Scenesse)', 'peptide', ['skin'],
+      ['Scenesse', 'NDP-MSH', 'Melanotan I approved formulation'],
+      'Зарегистрированный afamelanotide в виде SC implant; не объединять с исследовательским Melanotan I или Melanotan II.'),
+    makeRecord('deltaran', 'Deltaran', 'blend', ['neuro'],
+      ['Дельтаран', 'DSIP-containing registered product'],
+      'Отдельный зарегистрированный продукт на основе DSIP; это не запись для чистой молекулы DSIP.'),
+    makeRecord('oxytocin_in', 'Oxytocin (intranasal)', 'hormone', ['neuro', 'libido'],
+      ['Intranasal oxytocin', 'OXT IN', 'окситоцин интраназально'],
+      'Отдельная маршрут-специфичная карточка: системная плазменная кинетика IN не приравнивается к IV.')
   ];
 
   // Avoid duplicate identifiers or names if this module is included twice.
@@ -218,4 +228,649 @@
   addAliases('CJC-1295 (без DAC)', ['CJC-1295 no DAC']);
   addAliases('Kisspeptin-10', ['Kisspeptin 10']);
   addAliases('Elamipretide (SS-31)', ['SS31']);
+  addAliases('PT-141 (bremelanotide)', ['Bremelanotide', 'Vyleesi']);
+  addAliases('Thymosin Alpha-1 (thymalfasin)', ['Thymalfasin', 'Zadaxin']);
+  addAliases('Afamelanotide (Scenesse)', ['Afamelanotide', 'Scenesse']);
+
+
+  // Source-reviewed catalogue layer. User-reported times remain in their separate,
+  // always-unverified registry and are never promoted by this metadata.
+  const curatedAt = '2026-11-29';
+  const curateRecord = (id, fields) => {
+    const item = allRecords.find(entry => entry.id === id);
+    if (!item) throw new Error('Missing catalogue record for curation: ' + id);
+    Object.assign(item, fields);
+    if (fields.halfLifeRangeHours === null) delete item.halfLifeRangeHours;
+    item.doseDefault = false;
+    item.catalogCuration = {
+      status: 'curated',
+      lastVerified: curatedAt,
+      sourceReview: fields.curationNote || 'Поля пересмотрены по приложенному мастер-листу; неизвестные значения оставлены null.'
+    };
+    delete item.curationNote;
+  };
+  const pk = (status, halfLifeText, route, note, extra) => Object.assign({
+    status,
+    halfLifeText,
+    route,
+    graphEligible: false,
+    note
+  }, extra || {});
+  const nonclinical = (species, route, halfLifeText, sourceUrl) => ({
+    species, route, halfLifeText, ...(sourceUrl ? { sourceUrl } : {})
+  });
+
+  // Block A: source-backed human PK and route/formulation-specific records.
+  curateRecord('d4', {
+    catalogStatus: 'research', target: 'GHS-R1a',
+    mechanism: 'Пептидный секретагог гормона роста; агонист рецептора GHS-R1a.',
+    route: 'IV (человеческая PK изучена для внутривенного введения; SC PK не установлена)',
+    halfLifeHours: 2, halfLifeRangeHours: null, pkEvidence: 'human_study',
+    sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/10496658/',
+    sourceLabel: 'Gobburu et al., Pharmacological Research, 1999, PMID 10496658',
+    pkDetails: { human: pk('reported', '~2 ч после IV-инфузии; это не оценка SC t½.', 'IV infusion', 'Исследование у здоровых мужчин; опубликованная человеческая PK относится только к IV. Tmax GH-ответа ~0.67 ч не является t½.', {
+      sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/10496658/',
+      confidence: 'moderate', confidenceLabel: 'Умеренный: опубликованное исследование у людей',
+      population: '40 здоровых мужчин', graphEligible: true
+    }), nonclinical: [] },
+    curationNote: 'Число оставлено только для IV; SC человеческую PK не экстраполировать.'
+  });
+  curateRecord('d5', {
+    catalogStatus: 'research', target: 'GHS-R1a',
+    mechanism: 'Пептидный секретагог гормона роста; агонист GHS-R1a.',
+    route: 'SC/IV (исследовательские маршруты; надёжная route-specific human PK не установлена)',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'unverified',
+    pkDetails: { human: pk('not_established', 'Около 30 мин встречается как слабая клиническая оценка; прямой подтверждённый человеческий терминальный t½ с подходящим первоисточником не внесён.', 'SC/IV (маршрут в оценках не унифицирован)', 'Tmax и длительность GH-ответа не подменяют плазменную элиминацию.', { confidenceLabel: 'Слабая оценка; не числовое значение каталога' }), nonclinical: [] },
+    curationNote: 'Слабое значение оставлено только текстом; numeric PK и график запрещены.'
+  });
+  curateRecord('d6', {
+    catalogStatus: 'research', target: 'GHS-R1a',
+    mechanism: 'Пептидный секретагог гормона роста; агонист GHS-R1a.',
+    route: 'IV (PK измерена после однократного внутривенного болюса)',
+    halfLifeHours: 2.5, halfLifeRangeHours: null, pkEvidence: 'human_study',
+    sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/23099431/',
+    sourceLabel: 'Cabrales et al., Eur J Pharm Sci, 2013, PMID 23099431',
+    pkDetails: { human: pk('reported', 'Двухфазная PK: распределение 7.6 ± 1.9 мин; терминальная элиминация 2.5 ± 1.1 ч.', 'IV bolus', '9 здоровых мужчин; плазменное измерение специфическим LC-MS. Vendor-значения 15–30 мин описывают не терминальную фазу.', {
+      sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/23099431/',
+      confidence: 'moderate', confidenceLabel: 'Умеренный: опубликованное исследование у людей',
+      population: '9 здоровых мужчин', graphEligible: true
+    }), nonclinical: [] },
+    curationNote: 'Исправлено прежнее 0.5 ч на человеческую терминальную фазу 2.5 ч; distribution half-life сохранён отдельно.'
+  });
+  curateRecord('d7', {
+    catalogType: 'peptide', catalogStatus: 'approved',
+    regulatoryStatus: 'Зарегистрированное лекарственное средство в РФ; одобрение и доступность привязаны к юрисдикции и назальной форме.',
+    target: 'Специфическая рецепторная мишень не установлена',
+    mechanism: 'Синтетический ACTH(4–10)-производный нейроактивный пептид; не приписывать конкретный рецептор без отдельного источника.',
+    route: 'intranasal', halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used',
+    pkDetails: { human: pk('not_established', 'Человеческая плазменная PK не опубликована; короткие vendor-значения не подтверждены.', 'intranasal', 'Маршрут отражает зарегистрированную форму; t½ остаётся null.'), nonclinical: [] },
+    curationNote: 'Старое числовое значение 0.3 ч снято; route установлен по юрисдикционной регистрации, PK null.'
+  });
+  curateRecord('d8', {
+    catalogType: 'peptide', catalogStatus: 'approved',
+    regulatoryStatus: 'Зарегистрированное лекарственное средство в РФ; статус за пределами РФ не переносится автоматически.',
+    target: 'Валидированная рецепторная мишень не установлена',
+    mechanism: 'Синтетический пептидный аналог туфтсина; описывается как нейроактивный/анксиолитический, но молекулярную мишень не считать установленной.',
+    route: 'intranasal', halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used',
+    pkDetails: { human: pk('not_established', 'Человеческая плазменная PK не опубликована; сторонние оценки не подтверждены.', 'intranasal', 'Маршрут отражает зарегистрированную форму; t½ остаётся null.'), nonclinical: [] },
+    curationNote: 'Старое числовое значение 0.3 ч снято; route установлен по регистрации, PK null.'
+  });
+  curateRecord('d9', {
+    catalogStatus: 'research', target: 'MC1R/MC3R/MC4R и другие меланокортиновые рецепторы',
+    mechanism: 'Синтетический агонист меланокортиновых рецепторов широкого профиля.',
+    route: 'subcutaneous (исследовательские/неунифицированные продукты)',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'unverified',
+    pkDetails: { human: pk('not_established', 'Человеческая элиминационная PK не установлена. Небольшие исследования 1996–2000 не дают надёжной плазменной t½; значения длительности эффекта не являются PK.', 'subcutaneous (маршрут не подтверждает наличие human PK)', 'Не переносить значения bremelanotide, Melanotan I или афамеланотида.'), nonclinical: [] },
+    curationNote: 'Прежние 2 ч удалены: человеческая элиминационная PK для MT-II не установлена.'
+  });
+  curateRecord('d10', {
+    name: 'PT-141 (bremelanotide)', catalogStatus: 'approved',
+    regulatoryStatus: 'FDA-approved Vyleesi для конкретного показания HSDD у определённой популяции; не обобщать одобрение на все продукты PT-141.',
+    target: 'MC4R (меланокортиновые рецепторы)',
+    mechanism: 'Агонист меланокортиновых рецепторов; зарегистрированная форма bremelanotide.',
+    route: 'subcutaneous', halfLifeHours: 2.7, halfLifeRangeHours: [1.9, 4.0],
+    pkEvidence: 'label',
+    sourceUrl: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=f1d0c1b5-2f39-4bad-a6a4-0066e3ad5dcf',
+    sourceLabel: 'DailyMed VYLEESI prescribing information',
+    pkDetails: { human: pk('reported_range', 'Терминальный t½ около 2.7 ч; диапазон 1.9–4.0 ч.', 'SC', 'Значение относится к зарегистрированной bremelanotide SC formulation; не переносить на Melanotan II.', {
+      sourceUrl: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=f1d0c1b5-2f39-4bad-a6a4-0066e3ad5dcf',
+      confidence: 'high', confidenceLabel: 'Высокий: официальная инструкция', graphEligible: true,
+      halfLifeType: 'terminal'
+    }), nonclinical: [] },
+    curationNote: 'Официальное label-значение 2.7 ч и диапазон 1.9–4.0 ч; соединение отличено от MT-II.'
+  });
+  curateRecord('d11', {
+    target: 'Молекулярная мишень для системного применения не подтверждена',
+    mechanism: 'Медный трипептид; в косметических продуктах заявляется как матриксный/коллагеновый сигналинг, но системную фармакологию не выводить из topical claims.',
+    route: 'topical; SC формы не имеют опубликованной человеческой плазменной PK',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used',
+    pkDetails: { human: pk('not_applicable', 'Человеческая плазменная PK не опубликована; противоречивые vendor-оценки не используются.', 'topical / SC products vary', 'Не переносить числа между косметической и инъекционной формами.'), nonclinical: [] },
+    curationNote: 'Старое 0.2 ч удалено; форма и путь не дают права выводить системный t½.'
+  });
+  curateRecord('d13', {
+    name: 'Thymosin Alpha-1 (thymalfasin)', catalogStatus: 'approved',
+    regulatoryStatus: 'Thymalfasin зарегистрирован более чем в 35 странах по отдельным показаниям; FDA/EMA approval не заявляется.',
+    target: 'Иммунная регуляция; взаимодействие с дендритными клетками и T-клеточным звеном',
+    mechanism: 'Иммуномодулирующий пептид thymalfasin (Thymosin Alpha-1).',
+    route: 'subcutaneous',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'human_study',
+    sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/10027483/',
+    sourceLabel: 'Human pharmacokinetic study of thymosin alpha-1, PMID 10027483',
+    pkDetails: { human: pk('reported', 'В небольшой человеческой SC PK-серии сообщено t½ <3 ч; точное числовое значение в доступном источнике не задано, поэтому scalar t½ не внесён.', 'SC', '9 здоровых добровольцев; три формуляции, включая Zadaxin. Tmax 1–2 ч — это время пика, не t½.', {
+      sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/10027483/',
+      confidence: 'moderate', confidenceLabel: 'Умеренный: небольшое опубликованное исследование у людей',
+      population: '9 здоровых добровольцев', graphEligible: false
+    }), nonclinical: [] },
+    curationNote: 'Точное «~2 ч» из мастер-листа заменено на source-faithful «<3 ч»; не выдумывается точное значение.'
+  });
+  curateRecord('d14', {
+    catalogStatus: 'approved', target: 'GHRHR',
+    mechanism: 'Аналог GHRH; стимулирует секрецию гормона роста гипофизом.',
+    route: 'subcutaneous',
+    halfLifeHours: 11 / 60, halfLifeRangeHours: null, pkEvidence: 'label',
+    sourceUrl: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=839334d3-8c1d-4c26-9036-2ab524a6ea75',
+    sourceLabel: 'DailyMed EGRIFTA WR label',
+    pkDetails: { human: pk('reported', 'EGRIFTA WR (11.6 mg/vial formulation): mean t½ ~11 мин. Старая EGRIFTA SV (2 mg/vial) — 26–38 мин; это другая формуляция, не усреднять.', 'SC; formulation-specific', 'В графике представлена только EGRIFTA WR. Старую формуляцию нельзя переносить на WR.', {
+      sourceUrl: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=839334d3-8c1d-4c26-9036-2ab524a6ea75',
+      confidence: 'high', confidenceLabel: 'Высокий: официальная инструкция', graphEligible: true,
+      halfLifeType: 'terminal', population: 'HIV-associated lipodystrophy label population'
+    }), nonclinical: [] },
+    curationNote: 'Значение 11 мин привязано к Egrifta WR; 26–38 мин старой формуляции оставлено как отдельная оговорка.'
+  });
+  curateRecord('d16', {
+    name: 'Hexarelin (examorelin)', catalogStatus: 'research',
+    target: 'GHS-R1a', mechanism: 'Пептидный секретагог гормона роста; агонист GHS-R1a.',
+    route: 'IV bolus (human PK); SC also studied',
+    halfLifeHours: 2, halfLifeRangeHours: null, pkEvidence: 'human_study',
+    sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/8545255/',
+    sourceLabel: 'Human hexarelin pharmacokinetic study, PMID 8545255',
+    pkDetails: { human: pk('reported', '~120 мин (2 ч): терминальный плазменный t½ самого hexarelin после IV bolus.', 'IV bolus; SC PK also studied', 'Прямое человеческое исследование PK. Отдельные ~55 мин описывают спад GH-ответа, а не элиминацию hexarelin.', {
+      sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/8545255/',
+      confidence: 'moderate', confidenceLabel: 'Умеренный: опубликованное исследование у людей',
+      graphEligible: true, halfLifeType: 'terminal'
+    }), nonclinical: [] },
+    curationNote: 'Сохранено первичное human PK-значение 120 мин; это расходится с мастер-листом, где прямую human PK считали отсутствующей.'
+  });
+  curateRecord('d17', {
+    name: 'Mod GRF 1-29 (CJC-1295 without DAC)', catalogStatus: 'research',
+    target: 'GHRHR', mechanism: 'Короткий GHRH-аналог без DAC; не эквивалентен CJC-1295 с DAC.',
+    route: 'subcutaneous (reported research route)',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'unverified',
+    pkDetails: { human: pk('not_established', 'Прямой крупной человеческой PK для Mod GRF 1-29 не установлено. Значение около 30 мин — слабая оценка; 10–20 мин для GRF(1-29) не переносить как точно измеренный t½ этой молекулы.', 'subcutaneous', 'Sermorelin и CJC-1295 DAC — другие молекулы; их числа не переносить.'), nonclinical: [] },
+    curationNote: 'Старое число 0.5 ч не считается валидированной human PK; только текстовая оговорка.'
+  });
+  curateRecord('d1', {
+    catalogStatus: 'preclinical', target: 'Валидированная молекулярная мишень не установлена',
+    mechanism: 'Исследовательский пептид; опубликованные эффекты преимущественно доклинические. Human PK и клиническая эффективность не установлены.',
+    route: 'unknown',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'preclinical',
+    pkDetails: { human: pk('not_established', 'Человеческая PK отсутствует; значения 4–6 ч из vendor-материалов не подтверждены и не переносятся в каталог.', 'unknown', 'Животные данные при наличии показываются отдельно и не могут стать human PK.'), nonclinical: [] },
+    curationNote: 'Старые 4 ч сняты; нет человеческой PK.'
+  });
+  curateRecord('d2', {
+    catalogStatus: 'research', target: 'Actin/cytoskeletal signalling (предполагаемый контекст; не установленная клиническая мишень)',
+    mechanism: 'Коммерческое обозначение фрагмента/варианта thymosin β4; не приравнивать к полноразмерному Tβ4 или его human PK.',
+    route: 'product-dependent / unknown',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used',
+    pkDetails: { human: pk('not_established', 'Человеческая плазменная PK для TB-500 не установлена. Исследование полноразмерного thymosin β4 (NL005) относится к другой молекуле и не переносится.', 'Product identity and route vary', 'Не присваивать TB-500 0.5–2.08 ч из исследования полноразмерного Tβ4.'), nonclinical: [] },
+    curationNote: 'Старые 20 ч удалены; parent-protein comparator не выдаётся за PK TB-500.'
+  });
+
+  // Route- and formulation-specific status corrections for recently added records.
+  curateRecord('d48', {
+    catalogStatus: 'approved',
+    regulatoryStatus: 'Forzinity (elamipretide) получил одобрение FDA для улучшения мышечной силы при синдроме Барта у пациентов ≥30 кг; это не одобрение любых SS-31 продуктов и показаний.',
+    target: 'Кардиолипин внутренней мембраны митохондрий',
+    mechanism: 'Тетрапептид, связывающий кардиолипин внутренней митохондриальной мембраны.',
+    route: 'subcutaneous; Forzinity formulation',
+    halfLifeHours: 2.8, halfLifeRangeHours: null, pkEvidence: 'human_study',
+    sourceUrl: 'https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=146bf34c-76f2-48db-ac07-fb29cce2cd75',
+    sourceLabel: 'DailyMed FORZINITY label (approval/formulation)',
+    pkDetails: { human: pk('reported', '2.8 ± 0.3 ч at steady state (n=5) in FDA NDA Integrated Review; the short product label does not list terminal t½.', 'SC; Forzinity 40 mg formulation', 'Value comes from FDA NDA Integrated Review, Table 7 (multiple 40 mg SC doses for 7 days), not from the label. Small PK sample; do not generalize to other formulations or IV SS-31.', {
+      sourceUrl: 'https://www.accessdata.fda.gov/drugsatfda_docs/nda/2025/215244Orig1s000IntegratedR.pdf',
+      sourceLabel: 'FDA Integrated Review, NDA 215244, Table 7',
+      confidence: 'moderate', confidenceLabel: 'Умеренный: human PK dataset reported in FDA NDA review',
+      population: '40 mg SC daily for 7 days; n=5', graphEligible: true, halfLifeType: 'terminal'
+    }), nonclinical: [] },
+    curationNote: 'Важное уточнение к мастер-листу: t½ 2.8 ± 0.3 ч найден в FDA Integrated Review, хотя отсутствует в краткой инструкции; классифицирован moderate, не label-high.'
+  });
+  curateRecord('d54', {
+    catalogStatus: 'clinical', target: 'AMY1R/AMY2R/AMY3R and calcitonin receptor complexes',
+    mechanism: 'Длительно действующий аналог амилина; агонист рецепторов амилина/кальцитонина.',
+    route: 'subcutaneous',
+    halfLifeHours: null, halfLifeRangeHours: [159, 195], pkEvidence: 'human_study',
+    sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/33894838/',
+    sourceLabel: 'Enebo et al., Lancet Diabetes Endocrinol, 2021, PMID 33894838',
+    pkDetails: { human: pk('reported_range', '159–195 ч в single-dose SC cohorts.', 'SC', 'Диапазон опубликован для дозовых когорт; сохранять диапазон, не сворачивать в точку.', {
+      sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/33894838/',
+      confidence: 'moderate', confidenceLabel: 'Умеренный: опубликованное исследование у людей',
+      population: 'Phase 1b; single-dose SC cohorts', graphEligible: true, halfLifeType: 'terminal'
+    }), nonclinical: [] },
+    curationNote: 'Первичный источник Enebo et al. заменяет более поздний вторичный review как источник диапазона.'
+  });
+  curateRecord('d55', {
+    catalogStatus: 'clinical', target: 'GLP-1R and glucagon receptor (GCGR)',
+    mechanism: 'Двойной агонист GLP-1R/GCGR.',
+    route: 'subcutaneous',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'human_study',
+    sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/43074490/',
+    sourceLabel: 'Qian et al., Diabetes Obes Metab, first published 23 Nov 2026, PMID 43074490',
+    pkDetails: { human: pk('reported_but_t12_not_quantified', 'Первичное исследование Phase 1 (2026) измеряет PK exposure (AUC/Cmax), но PubMed-аннотация не сообщает терминальную t½. Вторичные оценки около 5–7 суток расходятся; числовая t½ не назначена.', 'SC', 'Не считать AUC window 0–168 ч или недельный исследовательский интервал периодом полувыведения. Значение 125 ч не поддержано доступной аннотацией первичного источника.', {
+      sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/43074490/',
+      sourceLabel: 'Qian et al., 2026, PMID 43074490',
+      graphEligible: false, population: 'Phase 1; 30 Chinese adults with overweight/obesity'
+    }), nonclinical: [] },
+    curationNote: 'Удалено неподтверждённое числовое 125 ч; новый первичный Phase 1 источник подтверждает PK study, но доступная аннотация не сообщает t½.'
+  });
+  curateRecord('d56', {
+    catalogStatus: 'approved',
+    regulatoryStatus: 'Одобрен NMPA в Китае для управления массой тела (2025) и сахарного диабета 2 типа (2025); FDA/EMA одобрение не заявляется.',
+    target: 'GLP-1R and glucagon receptor (GCGR)',
+    mechanism: 'Двойной агонист GLP-1R/GCGR.',
+    route: 'subcutaneous',
+    halfLifeHours: 192, halfLifeRangeHours: null, pkEvidence: 'human_study',
+    sourceUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12515780/',
+    sourceLabel: 'High-dose Phase 1 human study, 2025',
+    pkDetails: { human: pk('reported', '~192 ч (~8 суток) в Phase 1 исследовании 16 mg SC; label-derived 196.3 ч не подменяется этим значением.', 'SC', 'Число относится к исследованной дозовой когорте/форме Phase 1. Регуляторное одобрение в этом поле означает только Китай и конкретные показания.', {
+      sourceUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12515780/',
+      confidence: 'moderate', confidenceLabel: 'Умеренный: опубликованное исследование у людей',
+      population: 'Phase 1; 32 participants, PK analysis in 21', graphEligible: true, halfLifeType: 'terminal'
+    }), nonclinical: [] },
+    curationNote: 'Исправлен статус clinical на approved только для Китая; число 192 ч остаётся привязано к первичному Phase 1, не выдается за label.'
+  });
+
+  // Block B: registered complex medicines; route kept separate from PK, which remains null.
+  curateRecord('user_cortexin', {
+    catalogType: 'blend', catalogStatus: 'complex', regulatoryStatus: 'Зарегистрированный комплексный препарат РФ.',
+    target: 'Рецепторная мишень не установлена; тканеспецифические пептидные фракции',
+    mechanism: 'Комплекс водорастворимых полипептидных фракций; единую молекулярную мишень и PK модели назначать нельзя.',
+    route: 'IM; IV only in the adult-stroke context described by the product instruction; SC is not an allowed route.',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used', mixture: true, componentIds: [],
+    compositionNote: 'Комплекс полипептидных фракций; точные индивидуальные компоненты не представлены как отдельные ID.',
+    sourceUrl: 'https://www.vidal.ru/drugs/cortexin__2477', sourceLabel: 'Vidal / registered Cortexin instruction',
+    pkDetails: { human: pk('not_applicable', 'null — инструкция указывает, что состав не позволяет провести обычный фармакокинетический анализ.', 'IM; ограниченное IV indication context; not SC', 'Маршрут не означает системную PK; состав комплексный.'), nonclinical: [] },
+    curationNote: 'PK null по инструкции; запрет SC сохранён.'
+  });
+  curateRecord('user_cerebrolysin', {
+    catalogType: 'blend', catalogStatus: 'complex',
+    target: 'Комплекс пептидов и аминокислот; отдельная рецепторная мишень не установлена',
+    mechanism: 'Комплекс низкомолекулярных пептидов и аминокислот животного происхождения; продукт, не одиночная молекула.',
+    route: 'IM/IV (registered product routes)',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used', mixture: true, componentIds: [],
+    compositionNote: 'Сложный гидролизат; не разлагать на воображаемые компоненты.',
+    pkDetails: { human: pk('not_applicable', 'null — комплексный состав; единую человеческую t½ не вычислять.', 'IM/IV', 'PK complex is not reducible to one molecular t½.'), nonclinical: [] },
+    curationNote: 'PK null навсегда для комплексного продукта.'
+  });
+  curateRecord('user_thymalin', {
+    catalogType: 'blend', catalogStatus: 'complex',
+    target: 'Иммунная регуляция; отдельная рецепторная мишень не установлена',
+    mechanism: 'Комплекс тимусных пептидных фракций/биорегулятор; не одна охарактеризованная молекула.',
+    route: 'IM (product instruction-specific)',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used', mixture: true, componentIds: [],
+    compositionNote: 'Комплексный состав; PK null.',
+    pkDetails: { human: pk('not_applicable', 'null — официальная инструкция не публикует PK; краткие сторонние оценки не подтверждены.', 'IM', 'Не использовать внешние короткие t½ как PK комплекса.'), nonclinical: [] },
+    curationNote: 'Комплексный биорегулятор: путь по инструкции, человеческая PK null.'
+  });
+  curateRecord('user_cortagen', {
+    catalogType: 'blend', catalogStatus: 'complex', target: 'Отдельная молекулярная мишень не установлена',
+    mechanism: 'Биорегуляторный пептидный продукт; точный состав/PK как единой молекулы не подтверждены.',
+    route: 'product-specific; verify registered instruction',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used', mixture: true, componentIds: [],
+    compositionNote: 'Неизвестный/комплексный состав; не приравнивать к одиночной молекуле.',
+    pkDetails: { human: pk('not_applicable', 'null — человеческая PK не опубликована и в инструкции не приведена.', 'product-specific', 'Не переносить vendor t½.'), nonclinical: [] },
+    curationNote: 'Комплексный продукт: PK null.'
+  });
+  curateRecord('user_cartalax', {
+    catalogType: 'blend', catalogStatus: 'complex', target: 'Отдельная валидированная мишень не установлена',
+    mechanism: 'Биорегуляторный пептидный продукт; нельзя присваивать единый профиль без подтверждённого состава.',
+    route: 'product-specific; verify registered instruction',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used', mixture: true, componentIds: [],
+    compositionNote: 'Продуктовый состав; отдельные молекулы не подтверждены.',
+    pkDetails: { human: pk('not_applicable', 'null — human PK не опубликована.', 'product-specific', 'Внешние числовые оценки не являются доказательством PK.'), nonclinical: [] },
+    curationNote: 'Комплексный продукт: PK null.'
+  });
+  curateRecord('user_vesugen', {
+    catalogType: 'blend', catalogStatus: 'complex', target: 'Отдельная валидированная мишень не установлена',
+    mechanism: 'Биорегуляторный пептидный продукт; единая молекулярная PK не установлена.',
+    route: 'product-specific; verify registered instruction',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used', mixture: true, componentIds: [],
+    compositionNote: 'Комплексный/биорегуляторный продукт.',
+    pkDetails: { human: pk('not_applicable', 'null — зарегистрированные инструкции не публикуют человеческую PK.', 'product-specific', 'Не переносить неподтверждённое 30 мин.'), nonclinical: [] },
+    curationNote: 'Комплексный продукт: PK null.'
+  });
+  curateRecord('user_pinealon', {
+    catalogType: 'blend', catalogStatus: 'complex', target: 'Отдельная валидированная мишень не установлена',
+    mechanism: 'Биорегуляторный пептидный продукт; идентичность и PK зависят от продукта.',
+    route: 'product-specific; verify registered instruction',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used', mixture: true, componentIds: [],
+    compositionNote: 'Продуктовый/биорегуляторный состав; human PK null.',
+    pkDetails: { human: pk('not_applicable', 'null — первичной человеческой PK нет.', 'product-specific', 'Не переносить краткие vendor-оценки.'), nonclinical: [] },
+    curationNote: 'Комплексный продукт: PK null.'
+  });
+  curateRecord('user_deltaran', {
+    catalogType: 'blend', catalogStatus: 'complex', target: 'DSIP-containing registered product; no single receptor target established',
+    mechanism: 'Отдельный зарегистрированный продукт на основе DSIP; не эквивалент чистому DSIP и не одна PK-молекула.',
+    route: 'product-specific; verify current registered instruction',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used', mixture: true, componentIds: [],
+    compositionNote: 'DSIP-содержащий лекарственный продукт; точный продуктовый состав не превращать в PK чистого DSIP.',
+    pkDetails: { human: pk('not_applicable', 'null — продуктовый/комплексный состав; численную t½ не переносить с чистого DSIP.', 'product-specific', 'Отдельная карточка от DSIP (emideltide).'), nonclinical: [] },
+    curationNote: 'Добавлена отдельная карточка Deltaran; PK null как для продукта, а не чистой молекулы.'
+  });
+  curateRecord('user_oxytocin', {
+    catalogType: 'hormone', catalogStatus: 'approved',
+    target: 'Oxytocin receptor (OXTR)', mechanism: 'Эндогенный пептидный гормон; агонист OXTR.',
+    route: 'IV (obstetric registered route); intranasal route has a separate card',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'human_study',
+    sourceUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12106900/',
+    sourceLabel: 'Shafer et al., Br J Anaesth, 2025, human IV/IN LC-MS PK',
+    pkDetails: { human: pk('reported', 'IV: в литературе обычно указывается плазменная t½ 1–6 мин; эта запись не переносит число на IN. Человеческая LC-MS модель 2025 изучала оба маршрута, но доступная статья не даёт единого IN terminal t½.', 'IV only for the conventional 1–6 min estimate', 'Route-specific profiles are not averaged. Intranasal bioavailability in the 2025 study was 0.66% with high variability.', {
+      sourceUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12106900/',
+      confidence: 'moderate', confidenceLabel: 'Умеренный: опубликованное человеческое route-specific PK исследование',
+      population: 'IV model: nonpregnant adults; separate intranasal cohort', graphEligible: false
+    }), nonclinical: [] },
+    curationNote: 'IV и IN явно разделены: IN t½ не выводится из IV и не заменяется временем обнаружения в CSF.'
+  });
+  curateRecord('user_oxytocin_in', {
+    catalogType: 'hormone', catalogStatus: 'research',
+    target: 'Oxytocin receptor (OXTR)', mechanism: 'Эндогенный пептидный гормон; intranasal exposure is a distinct route-specific PK model.',
+    route: 'intranasal',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'human_study',
+    sourceUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12106900/',
+    sourceLabel: 'Shafer et al., Br J Anaesth, 2025, PMID 40121179',
+    pkDetails: { human: pk('route_specific_no_scalar_t12', 'Человеческая IN PK: absolute bioavailability ~0.66%, plasma concentrations highly variable and generally 1–2 orders lower than IV; no reliable scalar IN t½ assigned.', 'intranasal', 'The study modelled IN absorption separately. Do not substitute Tmax, CSF detection time, or IV t½.', {
+      sourceUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12106900/',
+      confidence: 'moderate', confidenceLabel: 'Умеренный: опубликованная человеческая PK-модель',
+      population: 'Nonpregnant adults; intranasal 100 μg study arm', graphEligible: false
+    }), nonclinical: [] },
+    curationNote: 'Отдельная маршрут-специфичная запись для IN; числовая t½ оставлена null.'
+  });
+  curateRecord('user_gonadorelin', {
+    catalogType: 'hormone', catalogStatus: 'approved',
+    target: 'GNRHR', mechanism: 'Эндогенный GnRH; агонист рецептора гонадотропин-рилизинг-гормона.',
+    route: 'IV/SC; intranasal pump only where a specific registered product supports it',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'unverified',
+    pkDetails: { human: pk('not_established', 'Secondary sources describe distribution 2–10 min and terminal 10–40 min, but the supplied source is not a primary human PK report; no numeric value admitted.', 'IV/SC; formulation-specific', 'Не использовать Wikipedia как первоисточник для числовой human PK.'), nonclinical: [] },
+    curationNote: 'Status and route are documented separately; Wikipedia-derived numerical t½ not promoted.'
+  });
+  curateRecord('user_glutathione', {
+    catalogType: 'peptide', catalogStatus: 'jurisdiction_dependent',
+    regulatoryStatus: 'Статус глутатионовых лекарственных форм зависит от страны; FDA-approved injectable product in the US is not established by this record.',
+    target: 'Субстрат антиоксидантного метаболизма; не рецепторный агонист',
+    mechanism: 'Эндогенный трипептид glutathione; внеклеточное расщепление в том числе через γ-glutamyl transferase.',
+    route: 'IV (human PK source); oral exposure is not equivalent to intact systemic peptide.',
+    halfLifeHours: 14.1 / 60, halfLifeRangeHours: null, pkEvidence: 'human_study',
+    sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/1907548/',
+    sourceLabel: 'Aebi et al., Eur J Clin Invest, 1991, PMID 1907548',
+    pkDetails: { human: pk('reported', '14.1 ± 9.2 мин после IV infusion 2 g/m²; эндогенный плазменный GSH — отдельный пул и не заменяет экзогенную PK.', 'IV infusion', '10 healthy volunteers. Не переносить это значение на oral/IM/SC; пероральный GSH преимущественно подвергается кишечному расщеплению.', {
+      sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/1907548/',
+      confidence: 'moderate', confidenceLabel: 'Умеренный: опубликованное исследование у людей',
+      population: '10 healthy volunteers', graphEligible: true, halfLifeType: 'terminal'
+    }), nonclinical: [] },
+    curationNote: 'Число оставлено только для IV; эндогенный плазменный пул не усредняется с введённым GSH.'
+  });
+  curateRecord('user_vip', {
+    catalogType: 'peptide', catalogStatus: 'research',
+    target: 'VPAC1/VPAC2', mechanism: 'Эндогенный вазоактивный интестинальный пептид; агонист VPAC1/VPAC2.',
+    route: 'IV infusion',
+    halfLifeHours: 1 / 60, halfLifeRangeHours: null, pkEvidence: 'human_study',
+    sourceUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC1412244/',
+    sourceLabel: 'Domschke et al., 1978, human VIP clearance study',
+    pkDetails: { human: pk('reported', '~1 мин после окончания IV infusion; исследование очень малое (n=4).', 'IV infusion', 'Не переносить на SC/IN routes; n=4 и historical method require explicit caveat.', {
+      sourceUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC1412244/',
+      confidence: 'moderate', confidenceLabel: 'Умеренный: опубликованное человеческое исследование, малая выборка',
+      population: '4 healthy volunteers', graphEligible: true, halfLifeType: 'terminal'
+    }), nonclinical: [] },
+    curationNote: 'Число IV-only; малая выборка явно отмечена.'
+  });
+  curateRecord('user_l_carnitine', {
+    catalogType: 'small_molecule', catalogStatus: 'approved',
+    regulatoryStatus: 'Levocarnitine имеет зарегистрированные лекарственные формы; route/formulation/status проверять по конкретному продукту и стране.',
+    target: 'Система транспорта длинноцепочечных жирных кислот в митохондрии',
+    mechanism: 'Аминокислотное производное и переносчик ацильных групп; НЕ пептид.',
+    route: 'IV (source label); oral is a separate exposure route',
+    halfLifeHours: 17.4, halfLifeRangeHours: null, pkEvidence: 'label',
+    sourceUrl: 'https://www.accessdata.fda.gov/drugsatfda_docs/anda/2001/75-567_Levocarnitine_prntlbl.pdf',
+    sourceLabel: 'FDA-approved levocarnitine injection label',
+    pkDetails: { human: pk('reported', 'Two-compartment IV profile: distribution t½ 0.585 ч; terminal elimination t½ 17.4 ч after a single IV dose. Oral bioavailability ~15%; oral Tmax ~3.3 ч is not t½.', 'IV bolus (20 mg/kg); oral PK is separate', '76% of administered IV dose excreted in urine over 0–24 h. Do not apply terminal IV t½ to an oral product.', {
+      sourceUrl: 'https://www.accessdata.fda.gov/drugsatfda_docs/anda/2001/75-567_Levocarnitine_prntlbl.pdf',
+      confidence: 'high', confidenceLabel: 'Высокий: официальная FDA-approved инструкция',
+      population: 'Human IV levocarnitine label PK', graphEligible: true, halfLifeType: 'terminal'
+    }), nonclinical: [] },
+    curationNote: 'Пик около 3.3 ч остаётся Tmax oral; terminal t½ — 17.4 ч только после IV.'
+  });
+
+  // Weak estimates are preserved only as text. No scalar is used by the PK graph.
+  curateRecord('user_melanotan_1', {
+    catalogType: 'peptide', catalogStatus: 'research',
+    target: 'MC1R', mechanism: 'Исследовательский аналог α-MSH; отдельно от afamelanotide (Scenesse) и MT-II.',
+    route: 'SC (small early human PK series)',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'unverified',
+    pkDetails: { human: pk('weak_estimate', '0.8–1.7 ч сообщалось в очень маленькой серии (n=3); оставить только текстом, не числом для графика.', 'SC', 'Данные слишком малочисленны для high/moderate numeric catalog tier; не переносить t½ afamelanotide.', { graphEligible: false }), nonclinical: [] },
+    curationNote: 'Слабая оценка из n=3 остаётся текстом; афамеланотид создан как отдельная зарегистрированная запись.'
+  });
+  curateRecord('d40', {
+    catalogType: 'peptide', catalogStatus: 'preclinical',
+    target: 'Валидированная receptor target not established',
+    mechanism: 'Противовоспалительный фрагмент α-MSH (Lys-Pro-Val); PepT1-mediated uptake описан в доклинических исследованиях.',
+    route: 'route-specific clinical product not established',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'preclinical',
+    pkDetails: { human: pk('not_established', 'Измеренная плазменная t½ не найдена ни у человека, ни в животных источниках, проверенных для этого мастер-листа. Community estimate не является измерением.', 'route not established', 'Не присваивать 1–2 ч по догадке из семейства α-MSH.'), nonclinical: [] },
+    curationNote: 'Оставлено null; 1–2 ч из пользовательского списка не подтверждены.'
+  });
+  curateRecord('d41', {
+    catalogType: 'peptide', catalogStatus: 'preclinical',
+    target: 'hGH fragment 176–191 / experimental metabolic signalling',
+    mechanism: 'Фрагмент hGH 176–191; клинически валидированная липолитическая эффективность не установлена.',
+    route: 'human route not established',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'preclinical',
+    pkDetails: { human: pk('not_established', 'FDA review did not identify human PK studies; no human t½. Animal estimates are nonclinical only.', 'human route not established', 'Не переносить свиную IV estimate ~3 мин на человека; число 3 ч не поддержано.'), nonclinical: [] },
+    curationNote: 'Human null; animal data are not promoted to the human field.'
+  });
+  curateRecord('d42', {
+    catalogType: 'peptide', catalogStatus: 'preclinical',
+    target: 'Микробные мембраны и врождённая иммунная сигнализация',
+    mechanism: 'Эндогенный кателицидиновый антимикробный пептид.',
+    route: 'human systemic route not established',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'preclinical',
+    pkDetails: { human: pk('not_established', 'Человеческой плазменной PK нет; rat estimates ~1–2 ч могут быть указаны только в nonclinical section.', 'human route not established', 'Не использовать неподтверждённое «<10 мин». Animal → nonclinical only.'), nonclinical: [nonclinical('Rat', 'systemic animal study', '~1–2 ч (animal estimate; not human)', 'https://www.peptideprotocolwiki.com/peptides/ll-37/molecule')] },
+    curationNote: 'Human null; животное значение остаётся строго в nonclinical.'
+  });
+  curateRecord('d39', {
+    catalogType: 'peptide', catalogStatus: 'preclinical',
+    target: 'AMPK-related metabolic signalling (preclinical)',
+    mechanism: 'Митохондриально-кодируемый экспериментальный пептид; клиническая эффективность не установлена.',
+    route: 'preclinical administration only; no established human route',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'preclinical',
+    pkDetails: { human: pk('not_established', 'Human PK не установлена; значение ~1 ч не подтверждено первичными измерениями.', 'no established human route', 'Не переносить животные и vendor estimates в human field.'), nonclinical: [] },
+    curationNote: 'Человеческий t½ null; не использовать community estimate.'
+  });
+  curateRecord('d50', {
+    catalogType: 'peptide', catalogStatus: 'preclinical',
+    target: 'Митохондриальный цитопротективный signalling (exact receptor not established)',
+    mechanism: 'Митохондриально-производный пептид Humanin; human PK не установлена.',
+    route: 'no established human route',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'preclinical',
+    pkDetails: { human: pk('not_established', 'Human t½ не установлен; сообщения по HNG analog и animal models не переносятся на native Humanin.', 'no established human route', 'Native Humanin, HNG analogue and species-specific animal studies are distinct records.'), nonclinical: [
+      nonclinical('Mouse; HNG analogue (not native humanin)', 'IP', '~30 мин (animal analogue; not human)', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3776863/'),
+      nonclinical('Rat; HNG analogue (not native humanin)', 'IP', '>4 ч (animal analogue; not human)', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3776863/')
+    ] },
+    curationNote: 'Animal results retained separately and explicitly labelled as analogue/species data.'
+  });
+  curateRecord('user_5_amino_1mq', {
+    catalogType: 'small_molecule', catalogStatus: 'preclinical',
+    target: 'NNMT', mechanism: 'Экспериментальный ингибитор nicotinamide N-methyltransferase; human clinical PK not established.',
+    route: 'preclinical models only',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'preclinical',
+    pkDetails: { human: pk('not_established', 'Human PK отсутствует; клеточные и мышиные результаты не переносятся на человека.', 'preclinical only', 'Не называть пептидом; это малая молекула.'), nonclinical: [] },
+    curationNote: 'Классификация как small molecule; human null.'
+  });
+  curateRecord('user_slu_pp_332', {
+    catalogType: 'small_molecule', catalogStatus: 'preclinical',
+    target: 'ERRα/ERRβ/ERRγ', mechanism: 'Экспериментальный агонист estrogen-related receptors; exercise-mimetic concept in mouse models.',
+    route: 'preclinical animal models only; no established human route',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'preclinical',
+    sourceUrl: 'https://nplus1.ru/news/2023/09/27/exercise-pill', sourceLabel: 'Preclinical coverage of SLU-PP-332',
+    pkDetails: { human: pk('not_established', 'Human PK отсутствует; присланные 1.5–2 ч не являются human measurements.', 'preclinical only', 'All described efficacy/PK evidence in the supplied review is nonclinical.'), nonclinical: [] },
+    curationNote: 'Малая молекула, мышиные данные не переводятся в human PK.'
+  });
+  curateRecord('user_dihexa', {
+    catalogType: 'small_molecule', catalogStatus: 'preclinical',
+    target: 'HGF/c-Met',
+    mechanism: 'Экспериментальный аналог angiotensin IV, изучаемый как HGF/c-Met signalling modulator.',
+    route: 'preclinical only',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'preclinical',
+    pkDetails: { human: pk('not_established', 'Human PK отсутствует; 7–10 дней не подтверждено.', 'preclinical only', 'Не переносить animal results на человека.'), nonclinical: [] },
+    curationNote: 'Доклинический класс; human null.'
+  });
+  curateRecord('user_foxo4_dri', {
+    catalogType: 'peptide', catalogStatus: 'preclinical',
+    target: 'p53–FOXO4 interaction', mechanism: 'Экспериментальный сенолитический пептид, нарушающий взаимодействие p53–FOXO4 в доклинических моделях.',
+    route: 'preclinical only',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'preclinical',
+    pkDetails: { human: pk('not_established', 'Human PK отсутствует; 6–8 ч не подтверждено.', 'preclinical only', 'Animal/cell findings remain nonclinical.'), nonclinical: [] },
+    curationNote: 'Доклинический пептид; human null.'
+  });
+  curateRecord('user_p21', {
+    catalogType: 'peptide', catalogStatus: 'preclinical',
+    target: 'gp130 / CNTF-related signalling (reported preclinical context)',
+    mechanism: 'CNTF-derived experimental peptide; clinical target engagement is not established.',
+    route: 'preclinical only',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'preclinical',
+    pkDetails: { human: pk('not_established', 'Human PK отсутствует.', 'preclinical only', 'Do not infer a 21 h or other user-reported interval.'), nonclinical: [] },
+    curationNote: 'Human null.'
+  });
+  curateRecord('user_pe_22_28', {
+    catalogType: 'peptide', catalogStatus: 'preclinical',
+    target: 'Spinophilin / PP1 (experimental)',
+    mechanism: 'Экспериментальный короткий пептид; proposed spinophilin/PP1 interaction is preclinical.',
+    route: 'preclinical only',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'preclinical',
+    pkDetails: { human: pk('not_established', 'Human PK отсутствует; 21–23 ч не подтверждено.', 'preclinical only', 'Не переносить animal/cell estimates в human.'), nonclinical: [] },
+    curationNote: 'Human null.'
+  });
+  curateRecord('user_bam15', {
+    catalogType: 'small_molecule', catalogStatus: 'preclinical',
+    target: 'Митохондриальное окислительное фосфорилирование; точная молекулярная мишень не должна считаться установленной',
+    mechanism: 'Экспериментальный mitochondrial uncoupler.',
+    route: 'preclinical only',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'preclinical',
+    pkDetails: { human: pk('not_established', 'Human PK отсутствует; 1.7 ч не подтверждено.', 'preclinical only', 'Не является пептидом.'), nonclinical: [] },
+    curationNote: 'Малая молекула; human null.'
+  });
+
+  // Block D: topical/cosmetic entries. Systemic human plasma t½ is not applicable.
+  curateRecord('user_matrixyl', {
+    catalogType: 'peptide', catalogStatus: 'topical',
+    target: 'Коллагеновый матрикс/фибробластный ответ (косметический claim context)',
+    mechanism: 'Palmitoyl pentapeptide-4; topical cosmetic peptide marketed for collagen-support signalling.',
+    route: 'topical',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used',
+    pkDetails: { human: pk('not_applicable', 'Systemic human plasma t½ is not applicable to this topical cosmetic ingredient; no number assigned.', 'topical', 'Do not convert local skin retention or product shelf-life into plasma t½.'), nonclinical: [] },
+    curationNote: 'Topical class; PK null.'
+  });
+  curateRecord('user_snap_8', {
+    catalogType: 'peptide', catalogStatus: 'topical',
+    target: 'SNAP-25-related SNARE signalling (cosmetic topical mechanism claim)',
+    mechanism: 'Acetyl octapeptide-3 (Snap-8), topical cosmetic peptide marketed as a SNAP-25 mimic.',
+    route: 'topical',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used',
+    pkDetails: { human: pk('not_applicable', 'Systemic human plasma t½ is not applicable to topical cosmetic use; 12–24 h claims are not a plasma t½.', 'topical', 'Local cosmetic effect duration must not be conflated with plasma elimination.'), nonclinical: [] },
+    curationNote: 'Topical class; PK null.'
+  });
+  curateRecord('user_ahk_cu', {
+    catalogType: 'peptide', catalogStatus: 'topical',
+    target: 'Не установлена валидированная системная мишень',
+    mechanism: 'Copper tripeptide AHK-Cu; topical cosmetic ingredient, with no established human plasma PK for topical or SC use.',
+    route: 'topical; SC human PK not established',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used',
+    pkDetails: { human: pk('not_applicable', 'Человеческая плазменная PK не опубликована; repeated 80 h statement is a copy/paste artefact, not a measurement.', 'topical / SC', 'Do not infer human systemic half-life from cosmetic claims.'), nonclinical: [] },
+    curationNote: '80 ч убраны как копипаст артефакт; PK null.'
+  });
+  curateRecord('d11', {
+    catalogType: 'peptide', catalogStatus: 'topical',
+    target: 'Не установлена валидированная системная мишень',
+    mechanism: 'GHK-Cu (copper tripeptide); topical cosmetic ingredient; systemic human plasma PK is not established.',
+    route: 'topical; SC human PK not established',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used',
+    pkDetails: { human: pk('not_applicable', 'Человеческая плазменная PK не опубликована; vendor claims 30 min, 1.5–2 h and 6–8 h conflict and are not measurements.', 'topical / SC', 'Do not assign numerical plasma t½ from product claims.'), nonclinical: [] },
+    curationNote: 'Старое 0.2 ч удалено; 6–8 ч не подтверждено.'
+  });
+
+  // Block E: mixtures/products are explicitly not molecules and never receive a composite t½.
+  const markMixture = (id, type, status, note, componentIds) => {
+    curateRecord(id, {
+      catalogType: type || 'blend', catalogStatus: status || 'product',
+      target: 'No single validated molecular target for this product composition',
+      mechanism: 'Продукт/смесь; не считать одной молекулой и не выводить механизм или PK из компонентов.',
+      route: 'product-specific; verify exact registered/product instruction',
+      halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used',
+      mixture: true, componentIds: componentIds || [], compositionNote: note,
+      pkDetails: { human: pk('not_applicable', 'null permanently for the mixture/product; component half-lives are not averaged or transferred.', 'product-specific', 'Exact formulation, concentration and product identity may vary; no single human PK t½.'), nonclinical: [] },
+      curationNote: 'Product-level entry; PK null permanently.'
+    });
+  };
+  markMixture('user_glow', 'blend', 'product', 'GLOW composition from supplied list: BPC-157, TB-500, GHK-Cu. Component IDs refer to the distinct catalogue cards.', ['d1','d2','d11']);
+  markMixture('user_klow', 'blend', 'product', 'KLOW composition from supplied list: KPV, BPC-157, TB-500, GHK-Cu. Component IDs refer to the distinct catalogue cards.', ['d40','d1','d2','d11']);
+  markMixture('user_hhb', 'blend', 'product', 'Composition not established in the supplied source list; do not invent components.', []);
+  markMixture('user_lc526', 'blend', 'product', 'Composition not established in the supplied source list; do not invent components.', []);
+  markMixture('user_lemon_bottle', 'blend', 'product', 'Deoxycholate-based lipolytic product mixture; exact composition depends on specific product and must be confirmed from its own label.', []);
+  markMixture('user_shb', 'blend', 'product', 'Composition not established in the supplied source list; do not invent components.', []);
+  markMixture('user_hep_1', 'blend', 'product', 'HEP-1 identity/composition not established; keep as a product label only.', []);
+  markMixture('user_adamax', 'other', 'product', 'Exact molecular identity and components are not established in the supplied list.', []);
+  markMixture('user_gk_ambiguous', 'other', 'product', 'Only “GK / GHK-family + copper” is supplied; exact molecular component IDs are not established.', []);
+  markMixture('user_bpc_tb500_combo', 'blend', 'product', 'BPC-157 + TB-500; PK of the combination has not been measured. Component records remain independent.', ['d1','d2']);
+  markMixture('user_cjc_ipamorelin_combo', 'blend', 'product', 'CJC-1295 without DAC + Ipamorelin; combination PK is unknown and is not inferred from component PK.', ['d3','d4']);
+  markMixture('user_glp_gip_unspecified', 'other', 'product', 'GLP/GIP combination is unspecified; do not substitute a known dual agonist such as tirzepatide.', []);
+  curateRecord('user_nad_plus', {
+    catalogType: 'small_molecule', catalogStatus: 'research',
+    target: 'NAD-dependent enzymes and metabolic cofactor pathways (not a receptor agonist)',
+    mechanism: 'Nicotinamide adenine dinucleotide (NAD+); nucleotide/coenzyme, not a peptide. Plasma intact NAD+ and intracellular NAD pool are distinct compartments.',
+    route: 'IV infusion products are not an FDA-approved standard practice; oral precursors are separate compounds.',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'unverified',
+    pkDetails: { human: pk('not_established', 'Do not average compartments: reports distinguish rapid extracellular/plasma breakdown (minutes) from intracellular NAD pool turnover (hours). The ~1 h single number in the submitted list is not a plasma t½.', 'IV infusion context vs intracellular pool', 'NAD+ is not a peptide. The cited human NAD metabolism literature does not justify one universal injectable plasma t½.', {
+      sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/27511844/',
+      graphEligible: false
+    }), nonclinical: [] },
+    curationNote: 'The ~1 h value is removed; plasma and intracellular pools are explicitly separated without a synthetic average.'
+  });
+  curateRecord('user_tesofensine', {
+    catalogType: 'small_molecule', catalogStatus: 'research',
+    target: 'NET/SERT/DAT', mechanism: 'Small-molecule phenyl tropane reuptake inhibitor; NOT a peptide.',
+    route: 'oral',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'unverified',
+    pkDetails: { human: pk('not_established', 'Secondary sources mention ~220 h (metabolite NS2360 ~374 h), but the supplied source is not a primary human PK paper; no numeric t½ is promoted.', 'oral', 'CYP3A4 metabolism is reported; Wikipedia is not an acceptable primary PK source for the numeric catalogue value.'), nonclinical: [] },
+    curationNote: 'Число ~220 ч оставлено только в тексте как secondary claim; tesofensine is not a peptide.'
+  });
+  markMixture('user_oxytocin_in', 'hormone', 'research', 'Route-specific single active molecule rather than a mixture.', []);
+  // The intranasal oxytocin route record is not a mixture: restore its correct class and null PK.
+  const oxytocinIn = allRecords.find(entry => entry.id === 'user_oxytocin_in');
+  oxytocinIn.mixture = false;
+  oxytocinIn.componentIds = [];
+  oxytocinIn.compositionNote = 'Single active hormone; this separate card exists only to prevent IV/IN PK conflation.';
+  oxytocinIn.target = 'Oxytocin receptor (OXTR)';
+  oxytocinIn.mechanism = 'Endogenous peptide hormone; route-specific intranasal exposure profile.';
+  oxytocinIn.route = 'intranasal';
+  oxytocinIn.pkEvidence = 'human_study';
+  oxytocinIn.pkDetails = { human: pk('route_specific_no_scalar_t12', 'IN bioavailability ~0.66% in the human LC-MS study; high variability; no numeric intranasal terminal t½ assigned.', 'intranasal', 'Do not transfer IV half-life or CNS detection time to intranasal plasma kinetics.', { sourceUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12106900/', confidence: 'moderate', confidenceLabel: 'Умеренный: human PK model', graphEligible: false }), nonclinical: [] };
+  oxytocinIn.sourceUrl = 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12106900/';
+  oxytocinIn.sourceLabel = 'Shafer et al., Br J Anaesth, 2025';
+  oxytocinIn.catalogStatus = 'research';
+  oxytocinIn.catalogCuration.sourceReview = 'Separate IN route record; no scalar t½ assigned.';
+  // A separate afamelanotide card is distinct from Melanotan I and II.
+  curateRecord('user_afamelanotide', {
+    catalogType: 'peptide', catalogStatus: 'approved',
+    regulatoryStatus: 'Scenesse is FDA/EMA-authorised for erythropoietic protoporphyria, in a controlled-release SC implant.',
+    target: 'MC1R', mechanism: 'Long-acting α-MSH analogue; melanocortin-1 receptor agonist.',
+    route: 'subcutaneous implant',
+    halfLifeHours: 15, halfLifeRangeHours: null, pkEvidence: 'label',
+    sourceUrl: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=94f53286-11dd-7fbb-e053-2a95a90a7c48',
+    sourceLabel: 'DailyMed SCENESSE label',
+    pkDetails: { human: pk('reported', '~15 ч for the controlled-release SC implant. This is formulation-specific; hydrolysis of the peptide chain (~30 min) is a different descriptor and not the implant t½.', 'SC implant; Scenesse formulation', 'Do not transfer the implant release/elimination profile to Melanotan I or MT-II.', {
+      sourceUrl: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=94f53286-11dd-7fbb-e053-2a95a90a7c48',
+      confidence: 'high', confidenceLabel: 'Высокий: официальная инструкция',
+      graphEligible: true, halfLifeType: 'depot_release'
+    }), nonclinical: [] },
+    curationNote: 'Создан отдельный record для афамеланотид-импланта; не объединён с MT-I/MT-II.'
+  });
+
 })(window);

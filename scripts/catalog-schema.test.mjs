@@ -189,17 +189,32 @@ test("Retatrutide, tirzepatide and semaglutide store Tmax in the human PK sectio
   assert.deepEqual(records.find(record => record.id === "d19").pkDetails.human.tmaxRangeHours, [12, 72]);
 });
 
-test("user-submitted entries are searchable reference records, not dose or PK recommendations", () => {
+test("user-submitted entries stay reference-only unless a source-reviewed curation record exists", () => {
   const imported = records.filter(item => item.recordOrigin === "user_submitted");
   assert.ok(imported.length >= 35, "submitted list should contribute new reference records");
+  const curated = imported.filter(item => item.catalogCuration?.status === "curated");
+  assert.ok(curated.length >= 25, "the submitted list should contain source-reviewed enrichment");
   for (const item of imported) {
     assert.equal(item.trackable, false, item.name + " must remain outside injection scheduling until verified");
     assert.equal(item.doseDefault, false, item.name + " must not prefill a dose");
-    assert.equal(item.halfLifeHours, null, item.name + " must not invent a human half-life");
-    assert.equal(item.pkEvidence, "unverified", item.name + " must be marked unverified");
-    assert.equal(item.pkDetails.human.graphEligible, false, item.name + " must not enter the PK graph");
     assert.ok(Array.isArray(item.focusAreas) && item.focusAreas.length > 0, item.name + " needs navigation tags");
-    for (const key of ["typicalDose", "frequency", "cycle", "stackWith", "reconstitution", "storage"]) {
+    if (item.catalogCuration?.status === "curated") {
+      assert.equal(item.catalogCuration.lastVerified, "2026-11-29");
+      assert.ok(item.catalogCuration.sourceReview.length > 0);
+      if (item.halfLifeHours !== null || Array.isArray(item.halfLifeRangeHours)) {
+        const human = item.pkDetails.human;
+        assert.ok(/^https:\/\//.test(human.sourceUrl || item.sourceUrl || ""), item.name + " numeric human PK needs HTTPS source");
+        assert.ok(["high", "moderate"].includes(human.confidence), item.name + " numeric human PK needs an evidence tier");
+        assert.equal(human.graphEligible, true, item.name + " validated PK may enter the graph");
+      } else {
+        assert.equal(item.pkDetails.human.graphEligible, false, item.name + " unknown/weak PK must stay out of the graph");
+      }
+    } else {
+      assert.equal(item.halfLifeHours, null, item.name + " without curation must not invent a human half-life");
+      assert.equal(item.pkEvidence, "unverified", item.name + " without curation must remain unverified");
+      assert.equal(item.pkDetails.human.graphEligible, false, item.name + " must not enter the PK graph");
+    }
+    for (const key of ["typicalDose", "frequency", "cycle", "stackWith", "reconstitution", "storage", "pros", "cons", "notes"]) {
       assert.equal(Object.hasOwn(item, key), false, item.name + " must not contain " + key);
     }
   }
@@ -253,15 +268,57 @@ test("submitted intervals never replace verified human half-life or become PK gr
   assert.match(appSource, /renderAllUserReportedTimes\(\)/);
 });
 
-test("combination cards retain component-specific times instead of one synthetic half-life", () => {
+test("mixture cards have exact component IDs and never inherit or average component PK", () => {
   const combo = records.find(item => item.name === "KLOW");
-  assert.ok(combo);
+  const glow = records.find(item => item.name === "GLOW");
+  const unspecified = records.find(item => item.name === "GLP/GIP dual agonist (identity unspecified)");
+  assert.ok(combo && glow && unspecified);
   assert.equal(combo.userReportedTime.entries.length, 4);
   assert.deepEqual(Array.from(combo.userReportedTime.entries, entry => entry.component), ["KPV", "BPC-157", "TB-500", "GHK-Cu"]);
+  assert.deepEqual(combo.componentIds, ["d40", "d1", "d2", "d11"]);
+  assert.deepEqual(glow.componentIds, ["d1", "d2", "d11"]);
+  assert.equal(combo.mixture, true);
   assert.equal(combo.halfLifeHours, null);
+  assert.equal(combo.halfLifeRangeHours, undefined);
   assert.equal(combo.pkDetails.human.graphEligible, false);
+  assert.equal(unspecified.halfLifeHours, null);
+  assert.equal(unspecified.componentIds.length, 0);
 });
 
+
+
+test("curated PK values are route/formulation-specific and unknowns stay null", () => {
+  const byId = id => records.find(item => item.id === id);
+  const ipamorelin = byId("d4");
+  const ghrp6 = byId("d6");
+  const pt141 = byId("d10");
+  const tesamorelin = byId("d14");
+  const hexarelin = byId("d16");
+  const ss31 = byId("d48");
+  const survodutide = byId("d55");
+  const mazdutide = byId("d56");
+  assert.equal(ipamorelin.halfLifeHours, 2);
+  assert.equal(ipamorelin.pkDetails.human.route, "IV infusion");
+  assert.equal(ghrp6.halfLifeHours, 2.5);
+  assert.equal(ghrp6.pkDetails.human.route, "IV bolus");
+  assert.deepEqual(pt141.halfLifeRangeHours, [1.9, 4.0]);
+  assert.ok(Math.abs(tesamorelin.halfLifeHours - 11 / 60) < 1e-8);
+  assert.equal(hexarelin.halfLifeHours, 2);
+  assert.equal(hexarelin.pkDetails.human.confidence, "moderate");
+  assert.equal(ss31.halfLifeHours, 2.8);
+  assert.equal(ss31.pkEvidence, "human_study");
+  assert.equal(survodutide.halfLifeHours, null);
+  assert.equal(survodutide.pkDetails.human.graphEligible, false);
+  assert.equal(mazdutide.catalogStatus, "approved");
+  assert.equal(mazdutide.halfLifeHours, 192);
+  assert.equal(byId("d9").halfLifeHours, null);
+  assert.equal(byId("d1").halfLifeHours, null);
+  assert.equal(byId("d11").halfLifeHours, null);
+  assert.equal(byId("user_l_carnitine").halfLifeHours, 17.4);
+  assert.equal(byId("user_vip").halfLifeHours, 1 / 60);
+  assert.equal(byId("user_afamelanotide").pkDetails.human.halfLifeType, "depot_release");
+  assert.equal(byId("user_oxytocin_in").halfLifeHours, null);
+});
 
 test("catalogue labels are centralized and shared by imported records", () => {
   assert.equal(catalogue.FOCUS_LABELS, catalogue.FOCUS_AREA_LABELS);
