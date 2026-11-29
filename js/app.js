@@ -286,25 +286,43 @@ function renderSelectedPeptideStatus(matchCount, filter){
 }
 function renderPepOptions(filter, includeId, selectedId){
   const sel = $('#f-pep');
+  const results = $('#f-pep-results');
   const f = String(filter || '').trim();
   const wanted = arguments.length >= 3 ? String(selectedId || '') : String(sel.value || '');
   const matches = peptides.map((p,index) => ({p,index,score:catalogSearchScore(p,f)}))
     .filter(entry => entry.p.trackable !== false && (entry.p.catalogVisible !== false || entry.p.id === includeId) && entry.score > 0)
     .sort((a,b) => b.score - a.score || a.index - b.index);
   sel.innerHTML = '';
+  if (results) results.innerHTML = '';
   matches.forEach(({p}) => {
-    const o = document.createElement('option');
-    o.value = p.id;
-    o.textContent = p.name + (p.doseDefault && Number(p.typicalDose) > 0 ? ' — личная отметка ' + p.typicalDose + ' ' + p.unit : ' — дозу введите по назначению / инструкции');
-    sel.appendChild(o);
+    const option = document.createElement('option');
+    option.value = p.id;
+    option.textContent = p.name;
+    sel.appendChild(option);
+    if (results) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'pep-search-result';
+      button.dataset.peptideId = p.id;
+      button.setAttribute('role','option');
+      button.setAttribute('aria-selected',p.id === wanted ? 'true' : 'false');
+      button.textContent = p.name;
+      results.appendChild(button);
+    }
   });
-  if (!matches.length){
+  if (!matches.length) {
     const empty = document.createElement('option');
     empty.value = '';
     empty.textContent = 'Совпадений не найдено';
     empty.disabled = true;
     sel.appendChild(empty);
     sel.selectedIndex = 0;
+    if (results) {
+      const message = document.createElement('div');
+      message.className = 'pep-search-empty';
+      message.textContent = f ? 'Совпадений не найдено. Проверьте название или попробуйте синоним.' : 'Нет доступных для журнала соединений.';
+      results.appendChild(message);
+    }
   } else if (wanted && matches.some(entry => entry.p.id === wanted)) {
     sel.value = wanted;
   } else {
@@ -312,6 +330,16 @@ function renderPepOptions(filter, includeId, selectedId){
   }
   renderSelectedPeptideStatus(matches.length,f);
 }
+const peptideResults = $('#f-pep-results');
+if (peptideResults) peptideResults.addEventListener('click',event=>{
+  const button = event.target.closest('button[data-peptide-id]');
+  if (!button) return;
+  const id = button.dataset.peptideId;
+  if (!byId(peptides,id)) return;
+  $('#f-pep').value = id;
+  $('#f-pep').dispatchEvent(new Event('change',{bubbles:true}));
+  renderPepOptions($('#f-search').value, editingId && byId(injections,editingId) ? byId(injections,editingId).peptideId : null, id);
+});
 // prevUnit нужен для пересчёта дозы при смене единиц
 let prevUnit = null;
 function setUnit(u){ $('#f-unit').value = u; prevUnit = u; }
@@ -2344,12 +2372,61 @@ function renderAllUserReportedTimes(){
  });
  pkAllReportedTimesRendered=true;
 }
+function renderHalfLifeRegistry(){
+ const panel=$('#pkHalfLifeRows');
+ if(!panel)return;
+ const ids=[...new Set(injections.map(record=>record&&record.peptideId).filter(Boolean))];
+ const items=ids.map(id=>byId(peptides,id)).filter(Boolean);
+ if(!items.length){
+  panel.innerHTML='<p class="muted small">Пока нет препаратов в журнале.</p>';
+  return;
+ }
+ panel.innerHTML=items.map(item=>{
+  const params=PKModel.resolveParameters(item);
+  const human=item.pkDetails&&item.pkDetails.human||{};
+  const t12=params.eligible?(human.halfLifeText||PKModel.formatRange(params.halfLifeHours,'ч',1)):'Человеческий t½ не подтверждён';
+  const userValue=item.isCustom&&Number(item.halfLifeHours)>0
+    ?' · личная отметка '+esc(formatUserReportedHours(Number(item.halfLifeHours)))+' (не проверено)':'';
+  const status=params.eligible?'Источник человеческих PK-данных есть':'В научную модель не подставляется';
+  const selected=item.id===$('#chartPep').value;
+  return '<button type="button" class="pk-half-life-row" data-compound-id="'+esc(item.id)+'" aria-current="'+(selected?'true':'false')+'">'+
+   '<span><span class="pk-half-life-name">'+esc(item.name)+'</span><span class="pk-half-life-status">'+esc(status)+userValue+'</span></span>'+
+   '<span class="pk-half-life-value">'+esc(t12)+'</span></button>';
+ }).join('');
+ panel.querySelectorAll('button[data-compound-id]').forEach(button=>{
+  button.onclick=()=>{
+   const id=button.dataset.compoundId;
+   if(!byId(peptides,id))return;
+   $('#chartPep').value=id;
+   $('#pkElapsedHours').value='';
+   renderHalfLifeReference();
+   drawChart();
+  };
+ });
+}
+
+function formatMgPerL(value){
+ if(!Number.isFinite(value)||value<0)return '—';
+ if(value===0)return '0';
+ if(value>=1)return value.toFixed(3).replace(/0+$/,'').replace(/\\.$/,'');
+ if(value>=0.01)return value.toFixed(4).replace(/0+$/,'').replace(/\\.$/,'');
+ if(value>=0.0001)return value.toFixed(6).replace(/0+$/,'').replace(/\\.$/,'');
+ return value.toExponential(2);
+}
+function formatMgPerLRange(values){
+ const clean=values.filter(Number.isFinite);
+ if(!clean.length)return 'не рассчитывается';
+ const min=Math.min(...clean),max=Math.max(...clean);
+ const a=formatMgPerL(min),b=formatMgPerL(max);
+ return Math.abs(max-min)<Math.max(1e-12,Math.abs(max)*0.0005)?a+' мг/л':a+'–'+b+' мг/л';
+}
 function renderHalfLifeReference(){
  const item=byId(peptides,$('#chartPep').value);
  const canvas=$('#pkReferenceCanvas'),label=$('#pkReferenceText'),source=$('#pkReferenceSource');
  const metrics=$('#pkReferenceMetrics'),details=$('#pkReferenceDetails'),breakdown=$('#pkInjectionBreakdown');
- const elapsedInput=$('#pkElapsedHours'),intervalInput=$('#pkRepeatIntervalHours'),journalToggle=$('#pkUseJournal');
+ const elapsedInput=$('#pkElapsedHours');
  const slider=$('#pkTimelineSlider'),sliderLabel=$('#pkTimelineSliderLabel'),readout=$('#pkTimelineReadout');
+ renderHalfLifeRegistry();
  renderAllUserReportedTimes();
  renderUserReportedTime(item);
  if(!canvas||!label||!source||!metrics||!details)return;
@@ -2362,226 +2439,213 @@ function renderHalfLifeReference(){
   if(slider)slider.disabled=true;
   if(readout)readout.textContent=message||'Временная шкала недоступна';
   if(breakdown)breakdown.innerHTML='';
+  if(elapsedInput)elapsedInput.value='';
  };
- if(!item){label.textContent='Выберите соединение.';metrics.innerHTML='';details.textContent='';source.textContent='';disableTimeline('Выберите соединение');emptyGraph('Нет выбранного соединения');return;}
- const human=item.pkDetails&&item.pkDetails.human||{};
- const parameters=PKModel.resolveParameters(item);
- const t12Text=human.halfLifeText||'Человеческий t½ не установлен.';
- const tmaxText=parameters.tmaxHours?PKModel.formatRange(parameters.tmaxHours,'ч',1):(human.tmax||'Не установлен / не опубликован для этой формы и пути');
- const typeText=human.halfLifeType==='effective'?'эффективный t½':human.halfLifeType==='depot_release'?'высвобождение из депо':'терминальный t½';
- const routeText=human.route||item.route||'путь не уточнён';
- const confidence=human.confidenceLabel||(item.pkEvidence==='label'?'Официальная инструкция':item.pkEvidence==='human_study'?'Исследование у людей':'Доказательства у людей ограничены');
  const metric=(title,value)=>'<div class="pk-metric"><span>'+esc(title)+'</span><b>'+esc(value)+'</b></div>';
- metrics.innerHTML=metric('t½ · '+typeText,t12Text)+metric('Tmax',tmaxText)+metric('Форма / путь',routeText)+metric('Источник данных',confidence);
- const reference=item.pkDetails&&item.pkDetails.referenceEstimate;
- if(!parameters.eligible){
-  label.textContent=t12Text+' '+parameters.reason;
-  details.textContent=reference?'Сравнительная оценка: '+reference.label+' — '+reference.valueText+'. '+reference.relationship+' Это не t½ данного соединения.':'Численное значение не подставляется автоматически. Доклинические данные и родственные молекулы не считаются человеческим PK.';
-  source.innerHTML='';
-  const url=human.sourceUrl||item.sourceUrl;
-  if(url&&/^https:\/\//.test(url))source.innerHTML='<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(human.sourceLabel||item.sourceLabel||'Открыть источник')+' ↗</a>';
-  if(parameters.depotRelease)details.textContent=(details.textContent+' '+(human.note||'')).trim();
-  disableTimeline('Для этого соединения нет проверенной человеческой временной модели');
-  emptyGraph(parameters.depotRelease?'Депо: обычная кривая t½ неприменима':(item.userReportedTime&&item.userReportedTime.entries&&item.userReportedTime.entries.length?'Пользовательский интервал показан отдельно ниже':'Нет проверенной человеческой модели'));
-  if(elapsedInput)elapsedInput.disabled=true;
-  if(intervalInput)intervalInput.disabled=true;
-  if(journalToggle)journalToggle.disabled=true;
+ if(!item){
+  label.textContent='Выберите препарат из журнала.';
+  metrics.innerHTML='';details.textContent='';source.innerHTML='';
+  if($('#pkIntervalModeHint'))$('#pkIntervalModeHint').textContent='Ожидание записей журнала.';
+  disableTimeline('Выберите препарат');
+  emptyGraph('Нет выбранного соединения');
   return;
  }
- if(elapsedInput)elapsedInput.disabled=false;
- if(intervalInput)intervalInput.disabled=false;
- if(journalToggle)journalToggle.disabled=false;
- const scenarios=PKModel.buildScenarios(parameters);
- const maxHalfLife=Math.max(...parameters.halfLifeHours);
- const maxTmax=parameters.tmaxHours?Math.max(...parameters.tmaxHours):0;
- const enteredElapsed=String(elapsedInput&&elapsedInput.value||'').trim();
- const requestedElapsed=enteredElapsed===''?null:Number(enteredElapsed);
- const elapsedValid=requestedElapsed!=null&&Number.isFinite(requestedElapsed)&&requestedElapsed>=0;
- const requestedInterval=Number(intervalInput&&intervalInput.value);
- const hasInterval=String(intervalInput&&intervalInput.value||'').trim()!==''&&Number.isFinite(requestedInterval)&&requestedInterval>0;
+ const human=item.pkDetails&&item.pkDetails.human||{};
+ const parameters=PKModel.resolveParameters(item);
+ const t12Text=parameters.eligible
+  ?(human.halfLifeText||PKModel.formatRange(parameters.halfLifeHours,'ч',1))
+  :(human.halfLifeText||'Человеческий t½ не установлен / не подтверждён.');
+ const tmaxText=parameters.tmaxHours?PKModel.formatRange(parameters.tmaxHours,'ч',1):(human.tmax||'Не установлен');
+ const routeText=human.route||item.route||'путь не уточнён';
+ const confidence=human.confidenceLabel||(item.pkEvidence==='label'?'Официальная инструкция':item.pkEvidence==='human_study'?'Исследование у людей':'Не подтверждено у людей');
+ const volumeText=parameters.apparentVolumeL
+  ?PKModel.formatRange(parameters.apparentVolumeL,'л',1)+' (V/F)'
+  :'Не опубликован для модели';
+ metrics.innerHTML=metric('Человеческий t½',t12Text)+
+  metric('Tmax',tmaxText)+metric('Форма / путь',routeText)+
+  metric('Apparent V/F',volumeText)+metric('Источник данных',confidence);
+ const sourceUrl=human.sourceUrl||item.sourceUrl;
+ source.innerHTML=sourceUrl&&/^https:\\/\\//.test(sourceUrl)
+  ?'<a href="'+esc(sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(human.sourceLabel||item.sourceLabel||'Источник PK')+' ↗</a>':'';
+ (item.sources||[]).forEach(s=>{if(s&&s.url&&/^https:\\/\\//.test(s.url))source.innerHTML+=' · <a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.label||'Дополнительный источник')+' ↗</a>';});
+ if(!parameters.eligible){
+  label.textContent=t12Text+' Для человеческой временной модели нет подтверждённого набора PK-параметров.';
+  details.textContent='Пользовательские интервалы и данные животных показаны отдельно и не считаются человеческим t½. По ним абсолютная концентрация мг/л не вычисляется.';
+  if($('#pkIntervalModeHint'))$('#pkIntervalModeHint').textContent='Нет пригодного подтверждённого человеческого t½ для выбранной формы/пути.';
+  disableTimeline('Нет подтверждённого человеческого t½');
+  emptyGraph('Человеческий t½ не подтверждён');
+  return;
+ }
+ if(!parameters.concentrationEligible){
+  label.textContent='t½ подтверждён: '+t12Text+'. Но для расчёта мг/л не хватает Tmax и/или apparent V/F для этой конкретной формы и пути.';
+  details.textContent=parameters.concentrationReason||'Неизвестный параметр не заменяется средним или предполагаемым значением. График в мг/л будет доступен только при наличии всех необходимых PK-данных.';
+  if($('#pkIntervalModeHint'))$('#pkIntervalModeHint').textContent='Период полувыведения показан в карточке, но абсолютная кривая мг/л не рассчитывается: отсутствует полный набор человеческих параметров.';
+  disableTimeline('Недостаточно данных для расчёта мг/л');
+  emptyGraph('Нет V/F или Tmax — мг/л не рассчитывается');
+  return;
+ }
+ const routeCompatible=PKModel.routeMatches(item.route,human.route);
+ if(!routeCompatible){
+  label.textContent='PK-данные опубликованы для другого пути введения. Для выбранной формы график не строится.';
+  details.textContent='Совпадение формы и пути обязательно: нельзя переносить подкожную модель на пероральную, внутривенную или другую форму.';
+  if($('#pkIntervalModeHint'))$('#pkIntervalModeHint').textContent='Путь введения в каталоге не совпадает с путём, для которого опубликованы PK-параметры.';
+  disableTimeline('Не совпадает путь введения');
+  emptyGraph('Несовпадение пути введения');
+  return;
+ }
  const now=Date.now();
- const journalRequested=!!(journalToggle&&journalToggle.checked);
- const journalRouteCompatible=PKModel.routeMatches(item.route,human.route);
- const journal=journalRequested&&!!parameters.tmaxHours&&journalRouteCompatible;
- if(journalToggle)journalToggle.disabled=!parameters.tmaxHours||!journalRouteCompatible;
- const journalWarning=journalRequested&&!parameters.tmaxHours?'Tmax не установлен для этой формы/пути: точное положение пика относительно инъекции неизвестно, поэтому журнал нельзя накладывать на эту кривую.':
-  (journalRequested&&!journalRouteCompatible?'Путь введения в карточке не совпадает с путём, изученным для PK-модели. Журнал не привязан к этой кривой.':'');
- const repeatLabel=$('#pkRepeatIntervalLabel');
- if(repeatLabel)repeatLabel.textContent=parameters.tmaxHours?'Интервал между условными введениями, ч (необязательно)':'Интервал между условными пиками, ч (Tmax неизвестен)';
  const related=injections.filter(record=>record&&record.peptideId===item.id);
- const doneRecords=related.filter(record=>record.status==='done'&&Number.isFinite(new Date(record.datetimeISO).getTime())&&new Date(record.datetimeISO).getTime()<=now);
- const routeExcluded=doneRecords.filter(record=>!PKModel.routeMatches(record.route||item.route,human.route));
- const unitExcluded=doneRecords.filter(record=>PKModel.routeMatches(record.route||item.route,human.route)&&doseToMg(record.dose,record.unit)==null);
- const skippedCount=related.filter(record=>record.status==='skipped').length;
- const pendingRecords=related.filter(record=>record.status==='pending'&&Number.isFinite(new Date(record.datetimeISO).getTime())&&new Date(record.datetimeISO).getTime()>now)
-  .sort((a,b)=>new Date(a.datetimeISO)-new Date(b.datetimeISO));
- const logged=(journal?doneRecords:[]).filter(record=>PKModel.routeMatches(record.route||item.route,human.route)&&doseToMg(record.dose,record.unit)!=null)
-  .map(record=>({record,time:new Date(record.datetimeISO).getTime(),amount:doseToMg(record.dose,record.unit)}))
-  .sort((a,b)=>a.time-b.time);
- const intervalHint=$('#pkIntervalModeHint');
- const actualIntervals=logged.slice(1).map((entry,index)=>(entry.time-logged[index].time)/HOUR);
- const recentIntervals=actualIntervals.slice(-4).map(hours=>hours.toFixed(1)+' ч ('+(hours/24).toFixed(2)+' дн.)');
- if(intervalInput)intervalInput.disabled=!!(journal&&logged.length);
- if(intervalHint){
-  intervalHint.textContent=journal&&logged.length
-   ?'Сейчас используется журнал: берутся точные даты, время и дозы завершённых записей. Фиксированный интервал из поля ниже не применяется. Последние фактические интервалы: '+(recentIntervals.join(', ')||'пока нет двух записей')+'. Чтобы отдельно смоделировать постоянные 84 часа (3,5 дня), выключите использование журнала.'
-   :hasInterval
-    ?'Сейчас используется условный повторяющийся сценарий с интервалом '+requestedInterval+' ч ('+(requestedInterval/24).toFixed(2)+' дня). Это не фактические записи журнала.'
-    :'Для условного сценария с интервалом 3,5 дня введите 84 часа. Если журнал включён и в нём есть завершённые записи, модель использует фактические интервалы из журнала.';
+ const done=related.filter(record=>record.status==='done'&&Number.isFinite(new Date(record.datetimeISO).getTime())&&new Date(record.datetimeISO).getTime()<=now);
+ const routeExcluded=done.filter(record=>!PKModel.routeMatches(record.route||item.route,human.route));
+ const routeOk=done.filter(record=>PKModel.routeMatches(record.route||item.route,human.route));
+ const unitExcluded=routeOk.filter(record=>doseToMg(record.dose,record.unit)==null);
+ const logged=routeOk.map(record=>({record,time:new Date(record.datetimeISO).getTime(),amount:doseToMg(record.dose,record.unit)}))
+  .filter(entry=>entry.amount>0&&Number.isFinite(entry.time)).sort((a,b)=>a.time-b.time);
+ const pending=related.filter(record=>record.status==='pending'&&Number.isFinite(new Date(record.datetimeISO).getTime())&&new Date(record.datetimeISO).getTime()>now);
+ if($('#pkIntervalModeHint'))$('#pkIntervalModeHint').textContent=
+  'Используются только завершённые записи: точные дата/время, фактическая доза и единицы. Включено '+logged.length+
+  ' записей; исключено из-за пути '+routeExcluded.length+', из-за неподдерживаемых единиц '+unitExcluded.length+
+  '. Будущие планы ('+pending.length+') и пропуски не входят в кривую.';
+ if(!logged.length){
+  label.textContent='t½ и параметры модели известны, но нет завершённых записей с подходящими дозой, единицами и путём введения.';
+  details.textContent='Добавьте фактическую запись и отметьте её как «Сделано». Приложение не подставляет условную дозу и не рисует выдуманную концентрацию. Записи в МЕ не переводятся в мг автоматически.';
+  if(metrics)metrics.innerHTML+=metric('Записей в расчёте','0');
+  disableTimeline('Нет завершённых подходящих записей');
+  emptyGraph('Нет завершённых записей для расчёта');
+  return;
  }
- let mode='single',events=[{timeHours:0,amount:1}],baseTime=now,xStart=0,xEnd=Math.max(5*maxHalfLife,maxTmax+5*maxHalfLife);
- let elapsed=0,modeText='Один условный ввод; Cmax нормирован к 100%.';
- if(logged.length){
-  mode='journal';
-  baseTime=logged[0].time;
-  events=logged.map(entry=>({timeHours:(entry.time-baseTime)/HOUR,amount:entry.amount,record:entry.record,datetimeISO:entry.record.datetimeISO}));
-  const nowElapsed=Math.max(0,(now-baseTime)/HOUR);
-  const windowDays=chartRange==='30d'?30:chartRange==='90d'?90:chartRange==='all'?null:7;
-  xStart=windowDays==null?0:Math.max(0,nowElapsed-windowDays*24);
-  xEnd=Math.max(1,nowElapsed);
-  elapsed=elapsedValid?Math.min(xEnd,Math.max(xStart,requestedElapsed)):xEnd;
-  modeText='График синхронизирован с завершёнными инъекциями из журнала. В расчёт входят дата/время, доза и единицы каждой записи, совместимые с PK-путём.';
- }else if(hasInterval){
-  mode='repeat';baseTime=now;
-  const priorCount=Math.min(120,Math.max(3,Math.ceil(8*maxHalfLife/requestedInterval)+1));
-  events=PKModel.buildRepeatedAdministrations(requestedInterval,priorCount,1);
-  elapsed=elapsedValid?requestedElapsed:0;
-  xStart=0;xEnd=Math.max(5*maxHalfLife,requestedInterval*2,maxTmax+maxHalfLife,elapsed);
-  modeText='Условный сценарий повторных введений через '+requestedInterval+' ч; это математическое сравнение, не рекомендация по режиму.';
- }else{
-  baseTime=now;elapsed=elapsedValid?requestedElapsed:0;xStart=0;xEnd=Math.max(5*maxHalfLife,maxTmax+5*maxHalfLife,elapsed);
-  modeText='Одна условная доза; начало временной шкалы — момент модельного введения.';
+ const scenarios=PKModel.buildConcentrationScenarios(parameters);
+ if(!scenarios.length){
+  label.textContent='Не удалось сформировать концентрационную модель с опубликованными параметрами.';
+  details.textContent='Проверьте карточку PK и её источник. Значения не будут восстановлены предположением.';
+  disableTimeline('Модель недоступна');
+  emptyGraph('Модель недоступна');
+  return;
  }
- if(!logged.length&&journalRequested&&!journalWarning){
-  modeText+=' Совпадающих завершённых записей пока нет — показана отдельная модель одной дозы.';
- }
- if(journal&&logged.length&&elapsedInput&&enteredElapsed==='')elapsedInput.value=elapsed.toFixed(1);
- if(elapsedInput&&enteredElapsed!==''&&elapsed!==requestedElapsed)elapsedInput.value=elapsed.toFixed(1);
- if(sliderLabel)sliderLabel.textContent=mode==='journal'?'Выберите момент в истории инъекций — двигайте курсор по графику':'Переместите курсор по времени после условного введения';
- if($('#pkElapsedLabel'))$('#pkElapsedLabel').textContent=mode==='journal'?'Часы от первой выполненной инъекции':'Часы после условного введения';
+ const baseTime=logged[0].time;
+ const events=logged.map(entry=>({timeHours:(entry.time-baseTime)/HOUR,amount:entry.amount,record:entry.record,datetimeISO:entry.record.datetimeISO}));
+ const nowElapsed=Math.max(0,(now-baseTime)/HOUR);
+ const rangeDays=chartRange==='30d'?30:chartRange==='90d'?90:chartRange==='all'?null:7;
+ const xStart=rangeDays==null?0:Math.max(0,nowElapsed-rangeDays*24);
+ const xEnd=Math.max(xStart+1/60,nowElapsed);
  const domain=xEnd-xStart||1;
  const sampleTimes=new Set();
- const sampleCount=chartRange==='all'&&mode==='journal'?600:420;
+ const sampleCount=chartRange==='all'?720:480;
  for(let n=0;n<=sampleCount;n++)sampleTimes.add(xStart+domain*n/sampleCount);
  events.forEach(event=>{
   if(event.timeHours>=xStart&&event.timeHours<=xEnd)sampleTimes.add(event.timeHours);
-  if(parameters.tmaxHours)parameters.tmaxHours.forEach(t=>{
+  parameters.tmaxHours.forEach(t=>{
    const peakAt=event.timeHours+t;
    if(peakAt>=xStart&&peakAt<=xEnd)sampleTimes.add(peakAt);
   });
  });
  const times=Array.from(sampleTimes).sort((a,b)=>a-b);
- const rawCurves=scenarios.map(scenario=>times.map(time=>({time,value:PKModel.sumDoseResponses(time,scenario,events)})));
- let normalizer=100;
- if(mode==='journal')normalizer=Math.max(1,...rawCurves.flat().map(point=>point.value));
- const curves=rawCurves.map(points=>points.map(point=>({time:point.time,value:point.value/normalizer*100})));
- const allVals=curves.flat().map(point=>point.value);
- const yMax=Math.max(100,Math.ceil(Math.max(...allVals,1)/25)*25);
- const left=46,right=14,top=18,bottom=34,plotW=Math.max(1,W-left-right),plotH=Math.max(1,H-top-bottom);
+ const curves=scenarios.map(scenario=>times.map(time=>({
+  time,value:PKModel.sumPlasmaConcentrationMgPerL(time,scenario,events)
+ })));
+ const allValues=curves.flat().map(point=>point.value).filter(Number.isFinite);
+ const maximum=Math.max(0,...allValues);
+ if(!(maximum>0)){
+  label.textContent='По выбранным дозам и данным модели расчётная концентрация равна нулю или не может быть рассчитана.';
+  details.textContent='Проверьте даты, единицы и дозы записей. Значения МЕ не конвертируются в массу без отдельного коэффициента конкретного препарата.';
+  disableTimeline('Нет расчётных значений');
+  emptyGraph('Нет расчётных значений');
+  return;
+ }
+ const magnitude=Math.pow(10,Math.floor(Math.log10(maximum)));
+ const ratio=maximum/magnitude;
+ const stepFactor=[1,2,2.5,5,10].find(v=>ratio<=v)||10;
+ const yMax=magnitude*stepFactor;
+ const left=58,right=12,top=18,bottom=40,plotW=Math.max(1,W-left-right),plotH=Math.max(1,H-top-bottom);
  const x=time=>left+(time-xStart)/domain*plotW;
  const y=value=>top+(1-value/yMax)*plotH;
- pkTimelineInteraction={xStart,xEnd,baseTime,left,plotW,mode};
+ pkTimelineInteraction={xStart,xEnd,baseTime,left,plotW,mode:'journal'};
+ let elapsed=String(elapsedInput&&elapsedInput.value||'').trim()===''?nowElapsed:Number(elapsedInput.value);
+ if(!Number.isFinite(elapsed))elapsed=nowElapsed;
+ elapsed=Math.max(xStart,Math.min(xEnd,elapsed));
+ if(elapsedInput)elapsedInput.value=String(elapsed);
  const selectedSlider=Math.round((elapsed-xStart)/domain*1000);
  if(slider){slider.disabled=false;slider.min='0';slider.max='1000';slider.step='1';slider.value=String(Math.max(0,Math.min(1000,selectedSlider)));}
  const selectedTime=baseTime+elapsed*HOUR;
- if(readout)readout.textContent=(mode==='journal'?pkTimeLabel(selectedTime)+' · от первой записи +'+pkFormatHours(elapsed):'T + '+pkFormatHours(elapsed))+(mode==='journal'?' · выбранный момент истории':' · модельный сценарий');
- const valueAtSelection=scenarios.map(scenario=>PKModel.sumDoseResponses(elapsed,scenario,events)/normalizer*100);
- const selectedText=pkPercentRange(valueAtSelection);
- const peakValue=Math.max(...allVals);
- const currentElapsed=mode==='journal'?Math.max(0,(now-baseTime)/HOUR):null;
- const currentValues=mode==='journal'?scenarios.map(scenario=>PKModel.sumDoseResponses(currentElapsed,scenario,events)/normalizer*100):[];
- const currentAverage=currentValues.length?currentValues.reduce((sum,value)=>sum+value,0)/currentValues.length:null;
- const selectedAverage=valueAtSelection.reduce((sum,value)=>sum+value,0)/valueAtSelection.length;
- const deltaText=mode==='journal'&&currentAverage!=null
-  ?' Сейчас: '+pkPercentRange(currentValues)+'; изменение от выбранной точки до сейчас: '+(currentAverage-selectedAverage>=0?'+':'')+(currentAverage-selectedAverage).toFixed(1)+' п.п.':'';
- const recordStatus=mode==='journal'?'Записей в расчёте: '+logged.length+'. Исключено из-за несовпадения пути: '+routeExcluded.length+', неподдерживаемых единиц: '+unitExcluded.length+'. Пропущено: '+skippedCount+'. Будущих планов: '+pendingRecords.length+'.':'Журнал не используется в этом сценарии.';
- metrics.innerHTML+=metric('В выбранный момент',selectedText)+metric('Пик на видимом отрезке',peakValue.toFixed(1)+'%')+metric('Инъекций в расчёте',mode==='journal'?String(logged.length):'0');
- let intervalSummary='';
- if(mode==='repeat'){
-  const accum=scenarios.map(scenario=>PKModel.simulateRepeated(requestedInterval,scenario));
-  const lo=Math.min(...accum.map(result=>result.accumulationPeakRatio)),hi=Math.max(...accum.map(result=>result.accumulationPeakRatio));
-  intervalSummary=' Модельное отношение повторного пика к пику одной дозы: '+(hi-lo<0.01?lo.toFixed(2):lo.toFixed(2)+'–'+hi.toFixed(2))+'×; выбранный интервал задан вручную.';
+ if(sliderLabel)sliderLabel.textContent='Выберите дату и время на шкале — двигайте курсор по графику';
+ if(readout)readout.textContent=pkTimeLabel(selectedTime)+' · выбранный момент истории';
+ const atSelection=scenarios.map(s=>PKModel.sumPlasmaConcentrationMgPerL(elapsed,s,events));
+ const currentValues=scenarios.map(s=>PKModel.sumPlasmaConcentrationMgPerL(nowElapsed,s,events));
+ const currentAverage=currentValues.reduce((sum,v)=>sum+v,0)/currentValues.length;
+ const selectedAverage=atSelection.reduce((sum,v)=>sum+v,0)/atSelection.length;
+ const peakValue=maximum;
+ const metricValues=metric('В выбранный момент',formatMgPerLRange(atSelection))+
+  metric('Сейчас',formatMgPerLRange(currentValues))+
+  metric('Максимум на видимом отрезке',formatMgPerL(peakValue)+' мг/л')+
+  metric('Завершённых записей',String(logged.length));
+ metrics.innerHTML+=metricValues;
+ const formatTick=value=>formatMgPerL(value);
+ ctx.font='10px sans-serif';ctx.textAlign='right';ctx.fillStyle=cssVar('--muted');
+ [0,0.25,0.5,0.75,1].forEach(f=>{
+  const value=yMax*f,yy=y(value);
+  ctx.fillText(formatTick(value),left-7,yy+3);
+  ctx.strokeStyle=cssVar('--line');ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(W-right,yy);ctx.stroke();
+ });
+ ctx.save();ctx.translate(12,top+plotH/2);ctx.rotate(-Math.PI/2);ctx.textAlign='center';ctx.fillStyle=cssVar('--muted');ctx.fillText('мг/л плазмы',0,0);ctx.restore();
+ ctx.textAlign='center';ctx.fillStyle=cssVar('--muted');ctx.font='9px sans-serif';
+ for(let n=0;n<=4;n++){
+  const time=xStart+domain*n/4;
+  const tickDate=new Date(baseTime+time*HOUR);
+  const tick=tickDate.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  ctx.fillText(tick,x(time),H-8);
  }
+ const center=times.map((time,index)=>({
+  time,
+  value:curves.reduce((sum,curve)=>sum+curve[index].value,0)/curves.length
+ }));
+ if(curves.length>1){
+  const upper=times.map((time,index)=>({time,value:Math.max(...curves.map(curve=>curve[index].value))}));
+  const lower=times.map((time,index)=>({time,value:Math.min(...curves.map(curve=>curve[index].value))}));
+  ctx.beginPath();upper.forEach((point,index)=>index?ctx.lineTo(x(point.time),y(point.value)):ctx.moveTo(x(point.time),y(point.value)));
+  lower.slice().reverse().forEach(point=>ctx.lineTo(x(point.time),y(point.value)));
+  ctx.closePath();ctx.fillStyle='rgba(10,132,255,.16)';ctx.fill();
+ }
+ ctx.beginPath();center.forEach((point,index)=>index?ctx.lineTo(x(point.time),y(point.value)):ctx.moveTo(x(point.time),y(point.value)));
+ ctx.strokeStyle=cssVar('--accent');ctx.lineWidth=2.2;ctx.stroke();
+ events.forEach(event=>{
+  if(event.timeHours<xStart||event.timeHours>xEnd)return;
+  const value=scenarios.reduce((sum,s)=>sum+PKModel.sumPlasmaConcentrationMgPerL(event.timeHours,s,events),0)/scenarios.length;
+  ctx.save();ctx.strokeStyle=cssVar('--ok');ctx.setLineDash([2,4]);ctx.beginPath();
+  ctx.moveTo(x(event.timeHours),top);ctx.lineTo(x(event.timeHours),H-bottom);ctx.stroke();
+  ctx.beginPath();ctx.arc(x(event.timeHours),y(value),3.5,0,Math.PI*2);ctx.fillStyle=cssVar('--ok');ctx.fill();ctx.restore();
+ });
+ const selectedY=y(selectedAverage);
+ ctx.save();ctx.strokeStyle=cssVar('--ok');ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x(elapsed),top);ctx.lineTo(x(elapsed),H-bottom);ctx.stroke();
+ ctx.beginPath();ctx.arc(x(elapsed),selectedY,5,0,Math.PI*2);ctx.fillStyle=cssVar('--ok');ctx.fill();ctx.restore();
+ const delta=currentAverage-selectedAverage;
+ label.textContent='Модельная концентрация '+item.name+' в плазме (мг/л) по '+logged.length+
+  ' завершённым записям. Зелёные вертикальные отметки — фактические даты введения; синяя линия — средняя кривая доступных сценариев, полупрозрачная полоса — диапазон от опубликованных значений t½/Tmax/V/F.';
  const detailsParts=[
-  modeText,
-  'Выбранное время: '+pkTimeLabel(selectedTime)+'.',
-  'Модельный уровень в этой точке: '+selectedText+' от пикового значения видимого/смоделированного отрезка.',
-  deltaText,
-  recordStatus,
-  intervalSummary,
-  journalWarning,
-  'Это нормированный модельный индекс концентрации, не анализ крови, не количество вещества в мг в организме и не прогноз клинического эффекта.'
+  'Выбранный момент: '+pkTimeLabel(selectedTime)+'.',
+  'Расчётная концентрация: '+formatMgPerLRange(atSelection)+'.',
+  'Сейчас: '+formatMgPerLRange(currentValues)+'.',
+  'Изменение от выбранной точки до сейчас по средней кривой: '+(delta>=0?'+':'')+formatMgPerL(delta)+' мг/л.',
+  'Модель использует дозы в мг, точные даты/время завершённых записей и человеческие параметры этой формы/пути.',
+  'Исключено из-за несовпадения пути: '+routeExcluded.length+'; неподдерживаемые единицы (например, МЕ): '+unitExcluded.length+'; будущие планы не включены: '+pending.length+'.',
+  human.concentrationModel&&human.concentrationModel.note||'',
+  'Это популяционная однокамерная оценка, а не измерение крови и не мг вещества во всём организме.'
  ].filter(Boolean);
  details.textContent=detailsParts.join(' ');
  if(breakdown){
-  if(mode==='journal'){
-   const contributions=events.map(event=>{
-    const values=scenarios.map(scenario=>PKModel.sumDoseResponses(elapsed,scenario,[event])/normalizer*100);
-    return {event,low:Math.min(...values),high:Math.max(...values),mean:values.reduce((sum,v)=>sum+v,0)/values.length};
-   }).sort((a,b)=>b.mean-a.mean);
-   const rows=contributions.slice(0,10).map(item=>{
-    const r=item.event.record,contribution=item.high-item.low<0.05?item.mean.toFixed(1)+'%':item.low.toFixed(1)+'–'+item.high.toFixed(1)+'%';
-    return '<div class="pk-injection-row"><span>'+esc(pkTimeLabel(new Date(r.datetimeISO).getTime()))+'<span class="muted">'+esc(String(r.dose)+' '+String(r.unit||''))+(r.site?' · '+esc(r.site):'')+'</span></span><b>'+contribution+'</b></div>';
-   }).join('');
-   const hidden=contributions.length>10?'<p class="muted small">И ещё '+(contributions.length-10)+' более ранних записей.</p>':'';
-   const upcoming=pendingRecords.slice(0,5).map(r=>'<div class="pk-injection-row"><span>'+esc(pkTimeLabel(new Date(r.datetimeISO).getTime()))+'<span class="muted">План · '+esc(String(r.dose)+' '+String(r.unit||''))+'</span></span><b>не включено</b></div>').join('');
-   breakdown.innerHTML='<h4>Вклад завершённых инъекций в выбранный момент</h4>'+(rows||'<p class="muted small">Нет завершённых подходящих записей.</p>')+hidden+(upcoming?'<h4 style="margin-top:10px">Будущие планы — отдельно</h4>'+upcoming:'');
-  }else{
-   breakdown.innerHTML=journalRequested?'<p class="muted small">Совпадающих завершённых записей с подходящими единицами и путём нет. Список появится после того, как запись будет отмечена «Сделано».</p>':'<p class="muted small">Включите «Использовать завершённые записи из моего журнала», чтобы видеть вклад фактических инъекций.</p>';
-  }
+  const contributions=events.map(event=>{
+   const vals=scenarios.map(s=>PKModel.sumPlasmaConcentrationMgPerL(elapsed,s,[event]));
+   return {event,low:Math.min(...vals),high:Math.max(...vals),mean:vals.reduce((sum,v)=>sum+v,0)/vals.length};
+  }).sort((a,b)=>b.mean-a.mean);
+  const rows=contributions.slice(0,10).map(entry=>{
+   const record=entry.event.record;
+   const value=Math.abs(entry.high-entry.low)<Math.max(1e-12,entry.high*0.0005)
+    ?formatMgPerL(entry.mean)+' мг/л':formatMgPerL(entry.low)+'–'+formatMgPerL(entry.high)+' мг/л';
+   return '<div class="pk-injection-row"><span>'+esc(pkTimeLabel(new Date(record.datetimeISO).getTime()))+
+    '<span class="muted">'+esc(String(record.dose)+' '+String(record.unit||''))+'</span></span><b>'+value+'</b></div>';
+  }).join('');
+  const hidden=contributions.length>10?'<p class="muted small">И ещё '+(contributions.length-10)+' более ранних записей.</p>':'';
+  breakdown.innerHTML='<h4>Вклад каждой завершённой записи в выбранный момент</h4>'+rows+hidden;
  }
- ctx.font='10px sans-serif';ctx.textAlign='right';ctx.fillStyle=cssVar('--muted');
- [0,0.25,0.5,0.75,1].forEach(f=>{
-  const val=yMax*f,yy=y(val);
-  ctx.fillText(Math.round(val)+'%',left-7,yy+3);
-  ctx.strokeStyle=cssVar('--line');ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(W-right,yy);ctx.stroke();
- });
- ctx.textAlign='center';
- for(let n=0;n<=4;n++){
-  const time=xStart+domain*n/4;
-  let tick;
-  if(mode==='journal'){
-   const dt=new Date(baseTime+time*HOUR);
-   tick=dt.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})+' '+pad(dt.getHours())+':'+pad(dt.getMinutes());
-  }else tick=domain<=72?time.toFixed(0)+' ч':(time/24).toFixed(1)+' дн.';
-  ctx.fillText(tick,x(time),H-8);
- }
- const drawCurve=(points,index)=>{
-  if(!points.length)return;
-  ctx.beginPath();points.forEach((point,index)=>index?ctx.lineTo(x(point.time),y(point.value)):ctx.moveTo(x(point.time),y(point.value)));
-  ctx.save();ctx.strokeStyle=cssVar('--accent');ctx.lineWidth=2;ctx.setLineDash(index%2?[5,4]:[]);ctx.stroke();ctx.restore();
- };
- if(curves.length>1){
-  const upper=curves[0].map((point,index)=>({time:point.time,value:Math.max(...curves.map(curve=>curve[index].value))}));
-  const lower=curves[0].map((point,index)=>({time:point.time,value:Math.min(...curves.map(curve=>curve[index].value))}));
-  ctx.beginPath();upper.forEach((point,index)=>index?ctx.lineTo(x(point.time),y(point.value)):ctx.moveTo(x(point.time),y(point.value)));
-  lower.slice().reverse().forEach(point=>ctx.lineTo(x(point.time),y(point.value)));
-  ctx.closePath();ctx.fillStyle='rgba(10,132,255,.14)';ctx.fill();
- }
- curves.forEach((points,index)=>drawCurve(points,index));
- if(mode==='journal'){
-  events.forEach(event=>{
-   if(event.timeHours<xStart||event.timeHours>xEnd)return;
-   const val=scenarios.map(scenario=>PKModel.sumDoseResponses(event.timeHours,scenario,events)/normalizer*100);
-   const avg=val.reduce((sum,v)=>sum+v,0)/val.length;
-   ctx.save();ctx.strokeStyle=cssVar('--ok');ctx.setLineDash([2,4]);ctx.beginPath();ctx.moveTo(x(event.timeHours),top);ctx.lineTo(x(event.timeHours),H-bottom);ctx.stroke();
-   ctx.beginPath();ctx.arc(x(event.timeHours),y(avg),3.5,0,Math.PI*2);ctx.fillStyle=cssVar('--ok');ctx.fill();ctx.restore();
-   if(parameters.tmaxHours){
-    const t=(Math.min(...parameters.tmaxHours)+Math.max(...parameters.tmaxHours))/2;
-    const peakAt=event.timeHours+t;
-    if(peakAt>=xStart&&peakAt<=xEnd){ctx.save();ctx.strokeStyle=cssVar('--warn');ctx.setLineDash([3,5]);ctx.beginPath();ctx.moveTo(x(peakAt),top+5);ctx.lineTo(x(peakAt),top+17);ctx.stroke();ctx.restore();}
-   }
-  });
- }
- // Movable vertical cursor and point at the selected time.
- const cursorValue=valueAtSelection.reduce((sum,value)=>sum+value,0)/valueAtSelection.length;
- ctx.save();ctx.strokeStyle=cssVar('--ok');ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x(elapsed),top);ctx.lineTo(x(elapsed),H-bottom);ctx.stroke();
- ctx.beginPath();ctx.arc(x(elapsed),y(cursorValue),5,0,Math.PI*2);ctx.fillStyle=cssVar('--ok');ctx.fill();ctx.restore();
- label.textContent=t12Text+' · Tmax: '+tmaxText+'. '+modeText+' Коснитесь графика или двигайте ползунок — вертикальный курсор показывает выбранное время. Зелёные отметки — выполненные инъекции, оранжевые — ожидаемый Tmax.';
- source.innerHTML='';
- const sourceUrl=human.sourceUrl||item.sourceUrl;
- if(sourceUrl&&/^https:\/\//.test(sourceUrl))source.innerHTML='<a href="'+esc(sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(human.sourceLabel||item.sourceLabel||'Источник PK')+' ↗</a>';
- (item.sources||[]).forEach(s=>{if(s&&s.url&&/^https:\/\//.test(s.url))source.innerHTML+=' · <a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.label||'Дополнительный источник')+' ↗</a>';});
 }
 
 function fillChartSelect(){
@@ -2604,10 +2668,7 @@ $('#chartPep').onchange = () => {
   renderHalfLifeReference();
   drawChart();
 };
-['pkElapsedHours','pkRepeatIntervalHours','pkUseJournal'].forEach(id=>{
- const control=$('#'+id); if(control)control.addEventListener('input',renderHalfLifeReference);
- if(control&&id==='pkUseJournal')control.addEventListener('change',renderHalfLifeReference);
-});
+// The hidden elapsed field is controlled by the date-axis slider and canvas pointer.
 function pkScrubFromPointer(event){
  const state=pkTimelineInteraction,canvas=$('#pkReferenceCanvas'),input=$('#pkElapsedHours');
  if(!state||!canvas||!input)return;
@@ -2682,7 +2743,7 @@ function renderChartNow(){
   const tooltip = $('#chartTooltip'), now = Date.now();
   const compareLabelEl=$('#chartCompareLabel'),compareSelectEl=$('#chartPep2');
   const rangeDays = chartRange === '30d' ? 30 : chartRange === '90d' ? 90 : chartRange === 'all' ? null : 7;
-  if (titleEl) titleEl.textContent = chartRange === 'all' ? 'Модель остаточного эквивалента · вся история' : 'Модельный остаточный эквивалент · ' + rangeDays + ' дней истории';
+  if (titleEl) titleEl.textContent = pep ? 'Расчётная концентрация в плазме (мг/л) · ' + pep.name : 'Расчётная концентрация в плазме · мг/л';
   if (!pep){
     nowBox.textContent = 'Выберите соединение для построения модели.';
     warn.style.display = 'none';
