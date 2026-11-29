@@ -67,11 +67,19 @@ function calculateResidualMg(item, records, timestamp){
 /* ================= Telegram ================= */
 const TG = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 const isTG = !!(TG && TG.initData);
+function syncAppViewport(){
+ const stableHeight = (TG && (TG.viewportStableHeight || TG.viewportHeight)) || window.innerHeight;
+ const visibleHeight = window.visualViewport && Number(window.visualViewport.height);
+ const height = visibleHeight > 0 ? Math.min(Number(stableHeight) || visibleHeight, visibleHeight) : stableHeight;
+ document.documentElement.style.setProperty('--app-height', Math.max(1, Math.round(height)) + 'px');
+}
 if (TG) {
  TG.ready();TG.expand();
- const syncViewport=()=>{const height=TG.viewportStableHeight||TG.viewportHeight||window.innerHeight;document.documentElement.style.setProperty('--app-height',height+'px');};
- syncViewport();if(TG.onEvent)TG.onEvent('viewportChanged',syncViewport);
 }
+syncAppViewport();
+if (TG && TG.onEvent) TG.onEvent('viewportChanged', syncAppViewport);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', syncAppViewport);
+window.addEventListener('orientationchange', syncAppViewport);
 
 // Применяем цвета темы Telegram; значения по умолчанию — тёмные
 function applyTheme(){
@@ -1837,7 +1845,22 @@ $('#chartCanvas').addEventListener('pointermove', e => {
 $('#chartCanvas').addEventListener('pointerleave', () => {
   if ($('#chartTooltip')) $('#chartTooltip').textContent = 'Коснитесь или наведите курсор для значения в точке графика.';
 });
+const chartCanvasForResize = $('#chartCanvas');
+if (chartCanvasForResize && typeof ResizeObserver !== 'undefined') {
+  const chartResizeObserver = new ResizeObserver(entries => {
+    const entry = entries && entries[0];
+    if (!entry || !entry.contentRect || entry.contentRect.width < 1) return;
+    if ($('#screen-chart').classList.contains('active')) drawChart();
+  });
+  chartResizeObserver.observe(chartCanvasForResize.parentElement || chartCanvasForResize);
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => {
+    if ($('#screen-chart').classList.contains('active')) drawChart();
+  });
+}
 window.addEventListener('resize', () => { if ($('#screen-chart').classList.contains('active')) drawChart(); });
+window.addEventListener('orientationchange', () => { if ($('#screen-chart').classList.contains('active')) drawChart(); });
 
 /* ================= Напоминания (MVP) =================
    Раз в 60 секунд проверяем «ожидающие» инъекции; если время подошло —
