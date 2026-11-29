@@ -35,7 +35,7 @@ function pickerFormKind(item){
   if (!item) return 'other';
   const route=String(item.route||'').toLowerCase().replace(/[_-]+/g,' ');
   if (route === 'oral' || route.includes('oral')) return 'oral';
-  if (/subcutaneous|intramuscular|intravenous|intradermal|injection|\\bsc\\b|\\bim\\b|\\biv\\b/.test(route)) return 'injectable';
+  if (/subcutaneous|intramuscular|intravenous|intradermal|injection|\bsc\b|\bim\b|\biv\b/.test(route)) return 'injectable';
   return 'other';
 }
 function pickerFormLabel(item){
@@ -558,7 +558,7 @@ $('#btnCourse').onclick = () => { const b = $('#courseBox'); b.style.display = b
 $('#c-gen').onclick = () => {
   const pepId = $('#f-pep').value;
   const item=byId(peptides,pepId),doseDetails=readDoseDetails(),dose=doseDetails.dose;
-  const times = $('#c-times').value.split(/[,;\\s]+/).filter(Boolean);
+  const times = $('#c-times').value.split(/[,;\s]+/).filter(Boolean);
   const days = parseInt($('#c-days').value, 10), start = $('#c-start').value;
   let err = '';
   if (!item) err = 'Найдите и выберите соединение из списка.';
@@ -743,7 +743,7 @@ function renderHistory(){
     div.innerHTML =
       '<div class="row"><div class="grow"><b>' + esc(pepName(i.peptideId)) + '</b> ' +
       '<span class="' + cls + '">' + label + '</span>' +
-      '<div class="muted small">' + fmtTime(ts) + ' · ' + i.dose + ' ' + esc(i.unit) + ' · ' + esc(i.site || '') + (i.note ? ' · ' + esc(i.note) : '') + '</div>' + fxLine(i) + consumablesLine(i) + '</div></div>' +
+      '<div class="muted small">' + fmtTime(ts) + ' · ' + recordedDoseLabel(i) + (i.site ? ' · ' + esc(i.site) : '') + (i.note ? ' · ' + esc(i.note) : '') + '</div>' + fxLine(i) + consumablesLine(i) + '</div></div>' +
       (i.status === 'pending' ? '<div class="btn-row"><button class="btn" data-act="done">Сделано</button><button class="btn" data-act="skipped">Пропустить</button></div>' : '') +
       '<div class="btn-row"><button class="btn" data-act="edit">Изменить</button><button class="btn btn-danger" data-act="del">Удалить</button></div>';
     ['done', 'skipped'].forEach(a => { const b = div.querySelector('[data-act="' + a + '"]'); if (b) b.onclick = () => setStatus(i.id, a); });
