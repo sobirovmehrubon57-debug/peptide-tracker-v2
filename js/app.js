@@ -909,6 +909,7 @@ initStockCalculator();
 function pkDetailsMarkup(item){
  const details=item.pkDetails||{},human=details.human||{},rows=[];
  const fieldSource=(key)=>{
+  if(key==='tmax'&&human.tmaxSourceUrl)return {url:human.tmaxSourceUrl,label:human.tmaxSourceLabel||'Источник Tmax'};
   const raw=human.fieldSources&&human.fieldSources[key];
   if(typeof raw==='string')return {url:raw,label:'Источник поля'};
   if(raw&&typeof raw==='object'&&raw.url)return raw;
@@ -1919,8 +1920,18 @@ function renderHalfLifeReference(){
  const tmaxText=humanModel?(human.tmax|| (tmaxValues?pkRangeText(tmaxValues)+' после введения':'не опубликован')):'не используется для человеческого прогноза';
  let intervalSummary=null,intervalText='Интервал повтора не задан — накопление не рассчитывается.';
  if(humanModel&&intervalHours>0&&count>1){
-  intervalSummary=PK_MODEL.accumulationSummary((minHalf+maxHalf)/2,intervalHours,count);
-  if(intervalSummary)intervalText='Сценарий '+count+' введений через '+intervalDays+' дн.: ориентир накопления '+intervalSummary.finiteFactor.toFixed(2)+'× относительно одной дозы; '+(intervalSummary.fractionOfSteadyState*100).toFixed(1)+'% от расчётного steady state. Это упрощённая оценка по терминальному t½, не измеренный Cmax.';
+  const summaries=specs.map(spec=>PK_MODEL.accumulationSummary(spec.half,intervalHours,count)).filter(Boolean);
+  if(summaries.length){
+   intervalSummary=summaries[0];
+   const finiteValues=summaries.map(x=>x.finiteFactor),steadyValues=summaries.map(x=>x.fractionOfSteadyState*100);
+   const finiteRange= Math.abs(Math.max(...finiteValues)-Math.min(...finiteValues))<0.005
+     ? summaries[0].finiteFactor.toFixed(2)+'×'
+     : Math.min(...finiteValues).toFixed(2)+'–'+Math.max(...finiteValues).toFixed(2)+'×';
+   const steadyRange=Math.abs(Math.max(...steadyValues)-Math.min(...steadyValues))<0.05
+     ? summaries[0].fractionOfSteadyState.toFixed(3)
+     : (Math.min(...steadyValues)).toFixed(1)+'–'+(Math.max(...steadyValues)).toFixed(1)+'%';
+   intervalText='Сценарий '+count+' введений через '+intervalDays+' дн.: модельный коэффициент накопления '+finiteRange+' относительно одной дозы; '+steadyRange+(steadyRange.includes('%')?'':'%')+' от расчётного steady state. Диапазон отражает диапазон t½. Это оценка по терминальному выведению, не измеренный Cmax.';
+  }
  }
  const threeDayPostPeak=specs.map(spec=>Math.pow(.5,72/spec.half)*100);
  const modelLine=hasTmax
