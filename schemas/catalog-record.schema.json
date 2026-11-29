@@ -64,7 +64,8 @@
         "label",
         "human_study",
         "preclinical",
-        "unverified"
+        "unverified",
+        "not_used"
       ]
     },
     "pkDetails": {
