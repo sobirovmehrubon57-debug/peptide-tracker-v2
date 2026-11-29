@@ -1817,6 +1817,12 @@ document.addEventListener('visibilitychange', () => {
 
 let pkTimelineInteraction=null;
 let pkTimelineDragging=false;
+function pkFormatHours(hours){
+ if(!Number.isFinite(hours)||hours<0)return '—';
+ if(hours<1)return Math.round(hours*60)+' мин';
+ if(hours<48)return hours.toFixed(1)+' ч';
+ return (hours/24).toFixed(1)+' дн.';
+}
 function pkTimeLabel(ts){
  const d=new Date(ts);
  return d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -1959,6 +1965,12 @@ function renderHalfLifeReference(){
  const selectedMin=Math.min(...valueAtSelection),selectedMax=Math.max(...valueAtSelection);
  const selectedText=pkPercentRange(valueAtSelection);
  const peakValue=Math.max(...allVals);
+ const currentElapsed=mode==='journal'?Math.max(0,(now-baseTime)/HOUR):null;
+ const currentValues=mode==='journal'?scenarios.map(scenario=>PKModel.sumDoseResponses(currentElapsed,scenario,events)/normalizer*100):[];
+ const currentAverage=currentValues.length?currentValues.reduce((sum,value)=>sum+value,0)/currentValues.length:null;
+ const selectedAverage=valueAtSelection.reduce((sum,value)=>sum+value,0)/valueAtSelection.length;
+ const deltaText=mode==='journal'&&currentAverage!=null
+  ?' Сейчас: '+pkPercentRange(currentValues)+'; изменение от выбранной точки до сейчас: '+(currentAverage-selectedAverage>=0?'+':'')+(currentAverage-selectedAverage).toFixed(1)+' п.п.':'';
  const recordStatus=mode==='journal'?'Записей в расчёте: '+logged.length+'. Исключено из-за несовпадения пути: '+routeExcluded.length+', неподдерживаемых единиц: '+unitExcluded.length+'. Пропущено: '+skippedCount+'. Будущих планов: '+pendingRecords.length+'.':'Журнал не используется в этом сценарии.';
  metrics.innerHTML+=metric('В выбранный момент',selectedText)+metric('Пик на видимом отрезке',peakValue.toFixed(1)+'%')+metric('Инъекций в расчёте',mode==='journal'?String(logged.length):'0');
  let intervalSummary='';
@@ -1971,7 +1983,7 @@ function renderHalfLifeReference(){
   modeText,
   'Выбранное время: '+pkTimeLabel(selectedTime)+'.',
   'Модельный уровень в этой точке: '+selectedText+' от пикового значения видимого/смоделированного отрезка.',
-  'Сейчас: '+(mode==='journal'?pkPercentRange(scenarios.map(s=>PKModel.sumDoseResponses(Math.max(0,(now-baseTime)/HOUR),s,events)/normalizer*100)):'для отдельного сценария не привязывается к текущему времени.'),
+  deltaText,
   recordStatus,
   intervalSummary,
   journalWarning,
@@ -2042,7 +2054,7 @@ function renderHalfLifeReference(){
  const cursorValue=valueAtSelection.reduce((sum,value)=>sum+value,0)/valueAtSelection.length;
  ctx.save();ctx.strokeStyle=cssVar('--ok');ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x(elapsed),top);ctx.lineTo(x(elapsed),H-bottom);ctx.stroke();
  ctx.beginPath();ctx.arc(x(elapsed),y(cursorValue),5,0,Math.PI*2);ctx.fillStyle=cssVar('--ok');ctx.fill();ctx.restore();
- label.textContent=t12Text+' · Tmax: '+tmaxText+'. '+modeText+' Коснитесь графика или двигайте ползунок — вертикальный курсор показывает выбранное время.';
+ label.textContent=t12Text+' · Tmax: '+tmaxText+'. '+modeText+' Коснитесь графика или двигайте ползунок — вертикальный курсор показывает выбранное время. Зелёные отметки — выполненные инъекции, оранжевые — ожидаемый Tmax.';
  source.innerHTML='';
  const sourceUrl=human.sourceUrl||item.sourceUrl;
  if(sourceUrl&&/^https:\/\//.test(sourceUrl))source.innerHTML='<a href="'+esc(sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(human.sourceLabel||item.sourceLabel||'Источник PK')+' ↗</a>';
