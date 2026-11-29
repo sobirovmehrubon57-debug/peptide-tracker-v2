@@ -121,6 +121,7 @@
       missing.push(record.name);
       return;
     }
+    record.id = item.id;
     item.userReportedTime = {
       entries: record.entries.map(value => Object.assign({}, value, {
         kindLabel: kindLabels[value.kind] || kindLabels.unspecified_time
