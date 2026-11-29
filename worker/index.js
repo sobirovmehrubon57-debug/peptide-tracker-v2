@@ -12,7 +12,7 @@ function jsonResponse(body, status, origin, allowedOrigin) {
 
   if (origin && origin === allowedOrigin) {
     headers.set("Access-Control-Allow-Origin", allowedOrigin);
-    headers.set("Access-Control-Allow-Methods", "GET, PUT, OPTIONS");
+    headers.set("Access-Control-Allow-Methods", "GET, PUT, DELETE, OPTIONS");
     headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
     headers.set("Access-Control-Max-Age", "86400");
     headers.set("Vary", "Origin");
@@ -135,13 +135,21 @@ async function handleSync(request, env, origin, allowedOrigin) {
   }
 
   const existing = await env.DB
-    .prepare("SELECT payload_json, revision, updated_at FROM user_state WHERE telegram_user_id = ?1")
+    .prepare("SELECT payload_json, revision, updated_at, deleted_at FROM user_state WHERE telegram_user_id = ?1")
     .bind(identity.userId)
     .first();
 
   if (request.method === "GET") {
     if (!existing) {
-      return jsonResponse({ payload: null, revision: 0, updatedAt: null }, 200, origin, allowedOrigin);
+      return jsonResponse({ payload: null, revision: 0, updatedAt: null, deleted: false }, 200, origin, allowedOrigin);
+    }
+    if (existing.deleted_at != null) {
+      return jsonResponse({
+        payload: null,
+        revision: currentRevision(existing),
+        updatedAt: Number(existing.updated_at),
+        deleted: true
+      }, 200, origin, allowedOrigin);
     }
     try {
       return jsonResponse({
@@ -152,6 +160,44 @@ async function handleSync(request, env, origin, allowedOrigin) {
     } catch {
       return jsonResponse({ error: "stored_payload_invalid" }, 500, origin, allowedOrigin);
     }
+  }
+
+  if (request.method === "DELETE") {
+    const actualRevision = currentRevision(existing);
+    if (existing && existing.deleted_at != null) {
+      return jsonResponse({
+        ok: true,
+        deleted: true,
+        revision: actualRevision,
+        deletedAt: Number(existing.deleted_at)
+      }, 200, origin, allowedOrigin);
+    }
+
+    const nextRevision = actualRevision + 1;
+    const now = Math.floor(Date.now() / 1000);
+    let result;
+    if (existing) {
+      result = await env.DB.prepare(
+        "UPDATE user_state SET payload_json = '{}', revision = ?1, updated_at = ?2, deleted_at = ?2 WHERE telegram_user_id = ?3 AND revision = ?4"
+      ).bind(nextRevision, now, identity.userId, actualRevision).run();
+    } else {
+      result = await env.DB.prepare(
+        "INSERT INTO user_state (telegram_user_id, payload_json, revision, updated_at, deleted_at) VALUES (?1, '{}', 1, ?2, ?2) ON CONFLICT(telegram_user_id) DO NOTHING"
+      ).bind(identity.userId, now).run();
+    }
+
+    if (!result || !result.meta || Number(result.meta.changes) !== 1) {
+      const latest = await env.DB
+        .prepare("SELECT revision FROM user_state WHERE telegram_user_id = ?1")
+        .bind(identity.userId)
+        .first();
+      return jsonResponse({
+        error: "revision_conflict",
+        revision: currentRevision(latest)
+      }, 409, origin, allowedOrigin);
+    }
+
+    return jsonResponse({ ok: true, deleted: true, revision: nextRevision, deletedAt: now }, 200, origin, allowedOrigin);
   }
 
   if (request.method !== "PUT") {
@@ -205,7 +251,7 @@ async function handleSync(request, env, origin, allowedOrigin) {
   let result;
   if (existing) {
     result = await env.DB.prepare(
-      "UPDATE user_state SET payload_json = ?1, revision = ?2, updated_at = ?3 WHERE telegram_user_id = ?4 AND revision = ?5"
+      "UPDATE user_state SET payload_json = ?1, revision = ?2, updated_at = ?3, deleted_at = NULL WHERE telegram_user_id = ?4 AND revision = ?5"
     ).bind(serialized, nextRevision, now, identity.userId, actualRevision).run();
   } else {
     result = await env.DB.prepare(
@@ -243,7 +289,7 @@ export default {
         status: 204,
         headers: {
           "Access-Control-Allow-Origin": origin === allowedOrigin ? allowedOrigin : "null",
-          "Access-Control-Allow-Methods": "GET, PUT, OPTIONS",
+          "Access-Control-Allow-Methods": "GET, PUT, DELETE, OPTIONS",
           "Access-Control-Allow-Headers": "Authorization, Content-Type",
           "Access-Control-Max-Age": "86400",
           "Vary": "Origin"
@@ -261,7 +307,7 @@ export default {
     }
 
     if (url.pathname === "/api/v1/sync") {
-      if (request.method !== "GET" && request.method !== "PUT") {
+      if (request.method !== "GET" && request.method !== "PUT" && request.method !== "DELETE") {
         return jsonResponse({ error: "method_not_allowed" }, 405, origin, allowedOrigin);
       }
       try {
