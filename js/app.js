@@ -664,7 +664,7 @@ function renderToday(){
       '<div class="btn-row">' +
       (i.status === 'pending'
         ? '<button class="btn" data-act="done">Сделано</button><button class="btn" data-act="skipped">Пропустить</button>'
-        : '<button class="btn" data-act="pending">Вернуть в ожидание</button>') +
+        : (canScheduleCompound(byId(peptides,i.peptideId)) ? '<button class="btn" data-act="pending">Вернуть в ожидание</button>' : '')) +
       '</div>';
     div.querySelectorAll('[data-act]').forEach(b => b.onclick = () => setStatus(i.id, b.dataset.act));
     el.appendChild(div);
@@ -673,6 +673,10 @@ function renderToday(){
 // Смена статуса инъекции
 function setStatus(id, status, silent){
   const inj = byId(injections, id); if (!inj) return;
+  if (status==='pending'&&!canScheduleCompound(byId(peptides,inj.peptideId))){
+    toast('Для этой карточки доступна только личная история; будущее расписание отключено.');
+    return;
+  }
   const prev = inj.status;
   const proposed = Object.assign({}, inj, { status });
   const stockErr = inventoryGuard(proposed, inj);
@@ -2186,17 +2190,22 @@ function renderCourses(){
 function autoVial(pid){ const v = vials.find(x => x.peptideId === pid && x.remainingMcg > 0 && vialExpiry(x) > Date.now()); return v ? v.id : ''; }
 function mkInj(it, ts){
   return { id: uid(), peptideId: it.peptideId, dose: it.dose, unit: it.unit, datetimeISO: localDTInput(ts) + ':00',
-    site: it.site || 'Живот', note: '', status: 'pending', effects: [], vialId: autoVial(it.peptideId) };
+    dosageForm:it.dosageForm,quantity:it.quantity,strength:it.strength,strengthUnit:it.strengthUnit,route:it.route||'subcutaneous',
+    site: it.site || '', note: '', status: 'pending', effects: [], vialId: autoVial(it.peptideId) };
 }
 function renderTpl(){
   const el = $('#tplList'); el.innerHTML = '';
   templates.forEach(t => {
+    const addable = t.items.filter(item => canScheduleCompound(byId(peptides,item.peptideId)));
     const div = document.createElement('div'); div.className = 'card';
-    div.innerHTML = '<b>' + esc(t.name) + '</b><div class="muted small">' + t.items.map(i => esc(pepName(i.peptideId)) + ' ' + i.dose + ' ' + esc(i.unit)).join(', ') + '</div>' +
-      '<div class="btn-row"><button class="btn" data-a="add">Добавить на сейчас</button><button class="btn btn-danger" data-a="del">Удалить</button></div>';
+    div.innerHTML = '<b>' + esc(t.name) + '</b><div class="muted small">' + t.items.map(item => esc(pepName(item.peptideId)) + ' ' + recordedDoseLabel(item)).join(', ') + '</div>' +
+      '<div class="btn-row"><button class="btn" data-a="add" ' + (addable.length?'':'disabled') + '>' +
+      (addable.length?'Добавить на сейчас':'Нет доступных для расписания записей') +
+      '</button><button class="btn btn-danger" data-a="del">Удалить</button></div>';
     div.querySelector('[data-a="add"]').onclick = () => {
-      const now = Date.now(); t.items.forEach(it => injections.push(mkInj(it, now)));
-      saveAll(); closeModal($('#mTpl')); renderAll(); toast('Добавлено: ' + t.items.length);
+      if (!addable.length) return;
+      const now = Date.now(); addable.forEach(it => injections.push(mkInj(it, now)));
+      saveAll(); closeModal($('#mTpl')); renderAll(); toast('Добавлено: ' + addable.length);
     };
     div.querySelector('[data-a="del"]').onclick = () => { templates = templates.filter(x => x.id !== t.id); saveAll(); renderTpl(); };
     el.appendChild(div);
@@ -2205,15 +2214,18 @@ function renderTpl(){
 $('#btnTpl').onclick = () => { $('#tpl-name').value = ''; $('#tpl-err').classList.remove('show'); renderTpl(); openModal('mTpl'); };
 $('#tpl-save').onclick = () => {
   const name = $('#tpl-name').value.trim(), k = dayKey(Date.now());
-  const items = injections.filter(i => i.status !== 'skipped' && dayKey(new Date(i.datetimeISO).getTime()) === k)
-    .map(i => ({ peptideId: i.peptideId, dose: i.dose, unit: i.unit, site: i.site }));
-  let err = !name ? 'Введите название шаблона.' : !items.length ? 'Сегодня нет инъекций, из которых можно собрать шаблон.' : '';
+  const items = injections.filter(i => i.status !== 'skipped' && dayKey(new Date(i.datetimeISO).getTime()) === k &&
+      canScheduleCompound(byId(peptides,i.peptideId)))
+    .map(i => ({ peptideId: i.peptideId, dose: i.dose, unit: i.unit, site: i.site,
+      route:i.route,dosageForm:i.dosageForm,quantity:i.quantity,strength:i.strength,strengthUnit:i.strengthUnit }));
+  let err = !name ? 'Введите название шаблона.' : !items.length ? 'Сегодня нет записей, разрешённых для создания расписания.' : '';
   if (err){ const e = $('#tpl-err'); e.textContent = err; e.classList.add('show'); return; }
   templates.push({ id: uid(), name, items }); saveAll(); $('#tpl-name').value = ''; renderTpl(); toast('Шаблон сохранён');
 };
 $('#tpl-yday').onclick = () => {
   const n = new Date(), y = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1), k = dayKey(y.getTime());
-  const src = injections.filter(i => i.status !== 'skipped' && dayKey(new Date(i.datetimeISO).getTime()) === k);
+  const src = injections.filter(i => i.status !== 'skipped' && dayKey(new Date(i.datetimeISO).getTime()) === k &&
+    canScheduleCompound(byId(peptides,i.peptideId)));
   if (!src.length){ toast('Вчера записей не было'); return; }
   src.forEach(i => { const d = new Date(i.datetimeISO); injections.push(mkInj(i, new Date(n.getFullYear(), n.getMonth(), n.getDate(), d.getHours(), d.getMinutes()).getTime())); });
   saveAll(); closeModal($('#mTpl')); renderAll(); toast('Добавлено: ' + src.length);
