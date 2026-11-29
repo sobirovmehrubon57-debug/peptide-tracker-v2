@@ -13,6 +13,8 @@ const CatalogUX = window.PT_CATALOG_UX;
 if (!CatalogUX) throw new Error('Catalog enhancement module did not load');
 const CompareUX = window.PT_COMPARE;
 if (!CompareUX) throw new Error('Comparison module did not load');
+const BackupValidation = window.PT_BACKUP_VALIDATION;
+if (!BackupValidation) throw new Error('Backup validation module did not load');
 
 /* ================= Поиск и метаданные каталога ================= */
 function normalizeCatalogText(value){ return CatalogUX.normalize(value); }
@@ -1473,17 +1475,27 @@ $('#fileBackup').onchange = e => {
     let data;
     try { data = JSON.parse(String(reader.result)); }
     catch(err){ toast('Ошибка: файл не является корректным JSON'); return; }
-    if (!data || typeof data !== 'object' ||
-        !validPeptides(data.peptides) || !validInjections(data.injections) || !validSettings(data.settings) || !validVials(data.vials || [])) {
-      askConfirm('Неверный файл', 'В бэкапе отсутствуют или повреждены разделы peptides, injections, vials или settings. Данные не были изменены.', null);
+    const backupCheck = BackupValidation.validateBackup(data);
+    if (!backupCheck.valid ||
+        !validPeptides(data && data.peptides) ||
+        !validInjections(data && data.injections) ||
+        !validSettings(data && data.settings) ||
+        !validVials(data && data.vials)) {
+      askConfirm('Неверный файл', 'Бэкап не соответствует текущему формату или один из разделов повреждён. Проверены версия приложения, дата экспорта, все разделы, повторяющиеся ID и даты дневника. Данные не были изменены.', null);
       return;
     }
-    askConfirm('Загрузить бэкап?', 'Текущие пептиды, инъекции и настройки будут перезаписаны данными из файла.', () => {
+    const backupCounts = 'Препараты: ' + data.peptides.length +
+      ' · записи: ' + data.injections.length +
+      ' · запасы: ' + data.vials.length +
+      ' · заметки дневника: ' + data.diary.length + '.';
+    askConfirm('Загрузить бэкап?', backupCounts + '\\nТекущие данные будут заменены. Перед восстановлением скачайте текущую копию, если она ещё нужна. Файл бэкапа содержит личные записи — храните его в безопасном месте.', () => {
       peptides = data.peptides;
       injections = data.injections;
       settings = Object.assign({}, data.settings, { pinHash: settings.pinHash });
-      vials = Array.isArray(data.vials) ? data.vials.map(normalizeStock) : []; courses = Array.isArray(data.courses) ? data.courses : [];
-      templates = Array.isArray(data.templates) ? data.templates : []; diary = Array.isArray(data.diary) ? data.diary : [];
+      vials = data.vials.map(normalizeStock);
+      courses = data.courses;
+      templates = data.templates;
+      diary = data.diary;
       saveAll();
       renderAll();
       renderBadge();
@@ -1560,13 +1572,11 @@ function validServerPayload(payload){
   return Boolean(
     payload && typeof payload === 'object' && !Array.isArray(payload) &&
     payload.v === 4 &&
-    Array.isArray(payload.peptides) &&
+    BackupValidation.validateCollections(payload).valid &&
+    validPeptides(payload.peptides) &&
     validInjections(payload.injections) &&
     validSettings(payload.settings) &&
-    validVials(payload.vials) &&
-    Array.isArray(payload.courses) &&
-    Array.isArray(payload.templates) &&
-    Array.isArray(payload.diary)
+    validVials(payload.vials)
   );
 }
 async function writeServerSnapshot(expectedRevision){
@@ -1786,7 +1796,9 @@ function cloudRestore(auto){
         try {
           if (e2) throw e2;
           const d = JSON.parse(keys.map(k => vals[k] || '').join(''));
-          if (!validInjections(d.injections) || !validSettings(d.settings) || !validVials(d.vials || [])) throw new Error('bad');
+          if (d.v !== 4 || !BackupValidation.validateCollections(d).valid ||
+              !validPeptides(d.peptides) || !validInjections(d.injections) ||
+              !validSettings(d.settings) || !validVials(d.vials)) throw new Error('bad');
           const go = () => {
             peptides = mergeCatalogDefaults(d.peptides || []);
             injections = d.injections;
