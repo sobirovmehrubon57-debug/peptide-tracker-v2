@@ -330,8 +330,8 @@ test('schedule wizard creates interval events, shows a calendar, pauses and edit
   await page.locator('#nav button[data-screen="today"]').click();
   await page.locator('#btnAddToday').click();
   const dialog = page.locator('#mInj');
-  await dialog.locator('#f-search').fill('BPC157');
-  const row = dialog.locator('#f-pep-results label.pep-search-result').filter({ hasText: 'BPC-157' }).first();
+  await dialog.locator('#f-search').fill('Exenatide');
+  const row = dialog.locator('#f-pep-results label.pep-search-result').filter({ hasText: 'Exenatide' }).first();
   await expect(row).toBeVisible();
   await row.click();
   await dialog.locator('#f-dose').fill('250');
@@ -371,4 +371,30 @@ test('schedule wizard creates interval events, shows a calendar, pauses and edit
   await expect(schedule).toBeHidden();
   course = page.locator('#courseList .card').filter({ hasText: 'BPC-157' }).first();
   await expect(course).toContainText('4 событий');
+});
+
+
+test('clearing local data requires the confirmation word and empties every user collection', async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('pt_injections', JSON.stringify([{ id: 'test-injection' }]));
+    localStorage.setItem('pt_vials', JSON.stringify([{ id: 'test-stock' }]));
+    localStorage.setItem('pt_courses', JSON.stringify([{ id: 'test-course' }]));
+    localStorage.setItem('pt_templates', JSON.stringify([{ id: 'test-template' }]));
+    localStorage.setItem('pt_diary', JSON.stringify([{ id: 'test-diary', date: '2026-11-29' }]));
+  });
+  await page.reload();
+  await page.locator('#btnSettings').click();
+  await page.locator('#btnWipe').click();
+  await expect(page.locator('#wipe-ok')).toBeDisabled();
+  await page.locator('#wipe-input').fill('УДАЛИТЬ');
+  await page.locator('#wipe-ok').click();
+  await expect(page.locator('#toast')).toContainText('Локальные данные на этом устройстве очищены');
+  const stored = await page.evaluate(() => ({
+    injections: JSON.parse(localStorage.getItem('pt_injections')),
+    vials: JSON.parse(localStorage.getItem('pt_vials')),
+    courses: JSON.parse(localStorage.getItem('pt_courses')),
+    templates: JSON.parse(localStorage.getItem('pt_templates')),
+    diary: JSON.parse(localStorage.getItem('pt_diary'))
+  }));
+  expect(stored).toEqual({ injections: [], vials: [], courses: [], templates: [], diary: [] });
 });
