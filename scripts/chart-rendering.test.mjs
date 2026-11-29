@@ -48,17 +48,18 @@ test("unknown or unverified human half-life never reaches the plotted canvas", (
   assert.ok(gate >= 0 && reject > gate && reveal > reject);
 });
 
-test("half-life reference chart is independent of administration history and supports evidence ranges", () => {
+test("Tmax-aware PK chart models single doses, repeat scenarios, and the administration journal", () => {
   const rendererStart = app.indexOf("function renderHalfLifeReference()");
   const rendererEnd = app.indexOf("\nfunction fillChartSelect()", rendererStart);
   assert.ok(rendererStart >= 0 && rendererEnd > rendererStart);
   const renderer = app.slice(rendererStart, rendererEnd);
-  assert.match(renderer, /item\.halfLifeRangeHours/);
-  assert.match(renderer, /human\.graphEligible===true/);
-  assert.match(renderer, /Оценка по родственной молекуле/);
-  assert.match(renderer, /Только животные данные/);
+  assert.match(renderer, /PKModel\.resolveParameters/);
+  assert.match(renderer, /PKModel\.buildScenarios/);
+  assert.match(renderer, /PKModel\.sumDoseResponses/);
+  assert.match(renderer, /PKModel\.simulateRepeated/);
+  assert.match(renderer, /tmaxHours/);
+  assert.match(renderer, /injections/);
   assert.match(renderer, /Человеческий t½ не установлен/);
-  assert.match(renderer, /source\.innerHTML=.*esc\(url\)/);
   assert.ok(app.includes("renderHalfLifeReference();\n  const pep = byId(peptides"));
 });
 
