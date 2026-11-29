@@ -137,3 +137,13 @@ test("selected historical time reports per-dose contribution and change through 
   assert.ok(app.includes("contributions=events.map") || app.includes("const contributions=events.map"));
   assert.ok(app.includes("pkPercentRange(values)"));
 });
+
+
+test("personal journal graph uses saved injection records and does not depend on PK values",()=>{
+  assert.match(app,/renderJournalTimeline\(\);\s*renderHalfLifeReference\(\);/);
+  assert.match(app,/JournalTimeline\.selectRecords\(injections, pep\.id/);
+  assert.match(app,/JournalTimeline\.nearestRecord/);
+  assert.match(app,/JournalTimeline\.summarize/);
+  assert.match(app,/function fillChartSelect\(\)[\s\S]*?new Set\(latestFirst\.map\(record => record\.peptideId\)/);
+  assert.match(app,/setSyncStatus\("synced"\)/);
+});
