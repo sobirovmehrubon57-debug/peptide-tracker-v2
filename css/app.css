@@ -296,3 +296,14 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 #pkReferenceSource{overflow-wrap:anywhere;margin-top:6px}
 #pkReferenceSource a{color:var(--accent);text-decoration:none}
 .catalog-card .catalog-chip{margin:3px 4px 2px 0}
+
+.catalog-reset-btn{width:100%;margin:7px 0 10px;min-height:42px}
+.catalog-group-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:15px 2px 6px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px;color:var(--text)}
+.catalog-group-heading span{font-size:11px;color:var(--muted);white-space:nowrap}
+.pk-reference-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pk-model-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.pk-model-controls label{font-size:11px;line-height:1.35;min-height:30px}
+.pk-model-controls input{min-width:0;width:100%;padding:9px 8px;font-size:14px}
+.pk-model-metrics{padding:10px;margin:10px 0;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:12px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere}
+#pkReferenceCanvas{max-width:100%;margin-top:7px}
+@media(max-width:520px){.pk-model-controls{grid-template-columns:1fr 1fr}.pk-model-controls>div:first-child{grid-column:1/-1}.catalog-group-heading{margin-top:13px}}
