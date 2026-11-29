@@ -2,7 +2,7 @@
 'use strict';
 
 // Catalogue data is isolated in its own closure to prevent browser global lexical collisions.
-const { DEFAULT_PEPTIDES, DEFAULT_COMPOUNDS, LEGACY_CATALOG_META, PK_VERIFIED_ON, mergeCatalogDefaults, hasValidatedHumanPK } = window.PT_CATALOG;
+const { DEFAULT_PEPTIDES, DEFAULT_COMPOUNDS, LEGACY_CATALOG_META, PK_VERIFIED_ON, ACTION_CLASSES, mergeCatalogDefaults, hasValidatedHumanPK } = window.PT_CATALOG;
 const DEVICE_INVENTORY = window.PT_DEVICE_INVENTORY;
 if (!DEVICE_INVENTORY) throw new Error('Device inventory module did not load');
 const CatalogUX = window.PT_CATALOG_UX;
@@ -48,8 +48,9 @@ function doseToMg(dose, unit){
   if (u === 'г' || u === 'g') return n * 1000;
   return null;
 }
+function hasScalarHumanPK(item){ return hasValidatedHumanPK(item) && Number.isFinite(Number(item.halfLifeHours)) && Number(item.halfLifeHours)>0; }
 function calculateResidualMg(item, records, timestamp){
-  if (!hasValidatedHumanPK(item)) return { value: null, ignoredUnits: 0, eligible: false };
+  if (!hasScalarHumanPK(item)) return { value: null, ignoredUnits: 0, eligible: false };
   const halfLife = Number(item.halfLifeHours);
   const lag = Number(item.absorptionLagHours) > 0 ? Number(item.absorptionLagHours) : 0;
   let value = 0, ignoredUnits = 0;
@@ -573,12 +574,14 @@ function renderPeptides(){
   const el = $('#pepList'); el.innerHTML = '';
   const q = $('#catalogSearch') ? $('#catalogSearch').value : '';
   const cat = $('#catalogCategory') ? $('#catalogCategory').value : 'all';
+  const actionClass = $('#catalogActionClass') ? $('#catalogActionClass').value : 'all';
   const status = $('#catalogStatus') ? $('#catalogStatus').value : 'all';
   const favorites = CatalogUX.getFavorites(catalogStorage());
   const recent = CatalogUX.getRecent(catalogStorage(), 5);
   const list = peptides.map(applyCatalogMetadata).filter(p =>
     p.catalogVisible !== false &&
     (cat === 'all' || p.catalogType === cat) &&
+    (actionClass === 'all' || p.actionClass === actionClass) &&
     (status === 'all' || p.catalogStatus === status) &&
     (!catalogFavoritesOnly || favorites.includes(p.id)) &&
     catalogSearchScore(p, q) > 0
@@ -619,7 +622,7 @@ function renderPeptides(){
     div.innerHTML = '<div class="row"><div class="grow"><button type="button" class="catalog-open-btn" aria-label="Открыть карточку '+esc(p.name)+'"><b>' + esc(p.name) + '</b></button>' +
       (p.isCustom ? ' <span class="chip">личная запись</span>' : '') +
       (p.catalogFeatured ? ' <span class="catalog-chip featured-chip">Популярное / новое</span>' : '') +
-      '<div style="margin-top:4px"><span class="catalog-chip">' + esc(kind) + '</span><span class="catalog-chip">' + esc(statusLabel) + '</span></div>' +
+      '<div style="margin-top:4px"><span class="catalog-chip">' + esc(kind) + '</span><span class="catalog-chip">' + esc(statusLabel) + '</span><span class="catalog-chip">' + esc(p.actionClassLabel || 'Класс не указан') + '</span></div>' +
       '<div class="muted small">' + esc((p.target || 'Мишень не указана')) + ' · ' + esc(pkLabel) + '</div></div>' +
       '<div class="catalog-card-actions"><button type="button" class="catalog-fav-btn" aria-label="' + (favorite ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + (favorite ? 'true' : 'false') + '">' + (favorite ? '★' : '☆') + '</button>' +
       '<button type="button" class="catalog-compare-btn" aria-label="' + (compareSelected ? 'Убрать из сравнения' : 'Добавить в сравнение') + '" aria-pressed="' + (compareSelected ? 'true' : 'false') + '">' + (compareSelected ? '✓' : '⇄') + '</button></div></div>';
@@ -644,7 +647,16 @@ $('#btnTextSize').onclick=()=>{
 applyAccessibleTextPreference();
 $('#catalogSearch').oninput = renderPeptides;
 $('#catalogCategory').onchange = renderPeptides;
+$('#catalogActionClass').onchange = renderPeptides;
 $('#catalogStatus').onchange = renderPeptides;
+function fillCatalogActionClasses(){
+ const select=$('#catalogActionClass'); if(!select || select.dataset.ready==='true')return;
+ Object.entries(ACTION_CLASSES).forEach(([value,label])=>{
+  const option=document.createElement('option'); option.value=value; option.textContent=label; select.appendChild(option);
+ });
+ select.dataset.ready='true';
+}
+fillCatalogActionClasses();
 // Строка «ключ — значение» для карточки
 const kv = (k, v) => '<div class="kv"><span>' + k + '</span><b>' + esc(v || '—') + '</b></div>';
 // Pen calculator and stock inventory: device values are read from the exact product label.
@@ -894,6 +906,8 @@ function pkDetailsMarkup(item){
  add('Накопление',human.accumulation,'accumulation');
  add('Метаболизм',human.metabolism,'metabolism');
  add('Выведение',human.excretion,'excretion');
+ add('Оценка по родственной молекуле (не собственный t½)',details.referenceEstimate&&details.referenceEstimate.valueText,'referenceEstimate');
+ if(details.referenceEstimate&&details.referenceEstimate.relationship)add('Ограничения оценки',details.referenceEstimate.relationship,'referenceEstimate');
  add('Ограничения / примечания',human.note||details.evidenceNote,'note');
  (details.additional||[]).forEach(x=>add(x.label,x.value,x.key));
  const confidence=human.confidenceLabel||(
@@ -937,7 +951,7 @@ function openPepCard(id){
   const kind = p.catalogType === 'small_molecule' ? 'Малая молекула' : p.catalogType === 'hormone' ? 'Гормон / другое' : 'Пептид / белок';
   const status = {approved:'Одобрено для отдельных показаний',clinical:'Клиническое исследование',preclinical:'Доклинические данные',research:'Исследовательское / статус ограничен'}[p.catalogStatus] || 'Статус не проверен';
   const human = p.pkDetails && p.pkDetails.human;
-  const pk = hasValidatedHumanPK(p) ? (human.halfLifeText || p.halfLifeHours + ' ч') : ((human && human.halfLifeText) || 'Человеческий t½ не установлен');
+  const pk = hasValidatedHumanPK(p) ? (human.halfLifeText || (p.halfLifeHours ? p.halfLifeHours + ' ч' : 'Диапазон: '+p.halfLifeRangeHours.join('–')+' ч')) : ((human && human.halfLifeText) || 'Человеческий t½ не установлен');
   const sourceRows = [];
   const sourceMap = new Map();
   const addPKSource = (url,label) => { if (typeof url === 'string' && url.startsWith('https://') && !sourceMap.has(url)) sourceMap.set(url,label || 'Источник'); };
@@ -951,6 +965,7 @@ function openPepCard(id){
     '<div class="kvbox">' +
     kv('Регуляторный / исследовательский статус', p.regulatoryStatus || 'Не проверен') +
     kv('Синонимы и кодовые названия', (p.aliases || []).join(', ') || '—') +
+    kv('Класс действия', p.actionClassLabel || 'Не классифицирован') +
     kv('Мишень', p.target || 'Не указана') +
     kv('Механизм действия', p.mechanism || 'Не подтверждён / не указан') +
     kv('Путь / форма', p.route || 'Не указан') +
@@ -1771,20 +1786,79 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ================= График ================= */
+
+function renderHalfLifeReference(){
+ const item=byId(peptides,$('#chartPep').value);
+ const canvas=$('#pkReferenceCanvas'),label=$('#pkReferenceText'),source=$('#pkReferenceSource');
+ if(!canvas||!label||!source)return;
+ const ctx=canvas.getContext('2d'),dpr=window.devicePixelRatio||1;
+ const rect=canvas.getBoundingClientRect(),W=Math.max(1,Math.round(rect.width||canvas.clientWidth||320)),H=Math.max(1,Math.round(rect.height||190));
+ canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+ if(!item){label.textContent='Выберите соединение.';source.textContent='';return;}
+ const human=item.pkDetails&&item.pkDetails.human||{};
+ const range=Array.isArray(item.halfLifeRangeHours)&&item.halfLifeRangeHours.length===2?item.halfLifeRangeHours.map(Number):null;
+ const scalar=Number(item.halfLifeHours)>0?Number(item.halfLifeHours):null;
+ const ref=item.pkDetails&&item.pkDetails.referenceEstimate;
+ let values=null,kind='',provenance='',url='',urlLabel='';
+ if(human.halfLifeType==='depot_release'){
+  label.textContent=(human.halfLifeText||'Профиль депо')+' Это высвобождение из депо, а не терминальный t½ свободного вещества; кривая первого порядка не строится.';
+  source.textContent=human.sourceLabel||'';
+  return;
+ }
+ if((human.graphEligible===true)&& (scalar||range)){
+  values=range||[scalar,scalar];kind='human';provenance='Человеческие данные · '+(item.pkEvidence==='label'?'официальная инструкция':'опубликованное исследование');
+  url=human.sourceUrl||item.sourceUrl;urlLabel=human.sourceLabel||item.sourceLabel||'Источник';
+ }else if(ref&&ref.valueText){
+  const m=String(ref.valueText).match(/([<>]?\s*[0-9]+(?:[.,][0-9]+)?)\s*(мин|min|ч|час|h|сут|дн|day)(?:\s*(?:–|-|to|до)\s*([<>]?\s*[0-9]+(?:[.,][0-9]+)?)\s*(?:мин|min|ч|час|h|сут|дн|day)?)?/i);
+  if(m&&!/[<>]/.test(m[1]+(m[3]||''))){
+   const unit=m[2].toLowerCase(),convert=value=>{let v=Number(value.replace(',','.'));if(/мин|min/.test(unit))v/=60;else if(/сут|дн|day/.test(unit))v*=24;return v;};
+   const v1=convert(m[1]),v2=m[3]?convert(m[3]):v1;
+   values=[Math.min(v1,v2),Math.max(v1,v2)];kind='analogue';provenance='Оценка по родственной молекуле · не t½ этого соединения';
+   url=ref.sourceUrl;urlLabel=ref.sourceLabel||'Источник сравнения';
+  }
+ }else{
+  const animal=(item.pkDetails&&item.pkDetails.nonclinical||[]).find(x=>x.halfLifeText);
+  if(animal){
+   const m=String(animal.halfLifeText).match(/([<>]?\s*[0-9]+(?:[.,][0-9]+)?)\s*(мин|min|ч|час|h)/i);
+   if(m&&!/[<>]/.test(m[1])){let v=Number(m[1].replace(',','.'));if(/мин|min/.test(m[2]))v/=60;values=[v,v];kind='animal';provenance='Только животные данные · не человеческий t½';url=animal.sourceUrl;urlLabel='Доклинический источник';}
+  }
+ }
+ if(!values){
+  label.textContent=(human.halfLifeText||'Человеческий t½ не установлен.')+' Приближённое число не подставлено: надёжного человеческого, животного или сопоставимого аналога в карточке нет.';
+  source.textContent=human.sourceLabel||item.sourceLabel||'Источник для численной оценки не найден';
+  ctx.fillStyle=cssVar('--muted');ctx.font='13px sans-serif';ctx.textAlign='center';ctx.fillText('Нет пригодного численного t½',W/2,H/2);
+  return;
+ }
+ const min=Math.max(.001,Math.min(values[0],values[1])),max=Math.max(min,Math.max(values[0],values[1]));
+ const maxTime=max*5,pl=42,pr=12,pt=18,pb=28,plotW=Math.max(1,W-pl-pr),plotH=Math.max(1,H-pt-pb);
+ ctx.font='10px sans-serif';ctx.textAlign='right';ctx.fillStyle=cssVar('--muted');
+ [100,50,25,12.5,0].forEach(v=>{const y=pt+(1-v/100)*plotH;ctx.fillText(v+'%',pl-6,y+3);ctx.strokeStyle=cssVar('--line');ctx.beginPath();ctx.moveTo(pl,y);ctx.lineTo(W-pr,y);ctx.stroke();});
+ ctx.textAlign='center';ctx.fillText('0',pl,H-8);ctx.fillText((maxTime/2).toFixed(1)+' ч',pl+plotW/2,H-8);ctx.fillText(maxTime.toFixed(1)+' ч',W-pr,H-8);
+ const x=t=>pl+(t/maxTime)*plotW,y=v=>pt+(1-v/100)*plotH;
+ const curve=(half,color,dash)=>{ctx.beginPath();for(let n=0;n<=120;n++){const t=maxTime*n/120,v=100*Math.pow(.5,t/half);n?ctx.lineTo(x(t),y(v)):ctx.moveTo(x(t),y(v));}ctx.save();ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(dash||[]);ctx.stroke();ctx.restore();};
+ if(max-min>.0001){
+  const upper=[],lower=[];for(let n=0;n<=120;n++){const t=maxTime*n/120;upper.push({x:x(t),y:y(100*Math.pow(.5,t/max))});lower.push({x:x(t),y:y(100*Math.pow(.5,t/min))});}
+  ctx.beginPath();upper.forEach((p,n)=>n?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));lower.slice().reverse().forEach(p=>ctx.lineTo(p.x,p.y));ctx.closePath();ctx.fillStyle='rgba(10,132,255,.13)';ctx.fill();
+  curve(min,cssVar('--accent'),[]);curve(max,cssVar('--accent'),[5,3]);
+ }else curve(min,cssVar('--accent'),[]);
+ label.textContent=(human.halfLifeText||('t½ '+min.toFixed(2)+' ч'))+' · '+provenance+'. Кривая нормирована к 100%; это иллюстрация скорости выведения, не прогноз концентрации/эффекта.';
+ source.textContent=urlLabel+(url?' · '+url:'');
+ if(url&&/^https:\/\//.test(url)){source.innerHTML='<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(urlLabel||'Открыть источник')+' ↗</a>';}
+}
+
 function fillChartSelect(){
   const sel = $('#chartPep'), cur = sel.value;
   sel.innerHTML = '';
-  // Только пептиды, по которым есть хотя бы одна инъекция
-  const used = new Set(injections.map(i => i.peptideId));
-  const list = peptides.filter(p => used.has(p.id));
+  const list = peptides.filter(p => p.catalogVisible !== false).slice().sort((a,b)=>a.name.localeCompare(b.name,'ru'));
   if (!list.length){
-    const o = document.createElement('option'); o.value = ''; o.textContent = 'Нет данных об инъекциях'; sel.appendChild(o);
+    const o = document.createElement('option'); o.value = ''; o.textContent = 'Каталог пуст'; sel.appendChild(o);
     return;
   }
   list.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
-  if (![].some.call(sel.options, o => o.value === cur)) sel.value = list[0].id;
+  sel.value = list.some(p=>p.id===cur) ? cur : list[0].id;
+  renderHalfLifeReference();
 }
-$('#chartPep').onchange = drawChart;
+$('#chartPep').onchange = () => { renderHalfLifeReference(); drawChart(); };
 function showChartEmpty(message){
  const canvas=$('#chartCanvas'),empty=$('#chartEmpty');
  if(canvas)canvas.hidden=true;
@@ -1816,6 +1890,7 @@ function chartPlaceholder(canvas, msg){
   chartHoverPoints = [];
 }
 function renderChartNow(){
+  renderHalfLifeReference();
   const pep = byId(peptides, $('#chartPep').value);
   const canvas = $('#chartCanvas'), warn = $('#chartWarn'), nowBox = $('#chartNow'), titleEl = $('#chartTitle');
   const tooltip = $('#chartTooltip'), now = Date.now();
@@ -1827,10 +1902,10 @@ function renderChartNow(){
     showChartEmpty('Выберите соединение для построения модели.');
     return;
   }
-  const canModel = hasValidatedHumanPK(pep);
+  const canModel = hasScalarHumanPK(pep);
   if (!canModel){
     warn.style.display = 'none';
-    nowBox.textContent = 'Модель недоступна: человеческий t½ не подтверждён для этой формы/пути. В PK-карточке показаны доступные сведения и пробелы.';
+    nowBox.textContent = hasValidatedHumanPK(pep) ? 'Человеческий t½ доступен как диапазон; модель остаточного эквивалента не сводит его к одной точке. Смотрите отдельный график t½ выше.' : 'Модель остаточного эквивалента недоступна: человеческий t½ не подтверждён для этой формы/пути. Смотрите отдельный график t½ и источник выше.';
     showChartEmpty((pep.pkDetails&&pep.pkDetails.human&&pep.pkDetails.halfLifeText)||('Для '+pep.name+' нет подтверждённого человеческого t½.'));
     if (tooltip) tooltip.textContent = 'Животные и неподтверждённые значения не включаются в человеческую модель.';
     return;
@@ -1936,7 +2011,7 @@ function renderChartNow(){
   // Optional comparison: each compound is scaled independently to 100%, right axis.
   const pep2=byId(peptides,$('#chartPep2').value);
   let compareLabel='';
-  if(pep2&&pep2.id!==pep.id&&hasValidatedHumanPK(pep2)){
+  if(pep2&&pep2.id!==pep.id&&hasScalarHumanPK(pep2)){
     const c2=actualPoints.map(p=>calculateResidualMg(pep2,injections,p.t).value||0);
     const m2=c2.reduce((m,v)=>Math.max(m,v),0);
     if(m2>0){
@@ -1970,7 +2045,7 @@ function fillChart2(){
   const sel = $('#chartPep2'), cur = sel.value;
   sel.innerHTML = '<option value="">Не сравнивать</option>';
   const used = new Set(injections.map(i => i.peptideId));
-  peptides.filter(p => used.has(p.id) && hasValidatedHumanPK(p))
+  peptides.filter(p => used.has(p.id) && hasScalarHumanPK(p))
     .forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
   sel.value = [].some.call(sel.options, o => o.value === cur) ? cur : '';
 }

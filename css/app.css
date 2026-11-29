@@ -290,3 +290,9 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .calc-status-ok,.calc-status-warn{margin-top:10px;padding:10px;border-radius:9px;font-size:13px;line-height:1.4}
 .calc-status-ok{background:rgba(52,199,89,.12);color:var(--ok)}
 .calc-status-warn{background:rgba(255,159,10,.14);color:var(--warn)}
+
+.pk-reference-card{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
+.pk-reference-card canvas{max-width:100%;margin-top:6px}
+#pkReferenceSource{overflow-wrap:anywhere;margin-top:6px}
+#pkReferenceSource a{color:var(--accent);text-decoration:none}
+.catalog-card .catalog-chip{margin:3px 4px 2px 0}
