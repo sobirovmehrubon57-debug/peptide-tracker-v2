@@ -2533,7 +2533,7 @@ function renderHalfLifeReference(){
  }
  const scenarios=PKModel.buildConcentrationScenarios(parameters);
  if(!scenarios.length){
-  label.textContent='Не удалось сформировать концентрационную модель с опубликованными параметрами.';
+  label.textContent='Не удалось сформировать модель количества с опубликованными параметрами.';
   details.textContent='Проверьте карточку PK и её источник. Значения не будут восстановлены предположением.';
   disableTimeline('Модель недоступна');
   emptyGraph('Модель недоступна');
@@ -2563,8 +2563,8 @@ function renderHalfLifeReference(){
  const allValues=curves.flat().map(point=>point.value).filter(Number.isFinite);
  const maximum=Math.max(0,...allValues);
  if(!(maximum>0)){
-  label.textContent='По выбранным дозам и данным модели расчётная концентрация равна нулю или не может быть рассчитана.';
-  details.textContent='Проверьте даты, единицы и дозы записей. Значения МЕ не конвертируются в массу без отдельного коэффициента конкретного препарата.';
+  label.textContent='По выбранным дозам и данным модели расчётное количество равно нулю или не может быть рассчитано.';
+  details.textContent='Проверьте даты, единицы и дозы записей. Значения МЕ не переводятся в мг без отдельного подтверждённого коэффициента конкретного препарата.';
   disableTimeline('Нет расчётных значений');
   emptyGraph('Нет расчётных значений');
   return;
