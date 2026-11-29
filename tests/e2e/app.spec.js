@@ -237,3 +237,26 @@ test('half-life reference explains its purpose and stays collapsed until opened'
   await expect(registry).toContainText('BPC-157');
   await expect(registry).toContainText('TB-500');
 });
+
+
+test('backup import rejects an incomplete snapshot without changing saved records', async ({ page }) => {
+  await page.locator('#btnSettings').click();
+  await page.locator('#btnBackupToggle').click();
+  const before = await page.evaluate(() => localStorage.getItem('pt_injections'));
+  await page.locator('#btnBackupImport').click();
+  await page.locator('#fileBackup').setInputFiles({
+    name: 'incomplete-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({
+      app: 'peptide-tracker',
+      version: 4,
+      exportedAt: new Date().toISOString(),
+      peptides: [],
+      injections: [],
+      settings: { remindersEnabled: true, reminderMinutesBefore: 15 },
+      vials: []
+    }))
+  });
+  await expect(page.locator('#toast')).toContainText('не соответствует текущему формату');
+  expect(await page.evaluate(() => localStorage.getItem('pt_injections'))).toBe(before);
+});
