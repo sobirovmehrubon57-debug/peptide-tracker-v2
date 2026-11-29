@@ -219,7 +219,7 @@ test("focus labels are searchable and imported records retain their provenance",
 test("all supplied time references are attached to the matching catalogue cards", () => {
   const dataset = context.window.PT_USER_REPORTED_TIME;
   assert.ok(dataset, "user-reported time registry should be loaded");
-  assert.deepEqual(dataset.missingRecords, [], "every supplied name should match one catalogue record");
+  assert.deepEqual(Array.from(dataset.missingRecords), [], "every supplied name should match one catalogue record");
   assert.ok(dataset.entries.length >= 65, "the submitted list should contribute a complete time index");
   for (const record of dataset.entries) {
     const item = records.find(value => value.name === record.name);
@@ -256,7 +256,7 @@ test("combination cards retain component-specific times instead of one synthetic
   const combo = records.find(item => item.name === "KLOW");
   assert.ok(combo);
   assert.equal(combo.userReportedTime.entries.length, 4);
-  assert.deepEqual(combo.userReportedTime.entries.map(entry => entry.component), ["KPV", "BPC-157", "TB-500", "GHK-Cu"]);
+  assert.deepEqual(Array.from(combo.userReportedTime.entries, entry => entry.component), ["KPV", "BPC-157", "TB-500", "GHK-Cu"]);
   assert.equal(combo.halfLifeHours, null);
   assert.equal(combo.pkDetails.human.graphEligible, false);
 });
