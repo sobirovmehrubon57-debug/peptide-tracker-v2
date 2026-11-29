@@ -21,10 +21,11 @@ test("kisspeptin clinical IV data are not treated as SC or self-tracking advice"
 test("low-priority records are archived but not deleted",()=>{for(const id of ["d21"]){assert.ok(get(id));assert.equal(get(id).catalogVisible,false);}});
 test("no built-in has preset doses or preparation/cycle instructions",()=>{for(const p of all){assert.equal(p.doseDefault,false,p.name);for(const k of ["typicalDose","frequency","cycle","stackWith","reconstitution","storage"])assert.equal(Object.hasOwn(p,k),false,p.name+" "+k);}});
 
-test("catalog, device and app scripts parse together in browser load order",()=>{
+test("catalog, device, catalog UX and app scripts parse together in browser load order",()=>{
   const deviceSource=readFileSync(resolve(root,"js/device-inventory.js"),"utf8");
+  const uxSource=readFileSync(resolve(root,"js/catalog-enhancements.js"),"utf8");
   const appSource=readFileSync(resolve(root,"js/app.js"),"utf8");
-  assert.doesNotThrow(()=>new Script(source + String.fromCharCode(10) + deviceSource + String.fromCharCode(10) + appSource),
+  assert.doesNotThrow(()=>new Script(source + String.fromCharCode(10) + deviceSource + String.fromCharCode(10) + uxSource + String.fromCharCode(10) + appSource),
     "Separate classic script tags share a global lexical scope; declarations must not collide");
 });
 
