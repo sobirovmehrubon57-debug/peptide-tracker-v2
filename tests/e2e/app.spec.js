@@ -119,6 +119,57 @@ test('injection peptide search uses tappable native radio rows and compact alias
   await dialog.getByRole('button', { name: 'Отмена' }).click();
 });
 
+test('injection picker searches the full visible catalogue and filters by form and type', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog=page.locator('#mInj');
+  const search=dialog.locator('#f-search');
+  const results=dialog.locator('#f-pep-results');
+  const value=dialog.locator('#f-pep');
+  const total=await value.locator('option[value!=""]').count();
+  expect(total).toBeGreaterThan(90);
+  await expect(dialog.locator('#f-picker-type option')).toHaveCount(6);
+  await expect(dialog.locator('#f-picker-focus option').nth(1)).toBeAttached();
+
+  await dialog.locator('#f-picker-type').selectOption('small_molecule');
+  await dialog.locator('#f-picker-form').selectOption('oral');
+  await search.fill('RYBELSUS');
+  const row=results.locator('label.pep-search-result').filter({hasText:'Semaglutide (oral; RYBELSUS)'}).first();
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(value).toHaveValue('d71');
+  await expect(dialog.locator('#f-oral-fields')).toBeVisible();
+  await expect(dialog.locator('#f-site-fields')).toBeHidden();
+  await expect(dialog.locator('#f-stock-fields')).toBeHidden();
+  await dialog.locator('#f-oral-form').selectOption('tablet');
+  await dialog.locator('#f-oral-count').fill('2');
+  await dialog.locator('#f-oral-strength').fill('3');
+  await expect(dialog.locator('#f-oral-dose-preview')).toContainText('6 мг');
+  await dialog.locator('#f-status [data-v="done"]').click();
+  await dialog.locator('#f-save').click();
+  await expect(page.locator('#todayList')).toContainText('2 табл. × 3 мг');
+  await expect(page.locator('#todayList')).toContainText('итого 6 мг');
+});
+
+test('history-only catalogue entries can be recorded but cannot generate a schedule', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog=page.locator('#mInj');
+  const search=dialog.locator('#f-search');
+  const results=dialog.locator('#f-pep-results');
+  const select=dialog.locator('#f-pep');
+  await search.fill('ACE-031');
+  const row=results.locator('label.pep-search-result').filter({hasText:'ACE-031'}).first();
+  await expect(row).toBeVisible();
+  await expect(row.locator('.pep-search-result-badge')).toContainText('Только история');
+  await row.click();
+  await expect(select).toHaveValue('user_ace_031');
+  await expect(dialog.locator('#f-pep-status')).toContainText('расписание отключено');
+  await expect(dialog.locator('#btnCourse')).toBeHidden();
+  await expect(dialog.locator('#f-status [data-v="pending"]')).toBeDisabled();
+  await expect(dialog.locator('#f-status [data-v="done"]')).toBeEnabled();
+});
+
 test('PK model panel is open and labels the apparent-compartment amount', async ({ page }) => {
   await page.locator('#nav button[data-screen="history"]').click();
   await page.locator('#myInjectionTabs [data-my-view="chart"]').click();
