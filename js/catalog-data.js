@@ -316,6 +316,15 @@ DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(item=>{
   const known=["label","human_study"].includes(item.pkEvidence)&&Number(item.halfLifeHours)>0&&/^https:\/\//.test(source);
   item.pkDetails={human:known?{status:"reported",halfLifeText:"~"+item.halfLifeHours+" ч",route:item.route,sourceUrl:source,graphEligible:true,note:"Дополнительные параметры требуют сверки с первичным источником."}:{status:"not_established",halfLifeText:"Проверенное численное человеческое t½ не внесено."},nonclinical:[]};
  }
+ const human = item.pkDetails && item.pkDetails.human;
+ if (human && typeof item.halfLifeHours === "number" && Number.isFinite(item.halfLifeHours) && item.halfLifeHours > 0) {
+  const source = human.sourceUrl || item.sourceUrl;
+  if (typeof source === "string" && /^https:\/\//.test(source)) human.sourceUrl = source;
+  if (!human.confidence) {
+   if (item.pkEvidence === "label") human.confidence = "high";
+   else if (item.pkEvidence === "human_study") human.confidence = "moderate";
+  }
+ }
  item.doseDefault=false;
  ["typicalDose","frequency","cycle","stackWith","reconstitution","storage","pros","cons","notes"].forEach(k=>delete item[k]);
 });
