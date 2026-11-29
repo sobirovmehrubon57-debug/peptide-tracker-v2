@@ -232,3 +232,13 @@ test("oral tablet and capsule entries store quantity, per-unit strength and tota
     "Для этой карточки доступна только личная история"
   ]) assert.ok(app.includes(fragment), "missing oral/catalogue fragment: "+fragment);
 });
+
+
+test("history-only catalogue entries cannot re-enter future schedules through status or templates",()=>{
+  for(const fragment of [
+    "if (status==='pending'&&!canScheduleCompound",
+    "const addable = t.items.filter(item => canScheduleCompound",
+    "canScheduleCompound(byId(peptides,i.peptideId))",
+    "Нет доступных для расписания записей"
+  ]) assert.ok(app.includes(fragment), "missing history-only schedule guard: "+fragment);
+});
