@@ -390,3 +390,33 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .catalog-effect-level[data-level="hypothesis"]{color:var(--muted,#a1a1aa);background:rgba(255,255,255,.04)}
 .catalog-effect-row p{margin:7px 0 0;font-size:12.5px;line-height:1.55}
 .catalog-effect-row .catalog-education-source{margin-top:7px}
+
+
+/* Touch-first searchable peptide picker for Telegram WebViews */
+.pep-search-results{
+  display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow-y:auto;
+  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin-top:8px;
+  padding:2px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)
+}
+.pep-search-result{
+  display:flex;align-items:center;text-align:left;width:100%;min-height:48px;
+  padding:10px 12px;border:1px solid transparent;border-radius:9px;
+  background:var(--panel);color:var(--text);font-size:14px;line-height:1.35;
+  touch-action:manipulation
+}
+.pep-search-result[aria-selected="true"]{
+  border-color:var(--accent);background:rgba(77,163,255,.13);font-weight:700
+}
+.pep-search-empty{padding:12px;color:var(--muted);font-size:13px}
+.pk-half-life-registry{margin:10px 0;padding:12px}
+.pk-half-life-registry>p{margin:5px 0 8px}
+.pk-half-life-row{
+  width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;
+  min-height:48px;padding:8px 2px;border-top:1px solid var(--line);text-align:left;
+  touch-action:manipulation
+}
+.pk-half-life-row span{display:block}
+.pk-half-life-row .pk-half-life-value{text-align:right;font-size:12px;font-weight:700}
+.pk-half-life-row .pk-half-life-status{font-size:10px;color:var(--muted);font-weight:400}
+.pk-half-life-row[aria-current="true"] .pk-half-life-name{color:var(--accent);font-weight:700}
+#chartPlotContainer,#chartLegacySummary,#chartCompareLabel,#chartPep2{display:none!important}
