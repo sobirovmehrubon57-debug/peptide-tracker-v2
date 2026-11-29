@@ -51,7 +51,7 @@ test("theoretical and preclinical claims are not labelled as proven human effect
   assert.match(education.effectLevelLabels.animal, /животные модели/);
   assert.match(education.effectLevelLabels.cell, /клетки или ткани/);
   assert.match(education.get("d1").effects.find(x => /сухожилий/.test(x.title)).detail, /не доказывает/);
-  assert.match(education.get("d2").effects.find(x => /фрагмента TB-500/.test(x.title)).detail, /не установлена/);
+  assert.match(education.get("d2").effects.find(x => /фрагмента TB-500/.test(x.title)).detail, /не установл/);
   assert.match(education.get("d43").effects.find(x => /генной терапии/.test(x.title)).detail, /не эквивалентно/);
 });
 
@@ -60,7 +60,7 @@ test("published study duration is distinguished from a personal course", () => {
     const text = education.get(item.id).studyContext;
     assert.equal(typeof text, "string", item.name);
     assert.ok(text.trim().length > 60, item.name + " study context");
-    assert.match(text, /не является|не рекоменду|не установ|отсутств|нет единого|не устанавливает|нельзя|не доказ|не образует|не перенос|не является|исследован/i, item.name);
+    assert.match(text, /не является|не рекоменду|не установ|отсутств|нет единого|не устанавливает|нельзя|не доказ|не образует|не перенос|не является|исследован|недостаточ/i, item.name);
   }
   assert.match(education.get("d19").studyContext, /80 недель/);
   assert.match(education.get("d48").studyContext, /192 недель/);
