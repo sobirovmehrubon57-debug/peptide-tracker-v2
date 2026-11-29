@@ -115,7 +115,7 @@ test("animal and in-vitro PK values never become human half-life values",()=>{
     assert.equal(p.halfLifeHours,null,p.name);
     assert.equal(ctx.snapshot.eligible(p),false,p.name);
   }
-  assert.equal(get("d50").pkDetails.nonclinical[0].species.includes("analog"),true);
+  assert.ok(get("d50").pkDetails.nonclinical.some(x=>/analog/i.test(x.species)), "animal analogue is explicitly identified");
 });
 
 test("all built-in catalogue entries carry a human t½ status or explicit unknown",()=>{for(const p of all)assert.ok(p.pkDetails.human.halfLifeText,p.name);});
