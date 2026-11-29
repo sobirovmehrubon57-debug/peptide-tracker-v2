@@ -350,3 +350,7 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 @media(min-width:520px){
  .pk-all-times-row{display:grid;grid-template-columns:minmax(120px,1fr) minmax(170px,1.6fr) minmax(110px,.9fr);align-items:start;gap:10px}
 }
+
+
+/* Estimated cartridge depletion from linked completed injection history */
+.pen-forecast{margin:8px 0;padding:9px 10px;border:1px solid rgba(77,163,255,.35);border-radius:9px;background:var(--panel2);font-size:12px;line-height:1.5;color:var(--text)}
