@@ -121,6 +121,9 @@ test("human and user-entered half-life values are displayed in separate registry
     "Личное значение — не подтверждено; не используется в модели",
     "Нет подтверждённых данных на людях",
     "PKModel.resolveParameters(item)",
+    "const items=peptides.filter(item=>item&&item.catalogVisible!==false)",
+    "Нет подтверждённых данных на людях",
+    "Личное значение — не подтверждено; не используется в модели",
     "data-compound-id"
   ]) assert.ok(app.includes(fragment), "missing registry fragment: " + fragment);
 });
