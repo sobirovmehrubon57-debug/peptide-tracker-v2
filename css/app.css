@@ -309,3 +309,17 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .pk-model-check input{width:18px;min-height:18px;flex:0 0 18px}
 #pkReferenceDetails{line-height:1.45;margin-top:8px}
 @media(min-width:520px){.pk-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.pk-timeline-controls{margin:8px 0 10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.pk-timeline-controls label{display:block;font-size:12px;line-height:1.4;margin-bottom:8px}
+#pkTimelineSlider{width:100%;min-height:26px;accent-color:var(--accent);touch-action:pan-y}
+#pkTimelineReadout{display:block;font-size:12px;font-weight:600;margin-top:5px;color:var(--text);font-variant-numeric:tabular-nums}
+.pk-injection-breakdown{margin-top:10px}
+.pk-injection-breakdown:empty{display:none}
+.pk-injection-breakdown h4{font-size:12px;margin:0 0 6px}
+.pk-injection-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:11px;line-height:1.4}
+.pk-injection-row:last-child{border-bottom:0}
+.pk-injection-row b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.pk-injection-row .muted{display:block}
+.pk-cursor-help{font-size:11px;color:var(--muted);margin:5px 0}
+#pkReferenceCanvas{cursor:crosshair}
