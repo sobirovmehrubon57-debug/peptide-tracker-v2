@@ -1038,7 +1038,7 @@ function openPepCard(id){
   $('#btnDelPep').onclick = () => {
     if (injections.some(i => i.peptideId === p.id)){ toast('Сначала удалите связанные инъекции'); return; }
     askConfirm('Удалить пептид?', p.name + ' будет удалён из справочника.', () => {
-      peptides = peptides.filter(x => x.id !== p.id); saveAll(); closeModal($('#mPepCard')); renderAll(); toast('Пептид удалён');
+      peptides = peptides.filter(x => x.id !== p.id); saveAll(); pkAllReportedTimesRendered = false; closeModal($('#mPepCard')); renderAll(); toast('Пептид удалён');
     });
   };
   openModal('mPepCard');
