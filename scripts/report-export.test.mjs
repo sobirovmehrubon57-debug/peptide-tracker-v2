@@ -24,8 +24,8 @@ test('report summary counts completed, overdue, skipped and future records', () 
   assert.equal(result.missed, 2);
   assert.equal(result.pending, 1);
   assert.equal(result.adherence, 33);
-  assert.deepEqual(Array.from(result.byCompound), [['Compound A', 1]]);
-  assert.deepEqual(Array.from(result.effects), [['headache', 1]]);
+  assert.equal(JSON.stringify(Array.from(result.byCompound)), JSON.stringify([['Compound A', 1]]));
+  assert.equal(JSON.stringify(Array.from(result.effects)), JSON.stringify([['headache', 1]]));
   assert.equal(result.averageWeight, 70);
   assert.equal(result.averageSleep, 8);
 });
