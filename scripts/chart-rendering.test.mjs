@@ -133,7 +133,7 @@ test("range-only PK records use the integrated time-series panel, not the obsole
 
 test("selected historical time reports per-dose contribution and change through the present",()=>{
   assert.ok(app.includes("В выбранный момент"));
-  assert.ok(app.includes("Изменение от выбранной точки до сейчас"));
+  assert.ok(app.includes("изменение от выбранной точки до сейчас"));
   assert.ok(app.includes("contributions=events.map") || app.includes("const contributions=events.map"));
   assert.ok(app.includes("pkPercentRange(values)"));
 });
