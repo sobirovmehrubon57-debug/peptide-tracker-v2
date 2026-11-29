@@ -140,7 +140,7 @@ test("PK timeline uses UTC and excludes dose records outside the human evidence 
 
 test("selected historical time reports per-dose contribution and change through the present",()=>{
   for(const fragment of [
-    "В выбранный момент",
+    "Количество в выбранный момент",
     "Изменение от выбранной точки до сейчас",
     "const contributions=events.map",
     "formatModelAmountMgRange(atSelection)"
