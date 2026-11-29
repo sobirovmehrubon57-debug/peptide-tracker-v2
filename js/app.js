@@ -985,14 +985,22 @@ function catalogEducationMarkup(item){
  const info=item&&CatalogEducation.get(item.id);
  if(!info)return '';
  const row=(label,value)=>value?'<div class="catalog-education-row"><b>'+esc(label)+'</b><p>'+esc(value)+'</p></div>':'';
+ const effects=(info.effects||[]).map(effect=>{
+   const level=CatalogEducation.effectLevelLabels[effect.level]||'Уровень данных не классифицирован';
+   const source=effect.sourceUrl&&/^https:\/\//.test(effect.sourceUrl)
+     ? '<a class="catalog-education-source" href="'+esc(effect.sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(effect.sourceLabel||'Источник эффекта')+' ↗</a>'
+     : '';
+   return '<article class="catalog-effect-row"><div class="catalog-effect-heading"><b>'+esc(effect.title)+'</b><span class="catalog-effect-level" data-level="'+esc(effect.level)+'">'+esc(level)+'</span></div><p>'+esc(effect.detail)+'</p>'+source+'</article>';
+ }).join('');
  const sources=(info.sources||[]).filter(s=>s&&typeof s.url==='string'&&/^https:\/\//.test(s.url)).map(s=>'<a class="catalog-education-source" href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.label||'Источник')+' ↗</a>').join('');
  return '<section class="catalog-education-panel"><h3>Клинический контекст, доказательства и безопасность</h3>' +
    row('Где изучается / применяется',info.useContext) +
    row('Что известно об эффективности',info.evidence) +
+   '<div class="catalog-effect-list"><b class="catalog-education-subhead">Описанные и предполагаемые эффекты</b>'+effects+'</div>' +
    row('Безопасность и ограничения',info.safety) +
-   row('Продолжительность исследований',info.studyContext) +
+   row('Что известно о сроках исследований',info.studyContext) +
    (sources?'<div class="catalog-education-sources"><b>Источники и материалы для проверки</b><div>'+sources+'</div></div>':'') +
-   '<p class="muted small">Сведения зависят от страны, показания, точной молекулярной формы и лекарственного продукта. Длительность испытания описывает исследовательский протокол, а не персональный курс лечения.</p>' +
+   '<p class="muted small">Метка рядом с каждым эффектом показывает уровень доказательств. Эффекты из животных и клеточных моделей, а также теоретические гипотезы не означают доказанную эффективность у людей. Длительность исследования не является рекомендованным курсом лечения.</p>' +
    '</section>';
 }
 

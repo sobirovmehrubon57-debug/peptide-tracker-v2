@@ -12,6 +12,7 @@ runInContext(readFileSync(resolve(root, "js/catalog-education.js"), "utf8"), con
 const catalogue = context.window.PT_CATALOG;
 const education = context.window.PT_CATALOG_EDUCATION;
 const records = [...catalogue.DEFAULT_PEPTIDES, ...catalogue.DEFAULT_COMPOUNDS];
+const levels = new Set(["approved", "human_trial", "human_pharm", "limited_human", "animal", "cell", "hypothesis"]);
 
 test("every built-in catalogue entry has its own education and safety profile", () => {
   assert.equal(records.length, 68);
@@ -32,13 +33,38 @@ test("every built-in catalogue entry has its own education and safety profile", 
   }
 });
 
-test("clinical study duration is explicitly separated from a personal course", () => {
+test("every record contains at least two separately classified biological or clinical effects", () => {
+  for (const item of records) {
+    const effects = education.get(item.id).effects;
+    assert.ok(Array.isArray(effects) && effects.length >= 2, item.name + " effects");
+    for (const effect of effects) {
+      assert.ok(effect.title && effect.title.trim().length > 8, item.name + " effect title");
+      assert.ok(effect.detail && effect.detail.trim().length > 40, item.name + " effect detail");
+      assert.ok(levels.has(effect.level), item.name + " effect evidence level: " + effect.level);
+      if (effect.sourceUrl) assert.match(effect.sourceUrl, /^https:\/\//, item.name + " effect source");
+    }
+  }
+});
+
+test("theoretical and preclinical claims are not labelled as proven human effects", () => {
+  assert.match(education.effectLevelLabels.hypothesis, /Теоретическая гипотеза/);
+  assert.match(education.effectLevelLabels.animal, /животные модели/);
+  assert.match(education.effectLevelLabels.cell, /клетки или ткани/);
+  assert.match(education.get("d1").effects.find(x => /сухожилий/.test(x.title)).detail, /не доказывает/);
+  assert.match(education.get("d2").effects.find(x => /фрагмента TB-500/.test(x.title)).detail, /не установл/);
+  assert.match(education.get("d43").effects.find(x => /генной терапии/.test(x.title)).detail, /не эквивалентно/);
+});
+
+test("published study duration is distinguished from a personal course", () => {
   for (const item of records) {
     const text = education.get(item.id).studyContext;
-    assert.match(text, /не рекомендуемый курс|не является рекомендуемым курсом|не универсальная длительность лечения/i, item.name);
+    assert.equal(typeof text, "string", item.name);
+    assert.ok(text.trim().length > 60, item.name + " study context");
+    assert.match(text, /не рекомендация по длительности индивидуального курса/i, item.name);
   }
   assert.match(education.get("d19").studyContext, /80 недель/);
   assert.match(education.get("d48").studyContext, /192 недель/);
+  assert.match(education.get("d49").studyContext, /28 и 49 дней/);
 });
 
 test("education records do not carry prescription schedule or preparation fields", () => {
@@ -50,14 +76,16 @@ test("education records do not carry prescription schedule or preparation fields
   }
 });
 
-test("catalogue detail renderer displays educational notes and verified HTTPS references", () => {
+test("catalogue detail renderer displays effects, evidence labels and HTTPS references", () => {
   const app = readFileSync(resolve(root, "js/app.js"), "utf8");
   const html = readFileSync(resolve(root, "index.html"), "utf8");
   const readme = readFileSync(resolve(root, "README.md"), "utf8");
+  const css = readFileSync(resolve(root, "css/app.css"), "utf8");
   assert.ok(html.includes('js/catalog-education.js'));
   assert.ok(app.includes("function catalogEducationMarkup(item)"));
   assert.ok(app.includes("catalogEducationMarkup(p)"));
-  assert.ok(app.includes("info.sources"));
-  assert.ok(readme.includes("published study design and duration"));
-  assert.ok(readme.includes("never be presented as a recommended personal course"));
+  assert.ok(app.includes("info.effects"));
+  assert.ok(app.includes("CatalogEducation.effectLevelLabels"));
+  assert.ok(css.includes(".catalog-effect-row"));
+  assert.ok(readme.includes("two individually evidence-labelled effects"));
 });
