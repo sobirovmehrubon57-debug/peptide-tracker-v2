@@ -238,15 +238,19 @@ function closeModal(el){
   lastModalTrigger = null;
   lastModalTriggerLabel = '';
   const restoreFocus = () => {
-    let target = triggerToRestore && triggerToRestore.isConnected ? triggerToRestore : null;
+    let target = triggerToRestore && triggerToRestore.isConnected && !triggerToRestore.disabled
+      ? triggerToRestore : null;
     if (!target && triggerLabelToRestore){
       target = Array.from(document.querySelectorAll('button[aria-label]'))
-        .find(button => button.getAttribute('aria-label') === triggerLabelToRestore) || null;
+        .find(button => button.getAttribute('aria-label') === triggerLabelToRestore && !button.disabled) || null;
     }
     if (target) target.focus({preventScroll:true});
   };
+  // Restore immediately, after the next paint, and after the modal transition.
+  // Some mobile/desktop WebViews can leave focus inside a just-hidden modal for a frame.
   restoreFocus();
   window.requestAnimationFrame(() => window.requestAnimationFrame(restoreFocus));
+  window.setTimeout(restoreFocus, 250);
 }
 function closeTopModal(){ const open = document.querySelector('.modal.open'); if (open) closeModal(open); }
 document.addEventListener('keydown', event => {
