@@ -1372,6 +1372,11 @@ function scheduleServerSync(){
   clearTimeout(_serverT);
   _serverT = setTimeout(flushServerSync, 1000);
 }
+async function enableServerSync(){
+  serverSyncReady = true;
+  const currentHash = await hashSyncPayload(buildSyncPayload());
+  if (currentHash !== localStorage.getItem(SERVER_HASH_KEY)) scheduleServerSync();
+}
 function chooseServerCopy(remote, title){
   askConfirm(
     title || 'Выберите основную копию данных',
@@ -1379,14 +1384,14 @@ function chooseServerCopy(remote, title){
     async () => {
       try {
         await applyServerSnapshot(remote);
-        serverSyncReady = true;
+        await enableServerSync();
         toast('Данные с сервера загружены. Синхронизация включена.');
       } catch(error) { reportServerSyncError(error); }
     },
     async () => {
       try {
         await writeServerSnapshot(Number(remote.revision) || 0);
-        serverSyncReady = true;
+        await enableServerSync();
         toast('Текущие данные устройства сохранены на сервере.');
       } catch(error) { reportServerSyncError(error); }
     }
@@ -1421,7 +1426,7 @@ async function initializeServerSync(){
     }
     try {
       await writeServerSnapshot(0);
-      serverSyncReady = true;
+      await enableServerSync();
       toast(localExists ? 'Старые записи перенесены в серверную базу.' : 'Серверная синхронизация подключена.');
     } catch(error) { reportServerSyncError(error); }
     return;
@@ -1441,18 +1446,18 @@ async function initializeServerSync(){
     } else if (localChanged) {
       try {
         await writeServerSnapshot(remoteRevision);
-        serverSyncReady = true;
+        await enableServerSync();
         toast('Изменения устройства отправлены на сервер.');
       } catch(error) { reportServerSyncError(error); }
     } else if (remoteChanged) {
       try {
         await applyServerSnapshot(remote);
-        serverSyncReady = true;
+        await enableServerSync();
         toast('Получены последние данные с сервера.');
       } catch(error) { reportServerSyncError(error); }
     } else {
       rememberServerSync(remoteRevision, localHash);
-      serverSyncReady = true;
+      await enableServerSync();
     }
     return;
   }
@@ -1461,12 +1466,12 @@ async function initializeServerSync(){
     chooseServerCopy(remote, 'Найдены данные и на устройстве, и на сервере');
   } else if (localExists) {
     rememberServerSync(remoteRevision, localHash);
-    serverSyncReady = true;
+    await enableServerSync();
     toast('Данные устройства уже совпадают с сервером.');
   } else {
     try {
       await applyServerSnapshot(remote);
-      serverSyncReady = true;
+      await enableServerSync();
       toast('Данные восстановлены из серверной базы.');
     } catch(error) { reportServerSyncError(error); }
   }
