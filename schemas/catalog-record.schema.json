@@ -168,6 +168,20 @@
     "actionClassLabel": {
       "type": "string",
       "minLength": 1
+    },
+    "focusAreas": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": ["weight_loss", "recovery", "muscle_growth", "neuro", "antiaging", "immunity", "skin", "libido"]
+      }
+    },
+    "recordOrigin": {
+      "enum": ["user_submitted", "curated"]
+    },
+    "catalogNote": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "allOf": [
