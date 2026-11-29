@@ -626,7 +626,7 @@ function openScheduleEditor(courseId){
   $('#c-start').value=config.startDate||dayKey(Date.now());
   $('#c-days').value=Number(config.days)||14;
   $('#c-interval').value=Number(config.intervalDays)||2;
-  $('#c-dates').value=(Array.isArray(config.dates)?config.dates:String(config.dates||'')).join('\n');
+  $('#c-dates').value=(Array.isArray(config.dates)?config.dates:String(config.dates||'').split(/\r?\n/)).join('\n');
   $('#c-times').value=(Array.isArray(config.times)?config.times:[config.times||'09:00, 21:00']).join(', ');
   const weekdays=Array.isArray(config.weekdays)?config.weekdays.map(Number):[];
   document.querySelectorAll('#c-weekday-fields input').forEach(input=>{input.checked=weekdays.includes(Number(input.value));});
