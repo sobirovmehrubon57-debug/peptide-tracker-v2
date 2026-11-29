@@ -38,7 +38,8 @@ export function collectSources(catalog) {
     }
     for (const [key, child] of Object.entries(value)) {
       const fieldPath = path ? path + "." + key : key;
-      if (typeof child === "string" && /(?:url|uri)$/i.test(key) && isHttpsUrl(child)) {
+      const isFieldSourceValue = /(?:^|\\.)fieldSources$/i.test(path);
+      if (typeof child === "string" && (/(?:url|uri)$/i.test(key) || isFieldSourceValue) && isHttpsUrl(child)) {
         const url = new URL(child).toString();
         if (!sources.has(url)) sources.set(url, { url, records: new Set(), fields: new Set() });
         const source = sources.get(url);
