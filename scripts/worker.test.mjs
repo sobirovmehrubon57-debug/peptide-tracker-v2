@@ -45,6 +45,55 @@ async function signedInitData(user, authDate = NOW) {
   return params.toString();
 }
 
+function createMemoryDb(initialRow) {
+  let row = initialRow ? { ...initialRow } : null;
+  return {
+    get row() { return row && { ...row }; },
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) { values = args; return this; },
+        async first() {
+          if (sql.includes("SELECT payload_json")) return row ? { ...row } : null;
+          if (sql.includes("SELECT revision")) return row ? { revision: row.revision } : null;
+          throw new Error("Unexpected first() query: " + sql);
+        },
+        async run() {
+          if (sql.includes("UPDATE user_state SET payload_json = '{}'")) {
+            const [revision, updatedAt, userId, expectedRevision] = values;
+            if (!row || row.telegram_user_id !== userId || row.revision !== expectedRevision) {
+              return { meta: { changes: 0 } };
+            }
+            row = { ...row, payload_json: "{}", revision, updated_at: updatedAt, deleted_at: updatedAt };
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes("INSERT INTO user_state") && sql.includes("deleted_at")) {
+            const [userId, updatedAt] = values;
+            if (row) return { meta: { changes: 0 } };
+            row = { telegram_user_id: userId, payload_json: "{}", revision: 1, updated_at: updatedAt, deleted_at: updatedAt };
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes("UPDATE user_state SET payload_json = ?1")) {
+            const [payload, revision, updatedAt, userId, expectedRevision] = values;
+            if (!row || row.telegram_user_id !== userId || row.revision !== expectedRevision) {
+              return { meta: { changes: 0 } };
+            }
+            row = { ...row, payload_json: payload, revision, updated_at: updatedAt, deleted_at: null };
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes("INSERT INTO user_state")) {
+            const [userId, payload, revision, updatedAt] = values;
+            if (row) return { meta: { changes: 0 } };
+            row = { telegram_user_id: userId, payload_json: payload, revision, updated_at: updatedAt, deleted_at: null };
+            return { meta: { changes: 1 } };
+          }
+          throw new Error("Unexpected run() query: " + sql);
+        }
+      };
+    }
+  };
+}
+
 test("accepts valid signed Telegram initData and returns the numeric ID as text", async () => {
   const initData = await signedInitData({ id: 987654321, first_name: "Test" });
   const result = await verifyTelegramInitData(initData, BOT_TOKEN, NOW);
@@ -104,4 +153,105 @@ test("rejects browser requests from an unapproved origin", async () => {
     { APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io" }
   );
   assert.equal(response.status, 403);
+});
+
+test("DELETE sync endpoint requires Telegram authentication", async () => {
+  const response = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/sync", { method: "DELETE" }),
+    { APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io", DB: createMemoryDb() }
+  );
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "telegram_auth_required" });
+});
+
+test("DELETE writes an account tombstone without retaining the user's payload", async () => {
+  const userId = "987654321";
+  const db = createMemoryDb({
+    telegram_user_id: userId,
+    payload_json: JSON.stringify({ v: 4, privateNote: "private test record" }),
+    revision: 7,
+    updated_at: NOW,
+    deleted_at: null
+  });
+  const initData = await signedInitData({ id: Number(userId) }, Math.floor(Date.now() / 1000));
+  const headers = { Authorization: "tma " + initData, Origin: "https://sobirovmehrubon57-debug.github.io" };
+
+  const deleted = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/sync", { method: "DELETE", headers }),
+    { DB: db, TELEGRAM_BOT_TOKEN: BOT_TOKEN, APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io" }
+  );
+  assert.equal(deleted.status, 200);
+  const deleteResult = await deleted.json();
+  assert.equal(deleteResult.deleted, true);
+  assert.equal(deleteResult.revision, 8);
+  assert.equal(db.row.payload_json, "{}");
+  assert.ok(db.row.deleted_at);
+  assert.equal(db.row.payload_json.includes("private test record"), false);
+
+  const readBack = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/sync", { headers }),
+    { DB: db, TELEGRAM_BOT_TOKEN: BOT_TOKEN, APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io" }
+  );
+  assert.equal(readBack.status, 200);
+  assert.deepEqual(await readBack.json(), {
+    payload: null,
+    revision: 8,
+    updatedAt: db.row.updated_at,
+    deleted: true
+  });
+});
+
+test("DELETE creates an idempotent tombstone when the account had no D1 row", async () => {
+  const db = createMemoryDb();
+  const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
+  const headers = { Authorization: "tma " + initData };
+
+  const first = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/sync", { method: "DELETE", headers }),
+    { DB: db, TELEGRAM_BOT_TOKEN: BOT_TOKEN, APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io" }
+  );
+  assert.equal(first.status, 200);
+  assert.equal((await first.json()).revision, 1);
+
+  const second = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/sync", { method: "DELETE", headers }),
+    { DB: db, TELEGRAM_BOT_TOKEN: BOT_TOKEN, APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io" }
+  );
+  assert.equal(second.status, 200);
+  assert.equal((await second.json()).revision, 1);
+});
+
+test("a fresh PUT reactivates a tombstoned user state only at the tombstone revision", async () => {
+  const db = createMemoryDb({
+    telegram_user_id: "987654321",
+    payload_json: "{}",
+    revision: 4,
+    updated_at: NOW,
+    deleted_at: NOW
+  });
+  const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
+  const headers = { Authorization: "tma " + initData, "Content-Type": "application/json" };
+  const payload = {
+    v: 4, peptides: [], injections: [],
+    settings: { remindersEnabled: true, reminderMinutesBefore: 15 },
+    vials: [], courses: [], templates: [], diary: []
+  };
+
+  const stale = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/sync", {
+      method: "PUT", headers, body: JSON.stringify({ revision: 0, payload })
+    }),
+    { DB: db, TELEGRAM_BOT_TOKEN: BOT_TOKEN, APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io" }
+  );
+  assert.equal(stale.status, 409);
+
+  const fresh = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/sync", {
+      method: "PUT", headers, body: JSON.stringify({ revision: 4, payload })
+    }),
+    { DB: db, TELEGRAM_BOT_TOKEN: BOT_TOKEN, APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io" }
+  );
+  assert.equal(fresh.status, 200);
+  assert.equal(db.row.deleted_at, null);
+  assert.equal(JSON.parse(db.row.payload_json).v, 4);
 });
