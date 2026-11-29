@@ -201,10 +201,21 @@ document.querySelectorAll('#myInjectionTabs button, #myInjectionTabsChart button
 
 /* ================= Модалки ================= */
 let lastModalTrigger = null;
+let modalTriggerCandidate = null;
+document.addEventListener('click', event => {
+  const target = event.target && typeof event.target.closest === 'function'
+    ? event.target.closest('button, a, [role="button"]')
+    : null;
+  modalTriggerCandidate = target;
+  window.setTimeout(() => {
+    if (modalTriggerCandidate === target) modalTriggerCandidate = null;
+  }, 0);
+}, true);
 function openModal(id){
   const modal = $('#'+id);
   if (!modal) return;
-  lastModalTrigger = document.activeElement;
+  lastModalTrigger = modalTriggerCandidate || document.activeElement;
+  modalTriggerCandidate = null;
   modal.classList.add('open');
   modal.setAttribute('aria-hidden','false');
   const sheet = modal.querySelector('.sheet');
