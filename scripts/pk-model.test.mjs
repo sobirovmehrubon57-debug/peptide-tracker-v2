@@ -9,6 +9,27 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const context = createContext({ window: {} });
 runInContext(readFileSync(resolve(root, "js/pk-model.js"), "utf8"), context);
 const PK = context.window.PT_PK_MODEL;
+runInContext(readFileSync(resolve(root, "js/catalog-data.js"), "utf8"), context);
+const catalog = context.window.PT_CATALOG;
+const catalogItems = catalog.DEFAULT_PEPTIDES.concat(catalog.DEFAULT_COMPOUNDS);
+
+function sourceParameter(value,unit="h",overrides={}){
+  return {
+    value,unit,sourceUrl:"https://example.org/human-pk-primary",
+    year:2026,population:"Healthy adult human volunteers",
+    dose:"Single dose in a published human PK study",route:"SC",
+    evidence:"published_human_study",...overrides
+  };
+}
+function completeParameterEvidence({halfLife=24,tmax=4,volume=10,clearance=null}={}){
+  return {
+    halfLife:sourceParameter(halfLife,"h"),
+    tmax:sourceParameter(tmax,"h"),
+    ...(volume!=null?{apparentVolume:sourceParameter(volume,"L")}:
+      clearance!=null?{apparentClearance:sourceParameter(clearance,"L/h")}:{})
+  };
+}
+
 
 test("Retatrutide uses the published six-day human half-life and 12–72 h Tmax range", () => {
   const item = {
@@ -152,4 +173,190 @@ test("journal route must match the human study route before its points are used"
   assert.equal(PK.routeMatches("subcutaneous","SC; human study"),true);
   assert.equal(PK.routeMatches("intramuscular","SC; human study"),false);
   assert.equal(PK.routeMatches("oral","SC; human study"),false);
+});
+
+
+test("plasma concentration scenarios require verified human volume and Tmax data", () => {
+  const valid = {
+    halfLifeHours: 24,
+    pkEvidence: "label",
+    pkDetails: { human: {
+      graphEligible: true,
+      tmaxHours: 4,
+      parameterEvidence: completeParameterEvidence({halfLife:24,tmax:4,volume:11}),
+      concentrationModel: {
+        type: "one_compartment_first_order_absorption",
+        apparentVolumeL: [10, 12],
+        volumeBasis: "V/F"
+      }
+    } }
+  };
+  const p = PK.resolveParameters(valid);
+  assert.equal(p.concentrationEligible, true);
+  assert.deepEqual(Array.from(p.apparentVolumeL), [10, 12]);
+  assert.equal(PK.buildConcentrationScenarios(p).length, 2);
+});
+
+test("plasma concentration model follows the dose, absorption peak and apparent V/F", () => {
+  const p = PK.resolveParameters({
+    halfLifeHours: 24,
+    pkEvidence: "human_study",
+    pkDetails: { human: {
+      graphEligible: true,
+      tmaxHours: 4,
+      parameterEvidence: completeParameterEvidence({halfLife:24,tmax:4,volume:10}),
+      concentrationModel: {
+        type: "one_compartment_first_order_absorption",
+        apparentVolumeL: 10,
+        volumeBasis: "V/F"
+      }
+    } }
+  });
+  const scenario = PK.buildConcentrationScenarios(p)[0];
+  const events = [{ timeHours: 0, amount: 1 }];
+  const atZero = PK.sumPlasmaConcentrationMgPerL(0, scenario, events);
+  const atPeak = PK.sumPlasmaConcentrationMgPerL(4, scenario, events);
+  const before = PK.sumPlasmaConcentrationMgPerL(2, scenario, events);
+  const after = PK.sumPlasmaConcentrationMgPerL(8, scenario, events);
+  assert.equal(atZero, 0);
+  assert.ok(atPeak > before);
+  assert.ok(atPeak > after);
+  const doubled = PK.sumPlasmaConcentrationMgPerL(4, scenario, [{ timeHours: 0, amount: 2 }]);
+  assert.ok(Math.abs(doubled - 2 * atPeak) < 1e-12);
+  assert.ok(atPeak > 0 && atPeak < 1);
+});
+
+test("plasma concentration refuses missing volume, missing Tmax and unverified half-life", () => {
+  const noVolume = PK.resolveParameters({
+    halfLifeHours: 24,
+    pkEvidence: "label",
+    pkDetails: { human: { graphEligible: true, tmaxHours: 4, parameterEvidence: {
+      halfLife:sourceParameter(24,"h"),tmax:sourceParameter(4,"h")
+    } } }
+  });
+  assert.equal(noVolume.eligible, true);
+  assert.equal(noVolume.concentrationEligible, false);
+  assert.deepEqual(Array.from(PK.buildConcentrationScenarios(noVolume)), []);
+
+  const noTmax = PK.resolveParameters({
+    halfLifeHours: 24,
+    pkEvidence: "label",
+    pkDetails: { human: { graphEligible: true,
+      parameterEvidence:{halfLife:sourceParameter(24,"h"),apparentVolume:sourceParameter(10,"L")},
+      concentrationModel: { type: "one_compartment_first_order_absorption", apparentVolumeL: 10, volumeBasis: "V/F" }
+    } }
+  });
+  assert.equal(noTmax.concentrationEligible, false);
+
+  const unverified = PK.resolveParameters({
+    halfLifeHours: null,
+    pkEvidence: "preclinical",
+    pkDetails: { human: { graphEligible: false,
+      concentrationModel: { type: "one_compartment_first_order_absorption", apparentVolumeL: 10, volumeBasis: "V/F" }
+    } }
+  });
+  assert.equal(unverified.eligible, false);
+  assert.equal(unverified.concentrationEligible, undefined);
+});
+
+test("concentration ranges preserve half-life, Tmax and V/F endpoints instead of inventing a midpoint", () => {
+  const p = PK.resolveParameters({
+    halfLifeRangeHours: [120, 144],
+    pkEvidence: "label",
+    pkDetails: { human: {
+      graphEligible: true,
+      tmaxRangeHours: [8, 72],
+      parameterEvidence:completeParameterEvidence({halfLife:132,tmax:24,volume:10.75}),
+      concentrationModel: {
+        type: "one_compartment_first_order_absorption",
+        apparentVolumeL: [9.7, 11.8],
+        volumeBasis: "V/F"
+      }
+    } }
+  });
+  assert.equal(PK.buildConcentrationScenarios(p).length, 8);
+  assert.deepEqual(Array.from(p.halfLifeHours), [120, 144]);
+  assert.deepEqual(Array.from(p.tmaxHours), [8, 72]);
+  assert.deepEqual(Array.from(p.apparentVolumeL), [9.7, 11.8]);
+});
+
+
+test("catalogue enables only complete source-provenanced human PK entries", () => {
+  for (const id of ["d18", "d19", "d20", "d22", "d23", "d24", "d54", "d55", "d71", "d72"]) {
+    const item = catalogItems.find(entry => entry.id === id);
+    assert.ok(item, "missing catalogue entry " + id);
+    const parameters = PK.resolveParameters(item);
+    assert.equal(parameters.eligible, true, id + " human t½");
+    assert.equal(parameters.concentrationEligible, true, id + " plasma concentration");
+    assert.equal(parameters.parameterProvenance.halfLife, true, id + " half-life source");
+    assert.equal(parameters.parameterProvenance.tmax, true, id + " Tmax source");
+    assert.ok(parameters.parameterProvenance.apparentVolume || parameters.parameterProvenance.apparentClearance,
+      id + " apparent V/F or CL/F source");
+    assert.ok(PK.buildConcentrationScenarios(parameters).length > 0, id + " model scenarios");
+  }
+  const mazdutide=catalogItems.find(entry=>entry.id==="d56");
+  assert.ok(mazdutide);
+  assert.equal(PK.resolveParameters(mazdutide).eligible,true,"mazdutide human t½ remains listed");
+  assert.equal(PK.resolveParameters(mazdutide).concentrationEligible,false,"mazdutide has no validated apparent V/F or CL/F");
+  const bpc = catalogItems.find(entry => entry.id === "d1");
+  const tb500 = catalogItems.find(entry => entry.id === "d2");
+  assert.ok(bpc&&tb500);
+  assert.equal(PK.resolveParameters(bpc).eligible, false);
+  assert.equal(PK.resolveParameters(tb500).eligible, false);
+});
+
+
+test("retatrutide Phase 1 nominal profile reproduces the 6 mg Cmax and Tmax controls", () => {
+  const item=catalogItems.find(entry=>entry.id==="d19");
+  assert.ok(item);
+  const parameters=PK.resolveParameters(item);
+  assert.equal(parameters.concentrationEligible,true);
+  assert.deepEqual(Array.from(parameters.halfLifeHours),[134,165]);
+  assert.deepEqual(Array.from(parameters.tmaxHours),[12,72]);
+  const scenario=PK.buildConcentrationScenarios(parameters)[0];
+  assert.ok(scenario.ka>scenario.ke);
+  assert.ok(Math.abs(scenario.ka-0.055)<1e-12);
+  assert.ok(Math.abs(scenario.ke-0.035/7.2)<1e-12);
+  const cmax=PK.sumPlasmaConcentrationMgPerL(scenario.tmaxHours,scenario,[{timeHours:0,amount:6}]);
+  assert.ok(Math.abs(cmax-0.635)<=0.635*0.15,
+    "6 mg model Cmax "+cmax+" must be within ±15% of 0.635 mg/L");
+  assert.ok(scenario.tmaxHours>=36&&scenario.tmaxHours<=60,
+    "modeled Tmax "+scenario.tmaxHours+" must be in 36–60 h");
+  const aucNgHourPerMl=6/0.035*1000;
+  assert.ok(Math.abs(aucNgHourPerMl-150000)<=150000*0.15,
+    "dose/CL-derived AUC "+aucNgHourPerMl+" must be within ±15% of 150000 ng·h/mL");
+  const threePointFiveDays=PK.accumulationRatioAtPeak(84,scenario);
+  const weekly=PK.accumulationRatioAtPeak(168,scenario);
+  assert.ok(Math.abs(threePointFiveDays-3.0)<=0.1*3.0,
+    "84 h accumulation ratio "+threePointFiveDays+" should be close to 3.0");
+  assert.ok(Math.abs(weekly-1.8)<=0.1*1.8,
+    "168 h accumulation ratio "+weekly+" should be close to 1.8");
+});
+
+test("model refuses source-less parameter values and distinguishes calculated ka",()=>{
+  const item=catalogItems.find(entry=>entry.id==="d19");
+  const human=item.pkDetails.human;
+  assert.equal(human.parameterEvidence.absorptionRate.evidence,"derived");
+  assert.match(human.parameterEvidence.absorptionRate.method,/ka.*не измерялся|ka.*не публиковался/i);
+  const altered=structuredClone(item);
+  delete altered.pkDetails.human.parameterEvidence.tmax.sourceUrl;
+  assert.equal(PK.resolveParameters(altered).concentrationEligible,false);
+});
+
+test("per-dose concentration scenarios preserve separate survodutide BMI populations",()=>{
+  const item=catalogItems.find(entry=>entry.id==="d55");
+  const parameters=PK.resolveParameters(item);
+  const scenarios=PK.buildConcentrationScenarios(parameters);
+  assert.equal(scenarios.length,2);
+  assert.deepEqual(Array.from(scenarios.map(x=>x.halfLifeHours)).sort((a,b)=>a-b),[118,126]);
+  assert.deepEqual(Array.from(scenarios.map(x=>x.apparentVolumeL)).sort((a,b)=>a-b),[8.07,9.79]);
+  assert.equal(new Set(scenarios.map(x=>x.populationProfile)).size,2);
+});
+
+test("single-dose evidence records do not authorize concentration extrapolation beyond the studied dose",()=>{
+  for(const [id,dose] of [["d54",0.6],["d55",0.3]]){
+    const item=catalogItems.find(entry=>entry.id===id);
+    const range=item.pkDetails.human.concentrationModel.doseRangeMg;
+    assert.deepEqual(Array.from(range),[dose,dose]);
+  }
 });

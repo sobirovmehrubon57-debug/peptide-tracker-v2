@@ -48,46 +48,42 @@ test("unknown or unverified human half-life never reaches the plotted canvas", (
   assert.ok(gate >= 0 && reject > gate && reveal > reject);
 });
 
-test("Tmax-aware PK chart models single doses, repeat scenarios, and the administration journal", () => {
+test("absolute plasma concentration chart is based on source-backed human PK parameters and dated completed injections", () => {
   const rendererStart = app.indexOf("function renderHalfLifeReference()");
   const rendererEnd = app.indexOf("\nfunction fillChartSelect()", rendererStart);
   assert.ok(rendererStart >= 0 && rendererEnd > rendererStart);
   const renderer = app.slice(rendererStart, rendererEnd);
-  assert.match(renderer, /PKModel\.resolveParameters/);
-  assert.match(renderer, /PKModel\.buildScenarios/);
-  assert.match(renderer, /PKModel\.sumDoseResponses/);
-  assert.match(renderer, /PKModel\.simulateRepeated/);
-  assert.match(renderer, /tmaxHours/);
-  assert.match(renderer, /injections/);
-  assert.match(renderer, /Человеческий t½ не установлен/);
-  assert.ok(app.includes("renderHalfLifeReference();\n  const pep = byId(peptides"));
+  for (const fragment of [
+    "PKModel.resolveParameters",
+    "PKModel.buildConcentrationScenarios",
+    "PKModel.sumPlasmaConcentrationMgPerL",
+    "concentrationEligible",
+    "apparentVolumeL",
+    "record.status==='done'",
+    "record.datetimeISO",
+    "doseToMg(record.dose,record.unit)",
+    "Вклад каждой завершённой записи в выбранный момент",
+    "мг/л",
+    "Tmax"
+  ]) assert.ok(renderer.includes(fragment), "missing renderer fragment: " + fragment);
 });
 
-test("residual dose model only accepts a scalar human half-life, never a range midpoint", () => {
-  assert.match(app, /function hasScalarHumanPK\(item\)\s*\{[\s\S]*?Number\.isFinite\(Number\(item\.halfLifeHours\)\)/);
-  assert.match(app, /if \(!hasScalarHumanPK\(item\)\) return \{ value: null/);
+test("unknown human Tmax, apparent volume, route or half-life blocks absolute concentration", () => {
+  const model = readFileSync(resolve(root,"js/pk-model.js"),"utf8");
+  assert.ok(model.includes("const provenanceOk = provenance.halfLife && provenance.tmax && exposureEvidenceOk"));
+  assert.ok(model.includes("const concentrationEligible = !!(provenanceOk && modelParametersOk)"));
+  assert.ok(model.includes("volumeBasis === 'V/F'"));
+  assert.ok(app.includes("if(!parameters.concentrationEligible)"));
+  assert.ok(app.includes("PKModel.routeMatches(item.route,human.route)"));
+  assert.ok(app.includes("PKModel.routeMatches(record.route||item.route,human.route)"));
 });
 
-test("residual-dose curve rejects values that are published only as half-life ranges",()=>{
-  assert.match(app,/const reportedRange=PKModel\.parseTmaxText\(human\.halfLifeText\)/);
-  assert.match(app,/return !\(reportedRange&&reportedRange\[0\]<reportedRange\[1\]\)/);
-});
-test("journal timestamps are not mapped to plasma curves when Tmax is unknown",()=>{
-  assert.match(app,/const journal=journalRequested&&!!parameters\.tmaxHours/);
-  assert.match(app,/Журнал не привязан к этой кривой/);
-});
-
-test("PK model UI clearly distinguishes relative plasma model from body mass and clinical effect",()=>{
+test("PK model UI labels the estimate, the plasma concentration unit and its limits",()=>{
   const html=readFileSync(resolve(root,"index.html"),"utf8");
-  assert.match(html,/Tmax — время максимальной концентрации в плазме/);
-  assert.match(html,/не количество вещества в мг в организме/);
-  assert.match(html,/пропорциональную дозе кинетику/);
-});
-
-test("journal-linked curve requires human Tmax and a matching administration route", () => {
-  assert.match(app, /PKModel\.routeMatches\(item\.route,human\.route\)/);
-  assert.match(app, /PKModel\.routeMatches\(record\.route\|\|item\.route,human\.route\)/);
-  assert.match(app, /journalRequested&&!journalRouteCompatible/);
+  assert.ok(html.includes("Tmax — время максимальной концентрации в плазме"));
+  assert.ok(html.includes("концентрация в плазме, мг/л"));
+  assert.ok(html.includes("не результат лабораторного анализа крови"));
+  assert.ok(html.includes("не масса вещества во всём организме"));
 });
 
 test("PK timeline can be scrubbed by touch and by the accessible range control",()=>{
@@ -103,16 +99,51 @@ test("PK timeline can be scrubbed by touch and by the accessible range control",
   assert.ok(html.includes("touch-action:pan-y"));
 });
 
-test("PK curve is built from completed saved injection records and keeps pending/skipped separate",()=>{
+test("PK curve excludes future plans and skipped entries, and documents incompatible route and units",()=>{
   const start=app.indexOf("function renderHalfLifeReference()");
   const end=app.indexOf("\nfunction fillChartSelect()",start);
   const renderer=app.slice(start,end);
-  assert.match(renderer,/record\.status==='done'/);
-  assert.match(renderer,/record\.status==='pending'/);
-  assert.match(renderer,/record\.status==='skipped'/);
-  assert.match(renderer,/doseToMg\(record\.dose,record\.unit\)/);
-  assert.match(renderer,/record\.datetimeISO/);
-  assert.match(renderer,/Вклад завершённых инъекций в выбранный момент/);
+  for(const fragment of [
+    "record.status==='done'",
+    "record.status==='pending'",
+    "record.status==='skipped'",
+    "doseToMg(record.dose,record.unit)",
+    "record.datetimeISO",
+    "routeExcluded",
+    "unitExcluded"
+  ]) assert.ok(renderer.includes(fragment), "missing journal guard: " + fragment);
+});
+
+test("human and user-entered half-life values are displayed in separate registry groups",()=>{
+  for(const fragment of [
+    "function renderHalfLifeRegistry()",
+    "Подтверждённый человеческий t½",
+    "Пользовательские значения t½",
+    "Личное значение — не подтверждено; не используется в модели",
+    "Нет подтверждённых данных на людях",
+    "PKModel.resolveParameters(item)",
+    "const items=peptides.filter(item=>item&&item.catalogVisible!==false)",
+    "Нет подтверждённых данных на людях",
+    "Личное значение — не подтверждено; не используется в модели",
+    "data-compound-id"
+  ]) assert.ok(app.includes(fragment), "missing registry fragment: " + fragment);
+});
+
+test("PK timeline uses UTC and excludes dose records outside the human evidence dose range",()=>{
+  assert.match(app,/timeZone:'UTC'/);
+  assert.match(app,/doseRangeMg/);
+  assert.match(app,/doseExcluded/);
+  assert.match(app,/реальные дата\/время \(UTC\)/);
+  assert.ok(app.includes("pkTimeLabel(selectedTime)"));
+});
+
+test("selected historical time reports per-dose contribution and change through the present",()=>{
+  for(const fragment of [
+    "В выбранный момент",
+    "Изменение от выбранной точки до сейчас",
+    "const contributions=events.map",
+    "formatMgPerLRange(atSelection)"
+  ]) assert.ok(app.includes(fragment), "missing historical chart fragment: " + fragment);
 });
 
 test("chart redraws immediately when an injection is marked done, skipped or pending",()=>{
@@ -129,13 +160,6 @@ test("range-only PK records use the integrated time-series panel, not the obsole
   assert.match(app,/if \(legacySummary\) legacySummary\.hidden = true/);
   assert.match(app,/if \(legacyPlot\) legacyPlot\.hidden = false/);
   assert.ok(app.includes("PK-профиль · "));
-});
-
-test("selected historical time reports per-dose contribution and change through the present",()=>{
-  assert.ok(app.includes("В выбранный момент"));
-  assert.ok(app.includes("изменение от выбранной точки до сейчас"));
-  assert.ok(app.includes("contributions=events.map") || app.includes("const contributions=events.map"));
-  assert.ok(app.includes("pkPercentRange(values)"));
 });
 
 

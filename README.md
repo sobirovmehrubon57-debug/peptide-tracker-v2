@@ -34,6 +34,7 @@ Requires Node.js 22 or newer:
 
     node scripts/validate.mjs
     node --test scripts/catalog.test.mjs scripts/catalog-schema.test.mjs scripts/device-inventory.test.mjs scripts/catalog-enhancements.test.mjs scripts/cache-bust.test.mjs
+    npm run test:math
     npx --yes eslint@10.16.0 --config eslint.config.mjs "js/**/*.js" "scripts/**/*.mjs"
 
 GitHub Actions runs tests and ESLint on pull requests and publishes GitHub Pages after successful validation on pushes to main. At deploy time, every local CSS and JavaScript URL receives the current commit SHA as its cache key, so manually maintained version strings cannot leave users on stale assets.
@@ -56,7 +57,7 @@ Each built-in item has an explicit human-PK evidence status. When supported by i
 - A reported range remains a range; the graph does not collapse a dose-dependent range into a single numeric half-life.
 - CJC-1295 with DAC is kept separate from no-DAC / Mod GRF variants. Full-length thymosin beta-4 is kept separate from TB-500 fragments.
 - PK values are specific to molecular form, salt, formulation, route and studied population.
-- The graph is a simplified residual-dose-equivalent model, not measured plasma concentration or a prediction of clinical effect.
+- For compounds with source-backed human t½, Tmax and apparent V/F or CL/F for the exact formulation and route, the PK chart uses a simplified one-compartment model with first-order absorption and displays an estimated plasma concentration in mg/L. It combines only completed records for the selected compound at their recorded timestamps. This is a population-parameter estimate, not a laboratory measurement or a validated individual prediction; study-population and dose-range limits still apply.
 
 The catalogue is curated around commonly searched / clinically studied entries. Legacy popular records previously hidden from the default list are restored; testosterone remains outside the peptide catalogue. The catalogue is designed to contain detailed, neutral scientific and clinical reference information: biological target and mechanism, approved or investigated contexts, evidence strength, published study design and duration, known adverse effects, contraindications, interactions, monitoring considerations and direct source links. For experimental compounds, unknowns must be stated explicitly rather than filled by analogy.
 

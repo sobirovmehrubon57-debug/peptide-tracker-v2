@@ -26,6 +26,8 @@ function normalizedBuiltIns() {
     const item = clone(definition);
     const metadata = catalogue.LEGACY_CATALOG_META[item.id] || {};
     for (const [key, value] of Object.entries(metadata)) {
+      // A null scalar is intentional when a published human range is present.
+      if (key === "halfLifeHours" && Array.isArray(item.halfLifeRangeHours)) continue;
       if (item[key] == null) item[key] = clone(value);
     }
     if (!item.catalogType) item.catalogType = "peptide";
@@ -167,7 +169,7 @@ test("brand aliases resolve to the correct molecule through the production fuzzy
   const expected = [
     ["Ozempic", "d20"],
     ["Wegovy", "d20"],
-    ["Rybelsus", "d20"],
+    ["Rybelsus", "d71"],
     ["Mounjaro", "d18"],
     ["Zepbound", "d18"],
     ["Saxenda", "d23"],
@@ -383,4 +385,40 @@ test("reported-time rows and compound selectors use stable catalogue IDs", () =>
   assert.doesNotMatch(appSource, /peptides\.find\(value=>value\.name===record\.name\)/);
   assert.match(appSource, /pkAllReportedTimesRendered = false/);
   assert.match(appSource, /catalogSearchDebounceTimer/);
+});
+
+
+test("human absolute PK parameters require provenance and the one-compartment model shape",()=>{
+  const retatrutide=records.find(record=>record.id==="d19");
+  assert.ok(retatrutide);
+  const humanSchema=schema.properties.pkDetails.properties.human.properties;
+  assert.ok(humanSchema.parameterEvidence);
+  assert.ok(humanSchema.concentrationModel);
+  const parameters=retatrutide.pkDetails.human.parameterEvidence;
+  for(const key of ["halfLife","tmax","apparentClearance","apparentVolume","absorptionRate"]){
+    const value=parameters[key];
+    assert.ok(value,key+" is required in retatrutide provenance");
+    for(const field of ["value","unit","sourceUrl","year","population","dose","route","evidence"])
+      assert.ok(Object.prototype.hasOwnProperty.call(value,field),key+" must include "+field);
+  }
+  assert.deepEqual(validate(retatrutide,schema),[]);
+  const broken=clone(retatrutide);
+  delete broken.pkDetails.human.parameterEvidence.tmax.sourceUrl;
+  assert.ok(validate(broken,schema).some(message=>message.includes("sourceUrl")),
+    "missing parameter source URL must fail validation");
+  const wrongEvidence=clone(retatrutide);
+  wrongEvidence.pkDetails.human.parameterEvidence.absorptionRate.evidence="animal_model";
+  assert.ok(validate(wrongEvidence,schema).some(message=>message.includes("enum")),
+    "animal evidence must not be accepted for human PK model parameters");
+});
+
+test("mazdutide retains sourced human half-life but is excluded from absolute concentration",()=>{
+  const mazdutide=catalogue.DEFAULT_COMPOUNDS.find(record=>record.id==="d56");
+  assert.ok(mazdutide);
+  assert.ok(mazdutide.halfLifeHours === null || mazdutide.halfLifeHours === 192);
+  assert.match(mazdutide.pkDetails.human.halfLifeText,/(?:150\.9–403\.5 ч|~192 ч)/);
+  assert.ok(mazdutide.pkDetails.human.sourceUrl);
+  assert.equal(mazdutide.pkDetails.human.concentrationModel,undefined);
+  assert.equal(mazdutide.pkDetails.human.concentrationModel,undefined);
+  assert.deepEqual(validate(mazdutide,schema),[]);
 });

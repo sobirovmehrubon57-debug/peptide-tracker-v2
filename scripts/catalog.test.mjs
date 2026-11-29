@@ -65,8 +65,9 @@ test("new popular entries keep molecule-specific and route-specific PK evidence"
   assert.equal(survo.halfLifeHours,null);
   assert.deepEqual([...survo.halfLifeRangeHours],[118,130]);
   assert.match(survo.pkDetails.human.halfLifeText,/118–126/);
-  assert.equal(maz.halfLifeHours,192);
-  assert.match(maz.pkDetails.human.halfLifeText,/8 суток/);
+  assert.equal(maz.halfLifeHours,null,"wide human range must not be collapsed to a single value");
+  assert.deepEqual([...maz.halfLifeRangeHours],[150.9,403.5]);
+  assert.match(maz.pkDetails.human.halfLifeText,/150\.9–403\.5 ч/);
   assert.equal(tb4.halfLifeHours,null,"dose-dependent range is displayed but not collapsed into a single graph value");
   assert.match(tb4.pkDetails.human.halfLifeText,/0.5–2.08 ч/);
   assert.equal(tb4.pkDetails.human.graphEligible,true);
@@ -155,7 +156,7 @@ test("device inventory module is loaded and calculator UI has persistence / copy
 });
 
 test("every catalogue record has a mechanism action class",()=>{for(const p of all){assert.ok(p.actionClass,p.name);assert.ok(p.actionClassLabel,p.name);}});
-test("new clinical peptide therapeutics are added to the catalogue",()=>{for(const id of ["d57","d58","d59","d60","d61","d62","d63","d64","d65","d66","d67","d68","d70"])assert.ok(get(id),id);assert.equal(get("d69"),undefined);assert.equal(all.length,68);});
+test("new clinical peptide therapeutics are added to the catalogue",()=>{for(const id of ["d57","d58","d59","d60","d61","d62","d63","d64","d65","d66","d67","d68","d70"])assert.ok(get(id),id);assert.equal(get("d69"),undefined);assert.equal(all.length,70);});
 test("range t½ is not coerced into a scalar residual-dose model",()=>{const p=get("d57");assert.equal(p.halfLifeHours,null);assert.deepEqual([...p.halfLifeRangeHours],[1.7,1.9]);assert.equal(ctx.snapshot.eligible(p),true);});
 test("legacy approved peptide medicines expose label-backed human PK fields",()=>{
   const exenatide=get("d22"),liraglutide=get("d23"),dulaglutide=get("d24"),lixisenatide=get("d25"),pramlintide=get("d26"),teriparatide=get("d27");
