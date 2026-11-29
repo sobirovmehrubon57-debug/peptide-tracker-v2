@@ -225,14 +225,14 @@
 
     <details class="card advanced-pk" id="advancedPk" open>
       <summary><b>Модельный PK-график</b><span class="muted small">Открыт сразу; строится только при наличии подходящих человеческих PK-данных</span></summary>
-      <p class="muted small">Модель строится отдельно для одного выбранного соединения. Для абсолютной шкалы мг/л нужны подтверждённые человеческие t½, Tmax и apparent V/F для конкретной формы и пути введения; при отсутствии любого из этих параметров кривая не рисуется.</p>
-      <div class="screen-title" id="chartTitle">Расчётная концентрация в плазме · мг/л</div>
+      <p class="muted small">Модель строится отдельно для выбранного соединения и учитывает только завершённые записи журнала. Для расчёта нужны подтверждённые человеческие t½, Tmax и apparent V/F либо CL/F для конкретной формы и пути введения; при нехватке данных график не рисуется.</p>
+      <div class="screen-title" id="chartTitle">Расчётное количество в модельном компартменте · мг-экв.</div>
       <div class="card pk-reference-card" id="pkReferencePanel">
         <b>Фармакокинетика: пик, накопление и выведение</b>
         <p class="muted small" id="pkReferenceText">Выберите соединение: будут показаны только доступные для этой формы/пути человеческие PK-данные.</p>
         <div class="pk-metrics" id="pkReferenceMetrics" aria-live="polite"></div>
         <div class="pk-model-controls">
-          <p class="muted small">График строится по календарным датам и фактическим завершённым записям выбранного соединения. Время на оси X и в выбранной точке показывается в UTC. По вертикали — расчётная концентрация в плазме, мг/л; это не результат лабораторного анализа крови и не масса вещества во всём организме. Tmax — время максимальной концентрации в плазме, а не пик эффекта. Для соединений с PK-данными только на одной дозе расчёт ограничен этой изученной дозой.</p>
+          <p class="muted small">График строится по календарным датам и фактическим завершённым записям выбранного соединения; время показывается в UTC. По вертикали — расчётное количество в модельном распределительном компартменте, мг-экв. Оно получается умножением модельной концентрации на apparent V/F. Это не измерение и не точная суммарная масса препарата во всех тканях и органах. Tmax остаётся временем пика концентрации в плазме, а не пиком эффекта. Для соединений с PK-данными только на одной дозе расчёт ограничен этой изученной дозой.</p>
           <p class="muted small" id="pkIntervalModeHint">Ожидание данных журнала. Будущие и пропущенные записи в кривую не включаются.</p>
           <input id="pkElapsedHours" type="hidden" value="">
         </div>
@@ -241,7 +241,7 @@
           <input id="pkTimelineSlider" type="range" min="0" max="1000" step="1" value="1000" disabled>
           <output id="pkTimelineReadout" for="pkTimelineSlider">Выберите точку на графике</output>
         </div>
-        <canvas id="pkReferenceCanvas" width="640" height="280" aria-label="Расчётная концентрация в плазме в мг на литр по датам завершённых записей; перемещайте курсор по времени" style="width:100%;height:230px;display:block;touch-action:pan-y"></canvas>
+        <canvas id="pkReferenceCanvas" width="640" height="280" aria-label="Расчётное количество в модельном компартменте в мг-экв. по датам завершённых записей; перемещайте курсор по времени" style="width:100%;height:280px;display:block;touch-action:pan-y"></canvas>
         <div id="pkReportedTime" class="pk-reported-time" aria-live="polite"></div>
         <details class="pk-all-times">
           <summary>Временные значения из списка — все соединения</summary>
@@ -352,10 +352,9 @@
   <div class="backdrop" data-close></div>
   <div class="sheet">
     <div class="grab"></div><h2 id="injTitle">Добавить инъекцию</h2>
-    <label for="f-search">Пептид — поиск по названию или синониму</label>
+    <label for="f-search">Пептид — найдите название и выберите строку ниже</label>
     <input id="f-search" type="search" placeholder="Например, BPC-157 или GHK-Cu" autocomplete="off" aria-controls="f-pep">
-    <select id="f-pep" aria-label="Выбранное соединение" hidden aria-hidden="true" tabindex="-1"></select>
-    <div id="f-pep-results" class="pep-search-results" role="listbox" aria-label="Результаты поиска соединений"></div>
+    <select id="f-pep" class="pep-picker-select" size="5" aria-label="Выберите соединение из результатов поиска"></select>
     <div id="f-pep-status" class="muted small" role="status" aria-live="polite">Пептид не выбран. Найдите его и выберите из списка.</div>
     <div class="row">
       <div class="grow"><label>Доза</label><input type="number" id="f-dose" min="0" step="any" inputmode="decimal"></div>
