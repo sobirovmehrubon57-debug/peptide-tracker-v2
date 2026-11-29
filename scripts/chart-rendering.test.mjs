@@ -62,7 +62,7 @@ test("apparent-compartment amount chart is based on source-backed human PK param
     "record.status==='done'",
     "record.datetimeISO",
     "doseToMg(record.dose,record.unit)",
-    "Вклад каждой завершённой записи в выбранный момент",
+    "Вклад каждой завершённой записи в модельное количество",
     "мг-экв.",
     "Tmax"
   ]) assert.ok(renderer.includes(fragment), "missing renderer fragment: " + fragment);
