@@ -3,6 +3,8 @@
 
 // Catalogue data is isolated in its own closure to prevent browser global lexical collisions.
 const { DEFAULT_PEPTIDES, DEFAULT_COMPOUNDS, LEGACY_CATALOG_META, PK_VERIFIED_ON, ACTION_CLASSES, FOCUS_AREA_LABELS, catalogTypeLabel, mergeCatalogDefaults, hasValidatedHumanPK } = window.PT_CATALOG;
+const CatalogEducation = window.PT_CATALOG_EDUCATION;
+if (!CatalogEducation) throw new Error('Catalogue education module did not load');
 const PKModel = window.PT_PK_MODEL;
 if (!PKModel) throw new Error('PK model module did not load');
 const DEVICE_INVENTORY = window.PT_DEVICE_INVENTORY;
@@ -978,6 +980,22 @@ function pkDetailsMarkup(item){
 }
 
 
+
+function catalogEducationMarkup(item){
+ const info=item&&CatalogEducation.get(item.id);
+ if(!info)return '';
+ const row=(label,value)=>value?'<div class="catalog-education-row"><b>'+esc(label)+'</b><p>'+esc(value)+'</p></div>':'';
+ const sources=(info.sources||[]).filter(s=>s&&typeof s.url==='string'&&/^https:\/\//.test(s.url)).map(s=>'<a class="catalog-education-source" href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.label||'Источник')+' ↗</a>').join('');
+ return '<section class="catalog-education-panel"><h3>Клинический контекст, доказательства и безопасность</h3>' +
+   row('Где изучается / применяется',info.useContext) +
+   row('Что известно об эффективности',info.evidence) +
+   row('Безопасность и ограничения',info.safety) +
+   row('Продолжительность исследований',info.studyContext) +
+   (sources?'<div class="catalog-education-sources"><b>Источники и материалы для проверки</b><div>'+sources+'</div></div>':'') +
+   '<p class="muted small">Сведения зависят от страны, показания, точной молекулярной формы и лекарственного продукта. Длительность испытания описывает исследовательский протокол, а не персональный курс лечения.</p>' +
+   '</section>';
+}
+
 function compoundShareUrl(id){
   const url = new URL(window.location.href);
   url.searchParams.set('compound',id);
@@ -1028,6 +1046,7 @@ function openPepCard(id){
     '</div>' +
     (sourceRows.length ? '<div style="margin-top:8px">' + sourceRows.join('') + '</div>' : '') +
     pkDetailsMarkup(p) +
+    catalogEducationMarkup(p) +
     '<div class="muted small" style="margin-top:10px">Справочная карточка не является назначением. Для препаратов с одобрением важны конкретные показания, лекарственная форма, страна и актуальная официальная инструкция. Для экспериментальных соединений не приводятся дозы, курсы или рекомендации по сочетанию.</div>' +
     (p.notes ? '<label>Личная / справочная заметка</label><div class="muted">' + esc(p.notes) + '</div>' : '') +
     (p.isCustom ? '<label>Личная отметка дозы</label><div class="muted">' + (Number(p.typicalDose) > 0 ? esc(p.typicalDose + ' ' + p.unit) : 'Не задана') + '</div>' : '') +
