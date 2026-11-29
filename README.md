@@ -18,6 +18,7 @@ Publishing this repository updates the website. It does not change the Mini App 
 - js/app.js — UI, local/cloud storage, records, inventory and chart logic
 - js/device-inventory.js — strict input parsing, manufacturer-label validation, pen-scale dose conversion, inventory summaries and safe local-storage helpers
 - js/historical-entry.js — strict validation for bulk backdated journal entries without changing stock balances
+- js/schedule-builder.js — validated daily, weekday, interval and specific-date recurrence generation
 - js/catalog-enhancements.js — fuzzy search/transliteration, favorites, recently viewed entries, deep-link resolution and accessibility preference storage
 - scripts/validate.mjs — HTML, asset and JavaScript syntax validation
 - scripts/cache-bust.mjs — commit-based cache-busting for every local CSS/JS asset in the published site
@@ -105,3 +106,7 @@ This is a reachability check, not a scientific literature review or a verificati
 ## Historical journal entries
 
 The administration form accepts one past date per line for bulk backfilling. The selected time is reused for every date; duplicate, invalid and future dates are rejected. Bulk backfilled records are marked completed so the journal timeline and PK chart use their actual timestamps. They do not consume current vial or consumable balances. Existing journal records can be edited or deleted from the history screen.
+
+## Schedules and reminders
+
+Schedules can repeat daily, on selected weekdays, every N days or on explicit dates. Each schedule has a monthly calendar view and can be edited or paused. Editing replaces only future pending events after confirmation; completed, skipped and past records remain in the journal. Existing Telegram pop-up reminders run only while the Mini App is open; this project does not configure background push notifications.
