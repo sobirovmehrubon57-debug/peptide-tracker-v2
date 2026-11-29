@@ -18,7 +18,7 @@ test("BPC-157 animal data are separate from human PK",()=>{const p=get("d1");ass
 test("SS-31 has FDA-backed human PK",()=>{const p=get("d48");assert.ok(p);assert.equal(p.halfLifeHours,2.8);assert.equal(p.pkDetails.human.graphEligible,true);assert.match(p.aliases.join(" "),/SS-31/);});
 test("CJC-1295 DAC is separate from no-DAC",()=>{assert.equal(get("d3").halfLifeHours,null);assert.equal(get("d49").halfLifeHours,null);assert.deepEqual([...get("d49").halfLifeRangeHours],[139.2,194.4]);assert.notEqual(get("d3").id,get("d49").id);});
 test("kisspeptin clinical IV data are not treated as SC or self-tracking advice",()=>{const p=get("d51");assert.ok(p);assert.equal(p.trackable,false);assert.equal(p.pkDetails.human.graphEligible,undefined);});
-test("legacy hormone and expanded FGFR compounds remain visible in the full catalogue",()=>{for(const id of ["d21","d67","d68","d69","d70"]){assert.ok(get(id),id);assert.equal(get(id).catalogVisible,true,id);}});
+test("legacy hormone and expanded FGFR compounds remain visible in the full catalogue",()=>{for(const id of ["d21","d67","d68","d70"]){assert.ok(get(id),id);assert.equal(get(id).catalogVisible,true,id);}});
 test("no built-in has preset doses or preparation/cycle instructions",()=>{for(const p of all){assert.equal(p.doseDefault,false,p.name);for(const k of ["typicalDose","frequency","cycle","stackWith","reconstitution","storage"])assert.equal(Object.hasOwn(p,k),false,p.name+" "+k);}});
 
 test("catalog, device, catalog UX and app scripts parse together in browser load order",()=>{
@@ -142,7 +142,7 @@ test("device inventory module is loaded and calculator UI has persistence / copy
 });
 
 test("every catalogue record has a mechanism action class",()=>{for(const p of all){assert.ok(p.actionClass,p.name);assert.ok(p.actionClassLabel,p.name);}});
-test("new clinical peptide therapeutics are added to the catalogue",()=>{for(const id of ["d57","d58","d59","d60","d61","d62","d63","d64","d65","d66","d67","d68","d69","d70"])assert.ok(get(id),id);assert.equal(all.length,69);});
+test("new clinical peptide therapeutics are added to the catalogue",()=>{for(const id of ["d57","d58","d59","d60","d61","d62","d63","d64","d65","d66","d67","d68","d70"])assert.ok(get(id),id);assert.equal(get("d69"),undefined);assert.equal(all.length,68);});
 test("range t½ is not coerced into a scalar residual-dose model",()=>{const p=get("d57");assert.equal(p.halfLifeHours,null);assert.deepEqual([...p.halfLifeRangeHours],[1.7,1.9]);assert.equal(ctx.snapshot.eligible(p),true);});
 test("legacy approved peptide medicines expose label-backed human PK fields",()=>{
   const exenatide=get("d22"),liraglutide=get("d23"),dulaglutide=get("d24"),lixisenatide=get("d25"),pramlintide=get("d26"),teriparatide=get("d27");
