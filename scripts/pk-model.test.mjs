@@ -109,3 +109,21 @@ test("journal route must match the route used in the human PK study", () => {
   assert.equal(PK.routeMatches("subcutaneous", "IV bolus"), false);
   assert.equal(PK.routeMatches("other", "SC"), false);
 });
+
+test("saved injections contribute separately to a selected historical point",()=>{
+  const scenario={ke:Math.log(2)/144,ka:null,rawPeak:1,halfLifeHours:144};
+  const events=[{timeHours:0,amount:1},{timeHours:24,amount:2}];
+  const at72=PK.sumDoseResponses(72,scenario,events);
+  const expected=100*Math.pow(0.5,72/144)+200*Math.pow(0.5,48/144);
+  assert.ok(Math.abs(at72-expected)<1e-8);
+  const first=PK.sumDoseResponses(72,scenario,[events[0]]);
+  const second=PK.sumDoseResponses(72,scenario,[events[1]]);
+  assert.ok(first>0&&second>first);
+  assert.ok(Math.abs(at72-first-second)<1e-8);
+});
+
+test("journal route must match the human study route before its points are used",()=>{
+  assert.equal(PK.routeMatches("subcutaneous","SC; human study"),true);
+  assert.equal(PK.routeMatches("intramuscular","SC; human study"),false);
+  assert.equal(PK.routeMatches("oral","SC; human study"),false);
+});

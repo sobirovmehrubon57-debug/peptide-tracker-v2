@@ -89,3 +89,51 @@ test("journal-linked curve requires human Tmax and a matching administration rou
   assert.match(app, /PKModel\.routeMatches\(record\.route\|\|item\.route,human\.route\)/);
   assert.match(app, /journalRequested&&!journalRouteCompatible/);
 });
+
+test("PK timeline can be scrubbed by touch and by the accessible range control",()=>{
+  const html=readFileSync(resolve(root,"index.html"),"utf8");
+  assert.ok(html.includes('id="pkTimelineSlider"'));
+  assert.ok(html.includes('id="pkTimelineReadout"'));
+  assert.ok(html.includes('id="pkInjectionBreakdown"'));
+  assert.ok(app.includes("pkTimelineCanvas.addEventListener('pointerdown'"));
+  assert.ok(app.includes("pkTimelineCanvas.addEventListener('pointermove'"));
+  assert.ok(app.includes("pkTimelineCanvas.addEventListener('pointerup'"));
+  assert.ok(app.includes("pkTimelineSlider.addEventListener('input'"));
+  assert.ok(app.includes("setPointerCapture"));
+  assert.ok(html.includes("touch-action:pan-y"));
+});
+
+test("PK curve is built from completed saved injection records and keeps pending/skipped separate",()=>{
+  const start=app.indexOf("function renderHalfLifeReference()");
+  const end=app.indexOf("\nfunction fillChartSelect()",start);
+  const renderer=app.slice(start,end);
+  assert.match(renderer,/record\.status==='done'/);
+  assert.match(renderer,/record\.status==='pending'/);
+  assert.match(renderer,/record\.status==='skipped'/);
+  assert.match(renderer,/doseToMg\(record\.dose,record\.unit\)/);
+  assert.match(renderer,/record\.datetimeISO/);
+  assert.match(renderer,/Вклад завершённых инъекций в выбранный момент/);
+});
+
+test("chart redraws immediately when an injection is marked done, skipped or pending",()=>{
+  const start=app.indexOf("function setStatus(");
+  const end=app.indexOf("\n/* ================= Экран",start);
+  const handler=app.slice(start,end);
+  assert.ok(handler.includes("saveAll()"));
+  assert.ok(handler.includes("drawChart()"));
+});
+
+test("range-only PK records use the integrated time-series panel, not the obsolete scalar residual panel",()=>{
+  assert.match(app,/const canModel = hasScalarHumanPK\(pep\)/);
+  assert.match(app,/if \(legacyPlot\) legacyPlot\.hidden = true/);
+  assert.match(app,/if \(legacySummary\) legacySummary\.hidden = true/);
+  assert.match(app,/if \(legacyPlot\) legacyPlot\.hidden = false/);
+  assert.ok(app.includes("PK-профиль · "));
+});
+
+test("selected historical time reports per-dose contribution and change through the present",()=>{
+  assert.ok(app.includes("В выбранный момент"));
+  assert.ok(app.includes("изменение от выбранной точки до сейчас"));
+  assert.ok(app.includes("contributions=events.map") || app.includes("const contributions=events.map"));
+  assert.ok(app.includes("pkPercentRange(values)"));
+});
