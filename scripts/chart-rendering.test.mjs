@@ -42,7 +42,7 @@ test("unknown or unverified human half-life never reaches the plotted canvas", (
   const rendererStart = app.indexOf("function renderChartNow()");
   const rendererEnd = app.indexOf("\nfunction drawChart()", rendererStart);
   const renderer = app.slice(rendererStart, rendererEnd);
-  const gate = renderer.indexOf("const canModel = hasValidatedHumanPK(pep)");
+  const gate = renderer.indexOf("const canModel = hasScalarHumanPK(pep)");
   const reject = renderer.indexOf("if (!canModel)");
   const reveal = renderer.indexOf("showChartCanvas();");
   assert.ok(gate >= 0 && reject > gate && reveal > reject);
