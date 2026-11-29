@@ -200,9 +200,74 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { overdu
 document.querySelectorAll('#myInjectionTabs button, #myInjectionTabsChart button').forEach(b => b.onclick = () => show(b.dataset.myView));
 
 /* ================= Модалки ================= */
-function openModal(id){ $('#'+id).classList.add('open'); if (TG && TG.BackButton){ TG.BackButton.show(); TG.BackButton.onClick(closeTopModal); } }
-function closeModal(el){ el.classList.remove('open'); if (el.id === 'mInj' && TG && TG.MainButton) TG.MainButton.hide(); if (TG && TG.MainButton) TG.MainButton.offClick(saveInjection); if (TG && TG.BackButton){ TG.BackButton.offClick(closeTopModal); TG.BackButton.hide(); } }
+let lastModalTrigger = null;
+let lastModalTriggerLabel = '';
+let modalTriggerCandidate = null;
+document.addEventListener('click', event => {
+  const target = event.target && typeof event.target.closest === 'function'
+    ? event.target.closest('button, a, [role="button"]')
+    : null;
+  modalTriggerCandidate = target;
+  window.setTimeout(() => {
+    if (modalTriggerCandidate === target) modalTriggerCandidate = null;
+  }, 0);
+}, true);
+function openModal(id, trigger){
+  const modal = $('#'+id);
+  if (!modal) return;
+  lastModalTrigger = trigger || modalTriggerCandidate || document.activeElement;
+  lastModalTriggerLabel = lastModalTrigger && lastModalTrigger.getAttribute ? (lastModalTrigger.getAttribute('aria-label') || '') : '';
+  modalTriggerCandidate = null;
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden','false');
+  const sheet = modal.querySelector('.sheet');
+  if (sheet) sheet.setAttribute('tabindex','-1');
+  const first = modal.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])');
+  (first || sheet || modal).focus();
+  if (TG && TG.BackButton){ TG.BackButton.show(); TG.BackButton.onClick(closeTopModal); }
+}
+function closeModal(el){
+  if (!el) return;
+  el.classList.remove('open');
+  el.setAttribute('aria-hidden','true');
+  if (el.id === 'mInj' && TG && TG.MainButton) TG.MainButton.hide();
+  if (TG && TG.MainButton) TG.MainButton.offClick(saveInjection);
+  if (TG && TG.BackButton){ TG.BackButton.offClick(closeTopModal); TG.BackButton.hide(); }
+  const triggerToRestore = lastModalTrigger;
+  const triggerLabelToRestore = lastModalTriggerLabel;
+  lastModalTrigger = null;
+  lastModalTriggerLabel = '';
+  const restoreFocus = () => {
+    let target = triggerToRestore && triggerToRestore.isConnected ? triggerToRestore : null;
+    if (!target && triggerLabelToRestore){
+      target = Array.from(document.querySelectorAll('button[aria-label]'))
+        .find(button => button.getAttribute('aria-label') === triggerLabelToRestore) || null;
+    }
+    if (target) target.focus({preventScroll:true});
+  };
+  restoreFocus();
+  window.requestAnimationFrame(() => window.requestAnimationFrame(restoreFocus));
+}
 function closeTopModal(){ const open = document.querySelector('.modal.open'); if (open) closeModal(open); }
+document.addEventListener('keydown', event => {
+  const modal = document.querySelector('.modal.open');
+  if (!modal) return;
+  if (event.key === 'Escape'){
+    event.preventDefault();
+    closeModal(modal);
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  const focusable = Array.from(modal.querySelectorAll('button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'))
+    .filter(element => element.getClientRects().length > 0);
+  if (!focusable.length){ event.preventDefault(); modal.querySelector('.sheet')?.focus(); return; }
+  const first = focusable[0], last = focusable[focusable.length - 1];
+  if (event.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))){
+    event.preventDefault(); last.focus();
+  } else if (!event.shiftKey && document.activeElement === last){
+    event.preventDefault(); first.focus();
+  }
+});
 document.querySelectorAll('[data-close]').forEach(el => el.onclick = () => { const m = el.closest('.modal'); if (m) closeModal(m); });
 
 /* ================= Инъекции ================= */
@@ -210,25 +275,67 @@ const modalInj = $('#mInj');
 let editingId = null, injStatus = 'pending';
 
 // Заполняем select пептидов с учётом поискового фильтра
-function renderPepOptions(filter, includeId){
-  const sel = $('#f-pep'); sel.innerHTML = '';
-  const f = (filter || '').trim();
-  peptides.filter(p => p.trackable !== false && (p.catalogVisible !== false || p.id === includeId) && catalogSearchScore(p, f) > 0).forEach(p => {
+function renderSelectedPeptideStatus(matchCount, filter){
+  const status = $('#f-pep-status');
+  if (!status) return;
+  const selected = byId(peptides, $('#f-pep').value);
+  if (selected) status.textContent = 'Выбрано: ' + selected.name + '.';
+  else if (filter && matchCount === 0) status.textContent = 'Совпадений не найдено. Проверьте написание или попробуйте синоним.';
+  else if (filter) status.textContent = 'Найдено: ' + matchCount + '. Нажмите на нужное соединение в списке.';
+  else status.textContent = matchCount ? 'Пептид не выбран. Выберите его из списка ниже.' : 'Нет доступных для журнала соединений.';
+}
+function renderPepOptions(filter, includeId, selectedId){
+  const sel = $('#f-pep');
+  const f = String(filter || '').trim();
+  const wanted = arguments.length >= 3 ? String(selectedId || '') : String(sel.value || '');
+  const matches = peptides.map((p,index) => ({p,index,score:catalogSearchScore(p,f)}))
+    .filter(entry => entry.p.trackable !== false && (entry.p.catalogVisible !== false || entry.p.id === includeId) && entry.score > 0)
+    .sort((a,b) => b.score - a.score || a.index - b.index);
+  sel.innerHTML = '';
+  matches.forEach(({p}) => {
     const o = document.createElement('option');
     o.value = p.id;
     o.textContent = p.name + (p.doseDefault && Number(p.typicalDose) > 0 ? ' — личная отметка ' + p.typicalDose + ' ' + p.unit : ' — дозу введите по назначению / инструкции');
     sel.appendChild(o);
   });
+  if (!matches.length){
+    const empty = document.createElement('option');
+    empty.value = '';
+    empty.textContent = 'Совпадений не найдено';
+    empty.disabled = true;
+    sel.appendChild(empty);
+    sel.selectedIndex = 0;
+  } else if (wanted && matches.some(entry => entry.p.id === wanted)) {
+    sel.value = wanted;
+  } else {
+    sel.selectedIndex = -1;
+  }
+  renderSelectedPeptideStatus(matches.length,f);
 }
-// Автозаполнение дозы и единицы по выбранному пептиду
-// prevUnit — предыдущая единица, нужна для пересчёта дозы при смене единиц
+// prevUnit нужен для пересчёта дозы при смене единиц
 let prevUnit = null;
 function setUnit(u){ $('#f-unit').value = u; prevUnit = u; }
-$('#f-pep').onchange = () => {
+function updateSelectedPeptide(applyDefaults){
   const p = byId(peptides, $('#f-pep').value);
-  if (p){ $('#f-dose').value = p.doseDefault && Number(p.typicalDose) > 0 ? p.typicalDose : ''; setUnit(p.unit || 'мг'); configureAdministrationForm(p); }
+  if (p && applyDefaults !== false){
+    $('#f-dose').value = p.doseDefault && Number(p.typicalDose) > 0 ? p.typicalDose : '';
+    setUnit(p.unit || 'мг');
+  } else if (!p && applyDefaults !== false) {
+    $('#f-dose').value = '';
+    setUnit('мг');
+  }
+  configureAdministrationForm(p);
+  const visibleCount = Array.from($('#f-pep').options).filter(option => option.value && !option.disabled).length;
+  renderSelectedPeptideStatus(visibleCount,$('#f-search').value);
+  return p;
+}
+$('#f-pep').onchange = () => updateSelectedPeptide();
+$('#f-search').oninput = () => {
+  const selectedId = $('#f-pep').value;
+  const current = editingId ? byId(injections,editingId) : null;
+  renderPepOptions($('#f-search').value,current && current.peptideId,selectedId);
+  if (!byId(peptides,$('#f-pep').value)) updateSelectedPeptide();
 };
-$('#f-search').oninput = () => renderPepOptions($('#f-search').value);
 
 // Пересчёт дозы при смене единиц: мкг↔мг ×1000, при участии МЕ — очистить поле
 $('#f-unit').addEventListener('change', () => {
@@ -254,7 +361,7 @@ function openInjection(id){
   editingId = id || null;
   const inj = editingId ? byId(injections, editingId) : null;
   $('#f-search').value = '';
-  renderPepOptions('', inj && inj.peptideId);
+  renderPepOptions('', inj && inj.peptideId, inj ? inj.peptideId : '');
   if (inj){
     $('#f-pep').value = inj.peptideId;
     $('#f-dose').value = inj.dose; setUnit(inj.unit);
@@ -263,17 +370,14 @@ function openInjection(id){
     $('#f-note').value = inj.note || '';
     injStatus = inj.status || 'pending';
   } else {
-    if ($('#f-pep').options.length){
-      $('#f-pep').selectedIndex = 0;
-      const p = byId(peptides, $('#f-pep').value);
-      if (p){ $('#f-dose').value = p.doseDefault && Number(p.typicalDose) > 0 ? p.typicalDose : ''; setUnit(p.unit || 'мг'); }
-    }
+    $('#f-pep').value = '';
+    $('#f-dose').value = '';
+    setUnit('мг');
     $('#f-dt').value = localDTInput(Date.now());
     $('#f-site').value = 'Живот'; $('#f-note').value = '';
     injStatus = 'pending';
   }
-  const selectedItem = byId(peptides, $('#f-pep').value);
-  configureAdministrationForm(selectedItem);
+  const selectedItem = updateSelectedPeptide(false);
   if (!editingId && !routeIsOral(selectedItem)){ const sg = suggestSite(); $('#f-site').value = sg.site; $('#f-sitehint').textContent = sg.text; }
   else $('#f-sitehint').textContent = '';
   fillVialSelect(inj && (inj.stockId || inj.vialId));
@@ -315,7 +419,7 @@ $('#c-gen').onclick = () => {
   const times = $('#c-times').value.split(/[,;\s]+/).filter(Boolean);
   const days = parseInt($('#c-days').value, 10), start = $('#c-start').value;
   let err = '';
-  if (!byId(peptides, pepId)) err = 'Выберите пептид.';
+  if (!byId(peptides, pepId)) err = 'Найдите и выберите соединение из списка.';
   else if (!(dose > 0)) err = 'Доза должна быть больше нуля.';
   else if (!times.length || !times.every(t => /^([01]?\d|2[0-3]):[0-5]\d$/.test(t))) err = 'Время укажите как ЧЧ:ММ через запятую, например 09:00, 21:00.';
   else if (!(days >= 1 && days <= 365)) err = 'Количество дней: от 1 до 365.';
@@ -663,7 +767,7 @@ function renderPeptides(){
       '<div class="muted small">' + esc((p.target || 'Мишень не указана')) + ' · ' + esc(pkLabel) + '</div></div>' +
       '<div class="catalog-card-actions"><button type="button" class="catalog-fav-btn" aria-label="' + (favorite ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + (favorite ? 'true' : 'false') + '">' + (favorite ? '★' : '☆') + '</button>' +
       '<button type="button" class="catalog-compare-btn" aria-label="' + (compareSelected ? 'Убрать из сравнения' : 'Добавить в сравнение') + '" aria-pressed="' + (compareSelected ? 'true' : 'false') + '">' + (compareSelected ? '✓' : '⇄') + '</button></div></div>';
-    div.querySelector('.catalog-open-btn').onclick = () => openPepCard(p.id);
+    div.querySelector('.catalog-open-btn').onclick = event => openPepCard(p.id, event.currentTarget);
     div.querySelector('.catalog-fav-btn').onclick = () => toggleCatalogFavorite(p.id);
     div.querySelector('.catalog-compare-btn').onclick = () => toggleCatalogCompare(p.id);
     el.appendChild(div);
@@ -1004,7 +1108,7 @@ function catalogEducationMarkup(item){
    '</section>';
 }
 
-function openPepCard(id){
+function openPepCard(id, trigger){
   const p = byId(peptides, id); if (!p) return;
   CatalogUX.addRecent(id,catalogStorage());
   renderCatalogRecent();
@@ -1047,9 +1151,7 @@ function openPepCard(id){
     closeModal($('#mPepCard'));
     openInjection();
     $('#f-pep').value = p.id;
-    $('#f-dose').value = p.doseDefault && Number(p.typicalDose) > 0 ? p.typicalDose : '';
-    setUnit(p.unit || 'мг');
-    configureAdministrationForm(p);
+    updateSelectedPeptide();
   };
   $('#btnDelPep').onclick = () => {
     if (injections.some(i => i.peptideId === p.id)){ toast('Сначала удалите связанные инъекции'); return; }
@@ -1057,7 +1159,7 @@ function openPepCard(id){
       peptides = peptides.filter(x => x.id !== p.id); saveAll(); pkAllReportedTimesRendered = false; closeModal($('#mPepCard')); renderAll(); toast('Пептид удалён');
     });
   };
-  openModal('mPepCard');
+  openModal('mPepCard', trigger);
 }
 
 /* ================= Форма нового пептида ================= */
@@ -2316,6 +2418,17 @@ function renderHalfLifeReference(){
  const logged=(journal?doneRecords:[]).filter(record=>PKModel.routeMatches(record.route||item.route,human.route)&&doseToMg(record.dose,record.unit)!=null)
   .map(record=>({record,time:new Date(record.datetimeISO).getTime(),amount:doseToMg(record.dose,record.unit)}))
   .sort((a,b)=>a.time-b.time);
+ const intervalHint=$('#pkIntervalModeHint');
+ const actualIntervals=logged.slice(1).map((entry,index)=>(entry.time-logged[index].time)/HOUR);
+ const recentIntervals=actualIntervals.slice(-4).map(hours=>hours.toFixed(1)+' ч ('+(hours/24).toFixed(2)+' дн.)');
+ if(intervalInput)intervalInput.disabled=!!(journal&&logged.length);
+ if(intervalHint){
+  intervalHint.textContent=journal&&logged.length
+   ?'Сейчас используется журнал: берутся точные даты, время и дозы завершённых записей. Фиксированный интервал из поля ниже не применяется. Последние фактические интервалы: '+(recentIntervals.join(', ')||'пока нет двух записей')+'. Чтобы отдельно смоделировать постоянные 84 часа (3,5 дня), выключите использование журнала.'
+   :hasInterval
+    ?'Сейчас используется условный повторяющийся сценарий с интервалом '+requestedInterval+' ч ('+(requestedInterval/24).toFixed(2)+' дня). Это не фактические записи журнала.'
+    :'Для условного сценария с интервалом 3,5 дня введите 84 часа. Если журнал включён и в нём есть завершённые записи, модель использует фактические интервалы из журнала.';
+ }
  let mode='single',events=[{timeHours:0,amount:1}],baseTime=now,xStart=0,xEnd=Math.max(5*maxHalfLife,maxTmax+5*maxHalfLife);
  let elapsed=0,modeText='Один условный ввод; Cmax нормирован к 100%.';
  if(logged.length){

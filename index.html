@@ -222,8 +222,8 @@
       <div class="muted small" id="journalTimelineSummary"></div>
     </div>
 
-    <details class="card advanced-pk" id="advancedPk">
-      <summary><b>Дополнительная PK-модель</b><span class="muted small">Только если для вещества есть проверенные человеческие данные</span></summary>
+    <details class="card advanced-pk" id="advancedPk" open>
+      <summary><b>Модельный PK-график</b><span class="muted small">Открыт сразу; строится только при наличии подходящих человеческих PK-данных</span></summary>
       <p class="muted small">Этот раздел не заменяет личный график: он строит отдельную модельную кривую и может быть недоступен для соединений без подходящих PK-данных.</p>
       <div class="screen-title" id="chartTitle">Модель остаточного эквивалента</div>
       <div class="card pk-reference-card" id="pkReferencePanel">
@@ -234,16 +234,17 @@
           <label id="pkElapsedLabel" for="pkElapsedHours">Время после введения, ч (для расчёта точки)</label>
           <input id="pkElapsedHours" type="number" min="0" step="0.5" inputmode="decimal" placeholder="Например, 72">
           <label id="pkRepeatIntervalLabel" for="pkRepeatIntervalHours">Интервал повторных введений, ч (необязательно)</label>
-          <input id="pkRepeatIntervalHours" type="number" min="0.1" step="0.5" inputmode="decimal" placeholder="Например, 168">
+          <input id="pkRepeatIntervalHours" type="number" min="0.1" step="0.5" inputmode="decimal" placeholder="Например, 84 (3,5 дня)">
+          <p class="muted small" id="pkIntervalModeHint">Для сценария с интервалом 3,5 дня введите 84 часа. Когда используется журнал, модель берёт фактические даты и время завершённых записей.</p>
           <label class="pk-model-check"><input id="pkUseJournal" type="checkbox" checked> Использовать завершённые записи из моего журнала</label>
-          <p class="muted small">Интервал — только математический сценарий, а не схема лечения. Модель предполагает пропорциональную дозе кинетику, однокамерное распределение и простое всасывание/выведение по t½ и Tmax. Tmax — время максимальной концентрации в плазме, а не пик эффекта. График нормирован к пику условной дозы; это не измеренная концентрация крови и не количество вещества в мг в организме. Для депо-форм обычная кривая не строится.</p>
+          <p class="muted small">Важно: это нормированный математический PK-индекс, а не измеренная концентрация крови (мг/л), не количество вещества в мг в организме и не прогноз эффекта. Модель предполагает пропорциональную дозе кинетику, однокамерное распределение и упрощённые всасывание/выведение по человеческим t½ и Tmax. Для абсолютной концентрации нужны валидированные параметры конкретной молекулы и формы, которых здесь нет. Tmax — время максимальной концентрации в плазме, а не пик эффекта. Интервал — только математический сценарий, а не рекомендация по режиму. Для депо-форм обычная кривая не строится.</p>
         </div>
         <div class="pk-timeline-controls">
           <label for="pkTimelineSlider" id="pkTimelineSliderLabel">Перемещайте курсор по графику, чтобы выбрать момент времени</label>
           <input id="pkTimelineSlider" type="range" min="0" max="1000" step="1" value="1000" disabled>
           <output id="pkTimelineReadout" for="pkTimelineSlider">Выберите точку на графике</output>
         </div>
-        <canvas id="pkReferenceCanvas" width="640" height="280" aria-label="Интерактивная модельная концентрационно-временная кривая; проведите пальцем для выбора времени" style="width:100%;height:230px;display:block;touch-action:pan-y"></canvas>
+        <canvas id="pkReferenceCanvas" width="640" height="280" aria-label="Интерактивный нормированный модельный PK-профиль; проведите пальцем для выбора времени" style="width:100%;height:230px;display:block;touch-action:pan-y"></canvas>
         <div id="pkReportedTime" class="pk-reported-time" aria-live="polite"></div>
         <details class="pk-all-times">
           <summary>Временные значения из списка — все соединения</summary>
@@ -350,13 +351,14 @@
 </nav>
 
 <!-- ====== Модалка: инъекция ====== -->
-<div class="modal" id="mInj">
+<div class="modal" id="mInj" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Добавить запись">
   <div class="backdrop" data-close></div>
   <div class="sheet">
     <div class="grab"></div><h2 id="injTitle">Добавить инъекцию</h2>
-    <label>Пептид</label>
-    <input id="f-search" placeholder="Поиск…" autocomplete="off">
-    <select id="f-pep" size="5" style="margin-top:6px"></select>
+    <label for="f-search">Пептид — поиск по названию или синониму</label>
+    <input id="f-search" type="search" placeholder="Например, BPC-157 или GHK-Cu" autocomplete="off" aria-controls="f-pep">
+    <select id="f-pep" size="5" aria-label="Результаты поиска соединений" style="margin-top:6px"></select>
+    <div id="f-pep-status" class="muted small" role="status" aria-live="polite">Пептид не выбран. Найдите его и выберите из списка.</div>
     <div class="row">
       <div class="grow"><label>Доза</label><input type="number" id="f-dose" min="0" step="any" inputmode="decimal"></div>
       <div style="width:110px"><label>Единица</label>
@@ -414,7 +416,7 @@
 </div>
 
 <!-- ====== Модалка: карточка пептида ====== -->
-<div class="modal" id="mPepCard">
+<div class="modal" id="mPepCard" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Карточка соединения">
   <div class="backdrop" data-close></div>
   <div class="sheet"><div class="grab"></div><div id="pepCardBody" aria-live="polite"></div>
     <div class="btn-row"><button class="btn" data-close>Закрыть</button><button class="btn btn-danger" id="btnDelPep">Удалить</button></div>
@@ -422,7 +424,7 @@
 </div>
 
 <!-- ====== Модалка: форма пептида ====== -->
-<div class="modal" id="mPepForm">
+<div class="modal" id="mPepForm" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Новое соединение">
   <div class="backdrop" data-close></div>
   <div class="sheet">
     <div class="grab"></div><h2>Новое соединение для личного учёта</h2>
@@ -452,7 +454,7 @@
 </div>
 
 <!-- ====== Модалка: шаблоны ====== -->
-<div class="modal" id="mTpl">
+<div class="modal" id="mTpl" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Шаблоны">
   <div class="backdrop" data-close></div>
   <div class="sheet">
     <div class="grab"></div><h2>Шаблоны</h2>
@@ -476,7 +478,7 @@
 </div>
 
 <!-- ====== Модалка: флакон ====== -->
-<div class="modal" id="mVial">
+<div class="modal" id="mVial" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Запас и расходники">
   <div class="backdrop" data-close></div>
   <div class="sheet">
     <div class="grab"></div><h2 id="v-title">Новый запас</h2>
@@ -513,7 +515,7 @@
 </div>
 
 <!-- ====== Модалка: подтверждение очистки ====== -->
-<div class="modal" id="mWipe">
+<div class="modal" id="mWipe" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Подтверждение удаления данных">
   <div class="backdrop" data-close></div>
   <div class="sheet">
     <div class="grab"></div><h2>Очистить все данные?</h2>
