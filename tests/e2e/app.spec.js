@@ -131,7 +131,7 @@ test('injection picker searches the full visible catalogue and filters by form a
   await expect(dialog.locator('#f-picker-type option')).toHaveCount(6);
   await expect(dialog.locator('#f-picker-focus option').nth(1)).toBeAttached();
 
-  await dialog.locator('#f-picker-type').selectOption('small_molecule');
+  await dialog.locator('#f-picker-type').selectOption('peptide');
   await dialog.locator('#f-picker-form').selectOption('oral');
   await search.fill('RYBELSUS');
   const row=results.locator('label.pep-search-result').filter({hasText:'Semaglutide (oral; RYBELSUS)'}).first();
