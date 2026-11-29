@@ -85,8 +85,8 @@
     const words = normalized.split(' ');
     // Also match compact forms when punctuation or spaces were omitted:
     // BPC157 ↔ BPC-157, GHKCU ↔ GHK-Cu, MOTSc ↔ MOTS-c.
-    const compactQuery = q.replace(/\\s+/g, '');
-    const compactText = normalized.replace(/\\s+/g, '');
+    const compactQuery = q.replace(/\s+/g, '');
+    const compactText = normalized.replace(/\s+/g, '');
     const compactMatch = compactQuery.length >= 4 && compactText.includes(compactQuery);
     if (!tokens.every(token => tokenMatches(token, words)) && !compactMatch) return 0;
 
