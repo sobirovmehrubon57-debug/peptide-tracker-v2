@@ -16,7 +16,7 @@ const records = [...catalogue.DEFAULT_PEPTIDES, ...catalogue.DEFAULT_COMPOUNDS];
 const levels = new Set(["approved", "human_trial", "human_pharm", "limited_human", "animal", "cell", "hypothesis"]);
 
 test("every built-in catalogue entry has its own education and safety profile", () => {
-  assert.equal(records.length, 113);
+  assert.equal(records.length, 115);
   assert.equal(education.count, records.length);
   assert.equal(records.filter(item => item.recordOrigin === "user_submitted").length, 45);
   assert.deepEqual([...education.ids].sort(), records.map(item => item.id).sort());
