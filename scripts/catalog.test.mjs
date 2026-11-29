@@ -18,7 +18,7 @@ test("BPC-157 animal data are separate from human PK",()=>{const p=get("d1");ass
 test("SS-31 has FDA-backed human PK",()=>{const p=get("d48");assert.ok(p);assert.equal(p.halfLifeHours,2.8);assert.equal(p.pkDetails.human.graphEligible,true);assert.match(p.aliases.join(" "),/SS-31/);});
 test("CJC-1295 DAC is separate from no-DAC",()=>{assert.equal(get("d3").halfLifeHours,null);assert.equal(get("d49").halfLifeHours,null);assert.deepEqual([...get("d49").halfLifeRangeHours],[139.2,194.4]);assert.notEqual(get("d3").id,get("d49").id);});
 test("kisspeptin clinical IV data are not treated as SC or self-tracking advice",()=>{const p=get("d51");assert.ok(p);assert.equal(p.trackable,false);assert.equal(p.pkDetails.human.graphEligible,undefined);});
-test("low-priority records are archived but not deleted",()=>{for(const id of ["d21"]){assert.ok(get(id));assert.equal(get(id).catalogVisible,false);}});
+test("non-peptide hormone record remains visible in the complete catalogue",()=>{const p=get("d21");assert.ok(p);assert.equal(p.catalogVisible,true);assert.equal(p.catalogType,"hormone");});
 test("no built-in has preset doses or preparation/cycle instructions",()=>{for(const p of all){assert.equal(p.doseDefault,false,p.name);for(const k of ["typicalDose","frequency","cycle","stackWith","reconstitution","storage"])assert.equal(Object.hasOwn(p,k),false,p.name+" "+k);}});
 
 test("catalog, device, catalog UX and app scripts parse together in browser load order",()=>{
@@ -41,7 +41,7 @@ test("older saved local catalog merges the new featured compounds instead of hid
     assert.ok(find(id),"restored popular entry "+id);
     assert.equal(find(id).catalogVisible,true,id+" should be visible");
   }
-  assert.equal(find("d21").catalogVisible,false,"testosterone remains outside peptide catalogue");
+  assert.equal(find("d21").catalogVisible,true,"testosterone remains available in the hormone group");
 });
 
 test("featured records are explicitly pinned near the top of the catalog",()=>{
@@ -186,4 +186,30 @@ test("device calculator focuses the first input only when opened by the user",()
   assert.ok(app.includes("if (!stockDetails.open) return;"));
   assert.ok(app.includes("firstField.focus({ preventScroll: true })"));
   assert.ok(app.includes("}, 120);"));
+});
+
+test("complete built-in catalogue remains visible including retatrutide and FGFR compounds",()=>{
+  assert.equal(all.length,65);
+  const merged=ctx.snapshot.merge([]);
+  assert.equal(merged.filter(p=>p.catalogVisible!==false).length,65);
+  for(const id of ["d19","d30","d31","d32","d33","d34","d35","d36","d38","d46","d47","d57","d66"])assert.ok(merged.find(p=>p.id===id&&p.catalogVisible===true),id);
+  assert.equal(get("d19").name,"Retatrutide");
+});
+test("retatrutide has sourced human t½, Tmax range and an explicitly labelled study interval",()=>{
+  const p=get("d19"),h=p.pkDetails.human;
+  assert.equal(p.halfLifeHours,144);
+  assert.deepEqual([...h.tmaxHoursRange],[12,72]);
+  assert.equal(h.repeatIntervalHours,168);
+  assert.match(h.repeatIntervalLabel,/не рекомендация/);
+  assert.match(h.tmax,/12–72/);
+});
+test("time-to-peak metadata is numeric and has a direct source for retatrutide",()=>{
+  for(const p of all){
+    const h=p.pkDetails.human;
+    if(h.tmaxHoursRange){
+      assert.equal(h.tmaxHoursRange.length,2,p.name);
+      assert.ok(h.tmaxHoursRange.every(x=>Number.isFinite(x)&&x>0),p.name);
+    }
+  }
+  assert.match(get("d19").pkDetails.human.tmaxSourceUrl,/^https:\/\//);
 });
