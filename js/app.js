@@ -938,7 +938,6 @@ function pkDetailsMarkup(item){
  add('Оценка по родственной молекуле (не собственный t½)',details.referenceEstimate&&details.referenceEstimate.valueText,'referenceEstimate');
  if(details.referenceEstimate&&details.referenceEstimate.relationship)add('Ограничения оценки',details.referenceEstimate.relationship,'referenceEstimate');
  add('Интервал из клинического протокола / инструкции (не рекомендация)',human.repeatIntervalLabel,'repeatInterval');
- add('Tmax по источнику',human.tmax,'tmax');
  add('Ограничения / примечания',human.note||details.evidenceNote,'note');
  (details.additional||[]).forEach(x=>add(x.label,x.value,x.key));
  const confidence=human.confidenceLabel||(
@@ -1835,6 +1834,7 @@ function pkSourceIsHuman(item,human){
  return ['label','human_study'].includes(item.pkEvidence)&&/^https:\/\//.test(source);
 }
 function pkParseComparator(valueText){
+ if(/^[<>]/.test(String(valueText||'').trim()))return null;
  const m=String(valueText||'').match(/([0-9]+(?:[.,][0-9]+)?)\s*(мин|min|ч|час|h|сут|дн|day)(?:\s*(?:–|-|to|до)\s*([0-9]+(?:[.,][0-9]+)?)\s*(?:мин|min|ч|час|h|сут|дн|day)?)?/i);
  if(!m)return null;
  const unit=m[2].toLowerCase(),convert=v=>{let n=Number(v.replace(',','.'));if(/мин|min/.test(unit))n/=60;else if(/сут|дн|day/.test(unit))n*=24;return n;};
@@ -1909,7 +1909,11 @@ function renderHalfLifeReference(){
  const valueAt=(t,spec)=>PK_MODEL.singleDoseFraction(t,spec.half,spec.tmax);
  const singleValues=specs.map(spec=>valueAt(elapsedHours,spec)).filter(v=>v!=null);
  const hasTmax=humanModel&&!!tmaxValues;
- const percentRange=values=>values.length?pkRangeText(values.map(v=>v*100))+'%': 'не рассчитывается';
+ const percentRange=values=>{
+  if(!values.length)return 'не рассчитывается';
+  const lo=Math.min.apply(null,values)*100,hi=Math.max.apply(null,values)*100;
+  return Math.abs(hi-lo)<0.05?lo.toFixed(1)+'%':lo.toFixed(1)+'–'+hi.toFixed(1)+'%';
+ };
  const remainingAfterPeak=specs.map(spec=>Math.pow(.5,elapsedHours/spec.half)*100);
  const t12Text=humanModel?(human.halfLifeText||pkRangeText(halfValues)):pkRangeText(halfValues);
  const tmaxText=humanModel?(human.tmax|| (tmaxValues?pkRangeText(tmaxValues)+' после введения':'не опубликован')):'не используется для человеческого прогноза';
@@ -1930,7 +1934,7 @@ function renderHalfLifeReference(){
   'Изученная форма / путь: '+route,
   'Tmax: '+tmaxText,
   modelLine,
-  'Через 3 дня после пика: '+pkRangeText(threeDayPostPeak)+'% по терминальной фазе.',
+  'Через 3 дня после пика: '+percentRange(threeDayPostPeak)+' по терминальной фазе.',
   intervalText
  ];
  if(humanModel&&intervalSummary){
