@@ -159,3 +159,28 @@ test("iOS layout adapts to the visual viewport, container resize and safe-area i
   assert.match(html, /name=["']viewport["'][^>]*viewport-fit=cover/);
 });
 
+
+test("a human half-life range requires a human source and confidence grade", () => {
+  const range = clone(records.find(item => Array.isArray(item.halfLifeRangeHours)));
+  assert.ok(range, "at least one range record exists");
+  assert.ok(validate(range, schema).length === 0);
+  delete range.pkDetails.human.sourceUrl;
+  delete range.pkDetails.human.confidence;
+  assert.ok(validate(range, schema).some(message => message.includes("missing required property")));
+});
+
+test("Tmax ranges and PK type distinctions are represented in the catalogue schema", () => {
+  const retatrutide = clone(records.find(item => item.id === "d19"));
+  assert.deepEqual(retatrutide.pkDetails.human.tmaxRangeHours, [12, 72]);
+  assert.ok(["terminal", "effective", "depot_release"].includes(retatrutide.pkDetails.human.halfLifeType));
+});
+
+test("Retatrutide, tirzepatide and semaglutide store Tmax in the human PK section", () => {
+  for (const id of ["d18", "d19", "d20"]) {
+    const item = records.find(record => record.id === id);
+    assert.ok(item, id);
+    assert.ok(Array.isArray(item.pkDetails.human.tmaxRangeHours), id);
+    assert.equal(validate(item, schema).length, 0, id);
+  }
+  assert.deepEqual(records.find(record => record.id === "d19").pkDetails.human.tmaxRangeHours, [12, 72]);
+});

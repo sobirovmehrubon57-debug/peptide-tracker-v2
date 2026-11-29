@@ -30,7 +30,7 @@ jobs:
       - name: Validate HTML and local assets
         run: node scripts/validate.mjs
       - name: Test catalogue schema, brand search, comparison, PK evidence, device inventory, catalogue UX and chart rendering
-        run: node --test scripts/catalog.test.mjs scripts/catalog-schema.test.mjs scripts/catalog-compare.test.mjs scripts/device-inventory.test.mjs scripts/catalog-enhancements.test.mjs scripts/chart-rendering.test.mjs scripts/data-audit.test.mjs
+        run: node --test scripts/catalog.test.mjs scripts/catalog-schema.test.mjs scripts/catalog-compare.test.mjs scripts/device-inventory.test.mjs scripts/catalog-enhancements.test.mjs scripts/chart-rendering.test.mjs scripts/pk-model.test.mjs scripts/data-audit.test.mjs
 
   deploy:
     name: Publish to GitHub Pages

@@ -48,21 +48,44 @@ test("unknown or unverified human half-life never reaches the plotted canvas", (
   assert.ok(gate >= 0 && reject > gate && reveal > reject);
 });
 
-test("half-life reference chart is independent of administration history and supports evidence ranges", () => {
+test("Tmax-aware PK chart models single doses, repeat scenarios, and the administration journal", () => {
   const rendererStart = app.indexOf("function renderHalfLifeReference()");
   const rendererEnd = app.indexOf("\nfunction fillChartSelect()", rendererStart);
   assert.ok(rendererStart >= 0 && rendererEnd > rendererStart);
   const renderer = app.slice(rendererStart, rendererEnd);
-  assert.match(renderer, /item\.halfLifeRangeHours/);
-  assert.match(renderer, /human\.graphEligible===true/);
-  assert.match(renderer, /Оценка по родственной молекуле/);
-  assert.match(renderer, /Только животные данные/);
+  assert.match(renderer, /PKModel\.resolveParameters/);
+  assert.match(renderer, /PKModel\.buildScenarios/);
+  assert.match(renderer, /PKModel\.sumDoseResponses/);
+  assert.match(renderer, /PKModel\.simulateRepeated/);
+  assert.match(renderer, /tmaxHours/);
+  assert.match(renderer, /injections/);
   assert.match(renderer, /Человеческий t½ не установлен/);
-  assert.match(renderer, /source\.innerHTML=.*esc\(url\)/);
   assert.ok(app.includes("renderHalfLifeReference();\n  const pep = byId(peptides"));
 });
 
 test("residual dose model only accepts a scalar human half-life, never a range midpoint", () => {
-  assert.match(app, /function hasScalarHumanPK\(item\).*Number\.isFinite\(Number\(item\.halfLifeHours\)\)/);
+  assert.match(app, /function hasScalarHumanPK\(item\)\s*\{[\s\S]*?Number\.isFinite\(Number\(item\.halfLifeHours\)\)/);
   assert.match(app, /if \(!hasScalarHumanPK\(item\)\) return \{ value: null/);
+});
+
+test("residual-dose curve rejects values that are published only as half-life ranges",()=>{
+  assert.match(app,/const reportedRange=PKModel\.parseTmaxText\(human\.halfLifeText\)/);
+  assert.match(app,/return !\(reportedRange&&reportedRange\[0\]<reportedRange\[1\]\)/);
+});
+test("journal timestamps are not mapped to plasma curves when Tmax is unknown",()=>{
+  assert.match(app,/const journal=journalRequested&&!!parameters\.tmaxHours/);
+  assert.match(app,/Журнал не привязан к этой кривой/);
+});
+
+test("PK model UI clearly distinguishes relative plasma model from body mass and clinical effect",()=>{
+  const html=readFileSync(resolve(root,"index.html"),"utf8");
+  assert.match(html,/Tmax — время максимальной концентрации в плазме/);
+  assert.match(html,/не количество вещества в мг в организме/);
+  assert.match(html,/пропорциональную дозе кинетику/);
+});
+
+test("journal-linked curve requires human Tmax and a matching administration route", () => {
+  assert.match(app, /PKModel\.routeMatches\(item\.route,human\.route\)/);
+  assert.match(app, /PKModel\.routeMatches\(record\.route\|\|item\.route,human\.route\)/);
+  assert.match(app, /journalRequested&&!journalRouteCompatible/);
 });

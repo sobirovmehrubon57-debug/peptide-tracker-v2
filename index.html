@@ -8,7 +8,7 @@
 <title>Peptide Tracker</title>
 <!-- Официальный скрипт Telegram Mini Apps -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="./css/app.css?v=20261129-catalog-t12-v1">
+<link rel="stylesheet" href="./css/app.css?v=20261129-pk-model-v2">
 </head>
 <body>
 
@@ -95,6 +95,7 @@
         <option value="preclinical">Доклинические данные</option>
         <option value="research">Исследовательское / статус ограничен</option>
       </select>
+      <button type="button" class="btn" id="catalogResetFilters">Сбросить фильтры</button>
     </div>
     <details class="card stock-calculator" id="stockCalculator">
       <summary><b>Калькулятор шприц-ручки и учёт остатков</b></summary>
@@ -177,9 +178,19 @@
     <label style="margin-top:0">Соединение</label>
     <select id="chartPep"></select>
     <div class="card pk-reference-card" id="pkReferencePanel">
-      <b>Период полувыведения (t½)</b>
-      <p class="muted small" id="pkReferenceText">Выберите соединение: здесь будут показаны данные и качество доказательств.</p>
-      <canvas id="pkReferenceCanvas" width="640" height="230" aria-label="Нормированная кривая выведения по периоду полувыведения" style="width:100%;height:190px;display:block"></canvas>
+      <b>Фармакокинетика: пик, накопление и выведение</b>
+      <p class="muted small" id="pkReferenceText">Выберите соединение: будут показаны только доступные для этой формы/пути человеческие PK-данные.</p>
+      <div class="pk-metrics" id="pkReferenceMetrics" aria-live="polite"></div>
+      <div class="pk-model-controls">
+        <label id="pkElapsedLabel" for="pkElapsedHours">Время после введения, ч (для расчёта точки)</label>
+        <input id="pkElapsedHours" type="number" min="0" step="0.5" inputmode="decimal" placeholder="Например, 72">
+        <label id="pkRepeatIntervalLabel" for="pkRepeatIntervalHours">Интервал повторных введений, ч (необязательно)</label>
+        <input id="pkRepeatIntervalHours" type="number" min="0.1" step="0.5" inputmode="decimal" placeholder="Например, 168">
+        <label class="pk-model-check"><input id="pkUseJournal" type="checkbox" checked> Использовать завершённые записи из моего журнала</label>
+        <p class="muted small">Интервал — только математический сценарий, а не схема лечения. Модель предполагает пропорциональную дозе кинетику, однокамерное распределение и простое всасывание/выведение по t½ и Tmax. Tmax — время максимальной концентрации в плазме, а не пик эффекта. График нормирован к пику условной дозы; это не измеренная концентрация крови и не количество вещества в мг в организме. Для депо-форм обычная кривая не строится.</p>
+      </div>
+      <canvas id="pkReferenceCanvas" width="640" height="280" aria-label="Модельная концентрационно-временная кривая, нормированная к пику" style="width:100%;height:230px;display:block"></canvas>
+      <div class="muted small" id="pkReferenceDetails"></div>
       <div class="muted small" id="pkReferenceSource"></div>
     </div>
     <label>Сравнить профиль с (каждый нормирован к 100%)</label>
@@ -453,10 +464,11 @@
 
 <div id="toast" style="position:fixed; left:50%; bottom:96px; transform:translateX(-50%); background:var(--panel2); border:1px solid var(--line); color:var(--text); padding:10px 16px; border-radius:12px; font-size:14px; z-index:60; opacity:0; transition:opacity .25s; pointer-events:none; max-width:90%; text-align:center"></div>
 
-<script src="./js/catalog-data.js?v=20261129-catalog-t12-v1"></script>
-<script src="./js/device-inventory.js?v=20261129-catalog-t12-v1"></script>
-<script src="./js/catalog-enhancements.js?v=20261129-catalog-t12-v1"></script>
-<script src="./js/compare.js?v=20261129-catalog-t12-v1"></script>
-<script src="./js/app.js?v=20261129-catalog-t12-v1"></script>
+<script src="./js/catalog-data.js?v=20261129-pk-model-v2"></script>
+<script src="./js/device-inventory.js?v=20261129-pk-model-v2"></script>
+<script src="./js/catalog-enhancements.js?v=20261129-pk-model-v2"></script>
+<script src="./js/compare.js?v=20261129-pk-model-v2"></script>
+<script src="./js/pk-model.js?v=20261129-pk-model-v2"></script>
+<script src="./js/app.js?v=20261129-pk-model-v2"></script>
 </body>
 </html>

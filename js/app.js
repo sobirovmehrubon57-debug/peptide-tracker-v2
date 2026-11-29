@@ -3,6 +3,8 @@
 
 // Catalogue data is isolated in its own closure to prevent browser global lexical collisions.
 const { DEFAULT_PEPTIDES, DEFAULT_COMPOUNDS, LEGACY_CATALOG_META, PK_VERIFIED_ON, ACTION_CLASSES, mergeCatalogDefaults, hasValidatedHumanPK } = window.PT_CATALOG;
+const PKModel = window.PT_PK_MODEL;
+if (!PKModel) throw new Error('PK model module did not load');
 const DEVICE_INVENTORY = window.PT_DEVICE_INVENTORY;
 if (!DEVICE_INVENTORY) throw new Error('Device inventory module did not load');
 const CatalogUX = window.PT_CATALOG_UX;
@@ -48,7 +50,13 @@ function doseToMg(dose, unit){
   if (u === 'г' || u === 'g') return n * 1000;
   return null;
 }
-function hasScalarHumanPK(item){ return hasValidatedHumanPK(item) && Number.isFinite(Number(item.halfLifeHours)) && Number(item.halfLifeHours)>0; }
+function hasScalarHumanPK(item){
+ if(!hasValidatedHumanPK(item)||!Number.isFinite(Number(item.halfLifeHours))||Number(item.halfLifeHours)<=0)return false;
+ const human=item.pkDetails&&item.pkDetails.human||{};
+ if(Array.isArray(item.halfLifeRangeHours)&&item.halfLifeRangeHours.length===2)return false;
+ const reportedRange=PKModel.parseTmaxText(human.halfLifeText);
+ return !(reportedRange&&reportedRange[0]<reportedRange[1]);
+}
 function calculateResidualMg(item, records, timestamp){
   if (!hasScalarHumanPK(item)) return { value: null, ignoredUnits: 0, eligible: false };
   const halfLife = Number(item.halfLifeHours);
@@ -572,12 +580,13 @@ $('#btnOpenCompare').onclick = () => {
 $('#btnClearCompare').onclick = () => { catalogCompareIds = []; catalogCompareOpen = false; renderPeptides(); };
 function renderPeptides(){
   const el = $('#pepList'); el.innerHTML = '';
-  const q = $('#catalogSearch') ? $('#catalogSearch').value : '';
+  const q = $('#catalogSearch') ? $('#catalogSearch').value.trim() : '';
   const cat = $('#catalogCategory') ? $('#catalogCategory').value : 'all';
   const actionClass = $('#catalogActionClass') ? $('#catalogActionClass').value : 'all';
   const status = $('#catalogStatus') ? $('#catalogStatus').value : 'all';
   const favorites = CatalogUX.getFavorites(catalogStorage());
   const recent = CatalogUX.getRecent(catalogStorage(), 5);
+  const groupedByAction = actionClass === 'all' && !q && cat === 'all' && status === 'all' && !catalogFavoritesOnly;
   const list = peptides.map(applyCatalogMetadata).filter(p =>
     p.catalogVisible !== false &&
     (cat === 'all' || p.catalogType === cat) &&
@@ -586,14 +595,15 @@ function renderPeptides(){
     (!catalogFavoritesOnly || favorites.includes(p.id)) &&
     catalogSearchScore(p, q) > 0
   ).sort((a,b) =>
+    (groupedByAction ? String(a.actionClassLabel||'').localeCompare(String(b.actionClassLabel||''),'ru') : 0) ||
     Number(favorites.includes(b.id))-Number(favorites.includes(a.id)) ||
     Number(!!b.catalogFeatured)-Number(!!a.catalogFeatured) ||
     Number(recent.includes(b.id))-Number(recent.includes(a.id)) ||
     catalogSearchScore(b,q) - catalogSearchScore(a,q) ||
     a.name.localeCompare(b.name, 'ru')
   );
-  $('#catalogCount').textContent = 'Найдено: ' + list.length + ' из ' + peptides.length +
-    ' · нечёткий поиск учитывает синонимы, транслитерацию, коды и мишени';
+  $('#catalogCount').textContent = 'Найдено: ' + list.length + ' из ' + peptides.filter(p=>p.catalogVisible!==false).length +
+    ' видимых (' + peptides.length + ' всего, включая архивные записи) · поиск учитывает синонимы, транслитерацию, коды и мишени';
   const favToggle = $('#catalogFavoritesToggle');
   if (favToggle){
     favToggle.classList.toggle('on', catalogFavoritesOnly);
@@ -605,10 +615,18 @@ function renderPeptides(){
   if (!list.length){
     el.innerHTML = '<div class="card muted" style="text-align:center">' +
       (catalogFavoritesOnly && !favorites.length ? 'Пока нет избранных карточек. Нажмите ☆ рядом с названием соединения.' :
-      'Ничего не найдено. Проверьте написание или снимите фильтры.') + '</div>';
+      'Ничего не найдено. Проверьте написание или нажмите «Сбросить фильтры».') + '</div>';
     return;
   }
+  let currentGroup = null;
   list.forEach(p => {
+    if (groupedByAction && p.actionClass !== currentGroup){
+      currentGroup = p.actionClass;
+      const heading = document.createElement('div');
+      heading.className = 'catalog-action-heading';
+      heading.innerHTML = '<b>' + esc(p.actionClassLabel || 'Другие соединения') + '</b>';
+      el.appendChild(heading);
+    }
     const kind = p.catalogType === 'small_molecule' ? 'Малая молекула' : p.catalogType === 'hormone' ? 'Гормон / другое' : 'Пептид / белок';
     const statusLabel = {approved:'Одобрено для отдельных показаний',clinical:'Клиническое исследование',preclinical:'Доклинические данные',research:'Исследовательское / ограниченные данные'}[p.catalogStatus] || 'Статус не проверен';
     const human = p.pkDetails && p.pkDetails.human;
@@ -649,6 +667,14 @@ $('#catalogSearch').oninput = renderPeptides;
 $('#catalogCategory').onchange = renderPeptides;
 $('#catalogActionClass').onchange = renderPeptides;
 $('#catalogStatus').onchange = renderPeptides;
+$('#catalogResetFilters').onclick = () => {
+ $('#catalogSearch').value='';
+ $('#catalogCategory').value='all';
+ $('#catalogActionClass').value='all';
+ $('#catalogStatus').value='all';
+ catalogFavoritesOnly=false;
+ renderPeptides();
+};
 function fillCatalogActionClasses(){
  const select=$('#catalogActionClass'); if(!select || select.dataset.ready==='true')return;
  Object.entries(ACTION_CLASSES).forEach(([value,label])=>{
@@ -1790,60 +1816,164 @@ document.addEventListener('visibilitychange', () => {
 function renderHalfLifeReference(){
  const item=byId(peptides,$('#chartPep').value);
  const canvas=$('#pkReferenceCanvas'),label=$('#pkReferenceText'),source=$('#pkReferenceSource');
- if(!canvas||!label||!source)return;
+ const metrics=$('#pkReferenceMetrics'),details=$('#pkReferenceDetails');
+ const elapsedInput=$('#pkElapsedHours'),intervalInput=$('#pkRepeatIntervalHours'),journalToggle=$('#pkUseJournal');
+ if(!canvas||!label||!source||!metrics||!details)return;
  const ctx=canvas.getContext('2d'),dpr=window.devicePixelRatio||1;
- const rect=canvas.getBoundingClientRect(),W=Math.max(1,Math.round(rect.width||canvas.clientWidth||320)),H=Math.max(1,Math.round(rect.height||190));
+ const rect=canvas.getBoundingClientRect(),W=Math.max(1,Math.round(rect.width||canvas.clientWidth||320)),H=Math.max(1,Math.round(rect.height||canvas.clientHeight||230));
  canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
- if(!item){label.textContent='Выберите соединение.';source.textContent='';return;}
+ const emptyGraph=message=>{ctx.fillStyle=cssVar('--muted');ctx.font='13px sans-serif';ctx.textAlign='center';ctx.fillText(message,W/2,H/2);};
+ if(!item){label.textContent='Выберите соединение.';metrics.innerHTML='';details.textContent='';source.textContent='';emptyGraph('Нет выбранного соединения');return;}
  const human=item.pkDetails&&item.pkDetails.human||{};
- const range=Array.isArray(item.halfLifeRangeHours)&&item.halfLifeRangeHours.length===2?item.halfLifeRangeHours.map(Number):null;
- const scalar=Number(item.halfLifeHours)>0?Number(item.halfLifeHours):null;
- const ref=item.pkDetails&&item.pkDetails.referenceEstimate;
- let values=null,kind='',provenance='',url='',urlLabel='';
- if(human.halfLifeType==='depot_release'){
-  label.textContent=(human.halfLifeText||'Профиль депо')+' Это высвобождение из депо, а не терминальный t½ свободного вещества; кривая первого порядка не строится.';
-  source.textContent=human.sourceLabel||'';
+ const parameters=PKModel.resolveParameters(item);
+ const t12Text=human.halfLifeText||'Человеческий t½ не установлен.';
+ const tmaxText=parameters.tmaxHours ? PKModel.formatRange(parameters.tmaxHours,'ч',1) :
+   (human.tmax||'Не установлен / не опубликован для этой формы и пути');
+ const typeText=human.halfLifeType==='effective'?'эффективный t½':human.halfLifeType==='depot_release'?'высвобождение из депо':'терминальный t½';
+ const routeText=human.route||item.route||'путь не уточнён';
+ const confidence=human.confidenceLabel||(item.pkEvidence==='label'?'Официальная инструкция':item.pkEvidence==='human_study'?'Исследование у людей':'Доказательства у людей ограничены');
+ const metric=(title,value)=>'<div class="pk-metric"><span>'+esc(title)+'</span><b>'+esc(value)+'</b></div>';
+ metrics.innerHTML=metric('t½ · '+typeText,t12Text)+metric('Tmax',tmaxText)+metric('Форма / путь',routeText)+metric('Источник данных',confidence);
+ const reference=item.pkDetails&&item.pkDetails.referenceEstimate;
+ if(!parameters.eligible){
+  label.textContent=t12Text+' '+parameters.reason;
+  details.textContent=reference ? 'Сравнительная оценка: '+reference.label+' — '+reference.valueText+'. '+reference.relationship+' Это не t½ данного соединения.' : 'Численное значение не подставляется автоматически. Доклинические данные и родственные молекулы не считаются человеческим PK.';
+  source.innerHTML='';
+  const url=human.sourceUrl||item.sourceUrl;
+  if(url&&/^https:\/\//.test(url))source.innerHTML='<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(human.sourceLabel||item.sourceLabel||'Открыть источник')+' ↗</a>';
+  if(parameters.depotRelease){details.textContent=(details.textContent+' '+(human.note||'')).trim();}
+  emptyGraph(parameters.depotRelease?'Депо: обычная кривая t½ неприменима':'Нет проверенной человеческой модели');
+  if(elapsedInput)elapsedInput.disabled=true;
+  if(intervalInput)intervalInput.disabled=true;
+  if(journalToggle)journalToggle.disabled=true;
   return;
  }
- if((human.graphEligible===true)&& (scalar||range)){
-  values=range||[scalar,scalar];kind='human';provenance='Человеческие данные · '+(item.pkEvidence==='label'?'официальная инструкция':'опубликованное исследование');
-  url=human.sourceUrl||item.sourceUrl;urlLabel=human.sourceLabel||item.sourceLabel||'Источник';
- }else if(ref&&ref.valueText){
-  const m=String(ref.valueText).match(/([<>]?\s*[0-9]+(?:[.,][0-9]+)?)\s*(мин|min|ч|час|h|сут|дн|day)(?:\s*(?:–|-|to|до)\s*([<>]?\s*[0-9]+(?:[.,][0-9]+)?)\s*(?:мин|min|ч|час|h|сут|дн|day)?)?/i);
-  if(m&&!/[<>]/.test(m[1]+(m[3]||''))){
-   const unit=m[2].toLowerCase(),convert=value=>{let v=Number(value.replace(',','.'));if(/мин|min/.test(unit))v/=60;else if(/сут|дн|day/.test(unit))v*=24;return v;};
-   const v1=convert(m[1]),v2=m[3]?convert(m[3]):v1;
-   values=[Math.min(v1,v2),Math.max(v1,v2)];kind='analogue';provenance='Оценка по родственной молекуле · не t½ этого соединения';
-   url=ref.sourceUrl;urlLabel=ref.sourceLabel||'Источник сравнения';
-  }
+ if(elapsedInput)elapsedInput.disabled=false;
+ if(intervalInput)intervalInput.disabled=false;
+ if(journalToggle)journalToggle.disabled=false;
+ const scenarios=PKModel.buildScenarios(parameters);
+ const maxHalfLife=Math.max(...parameters.halfLifeHours);
+ const maxTmax=parameters.tmaxHours?Math.max(...parameters.tmaxHours):0;
+ const enteredElapsed=String(elapsedInput&&elapsedInput.value||'').trim();
+ const requestedElapsed=enteredElapsed===''?null:Number(enteredElapsed);
+ const elapsedValid=requestedElapsed!=null&&Number.isFinite(requestedElapsed)&&requestedElapsed>=0;
+ const requestedInterval=Number(intervalInput&&intervalInput.value);
+ const hasInterval=String(intervalInput&&intervalInput.value||'').trim()!==''&&Number.isFinite(requestedInterval)&&requestedInterval>0;
+ const now=Date.now();
+ const journalRequested=!!(journalToggle&&journalToggle.checked);
+ const journalRouteCompatible=PKModel.routeMatches(item.route,human.route);
+ const journal=journalRequested&&!!parameters.tmaxHours&&journalRouteCompatible;
+ if(journalToggle)journalToggle.disabled=!parameters.tmaxHours||!journalRouteCompatible;
+ const journalWarning=journalRequested&&!parameters.tmaxHours?' Журнал не привязан к этой кривой: для данного вещества/пути не установлен Tmax, поэтому неизвестно, сколько времени прошло от инъекции до пика. Показана терминальная фаза от пика.':
+  (journalRequested&&!journalRouteCompatible?' Журнал не использован: путь введения в карточке не совпадает с путём, исследованным для этой PK-модели.':'');
+ const repeatLabel=$('#pkRepeatIntervalLabel');
+ if(repeatLabel)repeatLabel.textContent=parameters.tmaxHours?'Интервал между условными введениями, ч (необязательно)':'Интервал между условными пиками, ч (Tmax неизвестен)';
+ const logged=(journal?injections:[]).filter(record=>record&&record.peptideId===item.id&&record.status==='done'&&PKModel.routeMatches(record.route||item.route,human.route)&&Number.isFinite(new Date(record.datetimeISO).getTime())&&new Date(record.datetimeISO).getTime()<=now)
+  .map(record=>({record,time:new Date(record.datetimeISO).getTime(),amount:doseToMg(record.dose,record.unit)}))
+  .filter(entry=>entry.amount!=null)
+  .sort((a,b)=>a.time-b.time);
+ let mode='single',events=[{timeHours:0,amount:1}],xStart=0,xEnd=Math.max(5*maxHalfLife,maxTmax+5*maxHalfLife);
+ let elapsed=elapsedValid?requestedElapsed:null,modeText='Одна условная SC/внутривенная доза; Cmax нормирован к 100%.';
+ if(logged.length){
+  mode='journal';
+  const base=logged[logged.length-1].time;
+  events=logged.map(entry=>({timeHours:(entry.time-base)/HOUR,amount:entry.amount}));
+  xStart=Math.min(0,events[0].timeHours);
+  elapsed=elapsedValid?requestedElapsed:(now-base)/HOUR;
+  xEnd=Math.max(1,elapsed);
+  modeText='Расчёт по выполненным записям этого соединения; несовместимые единицы (например, МЕ) не включены.';
+ }else if(hasInterval){
+  mode='repeat';
+  const priorCount=Math.min(120,Math.max(3,Math.ceil(8*maxHalfLife/requestedInterval)+1));
+  events=PKModel.buildRepeatedAdministrations(requestedInterval,priorCount,1);
+  elapsed=elapsedValid?requestedElapsed:0;
+  xStart=0;
+  xEnd=Math.max(5*maxHalfLife,requestedInterval*2,maxTmax+maxHalfLife);
+  modeText=(parameters.tmaxHours?'Сценарий повторных одинаковых условных введений':'Сценарий повторных условных пиков при неизвестном Tmax')+' с интервалом '+requestedInterval+' ч; не является рекомендацией по режиму.';
  }else{
-  const animal=(item.pkDetails&&item.pkDetails.nonclinical||[]).find(x=>x.halfLifeText);
-  if(animal){
-   const m=String(animal.halfLifeText).match(/([<>]?\s*[0-9]+(?:[.,][0-9]+)?)\s*(мин|min|ч|час|h)/i);
-   if(m&&!/[<>]/.test(m[1])){let v=Number(m[1].replace(',','.'));if(/мин|min/.test(m[2]))v/=60;values=[v,v];kind='animal';provenance='Только животные данные · не человеческий t½';url=animal.sourceUrl;urlLabel='Доклинический источник';}
+  elapsed=elapsedValid?requestedElapsed:null;
+ }
+ if(mode==='single'&& !parameters.tmaxHours){
+  modeText='Tmax неизвестен: ось начинается от условного пика, а не от времени инъекции.';
+ }
+ const rawCurves=scenarios.map(scenario=>{
+  const points=[];
+  for(let n=0;n<=360;n++){
+   const time=xStart+(xEnd-xStart)*n/360;
+   points.push({time,value:PKModel.sumDoseResponses(time,scenario,events)});
   }
+  return points;
+ });
+ let normalizer=100;
+ if(mode==='journal'){
+  normalizer=Math.max(1,...rawCurves.flat().map(p=>p.value));
  }
- if(!values){
-  label.textContent=(human.halfLifeText||'Человеческий t½ не установлен.')+' Приближённое число не подставлено: надёжного человеческого, животного или сопоставимого аналога в карточке нет.';
-  source.textContent=human.sourceLabel||item.sourceLabel||'Источник для численной оценки не найден';
-  ctx.fillStyle=cssVar('--muted');ctx.font='13px sans-serif';ctx.textAlign='center';ctx.fillText('Нет пригодного численного t½',W/2,H/2);
-  return;
- }
- const min=Math.max(.001,Math.min(values[0],values[1])),max=Math.max(min,Math.max(values[0],values[1]));
- const maxTime=max*5,pl=42,pr=12,pt=18,pb=28,plotW=Math.max(1,W-pl-pr),plotH=Math.max(1,H-pt-pb);
+ const curves=rawCurves.map(points=>points.map(p=>({time:p.time,value:p.value/normalizer*100})));
+ const allVals=curves.flat().map(p=>p.value);
+ const yMax=Math.max(100,Math.ceil(Math.max(...allVals,1)/25)*25);
+ const left=46,right=14,top=18,bottom=34,plotW=Math.max(1,W-left-right),plotH=Math.max(1,H-top-bottom);
+ const x=time=>left+(time-xStart)/(xEnd-xStart||1)*plotW;
+ const y=value=>top+(1-value/yMax)*plotH;
  ctx.font='10px sans-serif';ctx.textAlign='right';ctx.fillStyle=cssVar('--muted');
- [100,50,25,12.5,0].forEach(v=>{const y=pt+(1-v/100)*plotH;ctx.fillText(v+'%',pl-6,y+3);ctx.strokeStyle=cssVar('--line');ctx.beginPath();ctx.moveTo(pl,y);ctx.lineTo(W-pr,y);ctx.stroke();});
- ctx.textAlign='center';ctx.fillText('0',pl,H-8);ctx.fillText((maxTime/2).toFixed(1)+' ч',pl+plotW/2,H-8);ctx.fillText(maxTime.toFixed(1)+' ч',W-pr,H-8);
- const x=t=>pl+(t/maxTime)*plotW,y=v=>pt+(1-v/100)*plotH;
- const curve=(half,color,dash)=>{ctx.beginPath();for(let n=0;n<=120;n++){const t=maxTime*n/120,v=100*Math.pow(.5,t/half);n?ctx.lineTo(x(t),y(v)):ctx.moveTo(x(t),y(v));}ctx.save();ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(dash||[]);ctx.stroke();ctx.restore();};
- if(max-min>.0001){
-  const upper=[],lower=[];for(let n=0;n<=120;n++){const t=maxTime*n/120;upper.push({x:x(t),y:y(100*Math.pow(.5,t/max))});lower.push({x:x(t),y:y(100*Math.pow(.5,t/min))});}
-  ctx.beginPath();upper.forEach((p,n)=>n?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));lower.slice().reverse().forEach(p=>ctx.lineTo(p.x,p.y));ctx.closePath();ctx.fillStyle='rgba(10,132,255,.13)';ctx.fill();
-  curve(min,cssVar('--accent'),[]);curve(max,cssVar('--accent'),[5,3]);
- }else curve(min,cssVar('--accent'),[]);
- label.textContent=(human.halfLifeText||('t½ '+min.toFixed(2)+' ч'))+' · '+provenance+'. Кривая нормирована к 100%; это иллюстрация скорости выведения, не прогноз концентрации/эффекта.';
- source.textContent=urlLabel+(url?' · '+url:'');
- if(url&&/^https:\/\//.test(url)){source.innerHTML='<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(urlLabel||'Открыть источник')+' ↗</a>';}
+ [0,0.25,0.5,0.75,1].forEach(f=>{
+  const val=yMax*f,yy=y(val);
+  ctx.fillText(Math.round(val)+'%',left-7,yy+3);
+  ctx.strokeStyle=cssVar('--line');ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(W-right,yy);ctx.stroke();
+ });
+ ctx.textAlign='center';
+ for(let n=0;n<=4;n++){
+  const time=xStart+(xEnd-xStart)*n/4;
+  let lab;
+  if(Math.abs(xEnd-xStart)<=72)lab=time.toFixed(0)+' ч';
+  else lab=(time/24).toFixed(1)+' д';
+  ctx.fillText(lab,x(time),H-8);
+ }
+ const drawCurve=(points,dashed)=>{
+  ctx.beginPath();points.forEach((point,index)=>index?ctx.lineTo(x(point.time),y(point.value)):ctx.moveTo(x(point.time),y(point.value)));
+  ctx.save();ctx.strokeStyle=cssVar('--accent');ctx.lineWidth=2;ctx.setLineDash(dashed?[5,4]:[]);ctx.stroke();ctx.restore();
+ };
+ if(curves.length>1){
+  const upper=curves[0].map((p,index)=>({time:p.time,value:Math.max(...curves.map(c=>c[index].value))}));
+  const lower=curves[0].map((p,index)=>({time:p.time,value:Math.min(...curves.map(c=>c[index].value))}));
+  ctx.beginPath();upper.forEach((point,index)=>index?ctx.lineTo(x(point.time),y(point.value)):ctx.moveTo(x(point.time),y(point.value)));
+  lower.slice().reverse().forEach(point=>ctx.lineTo(x(point.time),y(point.value)));
+  ctx.closePath();ctx.fillStyle='rgba(10,132,255,.14)';ctx.fill();
+ }
+ curves.forEach((points,index)=>drawCurve(points,index%2===1));
+ if(mode!=='journal'&&parameters.tmaxHours){
+  parameters.tmaxHours.forEach(t=>{if(t>=xStart&&t<=xEnd){ctx.save();ctx.strokeStyle=cssVar('--warn');ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(x(t),top);ctx.lineTo(x(t),H-bottom);ctx.stroke();ctx.restore();}});
+ }
+ if(elapsed!=null&&elapsed>=xStart&&elapsed<=xEnd){
+  ctx.save();ctx.strokeStyle=cssVar('--ok');ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x(elapsed),top);ctx.lineTo(x(elapsed),H-bottom);ctx.stroke();ctx.restore();
+ }
+ const elapsedValues=scenarios.map(scenario=>PKModel.sumDoseResponses(elapsed==null?0:elapsed,scenario,events)/normalizer*100);
+ const minNow=Math.min(...elapsedValues),maxNow=Math.max(...elapsedValues);
+ const valueText=elapsed==null?'Введите время после введения, чтобы рассчитать модельную точку.':
+  'Через '+elapsed.toFixed(1)+' ч: '+(maxNow-minNow<0.1?minNow.toFixed(1)+'%':minNow.toFixed(1)+'–'+maxNow.toFixed(1)+'%')+
+  ' от нормировочного пика. Это относительная модельная концентрация, не масса вещества в организме.';
+ let accumulationText='';
+ if(mode==='repeat'){
+  const accum=scenarios.map(s=>PKModel.simulateRepeated(requestedInterval,s));
+  const lo=Math.min(...accum.map(a=>a.accumulationPeakRatio)),hi=Math.max(...accum.map(a=>a.accumulationPeakRatio));
+  accumulationText=' Модельное отношение повторного пика к пику одной дозы: '+(hi-lo<0.01?lo.toFixed(2):lo.toFixed(2)+'–'+hi.toFixed(2))+'×; расчёт для выбранного интервала, не клиническая индивидуальная концентрация.';
+ }else if(mode==='journal'&&logged.length>1){
+  accumulationText=' В кривой суммированы '+logged.length+' завершённых записей; это модель по журналу, не анализ крови.';
+ }
+ const maxReportedTmax=parameters.tmaxHours?Math.max(...parameters.tmaxHours):null;
+ const hlAfterPeak=elapsed!=null&&maxReportedTmax!=null&&elapsed>=maxReportedTmax?scenarios.map(s=>PKModel.remainingAfterPeakPercent(Math.max(0,elapsed-s.tmaxHours),s.halfLifeHours)):null;
+ const afterPeakText=hlAfterPeak?
+  ' После всех значений Tmax терминальная фаза по диапазону t½ составляет примерно '+Math.min(...hlAfterPeak).toFixed(1)+'–'+Math.max(...hlAfterPeak).toFixed(1)+'% от соответствующего пикового уровня.':
+  (parameters.tmaxHours&&elapsed!=null&&elapsed<maxReportedTmax?' Пик ещё может не наступить для части диапазона Tmax; не считай время от укола как время после пика.':'');
+ const elapsedLabel=$('#pkElapsedLabel');
+ if(elapsedLabel)elapsedLabel.textContent=parameters.tmaxHours?'Время после введения, ч (точка на модельной кривой)':'Время после пика, ч (Tmax неизвестен)';
+ label.textContent=t12Text+' · Tmax: '+tmaxText+'. '+modeText;
+ details.textContent=valueText+accumulationText+afterPeakText+journalWarning+' Для неизвестного Tmax показана только терминальная фаза после пика; неизвестный параметр не заменяется догадкой.';
+ const sourceUrl=human.sourceUrl||item.sourceUrl;
+ source.innerHTML='';
+ if(sourceUrl&&/^https:\/\//.test(sourceUrl)){
+  source.innerHTML='<a href="'+esc(sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(human.sourceLabel||item.sourceLabel||'Источник PK')+' ↗</a>';
+ }
+ (item.sources||[]).forEach(s=>{if(s&&s.url&&/^https:\/\//.test(s.url))source.innerHTML+=' · <a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.label||'Дополнительный источник')+' ↗</a>';});
 }
 
 function fillChartSelect(){
@@ -1859,6 +1989,10 @@ function fillChartSelect(){
   renderHalfLifeReference();
 }
 $('#chartPep').onchange = () => { renderHalfLifeReference(); drawChart(); };
+['pkElapsedHours','pkRepeatIntervalHours','pkUseJournal'].forEach(id=>{
+ const control=$('#'+id); if(control)control.addEventListener('input',renderHalfLifeReference);
+ if(control&&id==='pkUseJournal')control.addEventListener('change',renderHalfLifeReference);
+});
 function showChartEmpty(message){
  const canvas=$('#chartCanvas'),empty=$('#chartEmpty');
  if(canvas)canvas.hidden=true;
