@@ -6,6 +6,12 @@ function dateDaysAgo(days) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 }
 
+function dateDaysFromNow(days) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+}
+
 test.beforeEach(async ({ page }) => {
   await page.route('https://telegram.org/**', route => route.abort());
   await page.goto('/');
@@ -318,4 +324,51 @@ test('journal records can be edited and deleted after backdating', async ({ page
   page.once('dialog', confirmation => confirmation.accept());
   await entry.locator('[data-act="del"]').click();
   await expect(page.locator('#histList .card').filter({ hasText: 'BPC-157' })).toHaveCount(0);
+});
+
+test('schedule wizard creates interval events, shows a calendar, pauses and edits future plans', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog = page.locator('#mInj');
+  await dialog.locator('#f-search').fill('BPC157');
+  const row = dialog.locator('#f-pep-results label.pep-search-result').filter({ hasText: 'BPC-157' }).first();
+  await expect(row).toBeVisible();
+  await row.click();
+  await dialog.locator('#f-dose').fill('250');
+  await dialog.locator('#f-unit').selectOption('мкг');
+  await dialog.locator('#btnCourse').click();
+
+  const schedule = page.locator('#mSchedule');
+  await expect(schedule).toBeVisible();
+  await schedule.locator('#c-repeat').selectOption('interval');
+  await schedule.locator('#c-start').fill(dateDaysFromNow(1));
+  await schedule.locator('#c-days').fill('8');
+  await schedule.locator('#c-interval').fill('3');
+  await schedule.locator('#c-times').fill('09:00');
+  await expect(schedule.locator('#c-preview')).toContainText('Будет создано 3 событий');
+  await schedule.locator('#c-gen').click();
+  await expect(schedule).toBeHidden();
+
+  let course = page.locator('#courseList .card').filter({ hasText: 'BPC-157' }).first();
+  await expect(course).toBeVisible();
+  await course.locator('[data-a="calendar"]').click();
+  await expect(course.locator('.course-calendar')).toBeVisible();
+  await expect(course.locator('.course-calendar-day.has-events')).toHaveCount(3);
+
+  await course.locator('[data-a="pause"]').click();
+  course = page.locator('#courseList .card').filter({ hasText: 'BPC-157' }).first();
+  await expect(course).toContainText('Расписание приостановлено');
+  await course.locator('[data-a="pause"]').click();
+  course = page.locator('#courseList .card').filter({ hasText: 'BPC-157' }).first();
+  await expect(course).not.toContainText('Расписание приостановлено');
+
+  await course.locator('[data-a="edit"]').click();
+  await expect(schedule).toBeVisible();
+  await schedule.locator('#c-interval').fill('2');
+  await expect(schedule.locator('#c-preview')).toContainText('Будет создано 4 событий');
+  page.once('dialog', confirmation => confirmation.accept());
+  await schedule.locator('#c-gen').click();
+  await expect(schedule).toBeHidden();
+  course = page.locator('#courseList .card').filter({ hasText: 'BPC-157' }).first();
+  await expect(course).toContainText('4 событий');
 });
