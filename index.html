@@ -203,6 +203,7 @@
     </div>
     <label for="chartPep">Соединение из моего журнала</label>
     <select id="chartPep"></select>
+    <div class="card pk-half-life-registry" id="pkHalfLifeRegistry"><b>Период полувыведения соединений из моего журнала</b><p class="muted small">Здесь для каждого препарата отдельно показан подтверждённый человеческий t½. Неподтверждённые или пользовательские значения не подставляются в расчёт.</p><div id="pkHalfLifeRows" aria-live="polite"></div></div>
     <div class="card journal-timeline-card">
       <b>Хронология моих записей</b>
       <p class="muted small">Каждая точка — сохранённая запись из вашего журнала. По вертикали события разделены по статусу; доза показывается в подписи, без смешивания разных единиц измерения.</p>
@@ -224,27 +225,23 @@
 
     <details class="card advanced-pk" id="advancedPk" open>
       <summary><b>Модельный PK-график</b><span class="muted small">Открыт сразу; строится только при наличии подходящих человеческих PK-данных</span></summary>
-      <p class="muted small">Этот раздел не заменяет личный график: он строит отдельную модельную кривую и может быть недоступен для соединений без подходящих PK-данных.</p>
-      <div class="screen-title" id="chartTitle">Модель остаточного эквивалента</div>
+      <p class="muted small">Модель строится отдельно для одного выбранного соединения. Для абсолютной шкалы мг/л нужны подтверждённые человеческие t½, Tmax и apparent V/F для конкретной формы и пути введения; при отсутствии любого из этих параметров кривая не рисуется.</p>
+      <div class="screen-title" id="chartTitle">Расчётная концентрация в плазме · мг/л</div>
       <div class="card pk-reference-card" id="pkReferencePanel">
         <b>Фармакокинетика: пик, накопление и выведение</b>
         <p class="muted small" id="pkReferenceText">Выберите соединение: будут показаны только доступные для этой формы/пути человеческие PK-данные.</p>
         <div class="pk-metrics" id="pkReferenceMetrics" aria-live="polite"></div>
         <div class="pk-model-controls">
-          <label id="pkElapsedLabel" for="pkElapsedHours">Время после введения, ч (для расчёта точки)</label>
-          <input id="pkElapsedHours" type="number" min="0" step="0.5" inputmode="decimal" placeholder="Например, 72">
-          <label id="pkRepeatIntervalLabel" for="pkRepeatIntervalHours">Интервал повторных введений, ч (необязательно)</label>
-          <input id="pkRepeatIntervalHours" type="number" min="0.1" step="0.5" inputmode="decimal" placeholder="Например, 84 (3,5 дня)">
-          <p class="muted small" id="pkIntervalModeHint">Для сценария с интервалом 3,5 дня введите 84 часа. Когда используется журнал, модель берёт фактические даты и время завершённых записей.</p>
-          <label class="pk-model-check"><input id="pkUseJournal" type="checkbox" checked> Использовать завершённые записи из моего журнала</label>
-          <p class="muted small">Важно: это нормированный математический PK-индекс, а не измеренная концентрация крови (мг/л), не количество вещества в мг в организме и не прогноз эффекта. Модель предполагает пропорциональную дозе кинетику, однокамерное распределение и упрощённые всасывание/выведение по человеческим t½ и Tmax. Для абсолютной концентрации нужны валидированные параметры конкретной молекулы и формы, которых здесь нет. Tmax — время максимальной концентрации в плазме, а не пик эффекта. Интервал — только математический сценарий, а не рекомендация по режиму. Для депо-форм обычная кривая не строится.</p>
+          <p class="muted small">График строится по календарным датам и фактическим завершённым записям выбранного соединения. По вертикали — расчётная концентрация в плазме, мг/л, а не мг вещества во всём организме.</p>
+          <p class="muted small" id="pkIntervalModeHint">Ожидание данных журнала. Будущие и пропущенные записи в кривую не включаются.</p>
+          <input id="pkElapsedHours" type="hidden" value="">
         </div>
         <div class="pk-timeline-controls">
           <label for="pkTimelineSlider" id="pkTimelineSliderLabel">Перемещайте курсор по графику, чтобы выбрать момент времени</label>
           <input id="pkTimelineSlider" type="range" min="0" max="1000" step="1" value="1000" disabled>
           <output id="pkTimelineReadout" for="pkTimelineSlider">Выберите точку на графике</output>
         </div>
-        <canvas id="pkReferenceCanvas" width="640" height="280" aria-label="Интерактивный нормированный модельный PK-профиль; проведите пальцем для выбора времени" style="width:100%;height:230px;display:block;touch-action:pan-y"></canvas>
+        <canvas id="pkReferenceCanvas" width="640" height="280" aria-label="Расчётная концентрация в плазме в мг на литр по датам завершённых записей; перемещайте курсор по времени" style="width:100%;height:230px;display:block;touch-action:pan-y"></canvas>
         <div id="pkReportedTime" class="pk-reported-time" aria-live="polite"></div>
         <details class="pk-all-times">
           <summary>Временные значения из списка — все соединения</summary>
@@ -357,7 +354,8 @@
     <div class="grab"></div><h2 id="injTitle">Добавить инъекцию</h2>
     <label for="f-search">Пептид — поиск по названию или синониму</label>
     <input id="f-search" type="search" placeholder="Например, BPC-157 или GHK-Cu" autocomplete="off" aria-controls="f-pep">
-    <select id="f-pep" size="5" aria-label="Результаты поиска соединений" style="margin-top:6px"></select>
+    <select id="f-pep" aria-label="Выбранное соединение" hidden aria-hidden="true" tabindex="-1"></select>
+    <div id="f-pep-results" class="pep-search-results" role="listbox" aria-label="Результаты поиска соединений"></div>
     <div id="f-pep-status" class="muted small" role="status" aria-live="polite">Пептид не выбран. Найдите его и выберите из списка.</div>
     <div class="row">
       <div class="grow"><label>Доза</label><input type="number" id="f-dose" min="0" step="any" inputmode="decimal"></div>
