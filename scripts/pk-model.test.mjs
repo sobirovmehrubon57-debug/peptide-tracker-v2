@@ -9,6 +9,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const context = createContext({ window: {} });
 runInContext(readFileSync(resolve(root, "js/pk-model.js"), "utf8"), context);
 const PK = context.window.PT_PK_MODEL;
+runInContext(readFileSync(resolve(root, "js/catalog-data.js"), "utf8"), context);
+const catalog = context.window.PT_CATALOG;
+const catalogItems = catalog.DEFAULT_PEPTIDES.concat(catalog.DEFAULT_COMPOUNDS);
 
 test("Retatrutide uses the published six-day human half-life and 12–72 h Tmax range", () => {
   const item = {
@@ -251,4 +254,18 @@ test("concentration ranges preserve half-life, Tmax and V/F endpoints instead of
   assert.deepEqual(Array.from(p.halfLifeHours), [120, 144]);
   assert.deepEqual(Array.from(p.tmaxHours), [8, 72]);
   assert.deepEqual(Array.from(p.apparentVolumeL), [9.7, 11.8]);
+});
+
+
+test("catalog concentration eligibility is limited to entries with complete source-backed SC parameters", () => {
+  for (const id of ["d18", "d20", "d23"]) {
+    const item = catalogItems.find(entry => entry.id === id);
+    assert.ok(item, "missing catalogue entry " + id);
+    const parameters = PK.resolveParameters(item);
+    assert.equal(parameters.eligible, true, id + " human t½");
+    assert.equal(parameters.concentrationEligible, true, id + " plasma concentration");
+  }
+  const bpc = catalogItems.find(entry => entry.id === "d1");
+  assert.ok(bpc);
+  assert.equal(PK.resolveParameters(bpc).eligible, false);
 });
