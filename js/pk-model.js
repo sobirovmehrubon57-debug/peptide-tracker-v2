@@ -48,7 +48,10 @@ function resolveParameters(item) {
   if (human.halfLifeType === 'depot_release') {
     return { eligible: false, reason: 'Высвобождение из депо нельзя моделировать как обычное терминальное выведение.', human, depotRelease: true };
   }
-  const halfLifeHours = normalizeRange(item.halfLifeRangeHours, item.halfLifeHours);
+  const rangeFromText = parseTmaxText(human.halfLifeText);
+  const explicitRange = normalizeRange(item.halfLifeRangeHours, null);
+  const halfLifeHours = explicitRange || (rangeFromText && rangeFromText[0] !== rangeFromText[1]
+    ? rangeFromText : normalizeRange(null, item.halfLifeHours));
   if (!halfLifeHours) return { eligible: false, reason: 'Человеческий t½ не установлен в пригодном для модели виде.', human };
   const tmaxHours = normalizeRange(human.tmaxRangeHours, human.tmaxHours) || parseTmaxText(human.tmax);
   return {
