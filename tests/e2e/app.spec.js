@@ -83,24 +83,31 @@ test('entry modal supports focus, Escape and close button', async ({ page }) => 
   await expect(dialog).toBeHidden();
 });
 
-test('injection peptide search filters and selects from the native mobile list', async ({ page }) => {
+test('injection peptide search uses tappable native radio rows and compact aliases', async ({ page }) => {
   await page.locator('#nav button[data-screen="today"]').click();
   await page.locator('#btnAddToday').click();
   const dialog = page.locator('#mInj');
   const search = dialog.locator('#f-search');
   const select = dialog.locator('#f-pep');
+  const results = dialog.locator('#f-pep-results');
   const status = dialog.locator('#f-pep-status');
 
   await expect(status).toContainText('Пептид не выбран');
-  await search.fill('BPC-157');
-  await expect(select).toBeVisible();
-  await expect(select).toHaveAttribute('size', '5');
-  const firstOption = select.locator('option:not([disabled])').first();
-  const value = await firstOption.getAttribute('value');
-  expect(value).toBeTruthy();
-  await select.selectOption(value);
-  await expect(status).toContainText('Выбрано:');
-  await expect(status).toContainText((await firstOption.textContent()).trim());
+  await search.fill('BPC157');
+  const bpcRow = results.locator('label.pep-search-result').filter({ hasText: 'BPC-157' }).first();
+  await expect(bpcRow).toBeVisible();
+  await bpcRow.click();
+  await expect(bpcRow.locator('input[type="radio"]')).toBeChecked();
+  await expect(select).toHaveValue('d1');
+  await expect(status).toContainText('Выбрано: BPC-157');
+
+  await search.fill('GHKCU');
+  const ghkRow = results.locator('label.pep-search-result').filter({ hasText: 'GHK-Cu' }).first();
+  await expect(ghkRow).toBeVisible();
+  await ghkRow.click();
+  await expect(ghkRow.locator('input[type="radio"]')).toBeChecked();
+  await expect(select).toHaveValue('d11');
+  await expect(status).toContainText('Выбрано: GHK-Cu');
 
   await dialog.locator('#f-status [data-v="done"]').click();
   await expect(dialog.locator('#f-status [data-v="done"]')).toHaveClass(/on/);
@@ -159,9 +166,13 @@ test('oral semaglutide and orforglipron are separate searchable catalogue forms'
   await expect(page.locator('.catalog-open-btn').filter({hasText:'Orforglipron (oral; FOUNDAYO)'})).toBeVisible();
 });
 
-test('half-life registry includes BPC-157 and TB-500 without claiming human plasma models', async ({ page }) => {
+test('half-life reference explains its purpose and stays collapsed until opened', async ({ page }) => {
   await page.locator('#nav button[data-screen="history"]').click();
   await page.locator('#myInjectionTabs [data-my-view="chart"]').click();
+  const details=page.locator('#pkHalfLifeRegistry');
+  await expect(page.locator('.pk-reference-intro')).toContainText('не измерение вашего уровня и не прогноз эффекта');
+  expect(await details.evaluate(node => node.open)).toBe(false);
+  await details.locator('summary').click();
   const registry=page.locator('#pkHalfLifeRows');
   await expect(registry).toContainText('Подтверждённый человеческий t½');
   await expect(registry).toContainText('Пользовательские значения t½');

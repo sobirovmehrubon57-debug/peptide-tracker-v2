@@ -203,10 +203,17 @@
     </div>
     <label for="chartPep">Соединение из моего журнала</label>
     <select id="chartPep"></select>
-    <div class="card pk-half-life-registry" id="pkHalfLifeRegistry"><b>Период полувыведения соединений из моего журнала</b><p class="muted small">Здесь для каждого препарата отдельно показан подтверждённый человеческий t½. Неподтверждённые или пользовательские значения не подставляются в расчёт.</p><div id="pkHalfLifeRows" aria-live="polite"></div></div>
+    <section class="card pk-reference-intro">
+      <b>Зачем показывается период полувыведения (t½)</b>
+      <p class="muted small">t½ помогает понять, как быстро снижается уровень вещества, и является одним из параметров научной PK-модели. Это справочник по опубликованным данным, а не измерение вашего уровня и не прогноз эффекта. Человеческие, ограниченные, доклинические и пользовательские сведения разделены.</p>
+      <details class="pk-half-life-registry" id="pkHalfLifeRegistry">
+        <summary>Открыть справочник t½ по всем соединениям каталога</summary>
+        <div id="pkHalfLifeRows" aria-live="polite"></div>
+      </details>
+    </section>
     <div class="card journal-timeline-card">
-      <b>Хронология моих записей</b>
-      <p class="muted small">Каждая точка — сохранённая запись из вашего журнала. По вертикали события разделены по статусу; доза показывается в подписи, без смешивания разных единиц измерения.</p>
+      <b>Хронология записей — доступна и без PK-модели</b>
+      <p class="muted small">Здесь видны ваши сохранённые события по любому соединению из журнала. Это история записей и доз, а не расчёт количества вещества в организме.</p>
       <div class="seg wrap journal-timeline-ranges" id="journalTimelineRanges">
         <button type="button" data-range="7d">7 дней</button>
         <button type="button" data-range="30d" class="on">30 дней</button>
@@ -224,8 +231,8 @@
     </div>
 
     <details class="card advanced-pk" id="advancedPk" open>
-      <summary><b>Модельный PK-график</b><span class="muted small">Открыт сразу; строится только при наличии подходящих человеческих PK-данных</span></summary>
-      <p class="muted small">Модель строится отдельно для выбранного соединения и учитывает только завершённые записи журнала. Для расчёта нужны подтверждённые человеческие t½, Tmax и apparent V/F либо CL/F для конкретной формы и пути введения; при нехватке данных график не рисуется.</p>
+      <summary><b>Научная PK-модель</b><span class="muted small">Расчёт доступен не для каждого соединения: нужны совместимые человеческие данные</span></summary>
+      <p class="muted small">Этот график пытается оценить модельное количество только там, где для конкретной формы и пути опубликованы совместимые человеческие t½, Tmax и apparent V/F или CL/F. Для остальных соединений остаётся доступной хронология записей выше — научные параметры не подменяются догадками.</p>
       <div class="screen-title" id="chartTitle">Расчётное количество в модельном компартменте · мг-экв.</div>
       <div class="card pk-reference-card" id="pkReferencePanel">
         <b>Фармакокинетика: пик, накопление и выведение</b>
@@ -244,8 +251,8 @@
         <canvas id="pkReferenceCanvas" width="640" height="280" aria-label="Расчётное количество в модельном компартменте в мг-экв. по датам завершённых записей; перемещайте курсор по времени" style="width:100%;height:280px;display:block;touch-action:pan-y"></canvas>
         <div id="pkReportedTime" class="pk-reported-time" aria-live="polite"></div>
         <details class="pk-all-times">
-          <summary>Временные значения из списка — все соединения</summary>
-          <p class="muted small">Здесь собраны все присланные интервалы. Они не считаются подтверждённым t½; отдельно показаны только те человеческие PK-значения, которые уже имеют собственный источник в карточке.</p>
+          <summary>Непроверенные интервалы из загруженного списка</summary>
+          <p class="muted small">Это отдельные значения из пользовательского списка, а не подтверждённые периоды полувыведения. Они не используются для построения научной кривой.</p>
           <div id="pkAllTimesList" class="pk-all-times-list"></div>
         </details>
         <div class="pk-injection-breakdown" id="pkInjectionBreakdown" aria-live="polite"></div>
@@ -353,8 +360,9 @@
   <div class="sheet">
     <div class="grab"></div><h2 id="injTitle">Добавить инъекцию</h2>
     <label for="f-search">Пептид — найдите название и выберите строку ниже</label>
-    <input id="f-search" type="search" placeholder="Например, BPC-157 или GHK-Cu" autocomplete="off" aria-controls="f-pep">
-    <select id="f-pep" class="pep-picker-select" size="5" aria-label="Выберите соединение из результатов поиска"></select>
+    <input id="f-search" type="search" placeholder="Например, BPC157, GHKCU или тирзепатид" autocomplete="off" aria-controls="f-pep-results">
+    <select id="f-pep" hidden aria-hidden="true" tabindex="-1" aria-label="Выбранное соединение"></select>
+    <div id="f-pep-results" class="pep-search-results" role="radiogroup" aria-label="Результаты поиска соединений"></div>
     <div id="f-pep-status" class="muted small" role="status" aria-live="polite">Пептид не выбран. Найдите его и выберите из списка.</div>
     <div class="row">
       <div class="grow"><label>Доза</label><input type="number" id="f-dose" min="0" step="any" inputmode="decimal"></div>

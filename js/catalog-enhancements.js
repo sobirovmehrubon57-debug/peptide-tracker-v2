@@ -83,7 +83,12 @@
     ].flat().filter(Boolean).join(' ');
     const normalized = normalize(searchable);
     const words = normalized.split(' ');
-    if (!tokens.every(token => tokenMatches(token, words))) return 0;
+    // Also match compact forms when punctuation or spaces were omitted:
+    // BPC157 ↔ BPC-157, GHKCU ↔ GHK-Cu, MOTSc ↔ MOTS-c.
+    const compactQuery = q.replace(/\s+/g, '');
+    const compactText = normalized.replace(/\s+/g, '');
+    const compactMatch = compactQuery.length >= 4 && compactText.includes(compactQuery);
+    if (!tokens.every(token => tokenMatches(token, words)) && !compactMatch) return 0;
 
     const name = normalize(item && item.name);
     const aliases = normalize(item && item.aliases);
@@ -91,6 +96,7 @@
     if (name === q) score += 120;
     else if (name.startsWith(q)) score += 60;
     if (aliases.split(' ').some(alias => alias === q)) score += 35;
+    if (compactMatch) score += 30;
     if (tokens.some(token => name.split(' ').some(word => word.startsWith(token)))) score += 20;
     return score;
   }
