@@ -76,3 +76,10 @@ test("journal timestamps are not mapped to plasma curves when Tmax is unknown",(
   assert.match(app,/const journal=journalRequested&&!!parameters\.tmaxHours/);
   assert.match(app,/Журнал не привязан к этой кривой/);
 });
+
+test("PK model UI clearly distinguishes relative plasma model from body mass and clinical effect",()=>{
+  const html=readFileSync(resolve(root,"index.html"),"utf8");
+  assert.match(html,/Tmax — время максимальной концентрации в плазме/);
+  assert.match(html,/не количество вещества в мг в организме/);
+  assert.match(html,/пропорциональную дозе кинетику/);
+});
