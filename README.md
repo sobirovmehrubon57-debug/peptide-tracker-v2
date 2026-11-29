@@ -65,3 +65,9 @@ Brand aliases are search keys, not interchangeable product instructions. Current
 The catalogue supports side-by-side comparison of two records. It highlights differences in class, development/regulatory status, target, mechanism, studied route, human t½ wording, evidence tier and interpretation notes. It deliberately excludes dose schedules, preparation calculations and claims that products are interchangeable.
 
 Never commit Telegram bot tokens, API keys, passwords, private health records or identifying medication records.
+
+
+## Scheduled source-link audit
+The read-only workflow `.github/workflows/data-audit.yml` runs weekly and can also be started manually. It deduplicates HTTPS URLs in the built-in catalogue, checks them with HEAD requests and a small ranged GET fallback, and writes a GitHub Actions summary with healthy, broken (confirmed 404/410), blocked/rate-limited and temporary results. Only confirmed 404/410 responses are treated as broken; access restrictions and server errors are reported separately.
+
+This is a reachability check, not a scientific literature review or a verification of regulatory status, clinical claims, source freshness or PK accuracy. It never edits catalogue data, half-life values or confidence grades. A failed link should trigger manual source review and a pull request rather than an automatic data replacement.

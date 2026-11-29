@@ -1,0 +1,123 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
+import {
+  collectSources,
+  classifyStatus,
+  probeUrl,
+  auditSources
+} from "./audit-sources.mjs";
+
+const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
+
+test("source collector deduplicates HTTPS URLs and preserves record/field provenance",()=>{
+  const catalog={
+    DEFAULT_PEPTIDES:[{
+      id:"p1",name:"Compound One",sourceUrl:"https://example.org/paper",
+      pkDetails:{human:{sourceUrl:"https://example.org/paper",fieldSources:{halfLife:"https://example.org/label"}},nonclinical:[]},
+      sources:[{url:"https://example.org/second"}]
+    }],
+    DEFAULT_COMPOUNDS:[{
+      id:"p2",name:"Compound Two",sourceUrl:"http://example.org/insecure",
+      sources:[{url:"javascript:alert(1)"},{url:"https://example.org/second"}]
+    }]
+  };
+  const sources=collectSources(catalog);
+  assert.deepEqual(sources.map(source=>source.url),[
+    "https://example.org/label","https://example.org/paper","https://example.org/second"
+  ]);
+  const paper=sources.find(source=>source.url==="https://example.org/paper");
+  assert.deepEqual(paper.records,["Compound One"]);
+  assert.ok(paper.fields.includes("sourceUrl"));
+  assert.ok(paper.fields.includes("pkDetails.human.sourceUrl"));
+});
+
+test("collector sees the real built-in catalogue and returns only valid HTTPS URLs",()=>{
+  const source=readFileSync(resolve(root,"js/catalog-data.js"),"utf8");
+  const ctx={window:{}};
+  runInNewContext(source,ctx,{timeout:5000});
+  const urls=collectSources(ctx.window.PT_CATALOG);
+  assert.ok(urls.length>=20,"expected a useful collection of primary/official evidence links");
+  assert.equal(new Set(urls.map(item=>item.url)).size,urls.length);
+  for(const item of urls) assert.match(item.url,/^https:\/\//);
+});
+
+test("HTTP status classification distinguishes good, broken, blocked and transient states",()=>{
+  for(const status of [200,206,301,302,399]) assert.equal(classifyStatus(status),"healthy",String(status));
+  for(const status of [404,410]) assert.equal(classifyStatus(status),"broken",String(status));
+  for(const status of [401,403,405,429,501]) assert.equal(classifyStatus(status),"blocked",String(status));
+  for(const status of [0,500,502,503,504]) assert.equal(classifyStatus(status),"temporary",String(status));
+  assert.equal(classifyStatus(null,new Error("timeout")),"temporary");
+});
+
+test("HEAD success avoids a second request",async()=>{
+  const calls=[];
+  const fetchImpl=async(url,options)=>{
+    calls.push(options.method);
+    return {status:200,url,body:{cancel:async()=>{}}};
+  };
+  const result=await probeUrl("https://example.org/source",{fetchImpl});
+  assert.equal(result.classification,"healthy");
+  assert.equal(result.method,"HEAD");
+  assert.deepEqual(calls,["HEAD"]);
+});
+
+test("HEAD rejected by host falls back to ranged GET",async()=>{
+  const calls=[];
+  const fetchImpl=async(url,options)=>{
+    calls.push(options.method);
+    const status=options.method==="HEAD"?403:200;
+    return {status,url,body:{cancel:async()=>{}}};
+  };
+  const result=await probeUrl("https://example.org/source",{fetchImpl});
+  assert.equal(result.classification,"healthy");
+  assert.equal(result.status,200);
+  assert.equal(result.method,"GET");
+  assert.deepEqual(calls,["HEAD","GET"]);
+});
+
+test("source is broken only when the GET confirmation returns 404/410",async()=>{
+  const fetchImpl=async(url,options)=>({
+    status:options.method==="HEAD"?404:404,
+    url,body:{cancel:async()=>{}}
+  });
+  const result=await probeUrl("https://example.org/missing",{fetchImpl});
+  assert.equal(result.classification,"broken");
+  assert.equal(result.status,404);
+});
+
+test("HEAD 404 followed by successful GET is not a broken source",async()=>{
+  const fetchImpl=async(url,options)=>({
+    status:options.method==="HEAD"?404:206,
+    url,body:{cancel:async()=>{}}
+  });
+  const result=await probeUrl("https://example.org/limited-head",{fetchImpl});
+  assert.equal(result.classification,"healthy");
+  assert.equal(result.status,206);
+});
+
+test("non-HTTPS source cannot be probed",async()=>{
+  let called=false;
+  const result=await probeUrl("http://example.org",{fetchImpl:async()=>{called=true;}});
+  assert.equal(called,false);
+  assert.equal(result.classification,"blocked");
+});
+
+test("batch audit preserves source metadata while probing with bounded workers",async()=>{
+  const sources=Array.from({length:7},(_,i)=>({url:"https://example.org/"+i,records:["P"+i],fields:["sourceUrl"]}));
+  let active=0,maxActive=0;
+  const fetchImpl=async(url,options)=>{
+    active++;maxActive=Math.max(maxActive,active);
+    await Promise.resolve();
+    active--;
+    return {status:200,url,body:{cancel:async()=>{}}};
+  };
+  const results=await auditSources(sources,{fetchImpl,concurrency:2});
+  assert.equal(results.length,7);
+  assert.ok(maxActive<=2);
+  assert.ok(results.every(item=>item.classification==="healthy"));
+  assert.equal(results[3].records[0],"P3");
+});
