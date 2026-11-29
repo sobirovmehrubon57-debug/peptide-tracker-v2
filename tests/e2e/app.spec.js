@@ -71,6 +71,39 @@ test('entry modal supports focus, Escape and close button', async ({ page }) => 
   await expect(dialog).toBeHidden();
 });
 
+test('injection peptide search shows results and makes the selected compound explicit', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog = page.locator('#mInj');
+  const search = dialog.locator('#f-search');
+  const select = dialog.locator('#f-pep');
+  const status = dialog.locator('#f-pep-status');
+
+  await expect(status).toContainText('Пептид не выбран');
+  await search.fill('BPC-157');
+  const result = select.locator('option').filter({ hasText: 'BPC-157' }).first();
+  await expect(result).toBeAttached();
+  await expect(status).toContainText('Найдено:');
+  await select.selectOption(await result.getAttribute('value'));
+  await expect(status).toContainText('Выбрано: BPC-157');
+
+  await search.fill('no-such-compound-xyz');
+  await expect(status).toContainText('Совпадений не найдено');
+  await expect(select).toHaveValue('');
+  await expect(dialog.locator('#f-dose')).toHaveValue('');
+  await dialog.getByRole('button', { name: 'Отмена' }).click();
+});
+
+test('PK model panel is open and clearly distinguishes its index from blood concentration', async ({ page }) => {
+  await page.locator('#nav button[data-screen="history"]').click();
+  await page.locator('#myInjectionTabs [data-my-view="chart"]').click();
+  const panel = page.locator('#advancedPk');
+  await expect(panel).toBeVisible();
+  expect(await panel.evaluate(node => node.open)).toBe(true);
+  await expect(panel).toContainText('не измеренная концентрация');
+  await expect(panel.locator('#pkIntervalModeHint')).toContainText('84 часа');
+});
+
 test('mobile layout has no horizontal page overflow and key controls meet 44px targets', async ({ page }) => {
   const dimensions = await page.evaluate(() => ({
     viewport: document.documentElement.clientWidth,
