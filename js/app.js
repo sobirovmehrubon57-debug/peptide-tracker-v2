@@ -7,6 +7,8 @@ const DEVICE_INVENTORY = window.PT_DEVICE_INVENTORY;
 if (!DEVICE_INVENTORY) throw new Error('Device inventory module did not load');
 const CatalogUX = window.PT_CATALOG_UX;
 if (!CatalogUX) throw new Error('Catalog enhancement module did not load');
+const CompareUX = window.PT_COMPARE;
+if (!CompareUX) throw new Error('Comparison module did not load');
 
 /* ================= Поиск и метаданные каталога ================= */
 function normalizeCatalogText(value){ return CatalogUX.normalize(value); }
@@ -481,6 +483,7 @@ $('#histFilter').onchange = renderHistory;
 
 /* ================= Экран «Пептиды» ================= */
 let catalogFavoritesOnly = false;
+let catalogCompareIds = [], catalogCompareOpen = false;
 function catalogStorage(){
   try { return window.localStorage; } catch (error) { return null; }
 }
@@ -511,6 +514,61 @@ function toggleCatalogFavorite(id){
   renderPeptides();
   renderCatalogRecent();
 }
+function compareCellMarkup(cell){
+  const source = cell && cell.source;
+  const link = source && /^https:\/\//.test(source.url)
+    ? '<a class="catalog-compare-source" href="' + esc(source.url) + '" target="_blank" rel="noopener noreferrer">' + esc(source.label || 'Источник') + ' ↗</a>'
+    : '';
+  return '<div>' + esc(cell && cell.value) + '</div>' + link;
+}
+function renderCatalogComparePanel(){
+  const panel = $('#catalogComparePanel');
+  if (!panel) return;
+  if (!catalogCompareOpen || catalogCompareIds.length !== 2){ panel.hidden = true; return; }
+  const left = byId(peptides, catalogCompareIds[0]), right = byId(peptides, catalogCompareIds[1]);
+  if (!left || !right){ catalogCompareOpen = false; panel.hidden = true; return; }
+  const rows = CompareUX.rows(left, right);
+  panel.innerHTML =
+    '<div class="row" style="align-items:flex-start;margin-bottom:10px"><div class="grow"><b>Сравнение карточек</b><div class="muted small">Различающиеся параметры отмечены. На узком экране таблицу можно прокручивать по горизонтали.</div></div><button type="button" class="icon-btn" id="btnCompareClose" aria-label="Закрыть сравнение">×</button></div>' +
+    '<div class="compare-table-wrap"><table class="compare-table"><thead><tr><th>Параметр</th><th>' + esc(left.name) + '</th><th>' + esc(right.name) + '</th></tr></thead><tbody>' +
+    rows.map(row => '<tr><th scope="row">' + esc(row.label) + '</th><td class="' + (row.different ? 'compare-different' : '') + '">' + compareCellMarkup(row.left) + '</td><td class="' + (row.different ? 'compare-different' : '') + '">' + compareCellMarkup(row.right) + '</td></tr>').join('') +
+    '</tbody></table></div>' +
+    '<p class="muted small" style="margin:10px 0 0">Сравнение справочное. Здесь нет схем дозирования, расчётов приготовления и утверждений о взаимозаменяемости продуктов.</p>';
+  panel.hidden = false;
+  const close = panel.querySelector('#btnCompareClose');
+  if (close) close.onclick = () => { catalogCompareOpen = false; renderCatalogComparePanel(); };
+}
+function renderCatalogCompare(){
+  const bar = $('#catalogCompareBar');
+  if (!bar) return;
+  catalogCompareIds = catalogCompareIds.filter(id => byId(peptides, id));
+  const selected = catalogCompareIds.map(id => byId(peptides, id));
+  bar.hidden = selected.length === 0;
+  const status = $('#catalogCompareStatus');
+  if (status) status.textContent = 'Выбрано ' + selected.length + ' из 2: ' + selected.map(p => p.name).join(' · ');
+  const openButton = $('#btnOpenCompare'), clearButton = $('#btnClearCompare');
+  if (openButton) openButton.disabled = selected.length !== 2;
+  if (clearButton) clearButton.disabled = selected.length === 0;
+  if (selected.length !== 2) catalogCompareOpen = false;
+  renderCatalogComparePanel();
+}
+function toggleCatalogCompare(id){
+  const result = CompareUX.toggleSelection(catalogCompareIds, id, 2);
+  if (!result.changed && result.limitReached){
+    toast('Можно выбрать только две карточки. Сначала уберите одну из выбранных.');
+    return;
+  }
+  catalogCompareIds = result.selected;
+  catalogCompareOpen = false;
+  renderPeptides();
+}
+$('#btnOpenCompare').onclick = () => {
+  if (catalogCompareIds.length !== 2) return;
+  catalogCompareOpen = true;
+  renderCatalogCompare();
+  $('#catalogComparePanel').scrollIntoView({behavior:'smooth', block:'start'});
+};
+$('#btnClearCompare').onclick = () => { catalogCompareIds = []; catalogCompareOpen = false; renderPeptides(); };
 function renderPeptides(){
   const el = $('#pepList'); el.innerHTML = '';
   const q = $('#catalogSearch') ? $('#catalogSearch').value : '';
@@ -540,6 +598,7 @@ function renderPeptides(){
     favToggle.textContent = catalogFavoritesOnly ? '★ Показаны избранные' : '☆ Только избранное';
   }
   renderCatalogRecent();
+  renderCatalogCompare();
   if (!list.length){
     el.innerHTML = '<div class="card muted" style="text-align:center">' +
       (catalogFavoritesOnly && !favorites.length ? 'Пока нет избранных карточек. Нажмите ☆ рядом с названием соединения.' :
@@ -553,6 +612,7 @@ function renderPeptides(){
     const pkLabel = human && human.halfLifeText ? 'Человеческий t½: ' + human.halfLifeText :
       (p.pkDetails && p.pkDetails.nonclinical && p.pkDetails.nonclinical.length ? 'Только доклиническая PK' : 'Человеческие PK не установлены');
     const favorite = favorites.includes(p.id);
+    const compareSelected = catalogCompareIds.includes(p.id);
     const div = document.createElement('div');
     div.className = 'card catalog-card';
     div.setAttribute('role','group');
@@ -561,9 +621,11 @@ function renderPeptides(){
       (p.catalogFeatured ? ' <span class="catalog-chip featured-chip">Популярное / новое</span>' : '') +
       '<div style="margin-top:4px"><span class="catalog-chip">' + esc(kind) + '</span><span class="catalog-chip">' + esc(statusLabel) + '</span></div>' +
       '<div class="muted small">' + esc((p.target || 'Мишень не указана')) + ' · ' + esc(pkLabel) + '</div></div>' +
-      '<div class="catalog-card-actions"><button type="button" class="catalog-fav-btn" aria-label="' + (favorite ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + (favorite ? 'true' : 'false') + '">' + (favorite ? '★' : '☆') + '</button></div></div>';
+      '<div class="catalog-card-actions"><button type="button" class="catalog-fav-btn" aria-label="' + (favorite ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + (favorite ? 'true' : 'false') + '">' + (favorite ? '★' : '☆') + '</button>' +
+      '<button type="button" class="catalog-compare-btn" aria-label="' + (compareSelected ? 'Убрать из сравнения' : 'Добавить в сравнение') + '" aria-pressed="' + (compareSelected ? 'true' : 'false') + '">' + (compareSelected ? '✓' : '⇄') + '</button></div></div>';
     div.querySelector('.catalog-open-btn').onclick = () => openPepCard(p.id);
     div.querySelector('.catalog-fav-btn').onclick = () => toggleCatalogFavorite(p.id);
+    div.querySelector('.catalog-compare-btn').onclick = () => toggleCatalogCompare(p.id);
     el.appendChild(div);
   });
 }
