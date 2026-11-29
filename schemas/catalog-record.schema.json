@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sobirovmehrubon57-debug.github.io/peptide-tracker-v2/schemas/catalog-record.schema.json",
+  "title": "Peptide Tracker catalogue record",
+  "description": "Runtime model for a built-in catalogue card. Human and nonclinical PK remain separate.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "catalogType",
+    "catalogStatus",
+    "aliases",
+    "route",
+    "unit",
+    "halfLifeHours",
+    "pkEvidence",
+    "pkDetails"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "catalogType": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Chemical/record class; e.g. peptide or hormone."
+    },
+    "catalogStatus": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Regulatory/development status, not a usage recommendation."
+    },
+    "aliases": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "route": {
+      "type": "string",
+      "minLength": 1
+    },
+    "unit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "halfLifeHours": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0,
+      "description": "Validated human t½ in hours; null when no validated human value is available."
+    },
+    "pkEvidence": {
+      "enum": [
+        "label",
+        "human_study",
+        "preclinical",
+        "unverified"
+      ]
+    },
+    "pkDetails": {
+      "type": "object",
+      "required": [
+        "human"
+      ],
+      "properties": {
+        "human": {
+          "type": "object",
+          "required": [
+            "status",
+            "halfLifeText"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "minLength": 1
+            },
+            "halfLifeText": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sourceUrl": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://"
+            },
+            "confidence": {
+              "enum": [
+                "high",
+                "moderate"
+              ],
+              "description": "Source-tier grade: high = official product label; moderate = published human study. Not a GRADE certainty rating."
+            },
+            "confidenceLabel": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "nonclinical": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "halfLifeHours"
+        ],
+        "properties": {
+          "halfLifeHours": {
+            "type": "number"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "pkDetails": {
+            "properties": {
+              "human": {
+                "required": [
+                  "sourceUrl",
+                  "confidence"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "halfLifeHours"
+        ],
+        "properties": {
+          "halfLifeHours": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "pkDetails": {
+            "properties": {
+              "human": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "animal_t12"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "animalT12"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "animal_half_life_hours"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
