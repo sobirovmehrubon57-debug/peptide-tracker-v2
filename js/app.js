@@ -19,6 +19,8 @@ const CompareUX = window.PT_COMPARE;
 if (!CompareUX) throw new Error('Comparison module did not load');
 const BackupValidation = window.PT_BACKUP_VALIDATION;
 if (!BackupValidation) throw new Error('Backup validation module did not load');
+const RemoteErasure = window.PT_REMOTE_ERASURE;
+if (!RemoteErasure) throw new Error('Remote erasure helper did not load');
 
 /* ================= Поиск и метаданные каталога ================= */
 function normalizeCatalogText(value){ return CatalogUX.normalize(value); }
@@ -207,7 +209,7 @@ function load(key, def){
   catch(e){ return def; }
 }
 let peptides, injections, settings, vials = [], courses = [], templates = [], diary = []; // заполняются в разделе «Запуск» после DEFAULT_PEPTIDES
-function saveAll(){
+function persistLocalState(){
   localStorage.setItem(LS.p, JSON.stringify(peptides));
   localStorage.setItem(LS.i, JSON.stringify(injections));
   localStorage.setItem(LS.s, JSON.stringify(settings));
@@ -215,6 +217,9 @@ function saveAll(){
   localStorage.setItem(LS.c, JSON.stringify(courses));
   localStorage.setItem(LS.t, JSON.stringify(templates));
   localStorage.setItem(LS.d, JSON.stringify(diary));
+}
+function saveAll(){
+  persistLocalState();
   cloudSync();
 }
 
@@ -1529,13 +1534,105 @@ const WIPE_WORD = 'УДАЛИТЬ';
 const wipeOk = () => $('#wipe-input').value.trim().toUpperCase() === WIPE_WORD;
 $('#btnWipe').onclick = () => { $('#wipe-input').value = ''; $('#wipe-ok').disabled = true; openModal('mWipe'); };
 $('#wipe-input').oninput = () => { $('#wipe-ok').disabled = !wipeOk(); };
-$('#wipe-ok').onclick = () => {
-  if (!wipeOk()) return;
-  injections = []; vials = []; courses = []; templates = []; diary = [];
+let wipeInProgress = false;
+function clearLocalUserData(){
+  injections = [];
+  vials = [];
+  courses = [];
+  templates = [];
+  diary = [];
   peptides = mergeCatalogDefaults([]);
   settings = { remindersEnabled: true, reminderMinutesBefore: 15 };
   overdueOnly = false;
-  saveAll(); closeModal($('#mWipe')); renderAll(); renderBadge(); toast('Данные очищены');
+  persistLocalState();
+  renderAll();
+  renderBadge();
+}
+async function eraseSyncedUserData(){
+  if (!TG || !TG.initData || !CS) throw new Error('telegram_sync_unavailable');
+  if (!serverSyncReady || serverSyncPaused) throw new Error('server_sync_not_ready');
+  if (serverSyncInFlight) throw new Error('server_sync_in_progress');
+
+  clearTimeout(_cloudT);
+  clearTimeout(_serverT);
+  serverSyncPending = false;
+  serverSyncPaused = true;
+
+  // Delete the Telegram copy first. If D1 is unavailable, the local data remain intact.
+  await RemoteErasure.removeTelegramCloudData(CS);
+  const result = await serverRequest('DELETE');
+  if (!result || result.deleted !== true || !Number.isSafeInteger(Number(result.revision))) {
+    throw new Error('server_delete_unconfirmed');
+  }
+  return result;
+}
+async function applyRemoteUserDeletion(remote){
+  clearTimeout(_cloudT);
+  clearTimeout(_serverT);
+  serverSyncPending = false;
+  serverSyncPaused = true;
+
+  // A D1 tombstone tells every updated device not to upload its stale local snapshot.
+  const localPinHash = settings && settings.pinHash;
+  injections = [];
+  vials = [];
+  courses = [];
+  templates = [];
+  diary = [];
+  peptides = mergeCatalogDefaults([]);
+  settings = Object.assign({ remindersEnabled: true, reminderMinutesBefore: 15 }, { pinHash: localPinHash });
+  overdueOnly = false;
+  persistLocalState();
+
+  let cloudCleanupFailed = !CS;
+  if (CS) {
+    try { await RemoteErasure.removeTelegramCloudData(CS); }
+    catch(error) { cloudCleanupFailed = true; }
+  }
+  const hash = await hashSyncPayload(buildSyncPayload());
+  rememberServerSync(Number(remote.revision) || 0, hash);
+  renderAll();
+  renderBadge();
+  serverSyncPaused = false;
+  await enableServerSync();
+  toast(cloudCleanupFailed
+    ? 'Данные удалены из D1 и на этом устройстве. Очистка Telegram CloudStorage не подтверждена.'
+    : 'Удалённые данные очищены на этом устройстве и синхронизируемых копиях.');
+}
+$('#wipe-ok').onclick = async () => {
+  if (!wipeOk() || wipeInProgress) return;
+  wipeInProgress = true;
+  $('#wipe-ok').disabled = true;
+  try {
+    let remote = null;
+    if (isTG) remote = await eraseSyncedUserData();
+    clearLocalUserData();
+    closeModal($('#mWipe'));
+    if (remote) {
+      const hash = await hashSyncPayload(buildSyncPayload());
+      rememberServerSync(Number(remote.revision), hash);
+      serverSyncPaused = false;
+      serverSyncReady = true;
+      setSyncStatus('synced');
+      toast('Личные записи удалены из Telegram и активного хранилища D1. Архивные копии могут сохраняться по правилам провайдера.');
+    } else {
+      toast('Локальные данные на этом устройстве очищены.');
+    }
+  } catch(error) {
+    if (serverSyncPaused) {
+      setSyncStatus('paused', 'Удаление не завершено. Текущие записи сохранены; откройте приложение заново и повторите.');
+      toast('Не удалось подтвердить удаление облачных копий. Записи на этом устройстве сохранены; повторите после переподключения.');
+    } else if (error && error.message === 'server_sync_not_ready') {
+      toast('Сначала дождитесь подтверждения синхронизации с D1, затем повторите удаление.');
+    } else if (error && error.message === 'server_sync_in_progress') {
+      toast('Сейчас сохраняются изменения. Дождитесь завершения и повторите удаление.');
+    } else {
+      toast('Не удалось подключиться к облаку Telegram. Записи на этом устройстве не изменены.');
+    }
+  } finally {
+    wipeInProgress = false;
+    $('#wipe-ok').disabled = !wipeOk();
+  }
 };
 $('#btnSettings').onclick = () => {
   screens.forEach(s => $('#screen-' + s).classList.remove('active'));
@@ -1875,6 +1972,12 @@ async function initializeServerSync(){
   const previousRevisionRaw = localStorage.getItem(SERVER_REVISION_KEY);
   const hasPreviousSync = !!previousHash && previousRevisionRaw !== null;
   const remoteRevision = Number(remote.revision);
+
+  if (remote.payload == null && remote.deleted === true && remoteRevision > 0) {
+    try { await applyRemoteUserDeletion(remote); }
+    catch(error) { reportServerSyncError(error); }
+    return;
+  }
 
   if (remote.payload == null) {
     if (remoteRevision !== 0) {
