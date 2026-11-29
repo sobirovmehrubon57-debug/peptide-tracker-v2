@@ -2272,21 +2272,9 @@ document.addEventListener('visibilitychange', () => {
 
 let pkTimelineInteraction=null;
 let pkTimelineDragging=false;
-function pkFormatHours(hours){
- if(!Number.isFinite(hours)||hours<0)return '—';
- if(hours<1)return Math.round(hours*60)+' мин';
- if(hours<48)return hours.toFixed(1)+' ч';
- return (hours/24).toFixed(1)+' дн.';
-}
 function pkTimeLabel(ts){
  const d=new Date(ts);
  return d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
-}
-function pkPercentRange(values){
- const clean=values.filter(Number.isFinite);
- if(!clean.length)return 'не рассчитывается';
- const min=Math.min(...clean),max=Math.max(...clean);
- return Math.abs(max-min)<0.05?min.toFixed(1)+'%':min.toFixed(1)+'–'+max.toFixed(1)+'%';
 }
 function formatUserReportedHours(hours){
  if(!Number.isFinite(Number(hours))||Number(hours)<0)return '—';
