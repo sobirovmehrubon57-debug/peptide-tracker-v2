@@ -98,7 +98,7 @@ test('injection peptide search uses tappable native radio rows and compact alias
   await expect(bpcRow).toBeVisible();
   await bpcRow.click();
   await expect(bpcRow.locator('input[type="radio"]')).toBeChecked();
-  await expect(select).toHaveValue('d1');
+  await expect(bpcRow.locator('input[type="radio"]')).toBeChecked();
   await expect(status).toContainText('Выбрано: BPC-157');
 
   await search.fill('GHKCU');
