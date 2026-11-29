@@ -146,3 +146,16 @@ test("human PK confidence label is present in the existing PK card renderer", ()
   assert.ok(sourced.every(item => ["high", "moderate"].includes(item.pkDetails.human.confidence)));
   assert.ok(appSource.includes("human.confidenceLabel"));
 });
+
+test("iOS layout adapts to the visual viewport, container resize and safe-area insets", () => {
+  const app = appSource;
+  const html = readFileSync(resolve(root, "index.html"), "utf8");
+  const css = readFileSync(resolve(root, "css/app.css"), "utf8");
+  assert.ok(app.includes("new ResizeObserver"));
+  assert.ok(app.includes("window.visualViewport.addEventListener('resize'"));
+  assert.ok(app.includes("syncAppViewport"));
+  assert.ok(css.includes("-webkit-overflow-scrolling:touch"));
+  assert.ok(css.includes("env(safe-area-inset-bottom)"));
+  assert.match(html, /name=["']viewport["'][^>]*viewport-fit=cover/);
+});
+
