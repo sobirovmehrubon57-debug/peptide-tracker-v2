@@ -67,3 +67,12 @@ test("residual dose model only accepts a scalar human half-life, never a range m
   assert.match(app, /function hasScalarHumanPK\(item\).*Number\.isFinite\(Number\(item\.halfLifeHours\)\)/);
   assert.match(app, /if \(!hasScalarHumanPK\(item\)\) return \{ value: null/);
 });
+
+test("residual-dose curve rejects values that are published only as half-life ranges",()=>{
+  assert.match(app,/const reportedRange=PKModel\.parseTmaxText\(human\.halfLifeText\)/);
+  assert.match(app,/return !\(reportedRange&&reportedRange\[0\]<reportedRange\[1\]\)/);
+});
+test("journal timestamps are not mapped to plasma curves when Tmax is unknown",()=>{
+  assert.match(app,/const journal=journalRequested&&!!parameters\.tmaxHours/);
+  assert.match(app,/Журнал не привязан к этой кривой/);
+});
