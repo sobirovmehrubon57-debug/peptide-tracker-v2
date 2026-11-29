@@ -33,7 +33,7 @@ Requires Node.js 22 or newer:
 
     node scripts/validate.mjs
     node --test scripts/catalog.test.mjs scripts/device-inventory.test.mjs scripts/catalog-enhancements.test.mjs scripts/cache-bust.test.mjs
-    npx --yes eslint@9 --config eslint.config.mjs "js/**/*.js" "scripts/**/*.mjs"
+    npx --yes eslint@10.16.0 --config eslint.config.mjs "js/**/*.js" "scripts/**/*.mjs"
 
 GitHub Actions runs tests and ESLint on pull requests and publishes GitHub Pages after successful validation on pushes to main. At deploy time, every local CSS and JavaScript URL receives the current commit SHA as its cache key, so manually maintained version strings cannot leave users on stale assets.
 
