@@ -420,3 +420,12 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .pk-half-life-row .pk-half-life-status{font-size:10px;color:var(--muted);font-weight:400}
 .pk-half-life-row[aria-current="true"] .pk-half-life-name{color:var(--accent);font-weight:700}
 #chartPlotContainer,#chartLegacySummary,#chartCompareLabel,#chartPep2{display:none!important}
+
+
+/* Scrollable full-catalog half-life registry */
+#pkHalfLifeRows{max-height:46vh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.pk-half-life-group{margin:8px 0 12px}
+.pk-half-life-group> b{display:block;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.pk-half-life-row{gap:10px}
+.pk-half-life-row .pk-half-life-name{font-size:13px}
+.pk-half-life-row .pk-half-life-status{max-width:48vw;line-height:1.35}
