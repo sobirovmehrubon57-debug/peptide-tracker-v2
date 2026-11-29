@@ -1928,9 +1928,9 @@ function renderHalfLifeReference(){
      ? summaries[0].finiteFactor.toFixed(2)+'×'
      : Math.min(...finiteValues).toFixed(2)+'–'+Math.max(...finiteValues).toFixed(2)+'×';
    const steadyRange=Math.abs(Math.max(...steadyValues)-Math.min(...steadyValues))<0.05
-     ? summaries[0].fractionOfSteadyState.toFixed(3)
-     : (Math.min(...steadyValues)).toFixed(1)+'–'+(Math.max(...steadyValues)).toFixed(1)+'%';
-   intervalText='Сценарий '+count+' введений через '+intervalDays+' дн.: модельный коэффициент накопления '+finiteRange+' относительно одной дозы; '+steadyRange+(steadyRange.includes('%')?'':'%')+' от расчётного steady state. Диапазон отражает диапазон t½. Это оценка по терминальному выведению, не измеренный Cmax.';
+     ? summaries[0].fractionOfSteadyState.toFixed(1)+'%'
+     : Math.min(...steadyValues).toFixed(1)+'–'+Math.max(...steadyValues).toFixed(1)+'%';
+   intervalText='Сценарий '+count+' введений через '+intervalDays+' дн.: модельный коэффициент накопления '+finiteRange+' относительно одной дозы; '+steadyRange+' от расчётного steady state. Диапазон отражает диапазон t½. Это оценка по терминальному выведению, не измеренный Cmax.';
   }
  }
  const threeDayPostPeak=specs.map(spec=>Math.pow(.5,72/spec.half)*100);
