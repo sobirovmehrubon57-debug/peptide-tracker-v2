@@ -24,3 +24,8 @@ The app PIN controls access to the interface; it does not encrypt browser storag
 The Worker expects `TELEGRAM_BOT_TOKEN` to be configured as a Cloudflare Worker secret. The deployment workflow reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from GitHub Actions secrets. Do not put these values in `wrangler.toml`, source files, workflow text, issues or logs. The D1 database identifier and allowed frontend origin in `wrangler.toml` are configuration identifiers, not authentication secrets.
 
 Repository code review cannot verify whether GitHub or Cloudflare secrets are actually configured, nor can it inspect provider backup settings. Confirm those settings in the respective dashboards and perform a restore test in a non-production environment before relying on them.
+
+
+## Deletion and retention limitation
+
+The current sync API exposes GET and PUT for the per-user state; it does not expose a dedicated user-data deletion endpoint. The app's clear-data action writes an empty active payload rather than proving physical erasure from provider-side backups or retained copies. Do not promise complete server-side erasure until a deletion flow, retention policy and provider-level verification have been implemented and tested.
