@@ -18,6 +18,31 @@ test('all primary navigation screens open', async ({ page }) => {
   }
 });
 
+test('injection search filters results and native selection chooses a peptide', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog = page.locator('#mInj');
+  await expect(dialog).toHaveClass(/open/);
+
+  await page.locator('#f-search').fill('BPC-157');
+  const select = page.locator('#f-pep');
+  await expect(select).toBeVisible();
+  await expect(select).toHaveAttribute('size', '5');
+
+  const firstOption = select.locator('option:not([disabled])').first();
+  const value = await firstOption.getAttribute('value');
+  const label = (await firstOption.textContent()).trim();
+  expect(value).toBeTruthy();
+  await select.selectOption(value);
+  await expect(page.locator('#f-pep-status')).toContainText('Выбрано:');
+  await expect(page.locator('#f-pep-status')).toContainText(label);
+
+  await page.locator('#f-status [data-v="done"]').click();
+  await expect(page.locator('#f-status [data-v="done"]')).toHaveClass(/on/);
+  await expect(page.locator('#f-dose')).toBeVisible();
+});
+
+
 test('catalog filters, search and card detail work', async ({ page }) => {
   const category = page.locator('#catalogCategory');
   for (const value of ['peptide', 'small_molecule', 'hormone', 'blend', 'other', 'all']) {
