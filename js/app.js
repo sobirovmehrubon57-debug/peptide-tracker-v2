@@ -396,7 +396,7 @@ function renderPepOptions(filter, includeId, selectedId){
   const favorites=CatalogUX.getFavorites(catalogStorage());
   const recent=CatalogUX.getRecent(catalogStorage(),5);
   const matches=peptides.map((p,index)=>({p,index,score:catalogSearchScore(p,query)}))
-    .filter(entry=>entry.p.catalogVisible!==false&&entry.score>0)
+    .filter(entry=>(entry.p.catalogVisible!==false||entry.p.id===includeId)&&entry.score>0)
     .filter(entry=>form==='all'||pickerFormKind(entry.p)===form)
     .filter(entry=>type==='all'||entry.p.catalogType===type)
     .filter(entry=>focus==='all'||(Array.isArray(entry.p.focusAreas)&&entry.p.focusAreas.includes(focus)))
