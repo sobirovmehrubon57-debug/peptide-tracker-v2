@@ -182,6 +182,31 @@
     "catalogNote": {
       "type": "string",
       "minLength": 1
+    },
+    "userReportedTime": {
+      "type": "object",
+      "required": ["entries", "note", "source", "verified"],
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["raw", "minHours", "maxHours", "kind", "verified", "kindLabel"],
+            "properties": {
+              "raw": {"type": "string", "minLength": 1},
+              "minHours": {"type": "number", "minimum": 0},
+              "maxHours": {"type": "number", "minimum": 0},
+              "kind": {"enum": ["unspecified_time", "tmax", "plasma_duration", "effect_duration"]},
+              "component": {"type": ["string", "null"]},
+              "verified": {"type": "boolean"},
+              "kindLabel": {"type": "string", "minLength": 1}
+            }
+          }
+        },
+        "note": {"type": "string"},
+        "source": {"enum": ["user_supplied_list"]},
+        "verified": {"type": "boolean"}
+      }
     }
   },
   "allOf": [
