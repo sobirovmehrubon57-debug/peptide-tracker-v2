@@ -602,7 +602,7 @@
   });
   curateRecord('user_gonadorelin', {
     catalogType: 'hormone', catalogStatus: 'approved',
-    target: 'GNRHR', mechanism: 'Эндогенный GnRH; агонист рецептора гонадотропин-рилизинг-гормона.',
+    target: 'Рецептор гонадотропин-рилизинг-гормона (GnRHR/GNRHR) на гонадотрофах гипофиза', mechanism: 'Эндогенный GnRH; агонист рецептора гонадотропин-рилизинг-гормона, регулирующий секрецию LH и FSH.'
     route: 'IV/SC; intranasal pump only where a specific registered product supports it',
     halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'unverified',
     pkDetails: { human: pk('not_established', 'Secondary sources describe distribution 2–10 min and terminal 10–40 min, but the supplied source is not a primary human PK report; no numeric value admitted.', 'IV/SC; formulation-specific', 'Не использовать Wikipedia как первоисточник для числовой human PK.'), nonclinical: [] },
