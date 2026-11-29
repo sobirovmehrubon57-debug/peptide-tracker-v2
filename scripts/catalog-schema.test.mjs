@@ -410,7 +410,7 @@ test("human absolute PK parameters require provenance and the one-compartment mo
     "animal evidence must not be accepted for human PK model parameters");
 });
 
-test("ma zdutide can retain human t½/Tmax while lacking the concentration model",()=>{
+test("mazdutide can retain human t½/Tmax while lacking the concentration model",()=>{
   const mazdutide=records.find(record=>record.id==="d56");
   assert.ok(mazdutide);
   assert.ok(mazdutide.pkDetails.human.parameterEvidence.halfLife);
