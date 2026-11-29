@@ -82,6 +82,32 @@ test("repeated administration model produces accumulation and a peak/trough", ()
   assert.ok(repeated.peakPercentOfSingleDoseCmax > repeated.troughPercentOfSingleDoseCmax);
 });
 
+test("an 84-hour interval represents a 3.5-day repeat scenario and preserves individual event times", () => {
+  const p = PK.resolveParameters({
+    halfLifeHours: 144,
+    pkEvidence: "human_study",
+    pkDetails: { human: { graphEligible: true, tmaxHours: 48 } }
+  });
+  const scenario = PK.buildScenarios(p)[0];
+  const repeatedDoses = PK.buildRepeatedAdministrations(84, 3, 1);
+  assert.deepEqual(repeatedDoses.map(dose => dose.timeHours), [0, -84, -168]);
+
+  const journalEvents = [
+    { timeHours: 0, amount: 1 },
+    { timeHours: 84, amount: 1 },
+    { timeHours: 168, amount: 1.5 }
+  ];
+  const at216 = PK.sumDoseResponses(216, scenario, journalEvents);
+  const expected = journalEvents.reduce((sum, dose) =>
+    sum + dose.amount * PK.normalizedSingleDose(216 - dose.timeHours, scenario), 0);
+  assert.ok(Number.isFinite(at216) && at216 > 0);
+  assert.ok(Math.abs(at216 - expected) < 1e-8);
+
+  const repeated = PK.simulateRepeated(84, scenario);
+  assert.ok(Number.isFinite(repeated.accumulationPeakRatio));
+  assert.ok(repeated.accumulationPeakRatio > 1);
+});
+
 test("unverified and unknown human PK are not plotted as human profiles", () => {
   const p = PK.resolveParameters({
     halfLifeHours: null,
