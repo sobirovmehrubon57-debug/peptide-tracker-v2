@@ -63,3 +63,9 @@ The built-in catalogue data model is documented by `schemas/catalog-record.schem
 Brand aliases are search keys, not interchangeable product instructions. Current mappings include Ozempic/Wegovy/Rybelsus → semaglutide, Mounjaro/Zepbound → tirzepatide and Saxenda/Victoza → liraglutide. Product form, indication and local approval remain brand- and jurisdiction-specific.
 
 Never commit Telegram bot tokens, API keys, passwords, private health records or identifying medication records.
+
+
+## Scheduled source-link audit
+The read-only workflow `.github/workflows/data-audit.yml` runs weekly and can also be started manually. It deduplicates HTTPS URLs in the built-in catalogue, checks them with HEAD requests and a small ranged GET fallback, and writes a GitHub Actions summary with healthy, broken (confirmed 404/410), blocked/rate-limited and temporary results. Only confirmed 404/410 responses are treated as broken; access restrictions and server errors are reported separately.
+
+This is a reachability check, not a scientific literature review or a verification of regulatory status, clinical claims, source freshness or PK accuracy. It never edits catalogue data, half-life values or confidence grades. A failed link should trigger manual source review and a pull request rather than an automatic data replacement.
