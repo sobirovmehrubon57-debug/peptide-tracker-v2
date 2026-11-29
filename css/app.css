@@ -462,3 +462,9 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 #f-oral-dose-preview{padding:7px 0;line-height:1.4}
 #f-oral-fields[hidden],#f-oral-solid-fields[hidden],#f-standard-dose[hidden]{display:none!important}
 @media(min-width:420px){.inj-picker-filters{grid-template-columns:1fr 1fr 1fr}.inj-picker-filters label:first-child{grid-column:auto}}
+
+.historical-bulk-fields{margin:12px 0;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--panel)}
+.historical-bulk-fields label{margin-top:0}
+.historical-bulk-fields textarea{width:100%;min-height:88px;resize:vertical;font:inherit;line-height:1.45}
+.historical-bulk-fields p{margin:7px 0 0;line-height:1.4}
+#f-bulk-fields[hidden]{display:none!important}
