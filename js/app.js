@@ -48,7 +48,7 @@ function doseToMg(dose, unit){
   if (!(n > 0) || !Number.isFinite(n)) return null;
   const u = normalizeCatalogText(unit);
   if (u === 'мг' || u === 'mg') return n;
-  if (u === 'мкг' || u === 'µg' || u === 'ug' || u === 'mcg') return n / 1000;
+  if (u === 'мкг' || u === 'mkg' || u === 'µg' || u === 'ug' || u === 'mcg') return n / 1000;
   if (u === 'г' || u === 'g') return n * 1000;
   return null;
 }
