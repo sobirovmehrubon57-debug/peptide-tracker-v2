@@ -11,3 +11,16 @@ Do not commit Telegram bot tokens, API keys, passwords, private health records, 
 ## Scope
 
 This repository contains a static frontend. The Telegram bot backend, hosting credentials, and bot configuration may live in separate systems and need their own security review.
+
+
+## Runtime data handling
+
+The app stores user records in browser storage and, when opened through Telegram with valid Mini App data, can synchronize them through Telegram Cloud Storage and the Peptide Tracker Worker into D1, partitioned by Telegram user ID. Records may include compound names, administration dates and amounts, notes, reported effects, stock information and diary entries.
+
+The app PIN controls access to the interface; it does not encrypt browser storage or JSON backup files. Backups therefore need the same care as other personal health-related records. The JSON export intentionally omits the PIN hash, and the Worker also removes `settings.pinHash` before persisting a sync payload.
+
+## Deployment credentials
+
+The Worker expects `TELEGRAM_BOT_TOKEN` to be configured as a Cloudflare Worker secret. The deployment workflow reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from GitHub Actions secrets. Do not put these values in `wrangler.toml`, source files, workflow text, issues or logs. The D1 database identifier and allowed frontend origin in `wrangler.toml` are configuration identifiers, not authentication secrets.
+
+Repository code review cannot verify whether GitHub or Cloudflare secrets are actually configured, nor can it inspect provider backup settings. Confirm those settings in the respective dashboards and perform a restore test in a non-production environment before relying on them.
