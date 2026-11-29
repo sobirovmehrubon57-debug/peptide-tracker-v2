@@ -1419,7 +1419,7 @@ async function applyRemoteUserDeletion(remote){
   overdueOnly = false;
   persistLocalState();
 
-  let cloudCleanupFailed = false;
+  let cloudCleanupFailed = !CS;
   if (CS) {
     try { await RemoteErasure.removeTelegramCloudData(CS); }
     catch(error) { cloudCleanupFailed = true; }
