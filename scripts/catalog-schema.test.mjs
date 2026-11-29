@@ -418,6 +418,10 @@ test("mazdutide can retain human t½/Tmax while lacking the concentration model"
   assert.match(mazdutide.pkDetails.human.halfLifeText,/(?:150\.9–403\.5 ч|~192 ч)/);
   assert.ok(mazdutide.pkDetails.human.tmax);
   assert.ok(mazdutide.pkDetails.human.sourceUrl);
+  assert.ok(mazdutide.pkDetails.human.parameterEvidence.halfLife);
+  assert.ok(mazdutide.pkDetails.human.parameterEvidence.tmax);
+  assert.equal(mazdutide.pkDetails.human.parameterEvidence.apparentVolume,undefined);
+  assert.equal(mazdutide.pkDetails.human.parameterEvidence.apparentClearance,undefined);
   assert.equal(mazdutide.pkDetails.human.concentrationModel,undefined);
   assert.equal(mazdutide.pkDetails.human.concentrationModel,undefined);
   assert.deepEqual(validate(mazdutide,schema),[]);
