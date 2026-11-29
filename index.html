@@ -99,14 +99,15 @@
       <form id="stock-calc-form" novalidate autocomplete="off">
         <div class="row">
           <div class="grow">
-            <label for="calc-total-mg">Вещество в картридже по маркировке, мг</label>
-            <input id="calc-total-mg" type="number" min="0" step="any" inputmode="decimal" placeholder="Например, 40">
+            <label for="calc-total-mg">Общее количество вещества во всём картридже, мг</label>
+            <input id="calc-total-mg" type="number" min="0" step="any" inputmode="decimal" placeholder="Например, 120 (40 мг/мл × 3 мл)">
           </div>
           <div class="grow">
             <label for="calc-total-ml">Объём картриджа по маркировке, мл</label>
             <input id="calc-total-ml" type="number" min="0" step="any" inputmode="decimal" placeholder="Например, 3">
           </div>
         </div>
+        <p class="muted small">Введите общее количество мг во всём картридже, а не концентрацию мг/мл. Например, 40 мг/мл × 3 мл = 120 мг.</p>
         <div class="row">
           <div class="grow">
             <label for="calc-total-units">Полная дозовая шкала картриджа, ед. (по инструкции ручки)</label>
