@@ -156,7 +156,8 @@
   function setLargeText(enabled, storage) {
     try {
       const target = safeStorage(storage);
-      if (target) target.setItem(FONT_KEY, enabled ? '1' : '0');
+      if (!target) return false;
+      target.setItem(FONT_KEY, enabled ? '1' : '0');
       return true;
     } catch (error) {
       return false;
