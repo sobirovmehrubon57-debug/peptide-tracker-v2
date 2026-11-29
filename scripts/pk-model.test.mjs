@@ -350,7 +350,7 @@ test("per-dose concentration scenarios preserve separate survodutide BMI populat
   assert.equal(scenarios.length,2);
   assert.deepEqual(Array.from(scenarios.map(x=>x.halfLifeHours)).sort((a,b)=>a-b),[118,126]);
   assert.deepEqual(Array.from(scenarios.map(x=>x.apparentVolumeL)).sort((a,b)=>a-b),[8.07,9.79]);
-  assert.equal(new Set(scenarios.map(x=>x.population)).size,2);
+  assert.equal(new Set(scenarios.map(x=>x.populationProfile)).size,2);
 });
 
 test("single-dose evidence records do not authorize concentration extrapolation beyond the studied dose",()=>{
