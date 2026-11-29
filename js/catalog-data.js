@@ -534,7 +534,7 @@ function cloneCatalogRecord(record){return record==null?record:JSON.parse(JSON.s
 function mergeCatalogDefaults(saved){
  const source=Array.isArray(saved)?saved.filter(p=>p&&typeof p.id==="string"):[];
  const byId=new Map(source.map(p=>[p.id,p]));
- const keys=["name","catalogType","catalogStatus","catalogVisible","catalogFeatured","regulatoryStatus","aliases","target","mechanism","route","unit","halfLifeHours","halfLifeRangeHours","actionClass","actionClassLabel","pkEvidence","pkDetails","absorptionLagHours","trackable","sourceUrl","sourceLabel","sources","lastVerified","doseDefault"];
+ const keys=["name","catalogType","catalogStatus","catalogVisible","catalogFeatured","regulatoryStatus","aliases","target","mechanism","route","unit","halfLifeHours","halfLifeRangeHours","actionClass","actionClassLabel","pkEvidence","pkDetails","absorptionLagHours","trackable","sourceUrl","sourceLabel","sources","lastVerified","doseDefault","focusAreas","recordOrigin","catalogNote"];
  DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(def=>{
   const old=byId.get(def.id);
   if(!old){byId.set(def.id,cloneCatalogRecord(def));return;}
