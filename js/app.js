@@ -2502,10 +2502,11 @@ function renderHalfLifeReference(){
  const logged=routeOk.map(record=>({record,time:new Date(record.datetimeISO).getTime(),amount:doseToMg(record.dose,record.unit)}))
   .filter(entry=>entry.amount>0&&Number.isFinite(entry.time)).sort((a,b)=>a.time-b.time);
  const pending=related.filter(record=>record.status==='pending'&&Number.isFinite(new Date(record.datetimeISO).getTime())&&new Date(record.datetimeISO).getTime()>now);
+ const skippedCount=related.filter(record=>record.status==='skipped').length;
  if($('#pkIntervalModeHint'))$('#pkIntervalModeHint').textContent=
   'Используются только завершённые записи: точные дата/время, фактическая доза и единицы. Включено '+logged.length+
   ' записей; исключено из-за пути '+routeExcluded.length+', из-за неподдерживаемых единиц '+unitExcluded.length+
-  '. Будущие планы ('+pending.length+') и пропуски не входят в кривую.';
+  '. Будущие планы ('+pending.length+') и пропущенные записи ('+skippedCount+') не входят в кривую.';
  if(!logged.length){
   label.textContent='t½ и параметры модели известны, но нет завершённых записей с подходящими дозой, единицами и путём введения.';
   details.textContent='Добавьте фактическую запись и отметьте её как «Сделано». Приложение не подставляет условную дозу и не рисует выдуманную концентрацию. Записи в МЕ не переводятся в мг автоматически.';
