@@ -83,3 +83,9 @@ test("PK model UI clearly distinguishes relative plasma model from body mass and
   assert.match(html,/не количество вещества в мг в организме/);
   assert.match(html,/пропорциональную дозе кинетику/);
 });
+
+test("journal-linked curve requires human Tmax and a matching administration route", () => {
+  assert.match(app, /PKModel\.routeMatches\(item\.route,human\.route\)/);
+  assert.match(app, /PKModel\.routeMatches\(record\.route\|\|item\.route,human\.route\)/);
+  assert.match(app, /journalRequested&&!journalRouteCompatible/);
+});
