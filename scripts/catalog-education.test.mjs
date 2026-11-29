@@ -59,5 +59,5 @@ test("catalogue detail renderer displays educational notes and verified HTTPS re
   assert.ok(app.includes("catalogEducationMarkup(p)"));
   assert.ok(app.includes("info.sources"));
   assert.ok(readme.includes("published study design and duration"));
-  assert.ok(readme.includes("not be presented as a recommended personal course"));
+  assert.ok(readme.includes("never be presented as a recommended personal course"));
 });
