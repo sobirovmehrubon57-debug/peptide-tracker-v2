@@ -323,3 +323,30 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .pk-injection-row .muted{display:block}
 .pk-cursor-help{font-size:11px;color:var(--muted);margin:5px 0}
 #pkReferenceCanvas{cursor:crosshair}
+
+
+.pk-reported-time{margin:10px 0;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.pk-reported-time[hidden]{display:none}
+.pk-reported-time-title{font-size:13px;font-weight:700;margin-bottom:6px}
+.pk-reported-unverified{display:inline-block;padding:4px 7px;border-radius:7px;background:rgba(255,159,10,.14);color:var(--warn);font-size:10px;font-weight:700;line-height:1.35}
+.pk-reported-time-item{margin-top:11px}
+.pk-reported-time-head{display:flex;flex-direction:column;gap:3px;line-height:1.35}
+.pk-reported-time-head b{font-size:12px}
+.pk-reported-time-head span{font-size:10px;color:var(--muted)}
+.pk-reported-track{position:relative;height:9px;margin:6px 0 2px;border-radius:999px;background:var(--line);overflow:hidden}
+.pk-reported-track i{position:absolute;top:0;bottom:0;display:block;min-width:3px;border-radius:999px;background:var(--warn);opacity:.9}
+.pk-reported-axis{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pk-reported-time p{line-height:1.4;margin:7px 0 0}
+.pk-all-times{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--panel)}
+.pk-all-times>summary{cursor:pointer;font-size:12px;font-weight:700}
+.pk-all-times>p{line-height:1.4;margin:8px 0}
+.pk-all-times-list{max-height:380px;overflow:auto;margin-top:8px;border-top:1px solid var(--line)}
+.pk-all-times-row{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;padding:8px 4px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.pk-all-times-row:hover{background:var(--panel2)}
+.pk-all-times-row.is-unlinked{opacity:.75}
+.pk-all-times-name{font-size:12px;font-weight:700}
+.pk-all-times-user,.pk-all-times-verified{font-size:10px;line-height:1.35;color:var(--muted);overflow-wrap:anywhere}
+.pk-all-times-verified:before{content:'Человеческий t½: ';font-weight:600}
+@media(min-width:520px){
+ .pk-all-times-row{display:grid;grid-template-columns:minmax(120px,1fr) minmax(170px,1.6fr) minmax(110px,.9fr);align-items:start;gap:10px}
+}
