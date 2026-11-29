@@ -426,6 +426,14 @@ setRange("d55",[118,130],"118–126 ч after first dose; 125–130 ч after repe
  const item=builtinById("d56");
  const human=item&&item.pkDetails&&item.pkDetails.human;
  if(!human)return;
+ human.halfLifeText=human.halfLifeText||"150.9–403.5 ч (наблюдаемый диапазон Phase 1b; высокая межиндивидуальная вариабельность)";
+ human.tmax=human.tmax||"Median около 72 ч; наблюдаемый диапазон 11.8–120 ч";
+ human.tmaxHours=human.tmaxHours||72;
+ human.tmaxRangeHours=human.tmaxRangeHours||[11.8,120];
+ human.route=human.route||"SC; mazdutide / IBI362 / LY3305677";
+ human.population=human.population||PK_SOURCE.mazdutide.population;
+ human.dose=human.dose||PK_SOURCE.mazdutide.dose;
+ human.sourceUrl=human.sourceUrl||PK_SOURCE.mazdutide.url;
  human.parameterEvidence=human.parameterEvidence||{
   halfLife:pkParameter(PK_SOURCE.mazdutide,277.2,"h",{range:[150.9,403.5]}),
   tmax:pkParameter(PK_SOURCE.mazdutide,72,"h",{range:[11.8,120]})
