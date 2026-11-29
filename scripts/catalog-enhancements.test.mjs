@@ -94,3 +94,11 @@ test("app integrates favorites, recent cards, deep links, share and field-level 
   assert.ok(app.includes("human.fieldSources"));
   assert.ok(app.includes("CatalogUX.searchScore"));
 });
+
+test("catalog cards expose separate accessible open and favorite buttons",()=>{
+  const app = readFileSync(resolve(root, "js/app.js"), "utf8");
+  assert.ok(app.includes("setAttribute('role','group')"));
+  assert.ok(app.includes("catalog-open-btn"));
+  assert.ok(app.includes("catalog-fav-btn"));
+  assert.equal(app.includes("setAttribute('role','button')"), false);
+});
