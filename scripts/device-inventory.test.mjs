@@ -170,10 +170,10 @@ test("pen forecast estimates depletion from completed injections linked to the e
   assert.equal(result.eventCount, 3);
   assert.equal(result.ignoredUnitCount, 1);
   assert.equal(result.observationDays, 20);
-  assert.ok(Math.abs(result.usedMg - 5) < 1e-12);
-  assert.ok(Math.abs(result.dailyUseMg - 0.25) < 1e-12);
-  assert.ok(Math.abs(result.daysLeft - 40) < 1e-10);
-  assert.equal(result.projectedEmptyAt, now + 40 * 24 * 60 * 60 * 1000);
+  assert.ok(Math.abs(result.usedMg - 3) < 1e-12);
+  assert.ok(Math.abs(result.dailyUseMg - 0.15) < 1e-12);
+  assert.ok(Math.abs(result.daysLeft - (10 / 0.15)) < 1e-10);
+  assert.equal(result.projectedEmptyAt, now + (10 / 0.15) * 24 * 60 * 60 * 1000);
 });
 
 test("pen forecast includes the same fixed per-injection priming allowance used by stock accounting", () => {
@@ -237,4 +237,23 @@ test("pen forecast refuses a missing or over-capacity stored remainder", () => {
   const pen = { id: "pen-a", pen: true, mg: 20 };
   assert.equal(Device.forecastPenStock(pen, [], now).reason, "invalid_stock");
   assert.equal(Device.forecastPenStock({ ...pen, remainingMcg: 21000 }, [], now).reason, "invalid_stock");
+});
+
+
+test("pen forecast uses the first linked injection as the baseline, not as measured interval consumption", () => {
+  const now = Date.parse("2026-03-31T00:00:00Z");
+  const daysAgo = days => new Date(now - days * 24 * 60 * 60 * 1000).toISOString();
+  const result = Device.forecastPenStock(
+    { id: "pen-a", pen: true, mg: 20, remainingMcg: 10000 },
+    [
+      { stockId: "pen-a", status: "done", dose: 5, unit: "мг", datetimeISO: daysAgo(20) },
+      { stockId: "pen-a", status: "done", dose: 1, unit: "мг", datetimeISO: daysAgo(10) },
+      { stockId: "pen-a", status: "done", dose: 2, unit: "мг", datetimeISO: daysAgo(1) }
+    ],
+    now, 30, 0
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.eventCount, 3);
+  assert.ok(Math.abs(result.usedMg - 3) < 1e-12);
+  assert.ok(Math.abs(result.dailyUseMg - 0.15) < 1e-12);
 });
