@@ -60,7 +60,7 @@ test("published study duration is distinguished from a personal course", () => {
     const text = education.get(item.id).studyContext;
     assert.equal(typeof text, "string", item.name);
     assert.ok(text.trim().length > 60, item.name + " study context");
-    assert.match(text, /не является|не рекоменду|не установ|отсутств|нет единого|не устанавливает|нельзя|не доказ|не образует|не перенос|не является|исследован|недостаточ/i, item.name);
+    assert.match(text, /не рекомендация по длительности индивидуального курса/i, item.name);
   }
   assert.match(education.get("d19").studyContext, /80 недель/);
   assert.match(education.get("d48").studyContext, /192 недель/);
