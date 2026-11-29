@@ -1890,6 +1890,7 @@ function chartPlaceholder(canvas, msg){
   chartHoverPoints = [];
 }
 function renderChartNow(){
+  renderHalfLifeReference();
   const pep = byId(peptides, $('#chartPep').value);
   const canvas = $('#chartCanvas'), warn = $('#chartWarn'), nowBox = $('#chartNow'), titleEl = $('#chartTitle');
   const tooltip = $('#chartTooltip'), now = Date.now();
