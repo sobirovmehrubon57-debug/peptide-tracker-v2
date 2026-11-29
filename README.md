@@ -115,3 +115,8 @@ Schedules can repeat daily, on selected weekdays, every N days or on explicit da
 ## Deleting synchronized personal data
 
 The Settings screen requires the explicit confirmation word `УДАЛИТЬ` before clearing account records. In Telegram, the app removes only its own CloudStorage keys (`pt_n` and `pt_c*`) and sends an authenticated DELETE request to the Worker. D1 clears the active personal payload and retains a minimal tombstone (Telegram user ID, revision and deletion time) so updated devices do not silently restore stale snapshots. This does not erase provider Time Travel backups, downloaded JSON exports or copies outside the app; retention depends on the provider and its policies.
+
+
+## Deleting synchronized personal data
+
+The Settings screen requires the explicit confirmation word `УДАЛИТЬ` before clearing account records. In Telegram, the app removes only its own CloudStorage keys (`pt_n` and `pt_c*`) and sends an authenticated DELETE request to the Worker. D1 clears the active personal payload and retains a minimal tombstone (Telegram user ID, revision and deletion time) so updated devices do not silently restore stale snapshots. This does not erase provider Time Travel backups, downloaded JSON exports or copies outside the app; retention depends on the provider and its policies.
