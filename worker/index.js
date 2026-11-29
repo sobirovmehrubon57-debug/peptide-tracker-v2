@@ -1,2866 +1,325 @@
+const TEXT_ENCODER = new TextEncoder();
+const MAX_BODY_BYTES = 512 * 1024;
+const DEFAULT_INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60;
 
-'use strict';
-
-// Catalogue data is isolated in its own closure to prevent browser global lexical collisions.
-const { DEFAULT_PEPTIDES, DEFAULT_COMPOUNDS, LEGACY_CATALOG_META, PK_VERIFIED_ON, ACTION_CLASSES, FOCUS_AREA_LABELS, catalogTypeLabel, mergeCatalogDefaults, hasValidatedHumanPK } = window.PT_CATALOG;
-const PKModel = window.PT_PK_MODEL;
-if (!PKModel) throw new Error('PK model module did not load');
-const DEVICE_INVENTORY = window.PT_DEVICE_INVENTORY;
-if (!DEVICE_INVENTORY) throw new Error('Device inventory module did not load');
-const CatalogUX = window.PT_CATALOG_UX;
-if (!CatalogUX) throw new Error('Catalog enhancement module did not load');
-const CompareUX = window.PT_COMPARE;
-if (!CompareUX) throw new Error('Comparison module did not load');
-
-/* ================= Поиск и метаданные каталога ================= */
-function normalizeCatalogText(value){ return CatalogUX.normalize(value); }
-function catalogSearchScore(item, query){ return CatalogUX.searchScore(item, query); }
-function applyCatalogMetadata(item){
-  const meta = LEGACY_CATALOG_META[item.id] || {};
-  Object.keys(meta).forEach(k => { if (item[k] == null) item[k] = Array.isArray(meta[k]) ? meta[k].slice() : meta[k]; });
-  if (!item.catalogType) item.catalogType = 'peptide';
-  if (!item.catalogStatus) item.catalogStatus = 'research';
-  if (!item.route) item.route = 'other';
-  if (!Array.isArray(item.aliases)) item.aliases = [];
-  if (!item.pkEvidence) item.pkEvidence = 'unverified';
-  if (item.catalogVisible == null) item.catalogVisible = true;
-  if (!item.pkDetails) item.pkDetails = {human:{status:'not_established',halfLifeText:'Нет проверенных человеческих PK-значений.'},nonclinical:[]};
-  item.doseDefault = false;
-  return item;
-}
-function routeIsOral(item){ return !!item && item.route === 'oral'; }
-function configureAdministrationForm(item){
-  const oral = routeIsOral(item);
-  $('#injTitle').textContent = editingId ? 'Редактировать запись' : (oral ? 'Добавить приём препарата' : 'Добавить введение');
-  $('#f-date-label').textContent = oral ? 'Дата и время приёма' : 'Дата и время введения';
-  $('#f-site-fields').style.display = oral ? 'none' : 'block';
-  $('#f-stock-fields').style.display = oral ? 'none' : 'block';
-  $('#btnCourse').textContent = oral ? '📅 Создать напоминания по введённой схеме' : '📅 Создать расписание по введённой схеме';
-}
-/* ================= Расчёт остаточного эквивалента =================
-   Это не концентрация плазмы. Сумма доз в эквиваленте мг, умноженная на
-   экспоненциальное снижение по проверенному терминальному t1/2.
-   Записи pending/skipped и неподдерживаемые единицы не включаются. */
-function doseToMg(dose, unit){
-  const n = Number(dose);
-  if (!(n > 0) || !Number.isFinite(n)) return null;
-  const u = normalizeCatalogText(unit);
-  if (u === 'мг' || u === 'mg') return n;
-  if (u === 'мкг' || u === 'µg' || u === 'ug' || u === 'mcg') return n / 1000;
-  if (u === 'г' || u === 'g') return n * 1000;
-  return null;
-}
-function hasScalarHumanPK(item){
- if(!hasValidatedHumanPK(item)||!Number.isFinite(Number(item.halfLifeHours))||Number(item.halfLifeHours)<=0)return false;
- const human=item.pkDetails&&item.pkDetails.human||{};
- if(Array.isArray(item.halfLifeRangeHours)&&item.halfLifeRangeHours.length===2)return false;
- const reportedRange=PKModel.parseTmaxText(human.halfLifeText);
- return !(reportedRange&&reportedRange[0]<reportedRange[1]);
-}
-function calculateResidualMg(item, records, timestamp){
-  if (!hasScalarHumanPK(item)) return { value: null, ignoredUnits: 0, eligible: false };
-  const halfLife = Number(item.halfLifeHours);
-  const lag = Number(item.absorptionLagHours) > 0 ? Number(item.absorptionLagHours) : 0;
-  let value = 0, ignoredUnits = 0;
-  (Array.isArray(records) ? records : []).forEach(record => {
-    if (!record || record.peptideId !== item.id || record.status !== 'done') return;
-    const t0 = new Date(record.datetimeISO).getTime();
-    if (!Number.isFinite(t0) || t0 > timestamp) return;
-    const mass = doseToMg(record.dose, record.unit);
-    if (mass == null) { ignoredUnits++; return; }
-    const elapsedHours = (timestamp - t0) / HOUR - lag;
-    if (elapsedHours < 0) return;
-    value += mass * Math.pow(0.5, elapsedHours / halfLife);
+function jsonResponse(body, status, origin, allowedOrigin) {
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
   });
-  return { value, ignoredUnits, eligible: true };
-}
 
-/* ================= Telegram ================= */
-const TG = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-const isTG = !!(TG && TG.initData);
-function syncAppViewport(){
- const stableHeight = (TG && (TG.viewportStableHeight || TG.viewportHeight)) || window.innerHeight;
- const visibleHeight = window.visualViewport && Number(window.visualViewport.height);
- const height = visibleHeight > 0 ? Math.min(Number(stableHeight) || visibleHeight, visibleHeight) : stableHeight;
- document.documentElement.style.setProperty('--app-height', Math.max(1, Math.round(height)) + 'px');
-}
-if (TG) {
- TG.ready();TG.expand();
-}
-syncAppViewport();
-if (TG && TG.onEvent) TG.onEvent('viewportChanged', syncAppViewport);
-if (window.visualViewport) window.visualViewport.addEventListener('resize', syncAppViewport);
-window.addEventListener('orientationchange', syncAppViewport);
-
-// Применяем цвета темы Telegram; значения по умолчанию — тёмные
-function applyTheme(){
-  const t = (TG && TG.themeParams) || {}, s = document.documentElement.style;
-  s.setProperty('--bg',     t.bg_color            || '#0f1115');
-  s.setProperty('--panel',  t.secondary_bg_color  || '#171a20');
-  s.setProperty('--panel2', t.bg_color            || '#1e222a');
-  s.setProperty('--text',   t.text_color          || '#e9ecf1');
-  s.setProperty('--muted',  t.hint_color          || '#8b93a1');
-  s.setProperty('--accent', t.link_color || t.button_color || '#4da3ff');
-}
-applyTheme();
-if (TG && TG.onEvent) TG.onEvent('themeChanged', applyTheme);
-
-// Бейдж покажем после загрузки настроек (renderBadge)
-
-// Приветствие по имени из initDataUnsafe
-const userName = TG && TG.initDataUnsafe && TG.initDataUnsafe.user ? TG.initDataUnsafe.user.first_name : null;
-if (userName) document.getElementById('greeting').textContent = 'Привет, ' + userName + '!';
-
-/* ================= Хранилище ================= */
-const LS = { p:'pt_peptides', i:'pt_injections', s:'pt_settings', v:'pt_vials', c:'pt_courses', t:'pt_templates', d:'pt_diary' };
-function load(key, def){
-  try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? def : v; }
-  catch(e){ return def; }
-}
-let peptides, injections, settings, vials = [], courses = [], templates = [], diary = []; // заполняются в разделе «Запуск» после DEFAULT_PEPTIDES
-function saveAll(){
-  localStorage.setItem(LS.p, JSON.stringify(peptides));
-  localStorage.setItem(LS.i, JSON.stringify(injections));
-  localStorage.setItem(LS.s, JSON.stringify(settings));
-  localStorage.setItem(LS.v, JSON.stringify(vials));
-  localStorage.setItem(LS.c, JSON.stringify(courses));
-  localStorage.setItem(LS.t, JSON.stringify(templates));
-  localStorage.setItem(LS.d, JSON.stringify(diary));
-  cloudSync();
-}
-
-/* ================= Просрочка и баннер ================= */
-// Время прошло (для красного чипа) / просрочено более чем на 1 час (для баннера)
-function isPast(i){ return i.status === 'pending' && Date.now() >= new Date(i.datetimeISO).getTime(); }
-function isOverdue(i){ return i.status === 'pending' && Date.now() - new Date(i.datetimeISO).getTime() > HOUR; }
-function renderBanner(){
-  const n = injections.filter(isOverdue).length, b = $('#overdueBanner');
-  b.classList.toggle('show', n > 0);
-  if (n) b.textContent = '🚨 У вас есть просроченные инъекции (' + n + ')! Нажмите, чтобы отметить';
-}
-// Бейдж в шапке: только если открыто вне Telegram
-function renderBadge(){ $('#badge').classList.toggle('show', !isTG); }
-
-/* ================= Утилиты ================= */
-const $ = s => document.querySelector(s);
-const uid = () => 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const MIN = 60000, HOUR = 3600000;
-function byId(arr, id){ return arr.find(x => x.id === id); }
-function pepName(id){ const p = byId(peptides, id); return p ? p.name : '(удалён)'; }
-function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function pad(n){ return (n < 10 ? '0' : '') + n; }
-function fmtTime(ts){ const d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-function fmtDT(ts){ const d = new Date(ts); const M = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
-  return d.getDate() + ' ' + M[d.getMonth()] + ', ' + fmtTime(ts); }
-function dayKey(ts){ const d = new Date(ts); return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
-function fmtDay(ts){
-  const d = new Date(ts), now = new Date();
-  const days = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
-  const sameYear = d.getFullYear() === now.getFullYear();
-  return (sameYear ? '' : d.getFullYear() + ', ') + d.getDate() + ' ' + ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'][d.getMonth()] + ', ' + days[d.getDay()];
-}
-function localDTInput(ts){ const d = new Date(ts);
-  return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-function toast(msg, undo){
-  const t = $('#toast'); t.textContent = msg; t.style.opacity = 1; t.style.pointerEvents = 'none'; clearTimeout(t._h);
-  if (undo){
-    const b = document.createElement('button'); b.textContent = 'Отменить'; b.style.cssText = 'color:var(--accent); font-weight:600; margin-left:12px';
-    b.onclick = () => { t.style.opacity = 0; t.style.pointerEvents = 'none'; undo(); };
-    t.appendChild(b); t.style.pointerEvents = 'auto';
+  if (origin && origin === allowedOrigin) {
+    headers.set("Access-Control-Allow-Origin", allowedOrigin);
+    headers.set("Access-Control-Allow-Methods", "GET, PUT, OPTIONS");
+    headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    headers.set("Access-Control-Max-Age", "86400");
+    headers.set("Vary", "Origin");
   }
-  t._h = setTimeout(() => { t.style.opacity = 0; t.style.pointerEvents = 'none'; }, undo ? 5000 : 2500);
-}
-function haptic(type){ try { if (TG && TG.HapticFeedback) TG.HapticFeedback.impactOccurred(type || 'light'); } catch(e){} }
 
-// Подтверждение: в Telegram — showPopup, вне — обычный confirm
-function askConfirm(title, text, onYes, onNo){
-  if (TG && TG.showPopup){
-    TG.showPopup({ title, message: text, buttons:[{type:'destructive', text:'Да', id:'y'}, {type:'cancel', id:'n'}] }, r => { if (r === 'y') onYes(); else if (onNo) onNo(); });
-  } else if (confirm(text)) onYes(); else if (onNo) onNo();
+  return new Response(JSON.stringify(body), { status, headers });
 }
 
-/* ================= Навигация ================= */
-const screens = ['today','history','peptides','chart','vials'];
-function show(name){
-  if (name !== 'chart' && chartDrawFrame){ cancelAnimationFrame(chartDrawFrame); chartDrawFrame = 0; }
-  screens.forEach(s => $('#screen-' + s).classList.toggle('active', s === name));
-  $('#screen-settings').classList.remove('active'); $('#screen-stats').classList.remove('active');
-  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.screen === name));
-  if (name === 'chart') drawChart();
-  if (name === 'today'){ renderToday(); renderBanner(); }
-  if (name === 'history') renderHistory();
-  if (name === 'vials') renderVials();
-  window.scrollTo(0, 0);
-}
-document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { overdueOnly = false; show(b.dataset.screen); });
-
-/* ================= Модалки ================= */
-function openModal(id){ $('#'+id).classList.add('open'); if (TG && TG.BackButton){ TG.BackButton.show(); TG.BackButton.onClick(closeTopModal); } }
-function closeModal(el){ el.classList.remove('open'); if (el.id === 'mInj' && TG && TG.MainButton) TG.MainButton.hide(); if (TG && TG.MainButton) TG.MainButton.offClick(saveInjection); if (TG && TG.BackButton){ TG.BackButton.offClick(closeTopModal); TG.BackButton.hide(); } }
-function closeTopModal(){ const open = document.querySelector('.modal.open'); if (open) closeModal(open); }
-document.querySelectorAll('[data-close]').forEach(el => el.onclick = () => { const m = el.closest('.modal'); if (m) closeModal(m); });
-
-/* ================= Инъекции ================= */
-const modalInj = $('#mInj');
-let editingId = null, injStatus = 'pending';
-
-// Заполняем select пептидов с учётом поискового фильтра
-function renderPepOptions(filter, includeId){
-  const sel = $('#f-pep'); sel.innerHTML = '';
-  const f = (filter || '').trim();
-  peptides.filter(p => p.trackable !== false && (p.catalogVisible !== false || p.id === includeId) && catalogSearchScore(p, f) > 0).forEach(p => {
-    const o = document.createElement('option');
-    o.value = p.id;
-    o.textContent = p.name + (p.doseDefault && Number(p.typicalDose) > 0 ? ' — личная отметка ' + p.typicalDose + ' ' + p.unit : ' — дозу введите по назначению / инструкции');
-    sel.appendChild(o);
-  });
-}
-// Автозаполнение дозы и единицы по выбранному пептиду
-// prevUnit — предыдущая единица, нужна для пересчёта дозы при смене единиц
-let prevUnit = null;
-function setUnit(u){ $('#f-unit').value = u; prevUnit = u; }
-$('#f-pep').onchange = () => {
-  const p = byId(peptides, $('#f-pep').value);
-  if (p){ $('#f-dose').value = p.doseDefault && Number(p.typicalDose) > 0 ? p.typicalDose : ''; setUnit(p.unit || 'мг'); configureAdministrationForm(p); }
-};
-$('#f-search').oninput = () => renderPepOptions($('#f-search').value);
-
-// Пересчёт дозы при смене единиц: мкг↔мг ×1000, при участии МЕ — очистить поле
-$('#f-unit').addEventListener('change', () => {
-  const sel = $('#f-unit'), cur = sel.value, old = prevUnit;
-  prevUnit = cur;
-  if (!old || old === cur) return;
-  if (old === 'МЕ' || cur === 'МЕ'){ $('#f-dose').value = ''; return; }
-  const v = parseFloat(String($('#f-dose').value).replace(',', '.'));
-  if (!isFinite(v) || !(v > 0)) return;
-  if (old === 'мкг' && cur === 'мг') $('#f-dose').value = String(v / 1000);
-  else if (old === 'мг' && cur === 'мкг') $('#f-dose').value = String(v * 1000);
-});
-
-// Сегмент выбора статуса
-$('#f-status').onclick = e => {
-  const b = e.target.closest('button'); if (!b) return;
-  injStatus = b.dataset.v;
-  document.querySelectorAll('#f-status button').forEach(x => x.classList.toggle('on', x === b));
-};
-
-// Открыть форму: без id — новая инъекция, с id — редактирование
-function openInjection(id){
-  editingId = id || null;
-  const inj = editingId ? byId(injections, editingId) : null;
-  $('#f-search').value = '';
-  renderPepOptions('', inj && inj.peptideId);
-  if (inj){
-    $('#f-pep').value = inj.peptideId;
-    $('#f-dose').value = inj.dose; setUnit(inj.unit);
-    $('#f-dt').value = inj.datetimeISO.slice(0, 16);
-    $('#f-site').value = inj.site || 'Живот';
-    $('#f-note').value = inj.note || '';
-    injStatus = inj.status || 'pending';
-  } else {
-    if ($('#f-pep').options.length){
-      $('#f-pep').selectedIndex = 0;
-      const p = byId(peptides, $('#f-pep').value);
-      if (p){ $('#f-dose').value = p.doseDefault && Number(p.typicalDose) > 0 ? p.typicalDose : ''; setUnit(p.unit || 'мг'); }
-    }
-    $('#f-dt').value = localDTInput(Date.now());
-    $('#f-site').value = 'Живот'; $('#f-note').value = '';
-    injStatus = 'pending';
+function parseHash(value) {
+  if (!/^[a-f0-9]{64}$/i.test(value || "")) return null;
+  const bytes = new Uint8Array(32);
+  for (let index = 0; index < bytes.length; index += 1) {
+    bytes[index] = Number.parseInt(value.slice(index * 2, index * 2 + 2), 16);
   }
-  const selectedItem = byId(peptides, $('#f-pep').value);
-  configureAdministrationForm(selectedItem);
-  if (!editingId && !routeIsOral(selectedItem)){ const sg = suggestSite(); $('#f-site').value = sg.site; $('#f-sitehint').textContent = sg.text; }
-  else $('#f-sitehint').textContent = '';
-  fillVialSelect(inj && (inj.stockId || inj.vialId));
-  fillConsumables(inj && inj.consumables);
-  const fx = (inj && inj.effects) || [];
-  const known = [].map.call(document.querySelectorAll('#f-fx .tag'), b => b.dataset.t);
-  document.querySelectorAll('#f-fx .tag').forEach(b => b.classList.toggle('on', fx.includes(b.dataset.t)));
-  $('#f-fx-other').value = fx.filter(x => !known.includes(x)).join(', ');
-  $('#courseBox').style.display = 'none';
-  $('#btnCourse').style.display = editingId ? 'none' : 'flex';
-  $('#c-start').value = localDTInput(Date.now()).slice(0, 10);
-  document.querySelectorAll('#f-status button').forEach(x => x.classList.toggle('on', x.dataset.v === injStatus));
-  $('#f-err').classList.remove('show');
-  openModal('mInj');
-  // Кнопка «Сохранить» на MainButton в Telegram; в обычном браузере — кнопка в форме
-  if (TG && TG.MainButton){ TG.MainButton.setText('Сохранить'); TG.MainButton.show(); TG.MainButton.onClick(saveInjection); }
-  else $('#f-save').style.display = 'flex';
-}
-$('#f-save').onclick = saveInjection;
-
-// Теги побочек + свободный текст
-$('#f-fx').onclick = e => { const b = e.target.closest('.tag'); if (b) b.classList.toggle('on'); };
-function collectEffects(){
-  const tags = [].map.call(document.querySelectorAll('#f-fx .tag.on'), b => b.dataset.t);
-  const other = $('#f-fx-other').value.split(/[,;]+/).map(x => x.trim()).filter(Boolean);
-  return tags.concat(other);
-}
-const fxLine = i => (i.effects && i.effects.length) ? '<div class="fx">⚠ ' + esc(i.effects.join(', ')) + '</div>' : '';
-const consumablesLine = i => {
-  const rows = (Array.isArray(i.consumables) ? i.consumables : []).map(c => { const v = byId(vials, c.stockId); return v && v.kind === 'supply' ? esc(v.name) + ' × ' + esc(c.quantity) + ' ' + esc(v.unit) : ''; }).filter(Boolean);
-  return rows.length ? '<div class="muted small">Расходники: ' + rows.join(', ') + '</div>' : '';
-};
-
-/* ================= Конструктор курсов ================= */
-$('#btnCourse').onclick = () => { const b = $('#courseBox'); b.style.display = b.style.display === 'block' ? 'none' : 'block'; };
-$('#c-gen').onclick = () => {
-  const pepId = $('#f-pep').value;
-  const dose = parseFloat(String($('#f-dose').value).replace(',', '.'));
-  const times = $('#c-times').value.split(/[,;\s]+/).filter(Boolean);
-  const days = parseInt($('#c-days').value, 10), start = $('#c-start').value;
-  let err = '';
-  if (!byId(peptides, pepId)) err = 'Выберите пептид.';
-  else if (!(dose > 0)) err = 'Доза должна быть больше нуля.';
-  else if (!times.length || !times.every(t => /^([01]?\d|2[0-3]):[0-5]\d$/.test(t))) err = 'Время укажите как ЧЧ:ММ через запятую, например 09:00, 21:00.';
-  else if (!(days >= 1 && days <= 365)) err = 'Количество дней: от 1 до 365.';
-  else if (days * times.length > 1000) err = 'Слишком много инъекций (максимум 1000 за раз).';
-  else if (!start) err = 'Укажите дату начала.';
-  if (err){ const e = $('#f-err'); e.textContent = err; e.classList.add('show'); return; }
-  const p = start.split('-').map(Number), made = [], cid = uid();
-  let n = 0;
-  for (let k = 0; k < days; k++){
-    times.forEach(t => {
-      const hm = t.split(':').map(Number);
-      const ts = new Date(p[0], p[1] - 1, p[2] + k, hm[0], hm[1]).getTime();
-      made.push({ id: uid() + (n++), peptideId: pepId, dose: dose, unit: $('#f-unit').value,
-        datetimeISO: localDTInput(ts) + ':00', site: $('#f-site').value, note: $('#f-note').value.trim(),
-        status: 'pending', effects: [], courseId: cid, vialId: $('#f-vial').value || '' });
-    });
-  }
-  injections = injections.concat(made);
-  courses.push({ id: cid, name: pepName(pepId) + ' · ' + days + ' дн. · ' + times.join(', ') });
-  haptic('medium'); saveAll(); closeModal(modalInj); renderAll();
-  toast('Создано инъекций: ' + made.length);
-};
-
-// Валидация и сохранение инъекции
-function saveInjection(){
-  const pepId = $('#f-pep').value;
-  const dose = parseFloat(String($('#f-dose').value).replace(',', '.'));
-  const dtVal = $('#f-dt').value;
-  const ts = dtVal ? new Date(dtVal).getTime() : NaN;
-  let err = '';
-  if (!byId(peptides, pepId)) err = 'Выберите пептид.';
-  else if (!(dose > 0) || !isFinite(dose)) err = 'Доза должна быть больше нуля.';
-  else if (isNaN(ts)) err = 'Укажите дату и время.';
-  if (err){ const e = $('#f-err'); e.textContent = err; e.classList.add('show'); return; }
-  const old = editingId ? byId(injections, editingId) : null;
-  const rec = {
-    id: editingId || uid(),
-    peptideId: pepId,
-    dose: dose,
-    unit: $('#f-unit').value,
-    datetimeISO: dtVal.length === 16 ? dtVal + ':00' : dtVal,
-    site: routeIsOral(byId(peptides, pepId)) ? '' : $('#f-site').value,
-    route: (byId(peptides, pepId) || {}).route || 'subcutaneous',
-    note: $('#f-note').value.trim(),
-    status: injStatus,
-    effects: collectEffects(),
-    stockId: routeIsOral(byId(peptides, pepId)) ? '' : ($('#f-vial').value || ''),
-    vialId: routeIsOral(byId(peptides, pepId)) ? '' : ($('#f-vial').value || ''), // backward compatibility
-    consumables: routeIsOral(byId(peptides, pepId)) ? [] : collectConsumables()
-  };
-  const stockErr = inventoryGuard(rec, old);
-  if (stockErr){ const e = $('#f-err'); e.textContent = stockErr; e.classList.add('show'); return; }
-  const warns = doseWarnings(pepId, dose, rec.unit, ts, rec.stockId);
-  if (warns.length && !forceSave){
-    askConfirm('Проверьте данные', warns.join('\n') + '\n\nСохранить всё равно?', () => { forceSave = true; saveInjection(); forceSave = false; });
-    return;
-  }
-  haptic('medium');
-  if (old){ syncVial(old, old.status, 'pending'); Object.assign(old, rec); }
-  else injections.push(rec);
-  syncVial(rec, 'pending', rec.status);
-  saveAll();
-  closeModal(modalInj);
-  renderAll();
-  toast('Инъекция сохранена');
+  return bytes;
 }
 
-/* ================= Экран «Сегодня» ================= */
-const STATUS_LABEL = { pending:'Ожидает', done:'Сделано', skipped:'Пропущено' };
-function renderToday(){
-  const now = new Date();
-  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const dayEnd = dayStart + 24 * HOUR;
-  $('#todayTitle').textContent = fmtDay(now.getTime());
-  const list = injections
-    .filter(i => { const ts = new Date(i.datetimeISO).getTime(); return ts >= dayStart && ts < dayEnd; })
-    .sort((a, b) => new Date(a.datetimeISO) - new Date(b.datetimeISO));
-  const el = $('#todayList'); el.innerHTML = '';
-  if (!list.length){
-    el.innerHTML = '<div class="card muted" style="text-align:center; padding:28px 14px">На сегодня записей нет.<br>Добавьте инъекцию кнопкой ниже.</div>';
-    return;
-  }
-  list.forEach(i => {
-    const ts = new Date(i.datetimeISO).getTime();
-    const due = isPast(i);
-    const chipCls = i.status === 'done' ? 'chip done' : i.status === 'skipped' ? 'chip skipped' : (due ? 'chip bad' : 'chip');
-    const div = document.createElement('div'); div.className = 'card';
-    div.innerHTML =
-      '<div class="row"><div class="grow"><b>' + esc(pepName(i.peptideId)) + '</b>' +
-      '<div class="muted small">' + fmtTime(ts) + ' · ' + i.dose + ' ' + esc(i.unit) + ' · ' + esc(i.site || '') + (i.note ? ' · ' + esc(i.note) : '') + '</div>' + fxLine(i) + consumablesLine(i) + '</div>' +
-      '<span class="' + chipCls + '">' + (due ? 'Пора!' : STATUS_LABEL[i.status] || '') + '</span></div>' +
-      '<div class="btn-row">' +
-      (i.status === 'pending'
-        ? '<button class="btn" data-act="done">Сделано</button><button class="btn" data-act="skipped">Пропустить</button>'
-        : '<button class="btn" data-act="pending">Вернуть в ожидание</button>') +
-      '</div>';
-    div.querySelectorAll('[data-act]').forEach(b => b.onclick = () => setStatus(i.id, b.dataset.act));
-    el.appendChild(div);
-  });
-}
-// Смена статуса инъекции
-function setStatus(id, status, silent){
-  const inj = byId(injections, id); if (!inj) return;
-  const prev = inj.status;
-  const proposed = Object.assign({}, inj, { status });
-  const stockErr = inventoryGuard(proposed, inj);
-  if (stockErr){ toast(stockErr); return; }
-  syncVial(inj, prev, status); inj.status = status;
-  if (status !== 'pending') inj.remindedAt = undefined;
-  saveAll(); haptic('light'); renderToday(); renderHistory(); renderBanner(); renderVials(); renderCourses();
-  if ($('#screen-chart').classList.contains('active')) drawChart();
-  if (!silent) toast(STATUS_LABEL[status], () => setStatus(id, prev, true));
-}
+export async function verifyTelegramInitData(
+  initData,
+  botToken,
+  nowSeconds = Math.floor(Date.now() / 1000),
+  maxAgeSeconds = DEFAULT_INIT_DATA_MAX_AGE_SECONDS
+) {
+  if (typeof initData !== "string" || !initData || initData.length > 8192) return null;
+  if (typeof botToken !== "string" || !botToken) return null;
 
-/* ================= Экран «История» ================= */
-function fillHistFilter(){
-  const sel = $('#histFilter'), cur = sel.value;
-  sel.innerHTML = '<option value="">Все пептиды</option>';
-  peptides.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
-  if ([].some.call(sel.options, o => o.value === cur)) sel.value = cur;
-}
-let histRange = 'all', overdueOnly = false;
-// Попадает ли момент ts в выбранный период истории
-function inRange(ts){
-  if (histRange === 'all') return true;
-  const n = new Date(); let a, b;
-  if (histRange === 'today'){ a = new Date(n.getFullYear(), n.getMonth(), n.getDate()); b = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1); }
-  else if (histRange === 'week'){ const off = (n.getDay() + 6) % 7; a = new Date(n.getFullYear(), n.getMonth(), n.getDate() - off); b = new Date(n.getFullYear(), n.getMonth(), n.getDate() - off + 7); }
-  else { a = new Date(n.getFullYear(), n.getMonth(), 1); b = new Date(n.getFullYear(), n.getMonth() + 1, 1); }
-  return ts >= a.getTime() && ts < b.getTime();
-}
-function setHistRange(r){
-  histRange = r;
-  document.querySelectorAll('#histRange button').forEach(x => x.classList.toggle('on', x.dataset.r === r));
-}
-document.querySelectorAll('#histRange button').forEach(b => b.onclick = () => { setHistRange(b.dataset.r); renderHistory(); });
-$('#btnOverdueReset').onclick = () => { overdueOnly = false; renderHistory(); };
-
-function renderHistory(){
-  fillHistFilter();
-  const f = $('#histFilter').value;
-  $('#btnOverdueReset').style.display = overdueOnly ? 'flex' : 'none';
-  $('#btnOverdueAll').style.display = overdueOnly ? 'flex' : 'none';
-  const list = injections
-    .filter(i => !f || i.peptideId === f)
-    .filter(i => inRange(new Date(i.datetimeISO).getTime()))
-    .filter(i => !overdueOnly || isOverdue(i))
-    .sort((a, b) => new Date(b.datetimeISO) - new Date(a.datetimeISO));
-  const el = $('#histList'); el.innerHTML = '';
-  if (!list.length){ el.innerHTML = '<div class="card muted" style="text-align:center">' + (overdueOnly ? 'Просроченных инъекций нет' : 'Нет записей за выбранный период') + '</div>'; return; }
-  let lastKey = null;
-  list.forEach(i => {
-    const ts = new Date(i.datetimeISO).getTime(), key = dayKey(ts);
-    if (key !== lastKey){
-      lastKey = key;
-      const head = document.createElement('div');
-      head.innerHTML = '<div class="muted small" style="margin:14px 2px 6px">' + esc(fmtDay(ts)) + '</div>';
-      el.appendChild(head);
-    }
-    const past = isPast(i);
-    const cls = i.status === 'done' ? 'chip done' : i.status === 'skipped' ? 'chip skipped' : (past ? 'chip bad' : 'chip');
-    const label = past ? 'Просрочено' : STATUS_LABEL[i.status];
-    const div = document.createElement('div'); div.className = 'card';
-    div.innerHTML =
-      '<div class="row"><div class="grow"><b>' + esc(pepName(i.peptideId)) + '</b> ' +
-      '<span class="' + cls + '">' + label + '</span>' +
-      '<div class="muted small">' + fmtTime(ts) + ' · ' + i.dose + ' ' + esc(i.unit) + ' · ' + esc(i.site || '') + (i.note ? ' · ' + esc(i.note) : '') + '</div>' + fxLine(i) + consumablesLine(i) + '</div></div>' +
-      (i.status === 'pending' ? '<div class="btn-row"><button class="btn" data-act="done">Сделано</button><button class="btn" data-act="skipped">Пропустить</button></div>' : '') +
-      '<div class="btn-row"><button class="btn" data-act="edit">Изменить</button><button class="btn btn-danger" data-act="del">Удалить</button></div>';
-    ['done', 'skipped'].forEach(a => { const b = div.querySelector('[data-act="' + a + '"]'); if (b) b.onclick = () => setStatus(i.id, a); });
-    div.querySelector('[data-act="edit"]').onclick = () => openInjection(i.id);
-    div.querySelector('[data-act="del"]').onclick = () => askConfirm('Удалить запись?', 'Инъекция будет удалена безвозвратно.', () => {
-      syncVial(i, i.status, 'pending');
-      injections = injections.filter(x => x.id !== i.id); saveAll(); renderAll(); toast('Удалено');
-    });
-    el.appendChild(div);
-  });
-}
-$('#histFilter').onchange = renderHistory;
-
-/* ================= Экран «Пептиды» ================= */
-let catalogFavoritesOnly = false;
-let catalogCompareIds = [], catalogCompareOpen = false;
-function catalogStorage(){
-  try { return window.localStorage; } catch (error) { return null; }
-}
-function renderCatalogRecent(){
-  const el = $('#catalogRecent');
-  if (!el) return;
-  const recent = CatalogUX.getRecent(catalogStorage(), 5)
-    .map(id => byId(peptides, id))
-    .filter(p => p && p.catalogVisible !== false);
-  el.innerHTML = '';
-  if (!recent.length) return;
-  const title = document.createElement('span');
-  title.className = 'catalog-recent-label muted small';
-  title.textContent = 'Недавно открывали';
-  el.appendChild(title);
-  recent.forEach(p => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'recent-chip';
-    button.textContent = p.name;
-    button.onclick = () => openPepCard(p.id);
-    el.appendChild(button);
-  });
-}
-function toggleCatalogFavorite(id){
-  const result = CatalogUX.toggleFavorite(id, catalogStorage());
-  if (!result.ok) toast('Не удалось сохранить избранное на этом устройстве');
-  renderPeptides();
-  renderCatalogRecent();
-}
-function compareCellMarkup(cell){
-  const source = cell && cell.source;
-  const link = source && /^https:\/\//.test(source.url)
-    ? '<a class="catalog-compare-source" href="' + esc(source.url) + '" target="_blank" rel="noopener noreferrer">' + esc(source.label || 'Источник') + ' ↗</a>'
-    : '';
-  return '<div>' + esc(cell && cell.value) + '</div>' + link;
-}
-function renderCatalogComparePanel(){
-  const panel = $('#catalogComparePanel');
-  if (!panel) return;
-  if (!catalogCompareOpen || catalogCompareIds.length !== 2){ panel.hidden = true; return; }
-  const left = byId(peptides, catalogCompareIds[0]), right = byId(peptides, catalogCompareIds[1]);
-  if (!left || !right){ catalogCompareOpen = false; panel.hidden = true; return; }
-  const rows = CompareUX.rows(left, right);
-  panel.innerHTML =
-    '<div class="row" style="align-items:flex-start;margin-bottom:10px"><div class="grow"><b>Сравнение карточек</b><div class="muted small">Различающиеся параметры отмечены. На узком экране таблицу можно прокручивать по горизонтали.</div></div><button type="button" class="icon-btn" id="btnCompareClose" aria-label="Закрыть сравнение">×</button></div>' +
-    '<div class="compare-table-wrap"><table class="compare-table"><thead><tr><th>Параметр</th><th>' + esc(left.name) + '</th><th>' + esc(right.name) + '</th></tr></thead><tbody>' +
-    rows.map(row => '<tr><th scope="row">' + esc(row.label) + '</th><td class="' + (row.different ? 'compare-different' : '') + '">' + compareCellMarkup(row.left) + '</td><td class="' + (row.different ? 'compare-different' : '') + '">' + compareCellMarkup(row.right) + '</td></tr>').join('') +
-    '</tbody></table></div>' +
-    '<p class="muted small" style="margin:10px 0 0">Сравнение справочное. Здесь нет схем дозирования, расчётов приготовления и утверждений о взаимозаменяемости продуктов.</p>';
-  panel.hidden = false;
-  const close = panel.querySelector('#btnCompareClose');
-  if (close) close.onclick = () => { catalogCompareOpen = false; renderCatalogComparePanel(); };
-}
-function renderCatalogCompare(){
-  const bar = $('#catalogCompareBar');
-  if (!bar) return;
-  catalogCompareIds = catalogCompareIds.filter(id => byId(peptides, id));
-  const selected = catalogCompareIds.map(id => byId(peptides, id));
-  bar.hidden = selected.length === 0;
-  const status = $('#catalogCompareStatus');
-  if (status) status.textContent = 'Выбрано ' + selected.length + ' из 2: ' + selected.map(p => p.name).join(' · ');
-  const openButton = $('#btnOpenCompare'), clearButton = $('#btnClearCompare');
-  if (openButton) openButton.disabled = selected.length !== 2;
-  if (clearButton) clearButton.disabled = selected.length === 0;
-  if (selected.length !== 2) catalogCompareOpen = false;
-  renderCatalogComparePanel();
-}
-function toggleCatalogCompare(id){
-  const result = CompareUX.toggleSelection(catalogCompareIds, id, 2);
-  if (!result.changed && result.limitReached){
-    toast('Можно выбрать только две карточки. Сначала уберите одну из выбранных.');
-    return;
-  }
-  catalogCompareIds = result.selected;
-  catalogCompareOpen = false;
-  renderPeptides();
-}
-$('#btnOpenCompare').onclick = () => {
-  if (catalogCompareIds.length !== 2) return;
-  catalogCompareOpen = true;
-  renderCatalogCompare();
-  $('#catalogComparePanel').scrollIntoView({behavior:'smooth', block:'start'});
-};
-$('#btnClearCompare').onclick = () => { catalogCompareIds = []; catalogCompareOpen = false; renderPeptides(); };
-function renderPeptides(){
-  const el = $('#pepList'); el.innerHTML = '';
-  const q = $('#catalogSearch') ? $('#catalogSearch').value.trim() : '';
-  const cat = $('#catalogCategory') ? $('#catalogCategory').value : 'all';
-  const actionClass = $('#catalogActionClass') ? $('#catalogActionClass').value : 'all';
-  const status = $('#catalogStatus') ? $('#catalogStatus').value : 'all';
-  const focusArea = $('#catalogFocusArea') ? $('#catalogFocusArea').value : 'all';
-  const favorites = CatalogUX.getFavorites(catalogStorage());
-  const recent = CatalogUX.getRecent(catalogStorage(), 5);
-  const groupedByAction = actionClass === 'all' && !q && cat === 'all' && status === 'all' && focusArea === 'all' && !catalogFavoritesOnly;
-  const list = peptides.map(applyCatalogMetadata).filter(p =>
-    p.catalogVisible !== false &&
-    (cat === 'all' || p.catalogType === cat) &&
-    (actionClass === 'all' || p.actionClass === actionClass) &&
-    (status === 'all' || p.catalogStatus === status) &&
-    (focusArea === 'all' || (Array.isArray(p.focusAreas) && p.focusAreas.includes(focusArea))) &&
-    (!catalogFavoritesOnly || favorites.includes(p.id)) &&
-    catalogSearchScore(p, q) > 0
-  ).sort((a,b) =>
-    (groupedByAction ? String(a.actionClassLabel||'').localeCompare(String(b.actionClassLabel||''),'ru') : 0) ||
-    Number(favorites.includes(b.id))-Number(favorites.includes(a.id)) ||
-    Number(!!b.catalogFeatured)-Number(!!a.catalogFeatured) ||
-    Number(recent.includes(b.id))-Number(recent.includes(a.id)) ||
-    catalogSearchScore(b,q) - catalogSearchScore(a,q) ||
-    a.name.localeCompare(b.name, 'ru')
-  );
-  $('#catalogCount').textContent = 'Найдено: ' + list.length + ' из ' + peptides.filter(p=>p.catalogVisible!==false).length +
-    ' видимых (' + peptides.length + ' всего, включая архивные записи) · поиск учитывает синонимы, транслитерацию, коды и мишени';
-  const favToggle = $('#catalogFavoritesToggle');
-  if (favToggle){
-    favToggle.classList.toggle('on', catalogFavoritesOnly);
-    favToggle.setAttribute('aria-pressed', catalogFavoritesOnly ? 'true' : 'false');
-    favToggle.textContent = catalogFavoritesOnly ? '★ Показаны избранные' : '☆ Только избранное';
-  }
-  renderCatalogRecent();
-  renderCatalogCompare();
-  if (!list.length){
-    el.innerHTML = '<div class="card muted" style="text-align:center">' +
-      (catalogFavoritesOnly && !favorites.length ? 'Пока нет избранных карточек. Нажмите ☆ рядом с названием соединения.' :
-      'Ничего не найдено. Проверьте написание или нажмите «Сбросить фильтры».') + '</div>';
-    return;
-  }
-  let currentGroup = null;
-  list.forEach(p => {
-    if (groupedByAction && p.actionClass !== currentGroup){
-      currentGroup = p.actionClass;
-      const heading = document.createElement('div');
-      heading.className = 'catalog-action-heading';
-      heading.innerHTML = '<b>' + esc(p.actionClassLabel || 'Другие соединения') + '</b>';
-      el.appendChild(heading);
-    }
-    const kind = catalogTypeLabel(p.catalogType);
-    const statusLabel = {approved:'Одобрено для отдельных показаний',clinical:'Клиническое исследование',preclinical:'Доклинические данные',research:'Исследовательское / ограниченные данные'}[p.catalogStatus] || 'Статус не проверен';
-    const human = p.pkDetails && p.pkDetails.human;
-    const pkLabel = human && human.halfLifeText ? 'Человеческий t½: ' + human.halfLifeText :
-      (p.pkDetails && p.pkDetails.nonclinical && p.pkDetails.nonclinical.length ? 'Только доклиническая PK' : 'Человеческие PK не установлены');
-    const focusTags = (p.focusAreas || []).map(key => FOCUS_AREA_LABELS[key]).filter(Boolean).map(label => '<span class="catalog-chip">' + esc(label) + '</span>').join('');
-    const importChip = p.recordOrigin === 'user_submitted' ? '<span class="catalog-chip">Из пользовательского списка · не проверено</span>' : '';
-    const favorite = favorites.includes(p.id);
-    const compareSelected = catalogCompareIds.includes(p.id);
-    const div = document.createElement('div');
-    div.className = 'card catalog-card';
-    div.setAttribute('role','group');
-    div.innerHTML = '<div class="row"><div class="grow"><button type="button" class="catalog-open-btn" aria-label="Открыть карточку '+esc(p.name)+'"><b>' + esc(p.name) + '</b></button>' +
-      (p.isCustom ? ' <span class="chip">личная запись</span>' : '') +
-      (p.catalogFeatured ? ' <span class="catalog-chip featured-chip">Популярное / новое</span>' : '') +
-      '<div style="margin-top:4px"><span class="catalog-chip">' + esc(kind) + '</span><span class="catalog-chip">' + esc(statusLabel) + '</span><span class="catalog-chip">' + esc(p.actionClassLabel || 'Класс не указан') + '</span>' + focusTags + importChip + '</div>' +
-      '<div class="muted small">' + esc((p.target || 'Мишень не указана')) + ' · ' + esc(pkLabel) + '</div></div>' +
-      '<div class="catalog-card-actions"><button type="button" class="catalog-fav-btn" aria-label="' + (favorite ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + (favorite ? 'true' : 'false') + '">' + (favorite ? '★' : '☆') + '</button>' +
-      '<button type="button" class="catalog-compare-btn" aria-label="' + (compareSelected ? 'Убрать из сравнения' : 'Добавить в сравнение') + '" aria-pressed="' + (compareSelected ? 'true' : 'false') + '">' + (compareSelected ? '✓' : '⇄') + '</button></div></div>';
-    div.querySelector('.catalog-open-btn').onclick = () => openPepCard(p.id);
-    div.querySelector('.catalog-fav-btn').onclick = () => toggleCatalogFavorite(p.id);
-    div.querySelector('.catalog-compare-btn').onclick = () => toggleCatalogCompare(p.id);
-    el.appendChild(div);
-  });
-}
-$('#catalogFavoritesToggle').onclick = () => { catalogFavoritesOnly = !catalogFavoritesOnly; renderPeptides(); };
-function applyAccessibleTextPreference(){
-  const enabled=CatalogUX.getLargeText(catalogStorage());
-  document.body.classList.toggle('large-text',enabled);
-  const button=$('#btnTextSize');
-  if(button){button.setAttribute('aria-pressed',enabled?'true':'false');button.textContent=enabled?'A−':'A+';button.setAttribute('aria-label',enabled?'Отключить крупный текст':'Увеличить размер текста');}
-}
-$('#btnTextSize').onclick=()=>{
-  const enabled=!document.body.classList.contains('large-text');
-  CatalogUX.setLargeText(enabled,catalogStorage());
-  applyAccessibleTextPreference();
-};
-applyAccessibleTextPreference();
-let catalogSearchDebounceTimer = null;
-$('#catalogSearch').oninput = () => {
-  if (catalogSearchDebounceTimer !== null) clearTimeout(catalogSearchDebounceTimer);
-  catalogSearchDebounceTimer = setTimeout(() => {
-    catalogSearchDebounceTimer = null;
-    renderPeptides();
-  }, 175);
-};
-$('#catalogCategory').onchange = renderPeptides;
-$('#catalogActionClass').onchange = renderPeptides;
-$('#catalogStatus').onchange = renderPeptides;
-$('#catalogFocusArea').onchange = renderPeptides;
-$('#catalogResetFilters').onclick = () => {
- $('#catalogSearch').value='';
- $('#catalogCategory').value='all';
- $('#catalogActionClass').value='all';
- $('#catalogStatus').value='all';
- $('#catalogFocusArea').value='all';
- catalogFavoritesOnly=false;
- renderPeptides();
-};
-function fillCatalogActionClasses(){
- const select=$('#catalogActionClass'); if(!select || select.dataset.ready==='true')return;
- Object.entries(ACTION_CLASSES).forEach(([value,label])=>{
-  const option=document.createElement('option'); option.value=value; option.textContent=label; select.appendChild(option);
- });
- select.dataset.ready='true';
-}
-fillCatalogActionClasses();
-// Строка «ключ — значение» для карточки
-const kv = (k, v) => '<div class="kv"><span>' + k + '</span><b>' + esc(v || '—') + '</b></div>';
-// Pen calculator and stock inventory: device values are read from the exact product label.
-let stockCalcSummary = null;
-let penDoseSummary = null;
-function stockCalcOptionalNum(id){
-  const value = $('#' + id).value;
-  return String(value == null ? '' : value).trim() === '' ? null : DEVICE_INVENTORY.parseNum(value);
-}
-function stockCalcPenFields(){
-  return {
-    totalUnits: stockCalcOptionalNum('calc-total-units'),
-    cartridgeMl: stockCalcOptionalNum('calc-total-ml'),
-    drugMg: stockCalcOptionalNum('calc-total-mg'),
-    maxSingleUnits: stockCalcOptionalNum('calc-max-single')
-  };
-}
-function stockCalcSyringeMl(){
-  const type = $('#calc-syringe-type').value;
-  $('#calc-custom-wrap').hidden = type !== 'custom';
-  return type === 'custom' ? DEVICE_INVENTORY.parseNum($('#calc-custom-ml').value) : DEVICE_INVENTORY.parseNum(type);
-}
-function renderPenDoseCalculator(){
-  const out = $('#calc-dose-output');
-  if (!out) return;
-  penDoseSummary = null;
-  const doseRaw = $('#calc-target-dose-mg').value;
-  const stepRaw = $('#calc-step-units').value;
-  const confirmed = $('#calc-label-confirm').checked;
-  if (String(doseRaw || '').trim() === ''){
-    out.innerHTML = '<span class="muted small">Введите дозу из назначения и подтвердите паспортные данные конкретной ручки.</span>';
-    return;
-  }
-  const result = DEVICE_INVENTORY.calculatePenDose(stockCalcPenFields(), doseRaw, stepRaw, confirmed);
-  if (!result.ok){
-    out.innerHTML = '<span class="err show">' + esc(result.error) + '</span>';
-    return;
-  }
-  penDoseSummary = result;
-  const fmt = DEVICE_INVENTORY.format;
-  const warningStep = result.stepAligned
-    ? '<div class="calc-status-ok">Расчётное значение совпадает с указанным шагом установки.</div>'
-    : '<div class="calc-status-warn">Точное значение не соответствует указанному шагу ручки. Не округляйте результат самостоятельно; сверьте параметры с инструкцией и специалистом.</div>';
-  const warningMax = result.exceedsMax
-    ? '<div class="calc-status-warn">Расчётное значение выше максимума окна этой ручки. Не делите дозу автоматически и не меняйте схему введения — проверьте назначение с врачом или фармацевтом.</div>'
-    : '';
-  out.innerHTML =
-    '<div class="calc-output-grid">' +
-      '<div><span class="muted small">Расчётное значение шкалы</span><b class="calc-dose-value">' + fmt(result.doseUnits, 3) + ' ед.</b></div>' +
-      '<div><span class="muted small">Соответствующий объём</span><b>' + fmt(result.volumeMl, 3) + ' мл</b></div>' +
-      '<div><span class="muted small">Содержание на 1 ед. шкалы</span><b>' + fmt(result.mgPerUnit, 5) + ' мг/ед.</b></div>' +
-      '<div><span class="muted small">Введённая назначенная доза</span><b>' + fmt(result.requestedDoseMg, 3) + ' мг</b></div>' +
-    '</div>' + warningStep + warningMax +
-    '<button type="button" class="btn" id="calc-dose-copy" style="margin-top:10px">Копировать результат</button>';
-  $('#calc-dose-copy').addEventListener('click', copyPenDoseSummary);
-}
-async function copyPenDoseSummary(){
-  if (!penDoseSummary) return;
-  const r = penDoseSummary, fmt = DEVICE_INVENTORY.format;
-  const text = [
-    'Расчёт по маркировке конкретной шприц-ручки',
-    'Назначенная доза: ' + fmt(r.requestedDoseMg, 3) + ' мг',
-    'Расчётное значение шкалы: ' + fmt(r.doseUnits, 3) + ' ед.',
-    'Соответствующий объём: ' + fmt(r.volumeMl, 3) + ' мл',
-    'Содержание на 1 ед. шкалы: ' + fmt(r.mgPerUnit, 5) + ' мг/ед.',
-    'Шаг установки совпадает: ' + (r.stepAligned ? 'да' : 'нет'),
-    'Выше максимума окна: ' + (r.exceedsMax ? 'да' : 'нет'),
-    'Сверьте результат с маркировкой, инструкцией устройства и назначением.'
-  ].join('\n');
   try {
-    await navigator.clipboard.writeText(text);
-    toast('Результат скопирован');
-    haptic('light');
-  } catch (error) {
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.setAttribute('readonly', '');
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
-    document.body.appendChild(area);
-    area.select();
-    const copied = document.execCommand('copy');
-    area.remove();
-    toast(copied ? 'Результат скопирован' : 'Не удалось скопировать результат');
-    haptic('light');
-  }
-}
-function renderStockCalculator(){
-  const out = $('#calc-stock-output');
-  if (!out) return;
-  const pen = stockCalcPenFields();
-  const remainingRaw = stockCalcOptionalNum('calc-remaining-ml');
-  const syringeMl = stockCalcSyringeMl();
-  const empty = ['calc-total-mg','calc-total-ml','calc-total-units','calc-max-single','calc-remaining-ml']
-    .every(id => String($('#' + id).value || '').trim() === '');
-  stockCalcSummary = null;
-  if (empty || remainingRaw == null){
-    out.innerHTML = '<span class="muted small">Для учёта запаса укажите фактический остаток жидкости в мл. Расчёт назначенной дозы отображается выше отдельно.</span>';
-    return;
-  }
-  const result = DEVICE_INVENTORY.summarizeInventory(pen, remainingRaw, syringeMl);
-  if (!result.ok){
-    out.innerHTML = '<span class="err show">' + esc(result.error) + '</span>';
-    return;
-  }
-  stockCalcSummary = result;
-  const fmt = DEVICE_INVENTORY.format;
-  const scaleRow = result.totalUnits != null
-    ? '<div><span class="muted small">Общая шкала по маркировке</span><b>' + fmt(result.totalUnits, 2) + ' ед.</b></div>' +
-      '<div><span class="muted small">Максимум окна по инструкции</span><b>' + fmt(result.maxSingleUnits, 2) + ' ед.</b></div>'
-    : '';
-  const compare = result.totalVolumeFits
-    ? 'Полный объём картриджа не превышает номинальную вместимость выбранного цилиндра.'
-    : 'Полный объём картриджа больше номинальной вместимости выбранного цилиндра.';
-  out.innerHTML =
-    '<div class="calc-output-grid">' +
-      '<div><span class="muted small">Всего вещества по маркировке</span><b>' + fmt(result.totalDrugMg, 3) + ' мг</b></div>' +
-      '<div><span class="muted small">Остаток вещества (оценка запасов)</span><b>' + fmt(result.remainingDrugMg, 3) + ' мг</b></div>' +
-      '<div><span class="muted small">Объём картриджа</span><b>' + fmt(result.cartridgeMl, 3) + ' мл</b></div>' +
-      '<div><span class="muted small">Остаток жидкости</span><b>' + fmt(result.remainingMl, 3) + ' мл</b></div>' +
-      '<div><span class="muted small">Вместимость цилиндра шприца</span><b>' + fmt(result.syringeCapacityMl, 3) + ' мл</b></div>' +
-      scaleRow +
-    '</div>' +
-    '<div class="muted small" style="margin-top:8px">' + compare + '</div>' +
-    '<div class="muted small">Этот блок предназначен для учёта объёма запаса. Пересчёт назначенной дозы в шкалу ручки и объём жидкости показан в блоке выше.</div>';
-}
-function loadStockCalculatorSettings(){
-  const saved = DEVICE_INVENTORY.loadPen();
-  if (!saved) return;
-  $('#calc-total-units').value = saved.totalUnits;
-  $('#calc-total-ml').value = saved.cartridgeMl;
-  $('#calc-total-mg').value = saved.drugMg;
-  $('#calc-max-single').value = saved.maxSingleUnits;
-}
-function saveStockCalculatorSettings(){
-  const pen = stockCalcPenFields();
-  const result = DEVICE_INVENTORY.savePen(pen);
-  if (!result.ok){ toast(result.error); haptic('light'); return; }
-  toast('Паспортные параметры устройства сохранены');
-  haptic('light');
-  renderStockCalculator();
-}
-async function copyStockCalculatorSummary(){
-  if (!stockCalcSummary){ toast('Сначала введите корректные данные'); haptic('light'); return; }
-  const p = stockCalcPenFields(), r = stockCalcSummary, fmt = DEVICE_INVENTORY.format;
-  const lines = [
-    'Сверка маркировки и остатка запаса',
-    'Всего: ' + fmt(r.totalDrugMg, 3) + ' мг / ' + fmt(r.cartridgeMl, 3) + ' мл',
-    'Остаток: ' + fmt(r.remainingMl, 3) + ' мл; оценка остатка вещества: ' + fmt(r.remainingDrugMg, 3) + ' мг',
-    'Номинальная вместимость цилиндра: ' + fmt(r.syringeCapacityMl, 3) + ' мл',
-    p.totalUnits != null ? 'Общая шкала по маркировке: ' + fmt(p.totalUnits, 2) + ' ед.' : '',
-    p.maxSingleUnits != null ? 'Максимум окна по инструкции: ' + fmt(p.maxSingleUnits, 2) + ' ед.' : '',
-    'Сводка предназначена только для учёта запасов; не является расчётом дозы.'
-  ].filter(Boolean).join('\n');
-  try {
-    await navigator.clipboard.writeText(lines);
-    toast('Сводка скопирована');
-    haptic('light');
-  } catch (error) {
-    toast('Буфер обмена недоступен в этом окне');
-    haptic('light');
-  }
-}
-function initStockCalculator(){
-  const form = $('#stock-calc-form');
-  if (!form) return;
-  const stockDetails = $('#stockCalculator');
-  if (stockDetails) stockDetails.addEventListener('toggle', () => {
-    if (!stockDetails.open) return;
-    const firstField = $('#calc-total-mg');
-    if (firstField) setTimeout(() => {
-      try { firstField.focus({ preventScroll: true }); } catch (error) { firstField.focus(); }
-    }, 120);
-  });
-  loadStockCalculatorSettings();
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    renderStockCalculator();
-    renderPenDoseCalculator();
-    if (penDoseSummary && TG && TG.HapticFeedback) {
-      try { TG.HapticFeedback.notificationOccurred(
-        penDoseSummary.exceedsMax || !penDoseSummary.stepAligned ? 'warning' : 'success'
-      ); } catch (error) {}
+    const params = new URLSearchParams(initData);
+    const entries = [...params.entries()];
+    if (entries.length === 0) return null;
+
+    const keys = new Set();
+    for (const [key] of entries) {
+      if (keys.has(key)) return null;
+      keys.add(key);
     }
-  });
-  ['calc-total-units','calc-total-mg','calc-total-ml','calc-max-single'].forEach(id => {
-    $('#' + id).addEventListener('input', () => {
-      renderStockCalculator();
-      renderPenDoseCalculator();
-    });
-  });
-  ['calc-remaining-ml','calc-custom-ml'].forEach(id => {
-    $('#' + id).addEventListener('input', renderStockCalculator);
-  });
-  ['calc-target-dose-mg','calc-step-units'].forEach(id => {
-    $('#' + id).addEventListener('input', renderPenDoseCalculator);
-  });
-  $('#calc-label-confirm').addEventListener('change', renderPenDoseCalculator);
-  $('#calc-syringe-type').addEventListener('change', renderStockCalculator);
-  $('#calc-save-pen').addEventListener('click', saveStockCalculatorSettings);
-  $('#calc-copy').addEventListener('click', copyStockCalculatorSummary);
-  $('#calc-reset').addEventListener('click', () => {
-    form.reset();
-    DEVICE_INVENTORY.clearPen();
-    stockCalcSummary = null;
-    penDoseSummary = null;
-    renderStockCalculator();
-    renderPenDoseCalculator();
-    toast('Поля калькулятора очищены');
-    haptic('light');
-  });
-  renderStockCalculator();
-  renderPenDoseCalculator();
-}
-initStockCalculator();
 
-// Карточка соединения: научные поля отделены от личных записей.
+    const hash = params.get("hash");
+    const suppliedHash = parseHash(hash);
+    const authDate = Number(params.get("auth_date"));
+    if (!suppliedHash || !Number.isSafeInteger(authDate)) return null;
+    if (authDate > nowSeconds + 60 || nowSeconds - authDate > maxAgeSeconds) return null;
 
-// Карточка соединения: научные поля отделены от личных записей.
+    const userRaw = params.get("user");
+    if (!userRaw) return null;
+    const user = JSON.parse(userRaw);
+    if (!user || !Number.isSafeInteger(user.id) || user.id <= 0) return null;
 
-function pkDetailsMarkup(item){
- const details=item.pkDetails||{},human=details.human||{},rows=[];
- const fieldSource=(key)=>{
-  const raw=human.fieldSources&&human.fieldSources[key];
-  if(typeof raw==='string')return {url:raw,label:'Источник поля'};
-  if(raw&&typeof raw==='object'&&raw.url)return raw;
-  const url=human.sourceUrl||item.sourceUrl;
-  return url?{url,label:human.sourceLabel||item.sourceLabel||'Источник PK'}:null;
- };
- const add=(label,value,key)=>{
-  if(value==null||value==='')return;
-  const content=kv(label,value);
-  const source=key&&fieldSource(key);
-  const link=source&&typeof source.url==='string'&&/^https:\/\//.test(source.url)
-    ? '<a class="pk-field-source" href="'+esc(source.url)+'" target="_blank" rel="noopener noreferrer" aria-label="Источник для поля '+esc(label)+'">'+esc(source.label||'Источник поля')+' ↗</a>'
-    : '';
-  rows.push('<div class="pk-field-row">'+content+link+'</div>');
- };
- add('Человеческий терминальный t½',human.halfLifeText||'Не установлен','halfLife');
- add('Изученная форма / путь',human.route,'route');
- add('Популяция / дизайн',human.population,'population');
- add('Tmax',human.tmax,'tmax');
- add('Абсолютная биодоступность',human.bioavailability,'bioavailability');
- add('Объём распределения',human.volumeDistribution,'volumeDistribution');
- add('Связывание с белками',human.proteinBinding,'proteinBinding');
- add('Клиренс',human.clearance,'clearance');
- add('Накопление',human.accumulation,'accumulation');
- add('Метаболизм',human.metabolism,'metabolism');
- add('Выведение',human.excretion,'excretion');
- add('Оценка по родственной молекуле (не собственный t½)',details.referenceEstimate&&details.referenceEstimate.valueText,'referenceEstimate');
- if(details.referenceEstimate&&details.referenceEstimate.relationship)add('Ограничения оценки',details.referenceEstimate.relationship,'referenceEstimate');
- add('Ограничения / примечания',human.note||details.evidenceNote,'note');
- (details.additional||[]).forEach(x=>add(x.label,x.value,x.key));
- const confidence=human.confidenceLabel||(
-   item.pkEvidence==='label'?'Инструкция регулятора / производителя':
-   item.pkEvidence==='human_study'?'Опубликованное исследование у людей':
-   item.pkEvidence==='preclinical'?'Только доклинические источники':
-   'Человеческие PK-данные не установлены или не проверены'
- );
- const confidenceRow=kv('Уровень доказательности',confidence);
- const animals=(details.nonclinical||[]).map(x=>'<div class="pk-animal"><b>'+esc(x.species||'Доклинические данные')+'</b><span>'+
- esc([x.route,x.halfLifeText?'t½ '+x.halfLifeText:''].filter(Boolean).join(' · '))+'</span></div>').join('');
- const unknown=human.status==='not_established'?'<div class="pk-unknown">Человеческий PK-профиль не установлен. Значения животных, клеточных моделей и длительность эффекта не подменяют человеческий t½.</div>':'';
- return '<section class="pk-panel"><b>Фармакокинетика</b><div class="pk-confidence">'+confidenceRow+'</div><div class="pk-grid">'+rows.join('')+'</div>'+unknown+
- (animals?'<div class="pk-subtitle">Доклинические данные — не для человеческого графика</div>'+animals:'')+
- '<p class="muted small">PK зависит от молекулярной формы, соли, формуляции, пути и популяции исследования. Не переносить параметры между продуктами автоматически.</p></section>';
-}
+    // Telegram's bot-token validation uses all received fields except "hash".
+    const dataCheckString = entries
+      .filter(([key]) => key !== "hash")
+      .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
+      .map(([key, value]) => key + "=" + value)
+      .join("\n");
 
+    const tokenKey = await crypto.subtle.importKey(
+      "raw",
+      TEXT_ENCODER.encode("WebAppData"),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"]
+    );
+    const secretKey = await crypto.subtle.sign("HMAC", tokenKey, TEXT_ENCODER.encode(botToken));
+    const validationKey = await crypto.subtle.importKey(
+      "raw",
+      secretKey,
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
 
-function compoundShareUrl(id){
-  const url = new URL(window.location.href);
-  url.searchParams.set('compound',id);
-  url.hash = '';
-  return url.toString();
-}
-async function sharePepCard(id, name){
-  const url = compoundShareUrl(id);
-  try {
-    if (navigator.share) await navigator.share({title:name,text:'Карточка соединения: '+name,url});
-    else if (navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(url); toast('Ссылка на карточку скопирована'); }
-    else throw new Error('Share unavailable');
-  } catch (error) {
-    if (error && error.name === 'AbortError') return;
-    toast('Не удалось поделиться. Ссылка: '+url);
+    const valid = await crypto.subtle.verify(
+      "HMAC",
+      validationKey,
+      suppliedHash,
+      TEXT_ENCODER.encode(dataCheckString)
+    );
+    return valid ? { userId: String(user.id) } : null;
+  } catch {
+    return null;
   }
 }
-function openPepCard(id){
-  const p = byId(peptides, id); if (!p) return;
-  CatalogUX.addRecent(id,catalogStorage());
-  renderCatalogRecent();
-  applyCatalogMetadata(p);
-  const kind = catalogTypeLabel(p.catalogType);
-  const status = {approved:'Одобрено для отдельных показаний',clinical:'Клиническое исследование',preclinical:'Доклинические данные',research:'Исследовательское / статус ограничен'}[p.catalogStatus] || 'Статус не проверен';
-  const human = p.pkDetails && p.pkDetails.human;
-  const pk = hasValidatedHumanPK(p) ? (human.halfLifeText || (p.halfLifeHours ? p.halfLifeHours + ' ч' : 'Диапазон: '+p.halfLifeRangeHours.join('–')+' ч')) : ((human && human.halfLifeText) || 'Человеческий t½ не установлен');
-  const sourceRows = [];
-  const sourceMap = new Map();
-  const addPKSource = (url,label) => { if (typeof url === 'string' && url.startsWith('https://') && !sourceMap.has(url)) sourceMap.set(url,label || 'Источник'); };
-  addPKSource(p.sourceUrl,p.sourceLabel); addPKSource(human && human.sourceUrl,human && human.sourceLabel);
-  (p.sources || []).forEach(s => { if (s) addPKSource(s.url,s.label); });
-  sourceMap.forEach((label,url) => sourceRows.push('<a class="catalog-source" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + ' ↗</a>'));
-  $('#pepCardBody').innerHTML =
-    '<h2>' + esc(p.name) + '</h2>' +
-    '<div class="pep-card-actions"><button type="button" class="btn" id="pep-share">Поделиться карточкой ↗</button><button type="button" class="btn" id="pep-copy-link">Скопировать ссылку</button></div>' +
-    '<div><span class="chip">' + esc(kind) + '</span><span class="chip">' + esc(status) + '</span>' + (p.isCustom ? '<span class="chip">личная запись</span>' : '') + '</div>' +
-    '<div class="kvbox">' +
-    kv('Регуляторный / исследовательский статус', p.regulatoryStatus || 'Не проверен') +
-    (p.recordOrigin === 'user_submitted' ? kv('Примечание к импорту', p.catalogNote || 'Данные не проверены') : '') +
-    kv('Синонимы и кодовые названия', (p.aliases || []).join(', ') || '—') +
-    kv('Класс действия', p.actionClassLabel || 'Не классифицирован') +
-    kv('Мишень', p.target || 'Не указана') +
-    kv('Механизм действия', p.mechanism || 'Не подтверждён / не указан') +
-    kv('Путь / форма', p.route || 'Не указан') +
-    kv('Фармакокинетика', pk) +
-    kv('Качество PK-данных', p.pkEvidence === 'label' ? 'Официальная инструкция' : p.pkEvidence === 'human_study' ? 'Опубликованные данные у людей' : p.pkEvidence === 'user_entered' ? 'Введено пользователем; требует проверки' : 'Нет проверенного источника') +
-    kv('Последняя проверка карточки', p.lastVerified || (p.isCustom ? 'Пользовательская запись' : '29.11.2026')) +
-    '</div>' +
-    (sourceRows.length ? '<div style="margin-top:8px">' + sourceRows.join('') + '</div>' : '') +
-    pkDetailsMarkup(p) +
-    '<div class="muted small" style="margin-top:10px">Справочная карточка не является назначением. Для препаратов с одобрением важны конкретные показания, лекарственная форма, страна и актуальная официальная инструкция. Для экспериментальных соединений не приводятся дозы, курсы или рекомендации по сочетанию.</div>' +
-    (p.notes ? '<label>Личная / справочная заметка</label><div class="muted">' + esc(p.notes) + '</div>' : '') +
-    (p.isCustom ? '<label>Личная отметка дозы</label><div class="muted">' + (Number(p.typicalDose) > 0 ? esc(p.typicalDose + ' ' + p.unit) : 'Не задана') + '</div>' : '') +
-    (p.trackable !== false ? '<button class="btn btn-primary" id="pep-use" style="margin-top:12px">＋ Добавить запись приёма / введения</button>' : '<div class="muted small" style="margin-top:12px">Доклиническая / архивная запись: добавление в журнал отключено.</div>');
-  $('#btnDelPep').style.display = p.isCustom ? 'flex' : 'none';
-  $('#pep-share').onclick = () => sharePepCard(p.id,p.name);
-  $('#pep-copy-link').onclick = async () => {
-    try { await navigator.clipboard.writeText(compoundShareUrl(p.id)); toast('Ссылка скопирована'); }
-    catch (error) { toast('Буфер обмена недоступен. Используйте «Поделиться карточкой».'); }
-  };
-  const useBtn = $('#pep-use');
-  if (useBtn) useBtn.onclick = () => {
-    closeModal($('#mPepCard'));
-    openInjection();
-    $('#f-pep').value = p.id;
-    $('#f-dose').value = p.doseDefault && Number(p.typicalDose) > 0 ? p.typicalDose : '';
-    setUnit(p.unit || 'мг');
-    configureAdministrationForm(p);
-  };
-  $('#btnDelPep').onclick = () => {
-    if (injections.some(i => i.peptideId === p.id)){ toast('Сначала удалите связанные инъекции'); return; }
-    askConfirm('Удалить пептид?', p.name + ' будет удалён из справочника.', () => {
-      peptides = peptides.filter(x => x.id !== p.id); saveAll(); pkAllReportedTimesRendered = false; closeModal($('#mPepCard')); renderAll(); toast('Пептид удалён');
-    });
-  };
-  openModal('mPepCard');
-}
 
-/* ================= Форма нового пептида ================= */
-$('#btnAddPeptide').onclick = () => {
-  ['p-name','p-hl','p-dose','p-aliases','p-target','p-mechanism','p-regulatory','p-notes','p-freq','p-pros','p-cons','p-stor','p-recon','p-cycle','p-stack'].forEach(id => { const el = $('#' + id); if (el) el.value = ''; });
-  $('#p-kind').value = 'peptide'; $('#p-route').value = 'subcutaneous'; $('#p-unit').value = 'мкг';
-  $('#p-err').classList.remove('show');
-  openModal('mPepForm');
-};
-$('#p-save').onclick = () => {
-  const name = $('#p-name').value.trim();
-  const hlRaw = $('#p-hl').value.trim(), doseRaw = $('#p-dose').value.trim();
-  const hl = hlRaw ? parseFloat(String(hlRaw).replace(',', '.')) : null;
-  const dose = doseRaw ? parseFloat(String(doseRaw).replace(',', '.')) : null;
-  const lines = v => String(v || '').split('\n').map(s => s.trim()).filter(Boolean);
-  let err = '';
-  if (!name) err = 'Укажите название.';
-  else if (hlRaw && !(hl > 0)) err = 'Период полувыведения должен быть больше нуля или оставьте поле пустым.';
-  else if (doseRaw && !(dose > 0)) err = 'Проверьте личную отметку дозы или оставьте поле пустым.';
-  if (err){ const e = $('#p-err'); e.textContent = err; e.classList.add('show'); return; }
-  const kind = $('#p-kind').value, route = $('#p-route').value;
-  peptides.push({ id: uid(), name, catalogType: kind, catalogStatus: 'research', regulatoryStatus: $('#p-regulatory').value.trim() || 'Пользовательская запись; регуляторный статус не проверен.',
-    aliases: $('#p-aliases').value.split(',').map(x => x.trim()).filter(Boolean), target: $('#p-target').value.trim(), mechanism: $('#p-mechanism').value.trim(),
-    route, halfLifeHours: hl, pkEvidence: hl ? 'user_entered' : 'unverified', typicalDose: dose, doseDefault: dose != null,
-    unit: $('#p-unit').value, frequency: '', pros: lines($('#p-pros').value), cons: lines($('#p-cons').value),
-    notes: $('#p-notes').value.trim(), isCustom: true, trackable: true,
-    storage: '', reconstitution: '', cycle: '', stackWith: '' });
-  saveAll(); closeModal($('#mPepForm')); pkAllReportedTimesRendered = false; renderAll(); toast('Соединение добавлено');
-};
-
-/* ================= Настройки ================= */
-function renderSettings(){
-  $('#setReminders').checked = !!settings.remindersEnabled;
-  $('#setMinutes').value = settings.reminderMinutesBefore;
-  $('#pinState').textContent = settings.pinHash ? 'Включена' : 'Выключена';
-  $('#btnPin').textContent = settings.pinHash ? 'Отключить' : 'Включить';
-}
-$('#setReminders').onchange = () => { settings.remindersEnabled = $('#setReminders').checked; saveAll(); };
-$('#setMinutes').onchange = () => {
-  let v = parseInt($('#setMinutes').value, 10);
-  if (isNaN(v) || v < 0) v = 0;
-  if (v > 120) v = 120;
-  $('#setMinutes').value = v; settings.reminderMinutesBefore = v; saveAll();
-};
-
-// Очистка данных: нужно ввести слово «УДАЛИТЬ»
-const WIPE_WORD = 'УДАЛИТЬ';
-const wipeOk = () => $('#wipe-input').value.trim().toUpperCase() === WIPE_WORD;
-$('#btnWipe').onclick = () => { $('#wipe-input').value = ''; $('#wipe-ok').disabled = true; openModal('mWipe'); };
-$('#wipe-input').oninput = () => { $('#wipe-ok').disabled = !wipeOk(); };
-$('#wipe-ok').onclick = () => {
-  if (!wipeOk()) return;
-  injections = []; vials = []; courses = []; templates = []; diary = [];
-  peptides = mergeCatalogDefaults([]);
-  settings = { remindersEnabled: true, reminderMinutesBefore: 15 };
-  overdueOnly = false;
-  saveAll(); closeModal($('#mWipe')); renderAll(); renderBadge(); toast('Данные очищены');
-};
-$('#btnSettings').onclick = () => {
-  screens.forEach(s => $('#screen-' + s).classList.remove('active'));
-  $('#screen-stats').classList.remove('active');
-  $('#screen-settings').classList.add('active');
-  document.querySelectorAll('#nav button').forEach(b => b.classList.remove('active'));
-  window.scrollTo(0, 0);
-};
-
-/* ================= Бэкап ================= */
-function exportBackup(){
-  const data = { app: 'peptide-tracker', version: 4, exportedAt: new Date().toISOString(), peptides, injections, settings: Object.assign({}, settings, { pinHash: undefined }), vials, courses, templates, diary };
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  const d = new Date(), pad = n => String(n).padStart(2, '0');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'peptide-tracker-backup-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.json';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  toast('Бэкап скачан');
-}
-
-function validPeptides(v){
-  return Array.isArray(v) && v.every(p => p && typeof p === 'object' &&
-    typeof p.id === 'string' && p.id !== '' &&
-    typeof p.name === 'string' && p.name !== '' &&
-    (p.halfLifeHours == null || (typeof p.halfLifeHours === 'number' && isFinite(p.halfLifeHours) && p.halfLifeHours > 0)) &&
-    typeof p.unit === 'string' &&
-    (p.typicalDose == null || (typeof p.typicalDose === 'number' && isFinite(p.typicalDose) && p.typicalDose > 0)) &&
-    (p.typicalDose == null || typeof p.doseDefault === 'boolean' || p.isCustom === false || p.isCustom == null));
-}
-
-function validInjections(v){
-  return Array.isArray(v) && v.every(r => r && typeof r === 'object' &&
-    typeof r.id === 'string' && r.id !== '' &&
-    typeof r.peptideId === 'string' &&
-    typeof r.dose === 'number' && isFinite(r.dose) && r.dose > 0 &&
-    typeof r.unit === 'string' &&
-    typeof r.datetimeISO === 'string' && !isNaN(new Date(r.datetimeISO).getTime()) &&
-    ['pending', 'done', 'skipped'].includes(r.status) &&
-    (r.consumables == null || (Array.isArray(r.consumables) && r.consumables.every((c, i, a) => c && typeof c.stockId === 'string' && c.stockId !== '' && typeof c.quantity === 'number' && isFinite(c.quantity) && c.quantity > 0 && a.findIndex(x => x && x.stockId === c.stockId) === i))));
-}
-
-
-function validVials(v){
-  return Array.isArray(v) && v.every(x => {
-    if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !x.id) return false;
-    if (x.kind === 'supply') return typeof x.name === 'string' && !!x.name.trim() && typeof x.quantity === 'number' && isFinite(x.quantity) && x.quantity >= 0 && typeof x.unit === 'string' && !!x.unit && (x.lowThreshold == null || (typeof x.lowThreshold === 'number' && isFinite(x.lowThreshold) && x.lowThreshold >= 0)) && (x.expiryISO == null || x.expiryISO === '' || !isNaN(new Date(x.expiryISO).getTime()));
-    return typeof x.peptideId === 'string' && typeof x.mg === 'number' && isFinite(x.mg) && x.mg > 0 &&
-      (x.remainingMcg == null || (typeof x.remainingMcg === 'number' && isFinite(x.remainingMcg) && x.remainingMcg >= 0 && x.remainingMcg <= x.mg * 1000 + 1e-6)) &&
-      (x.pen == null || typeof x.pen === 'boolean') &&
-      (x.penCapacityUnits == null || (typeof x.penCapacityUnits === 'number' && isFinite(x.penCapacityUnits) && x.penCapacityUnits > 0)) &&
-      (x.maxWindowUnits == null || (typeof x.maxWindowUnits === 'number' && isFinite(x.maxWindowUnits) && x.maxWindowUnits > 0 && (x.penCapacityUnits == null || x.maxWindowUnits <= x.penCapacityUnits))) &&
-      (x.shelfDays == null || (typeof x.shelfDays === 'number' && isFinite(x.shelfDays) && x.shelfDays >= 0)) &&
-      (x.openedISO == null || x.openedISO === '' || !isNaN(new Date(x.openedISO).getTime())) &&
-      (x.expiryISO == null || x.expiryISO === '' || !isNaN(new Date(x.expiryISO).getTime()));
-  });
-}
-
-function validSettings(v){
-  return v && typeof v === 'object' && !Array.isArray(v) &&
-    typeof v.remindersEnabled === 'boolean' &&
-    typeof v.reminderMinutesBefore === 'number' && isFinite(v.reminderMinutesBefore);
-}
-
-// Экспорт в CSV (разделитель «;» и BOM — чтобы Excel корректно открыл кириллицу)
-function csvCell(v){
-  let t = String(v == null ? '' : v);
-  if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; // защита от формул в Excel
-  return '"' + t.replace(/"/g, '""') + '"';
-}
-function exportCSV(){
-  if (!injections.length){ toast('Нет данных для экспорта'); return; }
-  const head = ['Дата', 'Время', 'Пептид', 'Доза', 'Единица', 'Место', 'Источник', 'Модель ручки', 'Расходники', 'Побочки', 'Заметка', 'Статус'];
-  const rows = injections.slice().sort((a, b) => new Date(a.datetimeISO) - new Date(b.datetimeISO)).map(i => {
-    const d = new Date(i.datetimeISO);
-    return [pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear(), fmtTime(d.getTime()), pepName(i.peptideId),
-      i.dose, i.unit, i.site || '', (byId(vials, stockIdOf(i)) ? (byId(vials, stockIdOf(i)).pen ? 'Картридж' : 'Флакон') : ''), (byId(vials, stockIdOf(i)) ? byId(vials, stockIdOf(i)).model || '' : ''), (i.consumables || []).map(c => { const q = byId(vials, c.stockId); return q ? q.name + ' × ' + c.quantity + ' ' + q.unit : ''; }).filter(Boolean).join(', '), (i.effects || []).join(', '), i.note || '', STATUS_LABEL[i.status] || i.status];
-  });
-  const csv = '\uFEFF' + [head].concat(rows).map(r => r.map(csvCell).join(';')).join('\r\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a'), n = new Date();
-  a.href = URL.createObjectURL(blob);
-  a.download = 'peptide-tracker-' + n.getFullYear() + pad(n.getMonth() + 1) + pad(n.getDate()) + '.csv';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  toast('CSV скачан');
-}
-$('#btnExportCsv').onclick = exportCSV;
-$('#btnBackupToggle').onclick = () => $('#backupSection').classList.toggle('open');
-$('#btnBackupExport').onclick = exportBackup;
-$('#btnBackupImport').onclick = () => $('#fileBackup').click();
-$('#fileBackup').onchange = e => {
-  const file = e.target.files[0];
-  e.target.value = '';
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    let data;
-    try { data = JSON.parse(String(reader.result)); }
-    catch(err){ toast('Ошибка: файл не является корректным JSON'); return; }
-    if (!data || typeof data !== 'object' ||
-        !validPeptides(data.peptides) || !validInjections(data.injections) || !validSettings(data.settings) || !validVials(data.vials || [])) {
-      askConfirm('Неверный файл', 'В бэкапе отсутствуют или повреждены разделы peptides, injections, vials или settings. Данные не были изменены.', null);
-      return;
-    }
-    askConfirm('Загрузить бэкап?', 'Текущие пептиды, инъекции и настройки будут перезаписаны данными из файла.', () => {
-      peptides = data.peptides;
-      injections = data.injections;
-      settings = Object.assign({}, data.settings, { pinHash: settings.pinHash });
-      vials = Array.isArray(data.vials) ? data.vials.map(normalizeStock) : []; courses = Array.isArray(data.courses) ? data.courses : [];
-      templates = Array.isArray(data.templates) ? data.templates : []; diary = Array.isArray(data.diary) ? data.diary : [];
-      saveAll();
-      renderAll();
-      renderBadge();
-      toast('Бэкап загружен');
-    });
-  };
-  reader.onerror = () => toast('Не удалось прочитать файл');
-  reader.readAsText(file);
-};
-
-/* ================= Облако Telegram и сервер D1 ================= */
-const CS = TG && TG.CloudStorage;
-const API_SYNC_URL = 'https://peptide-tracker-api.sobirovmehrubon57.workers.dev/api/v1/sync';
-const SERVER_REVISION_KEY = 'pt_api_sync_revision';
-const SERVER_HASH_KEY = 'pt_api_sync_hash';
-let _cloudT, _serverT;
-let serverSyncReady = false;
-let serverSyncPaused = false;
-let serverSyncApplying = false;
-let serverSyncInFlight = false;
-let serverSyncPending = false;
-let serverSyncNoticeShown = false;
-let serverSyncRevision = 0;
-
-function buildSyncPayload(){
-  return {
-    v: 4,
-    peptides: peptides.filter(p => p.isCustom),
-    injections,
-    settings: Object.assign({}, settings, { pinHash: undefined }),
-    vials,
-    courses,
-    templates,
-    diary
-  };
-}
-async function hashSyncPayload(payload){
-  const bytes = new TextEncoder().encode(JSON.stringify(payload));
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, '0')).join('');
-}
-function hasStoredAppData(){
-  return [LS.p, LS.i, LS.s, LS.v, LS.c, LS.t, LS.d].some(key => localStorage.getItem(key) !== null);
-}
-function setSyncStatus(state, message){
-  const el=document.getElementById('syncStatus'); if(!el)return;
-  const labels={checking:'◌ Проверка синхронизации…',syncing:'↻ Синхронизация…',synced:'✓ Данные синхронизированы с сервером',error:'! Нет связи с сервером — данные сохранены на устройстве',paused:'! Синхронизация приостановлена',local:'Локальный режим — откройте приложение через Telegram'};
-  el.dataset.state=state; el.textContent=message||labels[state]||labels.checking;
-}
-function rememberServerSync(revision, hash){
-  serverSyncRevision = Number(revision) || 0;
-  localStorage.setItem(SERVER_REVISION_KEY, String(serverSyncRevision));
-  localStorage.setItem(SERVER_HASH_KEY, hash);
-}
-async function serverRequest(method, body){
-  const headers = { Authorization: 'tma ' + TG.initData };
-  const options = { method, headers, cache: 'no-store' };
-  if (body) {
-    headers['Content-Type'] = 'application/json';
-    options.body = JSON.stringify(body);
-  }
-  const response = await fetch(API_SYNC_URL, options);
-  let result = {};
-  try { result = await response.json(); } catch(err) { result = {}; }
-  if (!response.ok) {
-    const error = new Error(result.error || ('HTTP ' + response.status));
-    error.status = response.status;
-    error.details = result;
-    throw error;
-  }
-  return result;
-}
-function validServerPayload(payload){
+function validPayload(payload) {
   return Boolean(
-    payload && typeof payload === 'object' && !Array.isArray(payload) &&
+    payload &&
+    typeof payload === "object" &&
+    !Array.isArray(payload) &&
     payload.v === 4 &&
     Array.isArray(payload.peptides) &&
-    validInjections(payload.injections) &&
-    validSettings(payload.settings) &&
-    validVials(payload.vials) &&
+    Array.isArray(payload.injections) &&
+    payload.settings &&
+    typeof payload.settings === "object" &&
+    !Array.isArray(payload.settings) &&
+    Array.isArray(payload.vials) &&
     Array.isArray(payload.courses) &&
     Array.isArray(payload.templates) &&
     Array.isArray(payload.diary)
   );
 }
-async function writeServerSnapshot(expectedRevision){
-  setSyncStatus("syncing");
-  const payload = buildSyncPayload();
-  const encoded = new TextEncoder().encode(JSON.stringify(payload));
-  if (encoded.byteLength > 512 * 1024) {
-    const error = new Error('payload_too_large');
-    error.status = 413;
-    throw error;
-  }
-  const result = await serverRequest('PUT', { revision: expectedRevision, payload });
-  const hash = await hashSyncPayload(payload);
-  rememberServerSync(result.revision, hash);
-  setSyncStatus("synced");
-  return result;
+
+function currentRevision(row) {
+  return row ? Number(row.revision) || 0 : 0;
 }
-async function applyServerSnapshot(remote){
-  if (!remote || !validServerPayload(remote.payload)) throw new Error('server_payload_invalid');
-  serverSyncApplying = true;
-  try {
-    const localPinHash = settings && settings.pinHash;
-    peptides = mergeCatalogDefaults(remote.payload.peptides || []);
-    peptides.forEach(p => {
-      applyCatalogMetadata(p);
-      if (p.isCustom && p.doseDefault == null) p.doseDefault = Number(p.typicalDose) > 0;
-      if (!p.isCustom) p.doseDefault = false;
-      if (!p.lastVerified && !p.isCustom) p.lastVerified = PK_VERIFIED_ON;
-    });
-    injections = remote.payload.injections;
-    settings = Object.assign({}, remote.payload.settings, { pinHash: localPinHash });
-    vials = remote.payload.vials.map(normalizeStock);
-    courses = remote.payload.courses;
-    templates = remote.payload.templates;
-    diary = remote.payload.diary;
-    saveAll();
-    renderAll();
-    const hash = await hashSyncPayload(buildSyncPayload());
-    rememberServerSync(remote.revision, hash);
-  } finally {
-    serverSyncApplying = false;
-  }
-}
-function reportServerSyncError(error){
-  if (error && error.status === 409) {
-    serverSyncPaused = true;
-    setSyncStatus("paused");
-    toast('Синхронизация приостановлена: данные изменились на другом устройстве. Перезапустите приложение, чтобы выбрать актуальную копию.');
-    return;
-  }
-  if (error && error.status === 401) {
-    serverSyncPaused = true;
-    setSyncStatus("paused");
-    toast('Telegram не подтвердил вход. Закройте и заново откройте Mini App из бота.');
-    return;
-  }
-  setSyncStatus("error");
-  if (!serverSyncNoticeShown) {
-    serverSyncNoticeShown = true;
-    const message = error && error.status === 413
-      ? 'Данные больше лимита сервера. Локальная копия сохранена; экспортируйте резервную копию.'
-      : 'Сервер временно недоступен. Записи пока остаются на устройстве и в облаке Telegram.';
-    toast(message);
-  }
-}
-async function flushServerSync(){
-  if (!serverSyncReady || serverSyncPaused || serverSyncApplying) return;
-  if (serverSyncInFlight) { serverSyncPending = true; return; }
-  serverSyncInFlight = true;
-  try {
-    await writeServerSnapshot(serverSyncRevision);
-  } catch(error) {
-    reportServerSyncError(error);
-  } finally {
-    serverSyncInFlight = false;
-    if (serverSyncPending && !serverSyncPaused) {
-      serverSyncPending = false;
-      scheduleServerSync();
-    }
-  }
-}
-function scheduleServerSync(){
-  if (!serverSyncReady || serverSyncPaused || serverSyncApplying) return;
-  clearTimeout(_serverT);
-  _serverT = setTimeout(flushServerSync, 1000);
-}
-async function enableServerSync(){
-  serverSyncReady = true;
-  setSyncStatus("synced");
-  const currentHash = await hashSyncPayload(buildSyncPayload());
-  if (currentHash !== localStorage.getItem(SERVER_HASH_KEY)) scheduleServerSync();
-}
-function chooseServerCopy(remote, title){
-  askConfirm(
-    title || 'Выберите основную копию данных',
-    'На этом устройстве и на сервере есть разные записи. «Да» — загрузить серверную копию на это устройство. «Отмена» — сохранить текущие данные устройства на сервер. Перед выбором желательно скачать резервную копию в Настройках → Резервное копирование.',
-    async () => {
-      try {
-        await applyServerSnapshot(remote);
-        await enableServerSync();
-        toast('Данные с сервера загружены. Синхронизация включена.');
-      } catch(error) { reportServerSyncError(error); }
-    },
-    async () => {
-      try {
-        await writeServerSnapshot(Number(remote.revision) || 0);
-        await enableServerSync();
-        toast('Текущие данные устройства сохранены на сервере.');
-      } catch(error) { reportServerSyncError(error); }
-    }
-  );
-}
-async function initializeServerSync(){
-  if (!isTG || !TG.initData || typeof fetch !== 'function' || !crypto || !crypto.subtle) { setSyncStatus("local"); return; }
-  setSyncStatus("checking");
-  let remote;
-  try {
-    remote = await serverRequest('GET');
-  } catch(error) {
-    reportServerSyncError(error);
-    return;
-  }
-  if (!remote || !Number.isSafeInteger(Number(remote.revision)) || Number(remote.revision) < 0) {
-    reportServerSyncError(new Error('invalid_server_revision'));
-    return;
+
+async function handleSync(request, env, origin, allowedOrigin) {
+  const authorization = request.headers.get("Authorization") || "";
+  const match = authorization.match(/^tma (.+)$/);
+  if (!match) {
+    return jsonResponse({ error: "telegram_auth_required" }, 401, origin, allowedOrigin);
   }
 
-  const localPayload = buildSyncPayload();
-  const localHash = await hashSyncPayload(localPayload);
-  const localExists = hasStoredAppData();
-  const previousHash = localStorage.getItem(SERVER_HASH_KEY);
-  const previousRevisionRaw = localStorage.getItem(SERVER_REVISION_KEY);
-  const hasPreviousSync = !!previousHash && previousRevisionRaw !== null;
-  const remoteRevision = Number(remote.revision);
+  const maxAge = Number(env.INIT_DATA_MAX_AGE_SECONDS) || DEFAULT_INIT_DATA_MAX_AGE_SECONDS;
+  const identity = await verifyTelegramInitData(match[1], env.TELEGRAM_BOT_TOKEN, undefined, maxAge);
+  if (!identity) {
+    return jsonResponse({ error: "invalid_or_expired_telegram_init_data" }, 401, origin, allowedOrigin);
+  }
+  if (!env.DB) {
+    return jsonResponse({ error: "database_binding_missing" }, 503, origin, allowedOrigin);
+  }
 
-  if (remote.payload == null) {
-    if (remoteRevision !== 0) {
-      reportServerSyncError(new Error('server_revision_without_payload'));
-      return;
+  const existing = await env.DB
+    .prepare("SELECT payload_json, revision, updated_at FROM user_state WHERE telegram_user_id = ?1")
+    .bind(identity.userId)
+    .first();
+
+  if (request.method === "GET") {
+    if (!existing) {
+      return jsonResponse({ payload: null, revision: 0, updatedAt: null }, 200, origin, allowedOrigin);
     }
     try {
-      await writeServerSnapshot(0);
-      await enableServerSync();
-      toast(localExists ? 'Старые записи перенесены в серверную базу.' : 'Серверная синхронизация подключена.');
-    } catch(error) { reportServerSyncError(error); }
-    return;
-  }
-  if (!validServerPayload(remote.payload)) {
-    reportServerSyncError(new Error('server_payload_invalid'));
-    return;
-  }
-
-  const remoteHash = await hashSyncPayload(remote.payload);
-  if (hasPreviousSync) {
-    const previousRevision = Number(previousRevisionRaw);
-    const localChanged = localHash !== previousHash;
-    const remoteChanged = remoteRevision !== previousRevision;
-    if (localChanged && remoteChanged) {
-      chooseServerCopy(remote, 'Обнаружены изменения на двух устройствах');
-    } else if (localChanged) {
-      try {
-        await writeServerSnapshot(remoteRevision);
-        await enableServerSync();
-        toast('Изменения устройства отправлены на сервер.');
-      } catch(error) { reportServerSyncError(error); }
-    } else if (remoteChanged) {
-      try {
-        await applyServerSnapshot(remote);
-        await enableServerSync();
-        toast('Получены последние данные с сервера.');
-      } catch(error) { reportServerSyncError(error); }
-    } else {
-      rememberServerSync(remoteRevision, localHash);
-      await enableServerSync();
+      return jsonResponse({
+        payload: JSON.parse(existing.payload_json),
+        revision: currentRevision(existing),
+        updatedAt: Number(existing.updated_at)
+      }, 200, origin, allowedOrigin);
+    } catch {
+      return jsonResponse({ error: "stored_payload_invalid" }, 500, origin, allowedOrigin);
     }
-    return;
   }
 
-  if (localExists && localHash !== remoteHash) {
-    chooseServerCopy(remote, 'Найдены данные и на устройстве, и на сервере');
-  } else if (localExists) {
-    rememberServerSync(remoteRevision, localHash);
-    await enableServerSync();
-    toast('Данные устройства уже совпадают с сервером.');
+  if (request.method !== "PUT") {
+    return jsonResponse({ error: "method_not_allowed" }, 405, origin, allowedOrigin);
+  }
+
+  const contentType = request.headers.get("Content-Type") || "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    return jsonResponse({ error: "application_json_required" }, 415, origin, allowedOrigin);
+  }
+
+  const declaredLength = Number(request.headers.get("Content-Length"));
+  if (declaredLength > MAX_BODY_BYTES) {
+    return jsonResponse({ error: "payload_too_large" }, 413, origin, allowedOrigin);
+  }
+
+  const rawBody = await request.text();
+  if (TEXT_ENCODER.encode(rawBody).byteLength > MAX_BODY_BYTES) {
+    return jsonResponse({ error: "payload_too_large" }, 413, origin, allowedOrigin);
+  }
+
+  let input;
+  try {
+    input = JSON.parse(rawBody);
+  } catch {
+    return jsonResponse({ error: "invalid_json" }, 400, origin, allowedOrigin);
+  }
+
+  const expectedRevision = Number(input && input.revision);
+  const payload = input && input.payload;
+  if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0 || !validPayload(payload)) {
+    return jsonResponse({ error: "invalid_sync_payload" }, 400, origin, allowedOrigin);
+  }
+
+  const actualRevision = currentRevision(existing);
+  if (expectedRevision !== actualRevision) {
+    return jsonResponse({ error: "revision_conflict", revision: actualRevision }, 409, origin, allowedOrigin);
+  }
+
+  // Never persist the local PIN hash, even if a future client accidentally includes it.
+  const storedPayload = {
+    ...payload,
+    settings: { ...payload.settings }
+  };
+  delete storedPayload.settings.pinHash;
+
+  const serialized = JSON.stringify(storedPayload);
+  const nextRevision = actualRevision + 1;
+  const now = Math.floor(Date.now() / 1000);
+
+  let result;
+  if (existing) {
+    result = await env.DB.prepare(
+      "UPDATE user_state SET payload_json = ?1, revision = ?2, updated_at = ?3 WHERE telegram_user_id = ?4 AND revision = ?5"
+    ).bind(serialized, nextRevision, now, identity.userId, actualRevision).run();
   } else {
-    try {
-      await applyServerSnapshot(remote);
-      await enableServerSync();
-      toast('Данные восстановлены из серверной базы.');
-    } catch(error) { reportServerSyncError(error); }
+    result = await env.DB.prepare(
+      "INSERT INTO user_state (telegram_user_id, payload_json, revision, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(telegram_user_id) DO NOTHING"
+    ).bind(identity.userId, serialized, nextRevision, now).run();
   }
+
+  if (!result || !result.meta || Number(result.meta.changes) !== 1) {
+    const latest = await env.DB
+      .prepare("SELECT revision FROM user_state WHERE telegram_user_id = ?1")
+      .bind(identity.userId)
+      .first();
+    return jsonResponse({
+      error: "revision_conflict",
+      revision: currentRevision(latest)
+    }, 409, origin, allowedOrigin);
+  }
+
+  return jsonResponse({ ok: true, revision: nextRevision, updatedAt: now }, 200, origin, allowedOrigin);
 }
 
-const API_USAGE_URL='https://peptide-tracker-api.sobirovmehrubon57.workers.dev/api/v1/usage';
-let cloudUsageLoading=false;
-function formatUsageNumber(value){return Number(value||0).toLocaleString('ru-RU');}
-function setUsageBar(id,used,limit){
- const bar=document.getElementById(id),ratio=limit>0?Math.min(100,Math.max(0,used/limit*100)):0;
- bar.style.width=ratio.toFixed(1)+'%';bar.classList.toggle('warn',ratio>=80&&ratio<95);bar.classList.toggle('low',ratio>=95);
-}
-function setUsageMetric(textId,barId,used,limit){
- document.getElementById(textId).textContent=formatUsageNumber(used)+' / '+formatUsageNumber(limit);setUsageBar(barId,used,limit);
-}
-async function loadCloudUsage(){
- if(cloudUsageLoading)return;const status=document.getElementById('cloudUsageStatus');if(!status)return;
- if(!isTG||!TG.initData){status.textContent='Мониторинг доступен при открытии приложения через Telegram.';return;}
- cloudUsageLoading=true;status.textContent='Получаем показатели Cloudflare…';
- try{
-  const response=await fetch(API_USAGE_URL,{method:'GET',headers:{Authorization:'tma '+TG.initData},cache:'no-store'}),data=await response.json();
-  if(!response.ok){
-   status.textContent=data.error==='analytics_not_configured'?'Для точных квот нужно подключить отдельный токен Cloudflare с правами Account Analytics Read и D1 Metadata Read. Синхронизация записей уже работает.':'Не удалось получить аналитику Cloudflare. Проверьте подключение и повторите попытку.';
-   document.getElementById('cloudUsageMetrics').style.display='none';return;
-  }
-  const d=data.d1,w=data.workers;document.getElementById('cloudUsageMetrics').style.display='block';
-  setUsageMetric('usageWorkerText','usageWorkerBar',w.requests,w.dailyLimit);
-  setUsageMetric('usageReadText','usageReadBar',d.rowsRead,d.dailyRowsReadLimit);
-  setUsageMetric('usageWriteText','usageWriteBar',d.rowsWritten,d.dailyRowsWrittenLimit);
-  setUsageMetric('usageStorageText','usageStorageBar',d.databaseBytes,d.databaseLimitBytes);
-  document.getElementById('usageStorageText').textContent=(d.databaseBytes/(1024*1024)).toFixed(2).replace('.',',')+' МБ / 500 МБ';
-  const warning=[w.requests/w.dailyLimit,d.rowsRead/d.dailyRowsReadLimit,d.rowsWritten/d.dailyRowsWrittenLimit,d.databaseBytes/d.databaseLimitBytes].some(x=>x>=.8);
-  status.textContent=warning?'Внимание: один из лимитов использован более чем на 80%.':'Сервер доступен. Использование пока в безопасном диапазоне.';
-  document.getElementById('cloudUsageUpdated').textContent='Обновлено: '+new Date(data.collectedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' · сброс суточных лимитов в 00:00 UTC';
-  document.getElementById('cloudUsageNote').textContent=data.note;
- }catch(error){status.textContent='Нет связи с мониторингом Cloudflare. Синхронизация записей проверяется отдельно.';}
- finally{cloudUsageLoading=false;}
-}
-document.getElementById('btnRefreshCloudUsage').addEventListener('click',loadCloudUsage);
-setInterval(loadCloudUsage,15*60*1000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadCloudUsage();});
 
-function cloudSync(){
-  if (CS) {
-    clearTimeout(_cloudT);
-    _cloudT = setTimeout(() => {
-      const json = JSON.stringify(buildSyncPayload());
-      const items = {}; let n = 0;
-      for (let k = 0; k < json.length; k += 3000) items['pt_c' + (n++)] = json.slice(k, k + 3000);
-      items.pt_n = String(n);
-      try { CS.setItems(items, err => { if (err) console.warn('Telegram CloudStorage', err); }); }
-      catch(e){ console.warn('Telegram CloudStorage', e); }
-    }, 1500);
-  }
-  scheduleServerSync();
+async function handleUsage(request, env, origin, allowedOrigin) {
+  const authorization = request.headers.get("Authorization") || "";
+  const match = authorization.match(/^tma (.+)$/);
+  if (!match) return jsonResponse({ error: "telegram_auth_required" }, 401, origin, allowedOrigin);
+  const maxAge = Number(env.INIT_DATA_MAX_AGE_SECONDS) || DEFAULT_INIT_DATA_MAX_AGE_SECONDS;
+  const identity = await verifyTelegramInitData(match[1], env.TELEGRAM_BOT_TOKEN, undefined, maxAge);
+  if (!identity) return jsonResponse({ error: "invalid_or_expired_telegram_init_data" }, 401, origin, allowedOrigin);
+  const token = env.CLOUDFLARE_ANALYTICS_TOKEN;
+  const accountId = env.CLOUDFLARE_ACCOUNT_ID;
+  const databaseId = env.CLOUDFLARE_D1_DATABASE_ID;
+  if (!token || !accountId || !databaseId) return jsonResponse({ error: "analytics_not_configured" }, 503, origin, allowedOrigin);
+  const now = new Date();
+  const dayStart = new Date(now);
+  dayStart.setUTCHours(0, 0, 0, 0);
+  const date = dayStart.toISOString().slice(0, 10);
+  const query = `query Usage($accountTag: String!, $start: Date!, $end: Date!, $datetimeStart: Time!, $datetimeEnd: Time!) {
+    viewer { accounts(filter: { accountTag: $accountTag }) {
+      d1AnalyticsAdaptiveGroups(limit: 10000, filter: { date_geq: $start, date_leq: $end }) { sum { rowsRead rowsWritten } }
+      workersInvocationsAdaptive(limit: 1000, filter: { datetime_geq: $datetimeStart, datetime_leq: $datetimeEnd }) { sum { requests errors } }
+    } }
+  }`;
+  const variables = { accountTag: accountId, start: date, end: date, datetimeStart: dayStart.toISOString(), datetimeEnd: now.toISOString() };
+  const [analyticsResponse, databaseResponse] = await Promise.all([
+    fetch("https://api.cloudflare.com/client/v4/graphql", { method:"POST", headers:{ "Authorization":"Bearer "+token, "Content-Type":"application/json" }, body:JSON.stringify({query,variables}) }),
+    fetch("https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(accountId)+"/d1/database/"+encodeURIComponent(databaseId), { headers:{ "Authorization":"Bearer "+token, "Accept":"application/json" } })
+  ]);
+  if (!analyticsResponse.ok || !databaseResponse.ok) return jsonResponse({ error:"cloudflare_analytics_unavailable" },502,origin,allowedOrigin);
+  const [analytics,database]=await Promise.all([analyticsResponse.json(),databaseResponse.json()]);
+  if (analytics.errors || !analytics.data || !database.success || !database.result) return jsonResponse({ error:"cloudflare_analytics_unavailable" },502,origin,allowedOrigin);
+  const account=analytics.data.viewer && analytics.data.viewer.accounts && analytics.data.viewer.accounts[0];
+  if (!account) return jsonResponse({ error:"cloudflare_account_metrics_unavailable" },502,origin,allowedOrigin);
+  const sum=(groups,field)=>(Array.isArray(groups)?groups:[]).reduce((total,group)=>{
+    const value=Number(group && group.sum && group.sum[field]);
+    return total+(Number.isFinite(value)?value:0);
+  },0);
+  return jsonResponse({
+    ok:true,plan:"free",collectedAt:now.toISOString(),resetsAt:new Date(dayStart.getTime()+86400000).toISOString(),
+    workers:{requests:sum(account.workersInvocationsAdaptive,"requests"),errors:sum(account.workersInvocationsAdaptive,"errors"),dailyLimit:100000,scope:"account"},
+    d1:{rowsRead:sum(account.d1AnalyticsAdaptiveGroups,"rowsRead"),rowsWritten:sum(account.d1AnalyticsAdaptiveGroups,"rowsWritten"),dailyRowsReadLimit:5000000,dailyRowsWrittenLimit:100000,databaseBytes:Number(database.result.file_size)||0,databaseLimitBytes:500*1024*1024,accountStorageLimitBytes:5*1024*1024*1024},
+    note:"Workers and D1 daily row counts are account-wide. Database size shown is for peptide-tracker-db only; account storage limit is 5 GB. Cloudflare analytics may be delayed."
+  },200,origin,allowedOrigin);
 }
-function cloudRestore(auto){
-  return new Promise(resolve => {
-    if (!CS || !CS.getItem){ if (!auto) toast('Облако Telegram недоступно'); resolve(false); return; }
-    CS.getItem('pt_n', (e, nRaw) => {
-      const n = parseInt(nRaw, 10);
-      if (e || !(n > 0)){ if (!auto) toast('В облаке нет данных'); resolve(false); return; }
-      const keys = []; for (let k = 0; k < n; k++) keys.push('pt_c' + k);
-      CS.getItems(keys, (e2, vals) => {
-        try {
-          if (e2) throw e2;
-          const d = JSON.parse(keys.map(k => vals[k] || '').join(''));
-          if (!validInjections(d.injections) || !validSettings(d.settings) || !validVials(d.vials || [])) throw new Error('bad');
-          const go = () => {
-            peptides = mergeCatalogDefaults(d.peptides || []);
-            injections = d.injections;
-            settings = Object.assign({}, d.settings, { pinHash: settings.pinHash });
-            vials = (d.vials || []).map(normalizeStock);
-            courses = d.courses || [];
-            templates = d.templates || [];
-            diary = d.diary || [];
-            saveAll();
-            renderAll();
-            toast('Данные восстановлены из облака Telegram');
-            resolve(true);
-          };
-          if (auto) go(); else askConfirm('Восстановить из облака?', 'Текущие данные будут перезаписаны.', go, () => resolve(false));
-        } catch(err) {
-          toast('Не удалось прочитать облако Telegram');
-          resolve(false);
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const origin = request.headers.get("Origin");
+    const allowedOrigin = env.APP_ORIGIN || "https://sobirovmehrubon57-debug.github.io";
+
+    if (origin && origin !== allowedOrigin) {
+      return jsonResponse({ error: "origin_not_allowed" }, 403, origin, allowedOrigin);
+    }
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Origin": origin === allowedOrigin ? allowedOrigin : "null",
+          "Access-Control-Allow-Methods": "GET, PUT, OPTIONS",
+          "Access-Control-Allow-Headers": "Authorization, Content-Type",
+          "Access-Control-Max-Age": "86400",
+          "Vary": "Origin"
         }
       });
-    });
-  });
-}
-window.addEventListener('online', () => { setSyncStatus("syncing"); scheduleServerSync(); });
-
-/* ================= Инвентарь: флаконы и картриджи ================= */
-const toMcg = (d, u) => u === 'мкг' ? d : u === 'мг' ? d * 1000 : null;
-const vTotal = v => Number(v.mg) * 1000;
-const vRemaining = v => typeof v.remainingMcg === 'number' && Number.isFinite(v.remainingMcg) ? v.remainingMcg : vTotal(v);
-const stockIdOf = inj => (inj && (inj.stockId || inj.vialId)) || '';
-function dateEndOfDay(value){
-  if (!value) return NaN;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)){
-    const p = value.split('-').map(Number);
-    return new Date(p[0], p[1] - 1, p[2] + 1).getTime() - 1;
-  }
-  return new Date(value).getTime();
-}
-function vialExpiry(v){
-  const dates = [];
-  if (v.expiryISO){ const t = dateEndOfDay(String(v.expiryISO).slice(0, 10)); if (Number.isFinite(t)) dates.push(t); }
-  if (v.openedISO && Number(v.shelfDays) > 0){
-    const t = new Date(v.openedISO).getTime();
-    if (Number.isFinite(t)) dates.push(t + Number(v.shelfDays) * 24 * HOUR);
-  }
-  // Legacy entries had only openedISO + shelfDays.
-  return dates.length ? Math.min.apply(null, dates) : Infinity;
-}
-// Retain the old priming calculation only for legacy records that already stored it.
-// New pen cartridges do not assume any universal dial/click or U-100 conversion.
-const vPrimeMcg = v => (v.pen && Number(v.prime) > 0 && Number(v.unitsPerMl) > 0 && Number(v.waterMl) > 0)
-  ? Number(v.prime) / (Number(v.unitsPerMl) * Number(v.waterMl)) * vTotal(v) : 0;
-const vUse = (v, m) => m + vPrimeMcg(v);
-function normalizeStock(v){
-  if (v.kind === 'supply') return Object.assign({}, v, {
-    kind: 'supply', name: String(v.name || '').trim(), category: v.category || 'other',
-    quantity: Number.isFinite(Number(v.quantity)) ? Math.max(0, Number(v.quantity)) : 0,
-    unit: v.unit || 'шт.', lowThreshold: Number.isFinite(Number(v.lowThreshold)) ? Math.max(0, Number(v.lowThreshold)) : 0,
-    expiryISO: v.expiryISO || ''
-  });
-  const total = Number(v.mg) * 1000;
-  const normalized = Object.assign({}, v, {
-    pen: !!v.pen,
-    remainingMcg: typeof v.remainingMcg === 'number' && Number.isFinite(v.remainingMcg) ? Math.max(0, Math.min(total, v.remainingMcg)) : Math.max(0, total - (Array.isArray(injections) ? injections.filter(i => i.status === 'done' && stockIdOf(i) === v.id).reduce((sum, i) => { const m = toMcg(Number(i.dose), i.unit); return sum + (m == null ? 0 : vUse(v, m)); }, 0) : 0)),
-    shelfDays: v.shelfDays != null && v.shelfDays !== '' && Number.isFinite(Number(v.shelfDays)) ? Math.max(0, Number(v.shelfDays)) : 0,
-    openedISO: v.openedISO || '', expiryISO: v.expiryISO || '', model: v.model || '',
-    penCapacityUnits: v.penCapacityUnits != null && Number.isFinite(Number(v.penCapacityUnits)) && Number(v.penCapacityUnits)>0 ? Number(v.penCapacityUnits) : null,
-    maxWindowUnits: v.maxWindowUnits != null && Number.isFinite(Number(v.maxWindowUnits)) && Number(v.maxWindowUnits)>0 ? Number(v.maxWindowUnits) : null
-  });
-  delete normalized.lot;
-  return normalized;
-}
-function inventoryGuard(inj, oldInj){
-  const id = stockIdOf(inj);
-  if (id){
-    const v = byId(vials, id);
-    if (!v || v.kind === 'supply') return 'Выбранный запас препарата не найден. Выберите флакон или картридж.';
-    if (v.peptideId !== inj.peptideId) return 'Выбранный флакон или картридж относится к другому пептиду.';
-    if (inj.status === 'done'){
-      const m = toMcg(Number(inj.dose), inj.unit);
-      if (m == null) return 'Для учёта остатка нужны единицы мг или мкг. Единицы МЕ нельзя автоматически переводить в массу вещества.';
-      let available = vRemaining(v);
-      if (oldInj && oldInj.status === 'done' && stockIdOf(oldInj) === id){ const oldMcg = toMcg(Number(oldInj.dose), oldInj.unit); if (oldMcg != null) available += vUse(v, oldMcg); }
-      const needed = vUse(v, m);
-      if (needed > available + 1e-7) return 'Недостаточно остатка: доступно ' + (+(available / 1000).toFixed(3)) + ' мг, требуется ' + (+(needed / 1000).toFixed(3)) + ' мг. Проверьте выбранный запас и запись.';
-      if (vialExpiry(v) < Date.now()) return 'Срок использования этого запаса истёк. Проверьте маркировку и не отмечайте его как использованный.';
     }
-  }
-  const used = Array.isArray(inj.consumables) ? inj.consumables : [];
-  const seenConsumables = new Set();
-  for (const item of used){
-    if (item && seenConsumables.has(item.stockId)) return 'Один расходник выбран дважды. Удалите повтор и укажите суммарное количество.';
-    if (item) seenConsumables.add(item.stockId);
-    if (!item || typeof item.stockId !== 'string' || !(Number(item.quantity) > 0) || !Number.isFinite(Number(item.quantity))) return 'Проверьте количество выбранных расходников.';
-    const supply = byId(vials, item.stockId);
-    if (!supply || supply.kind !== 'supply') return 'Один из выбранных расходников больше не найден в запасах.';
-    if (inj.status !== 'done') continue;
-    let available = Number(supply.quantity) || 0;
-    if (oldInj && oldInj.status === 'done'){
-      const previous = (Array.isArray(oldInj.consumables) ? oldInj.consumables : []).find(c => c.stockId === item.stockId);
-      if (previous) available += Number(previous.quantity) || 0;
+
+    if (url.pathname === "/health" && request.method === "GET") {
+      try {
+        await env.DB.prepare("SELECT 1 AS ok").first();
+        return jsonResponse({ ok: true, service: "peptide-tracker-api", database: "connected" }, 200, origin, allowedOrigin);
+      } catch {
+        return jsonResponse({ ok: false, error: "database_unavailable" }, 503, origin, allowedOrigin);
+      }
     }
-    if (Number(item.quantity) > available + 1e-9) return 'Недостаточно расходника «' + supply.name + '»: осталось ' + available + ' ' + supply.unit + ', требуется ' + item.quantity + '.';
-    if (supply.expiryISO && dateEndOfDay(String(supply.expiryISO).slice(0,10)) < Date.now()) return 'Срок годности расходника «' + supply.name + '» истёк.';
-  }
-  return '';
-}
-// Списание / возврат выполняется только при переходе через статус «Сделано».
-function syncVial(inj, from, to){
-  if (from === to) return;
-  const movingToDone = from !== 'done' && to === 'done';
-  const movingFromDone = from === 'done' && to !== 'done';
-  if (!movingToDone && !movingFromDone) return;
-  const v = byId(vials, stockIdOf(inj)), m = toMcg(Number(inj.dose), inj.unit);
-  if (v && v.kind !== 'supply' && m != null){
-    const used = vUse(v, m), before = vRemaining(v);
-    if (movingToDone){
-      v.remainingMcg = Math.max(0, before - used);
-      if (v.pen && !v.openedISO) v.openedISO = new Date().toISOString();
+
+    if (url.pathname === "/api/v1/usage" && request.method === "GET") {
+      try { return await handleUsage(request, env, origin, allowedOrigin); }
+      catch (error) { console.error("Usage check failed:", error); return jsonResponse({ error: "usage_check_failed" }, 502, origin, allowedOrigin); }
     }
-    if (movingFromDone) v.remainingMcg = Math.min(vTotal(v), before + used);
-  }
-  const syncedConsumables = new Set();
-  (Array.isArray(inj.consumables) ? inj.consumables : []).forEach(item => {
-    if (!item || syncedConsumables.has(item.stockId)) return;
-    syncedConsumables.add(item.stockId);
-    const supply = byId(vials, item.stockId); if (!supply || supply.kind !== 'supply') return;
-    const qty = Number(item.quantity); if (!(qty > 0) || !Number.isFinite(qty)) return;
-    if (movingToDone) supply.quantity = Math.max(0, Number(supply.quantity) - qty);
-    if (movingFromDone) supply.quantity = Math.max(0, Number(supply.quantity) + qty);
-  });
-}
-function activateStock(id){
-  const v = byId(vials, id); if (!v || v.openedISO) return;
-  if (vialExpiry(v) < Date.now()){ toast('Срок годности на упаковке истёк.'); return; }
-  v.openedISO = new Date().toISOString(); saveAll(); renderAll(); toast('Картридж отмечен как вскрытый');
-}
-function renderVials(){
-  const el = $('#vialList'); if (!el) return; el.innerHTML = '';
-  if (!vials.length){ el.innerHTML = '<div class="card muted" style="text-align:center">Запасов пока нет.<br>Добавьте флакон, картридж ручки, шприц, иглы или другие расходники.</div>'; return; }
-  vials.forEach(v => {
-    if (v.kind === 'supply'){
-      const q = Number(v.quantity) || 0, low = q <= Number(v.lowThreshold || 0);
-      const expired = !!(v.expiryISO && dateEndOfDay(String(v.expiryISO).slice(0,10)) < Date.now());
-      const pct = Number(v.lowThreshold) > 0 ? Math.max(0, Math.min(100, Math.round(q / (Number(v.lowThreshold) * 3) * 100))) : (q > 0 ? 100 : 0);
-      const category = {syringe:'Шприц',needle:'Игла',wipe:'Спиртовая салфетка',swab:'Тампон / марля',other:'Другое'}[v.category] || 'Расходник';
-      const div = document.createElement('div'); div.className = 'card';
-      div.innerHTML = '<div class="row"><div class="grow"><b>🧰 ' + esc(v.name) + '</b> <span class="chip">' + category + '</span> ' + (expired ? '<span class="chip bad">Срок истёк</span>' : '') + (low ? '<span class="chip warn">Мало остатка</span>' : '') + '</div></div>' +
-        '<div class="bar"><i class="' + (low ? 'low' : '') + '" style="width:' + pct + '%"></i></div>' +
-        '<div class="muted small">Осталось ' + q + ' ' + esc(v.unit) + ' · порог: ' + Number(v.lowThreshold || 0) + ' ' + esc(v.unit) + '</div>' +
-        (v.expiryISO ? '<div class="muted small">Срок годности: ' + esc(fmtDay(dateEndOfDay(String(v.expiryISO).slice(0,10)))) + '</div>' : '') +
-        '<div class="btn-row"><button class="btn" data-act="edit">Изменить остаток</button><button class="btn btn-danger" data-act="del">Удалить</button></div>';
-      div.querySelector('[data-act="edit"]').onclick = () => openVialForm(null, null, null, v.id);
-      div.querySelector('[data-act="del"]').onclick = () => {
-        if (injections.some(i => (i.consumables || []).some(c => c.stockId === v.id))){ toast('Нельзя удалить расходник, пока с ним связаны записи инъекций.'); return; }
-        askConfirm('Удалить расходник?', 'Запись будет удалена из запасов.', () => { vials = vials.filter(x => x.id !== v.id); saveAll(); renderAll(); });
-      };
-      el.appendChild(div); return;
+
+    if (url.pathname === "/api/v1/sync") {
+      if (request.method !== "GET" && request.method !== "PUT") {
+        return jsonResponse({ error: "method_not_allowed" }, 405, origin, allowedOrigin);
+      }
+      try {
+        return await handleSync(request, env, origin, allowedOrigin);
+      } catch (error) {
+        console.error("Sync request failed:", error);
+        return jsonResponse({ error: "internal_error" }, 500, origin, allowedOrigin);
+      }
     }
-    const total = vTotal(v), remaining = vRemaining(v), pct = total > 0 ? Math.max(0, Math.min(100, Math.round(remaining / total * 100))) : 0;
-    const expiry = vialExpiry(v), hasExpiry = Number.isFinite(expiry), left = hasExpiry ? Math.ceil((expiry - Date.now()) / (24 * HOUR)) : null;
-    const expired = hasExpiry && left <= 0, low = pct <= 20;
-    const kind = v.pen ? 'Картридж ручки' : 'Флакон';
-    const name = v.pen ? (v.model ? esc(v.model) : 'Картридж') : 'Флакон';
-    const dateText = v.openedISO ? 'Вскрыт / разведен: ' + esc(fmtDay(new Date(v.openedISO).getTime())) : 'Запечатан · дата вскрытия не указана';
-    const remainingText = remaining >= 1000 ? (+(remaining / 1000).toFixed(3)) + ' мг' : Math.round(remaining) + ' мкг';
-    const forecast = v.pen ? DEVICE_INVENTORY.forecastPenStock(v, injections, Date.now(), 30, vPrimeMcg(v)) : null;
-    const forecastText = !v.pen ? '' : forecast.ok
-      ? '<div class="pen-forecast">📊 Средний расход: ' + DEVICE_INVENTORY.format(forecast.dailyUseMg, 4) + ' мг/день · ' +
-        forecast.eventCount + ' инъекций за ' + DEVICE_INVENTORY.format(forecast.observationDays, 1) + ' дн.<br>' +
-        'Остатка хватит примерно на ' + (forecast.daysLeft <= 0 ? 0 : Math.ceil(forecast.daysLeft)) + ' дн. · прогноз окончания: ' +
-        esc(fmtDay(forecast.projectedEmptyAt)) +
-        (forecast.ignoredUnitCount ? '<br>Исключено записей с неподдерживаемыми единицами (например, МЕ): ' + forecast.ignoredUnitCount + '.' : '') +
-        '<br><span class="muted small">Оценка по фактическим записям; это не рекомендация по дозировке и не гарантия даты.</span></div>'
-      : '<div class="pen-forecast muted small">📈 ' +
-        (forecast.reason === 'no_recent_use'
-          ? 'Пока нет завершённых инъекций за последние 30 дней, привязанных к этому картриджу.'
-          : 'Для прогноза нужны минимум 2 завершённые инъекции за последние 30 дней и не менее 7 дней наблюдения.') +
-        '</div>';
-    const div = document.createElement('div'); div.className = 'card';
-    div.innerHTML =
-      '<div class="row"><div class="grow"><b>' + (v.pen ? '🖊 ' : '🧪 ') + esc(pepName(v.peptideId)) + '</b> <span class="chip">' + kind + '</span> ' +
-      (expired ? '<span class="chip bad">Срок истёк</span>' : hasExpiry && left <= 5 ? '<span class="chip warn">Осталось ' + left + ' дн.</span>' : '') +
-      (low ? '<span class="chip bad">Мало остатка</span>' : '') + '</div></div>' +
-      '<div class="bar"><i class="' + (low ? 'low' : '') + '" style="width:' + pct + '%"></i></div>' +
-      '<div class="muted small">Осталось ' + remainingText + ' из ' + (+(total / 1000).toFixed(3)) + ' мг (' + pct + '%)</div>' +
-      forecastText +
-      '<div class="muted small">' + kind + ': ' + name + '</div>' +
-      (v.waterMl > 0 ? '<div class="muted small">' + (v.pen ? 'Объём картриджа: ' : 'Объём жидкости: ') + Number(v.waterMl) + ' мл</div>' : '') +
-      (v.pen && Number(v.penCapacityUnits)>0 ? '<div class="muted small">Заявленная вместимость по маркировке: ' + Number(v.penCapacityUnits) + ' ед.</div>' : '') +
-      (v.pen && Number(v.maxWindowUnits)>0 ? '<div class="muted small">Максимальное значение на окне за установку: ' + Number(v.maxWindowUnits) + ' ед. (по инструкции)</div>' : '') +
-      '<div class="muted small">' + dateText + (Number(v.shelfDays) > 0 ? ' · после вскрытия: ' + v.shelfDays + ' дн.' : '') + '</div>' +
-      (v.expiryISO ? '<div class="muted small">Срок на упаковке: ' + esc(fmtDay(dateEndOfDay(String(v.expiryISO).slice(0,10)))) + '</div>' : '') +
-      '<div class="btn-row">' + (!v.openedISO && v.pen ? '<button class="btn" data-act="open">Отметить вскрытие</button>' : '') +
-      '<button class="btn" data-act="edit">Изменить данные</button><button class="btn btn-danger" data-act="del">Удалить</button></div>';
-    const openBtn = div.querySelector('[data-act="open"]'); if (openBtn) openBtn.onclick = () => askConfirm('Отметить картридж вскрытым?', 'Будет сохранена текущая дата. Срок после вскрытия учитывается только при заданном количестве дней.', () => activateStock(v.id));
-    div.querySelector('[data-act="edit"]').onclick = () => openVialForm(v.peptideId, v.mg, v.waterMl, v.id);
-    div.querySelector('[data-act="del"]').onclick = () => {
-      const linked = injections.some(i => stockIdOf(i) === v.id);
-      if (linked){ toast('Нельзя удалить запас, пока с ним связаны записи инъекций. Удалите или отвяжите эти записи сначала.'); return; }
-      askConfirm('Удалить запас?', 'Эта запись картриджа / флакона будет удалена.', () => { vials = vials.filter(x => x.id !== v.id); saveAll(); renderAll(); });
-    };
-    el.appendChild(div);
-  });
-}
-let vKind = 'vial', editingStockId = null;
-function setVKind(k){
-  vKind = k;
-  document.querySelectorAll('#v-kind button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
-  $('#v-drugbox').style.display = k === 'supply' ? 'none' : 'block';
-  $('#v-penbox').style.display = k === 'pen' ? 'block' : 'none';
-  $('#v-supplybox').style.display = k === 'supply' ? 'block' : 'none';
-  $('#v-mgLbl').textContent = k === 'pen' ? 'Количество вещества в картридже по маркировке, мг' : 'Количество вещества во флаконе, мг';
-  $('#v-waterLbl').textContent = k === 'pen' ? 'Объём картриджа по маркировке, мл' : 'Добавлено воды / объём раствора, мл';
-  $('#v-dateLbl').textContent = k === 'pen' ? 'Дата вскрытия (оставьте пустым для запечатанного картриджа)' : 'Дата разведения';
-}
-$('#v-kind').onclick = e => { const b = e.target.closest('button'); if (b && !editingStockId) setVKind(b.dataset.k); };
-function openVialForm(pepId, mg, water, editId){
-  editingStockId = editId || null;
-  const existing = editingStockId ? byId(vials, editingStockId) : null;
-  const isSupply = !!(existing && existing.kind === 'supply');
-  const sel = $('#v-pep'); sel.innerHTML = '';
-  peptides.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
-  if (pepId) sel.value = pepId;
-  setVKind(isSupply ? 'supply' : existing ? (existing.pen ? 'pen' : 'vial') : 'vial');
-  $('#v-title').textContent = existing ? 'Изменить данные запаса' : 'Новый запас';
-  $('#v-mg').value = existing && !isSupply ? existing.mg : (mg || '');
-  $('#v-water').value = existing && !isSupply ? (existing.waterMl || '') : (water || '');
-  $('#v-model').value = existing && !isSupply ? (existing.model || '') : '';
-  $('#v-pen-capacity').value = existing && existing.pen && existing.penCapacityUnits ? existing.penCapacityUnits : '';
-  $('#v-pen-max').value = existing && existing.pen && existing.maxWindowUnits ? existing.maxWindowUnits : '';
-  $('#v-date').value = existing && !isSupply && existing.openedISO ? existing.openedISO.slice(0,10) : '';
-  $('#v-expiry').value = existing && !isSupply && existing.expiryISO ? existing.expiryISO.slice(0,10) : '';
-  $('#v-shelf').value = existing && !isSupply ? (existing.shelfDays || 0) : 0;
-  $('#v-category').value = isSupply ? existing.category || 'other' : 'syringe';
-  $('#v-name').value = isSupply ? existing.name : '';
-  $('#v-qty').value = isSupply ? existing.quantity : '';
-  $('#v-supply-unit').value = isSupply ? existing.unit || 'шт.' : 'шт.';
-  $('#v-low').value = isSupply ? (existing.lowThreshold || 0) : 5;
-  $('#v-supply-expiry').value = isSupply && existing.expiryISO ? existing.expiryISO.slice(0,10) : '';
-  $('#v-pep').disabled = !!existing && !isSupply; $('#v-mg').disabled = !!existing && !isSupply; $('#v-water').disabled = !!existing && !isSupply;
-  $('#v-kind').style.opacity = existing ? '.5' : '1';
-  $('#v-err').classList.remove('show');
-  openModal('mVial');
-}
-$('#btnAddVial').onclick = () => openVialForm();
-$('#v-save').onclick = () => {
-  const n = id => parseFloat(String($('#' + id).value).replace(',', '.'));
-  const mg = n('v-mg'), w = n('v-water'), sh = parseInt($('#v-shelf').value, 10), d = $('#v-date').value, expiry = $('#v-expiry').value;
-  const pen = vKind === 'pen', existing = editingStockId ? byId(vials, editingStockId) : null;
-  const penCapacityRaw = $('#v-pen-capacity').value.trim(), maxWindowRaw = $('#v-pen-max').value.trim();
-  const penCapacityUnits = penCapacityRaw ? n('v-pen-capacity') : null;
-  const maxWindowUnits = maxWindowRaw ? n('v-pen-max') : null;
-  let err = '';
-  if (vKind === 'supply'){
-    const name = $('#v-name').value.trim(), qty = n('v-qty'), low = n('v-low'), unit = $('#v-supply-unit').value, exp = $('#v-supply-expiry').value;
-    if (!name) err = 'Укажите название расходника.';
-    else if (!(qty >= 0) || !Number.isFinite(qty)) err = 'Количество должно быть числом не меньше нуля.';
-    else if (!(low >= 0) || !Number.isFinite(low)) err = 'Порог остатка должен быть числом не меньше нуля.';
-    else if (exp && !/^\d{4}-\d{2}-\d{2}$/.test(exp)) err = 'Проверьте дату срока годности.';
-    if (err){ const e = $('#v-err'); e.textContent = err; e.classList.add('show'); return; }
-    const rec = { id: existing ? existing.id : uid(), kind: 'supply', category: $('#v-category').value, name, quantity: qty, unit, lowThreshold: low, expiryISO: exp ? exp + 'T00:00:00' : '' };
-    if (existing) Object.assign(existing, rec); else vials.push(rec);
-    saveAll(); closeModal($('#mVial')); $('#v-pep').disabled = false; $('#v-mg').disabled = false; $('#v-water').disabled = false;
-    editingStockId = null; renderAll(); toast(existing ? 'Расходник обновлён' : 'Расходник добавлен'); return;
+
+    return jsonResponse({ error: "not_found" }, 404, origin, allowedOrigin);
   }
-  if (!existing && !(mg > 0)) err = pen ? 'Укажите количество вещества в картридже по маркировке, мг.' : 'Укажите объём флакона в мг.';
-  else if (!existing && !pen && !(w > 0)) err = 'Укажите количество воды.';
-  else if (!pen && !d) err = 'Укажите дату разведения.';
-  else if (pen && penCapacityRaw && !(penCapacityUnits > 0)) err = 'Вместимость по шкале должна быть положительным числом или оставьте поле пустым.';
-  else if (pen && maxWindowRaw && !(maxWindowUnits > 0)) err = 'Максимальное значение на окне должно быть положительным числом или оставьте поле пустым.';
-  else if (pen && penCapacityUnits != null && maxWindowUnits != null && maxWindowUnits > penCapacityUnits) err = 'Максимальное значение на окне не может превышать заявленную общую вместимость.';
-  else if (pen && d && !(sh > 0)) err = 'Укажите срок использования после вскрытия либо оставьте 0, если он не задан.';
-  else if (!(sh >= 0) || !Number.isInteger(sh)) err = 'Срок после вскрытия должен быть целым числом не меньше 0.';
-  else if (expiry && !/^\d{4}-\d{2}-\d{2}$/.test(expiry)) err = 'Проверьте дату срока годности на упаковке.';
-  if (err){ const e = $('#v-err'); e.textContent = err; e.classList.add('show'); return; }
-  const meta = { openedISO: d ? d + 'T00:00:00' : '', shelfDays: sh, expiryISO: expiry ? expiry + 'T00:00:00' : '', model: pen ? $('#v-model').value.trim() : '',
-    penCapacityUnits: pen ? penCapacityUnits : null, maxWindowUnits: pen ? maxWindowUnits : null };
-  if (existing){ Object.assign(existing, meta); delete existing.lot; }
-  else {
-    const rec = { id: uid(), peptideId: $('#v-pep').value, mg, waterMl: pen ? (w > 0 ? w : 0) : w,
-      openedISO: meta.openedISO, shelfDays: sh, expiryISO: meta.expiryISO, remainingMcg: mg * 1000,
-      pen, model: meta.model, penCapacityUnits: meta.penCapacityUnits, maxWindowUnits: meta.maxWindowUnits };
-    vials.push(rec);
-  }
-  saveAll(); closeModal($('#mVial')); $('#v-pep').disabled = false; $('#v-mg').disabled = false; $('#v-water').disabled = false;
-  editingStockId = null; renderAll(); toast(existing ? 'Данные запаса обновлены' : (pen ? 'Картридж добавлен' : 'Флакон добавлен'));
 };
-// Список источников привязан к конкретному флакону или отдельному картриджу.
-function fillVialSelect(selected){
-  const sel = $('#f-vial'), pid = $('#f-pep').value;
-  sel.innerHTML = '<option value="">Без флакона / картриджа</option>';
-  vials.filter(v => v.kind !== 'supply' && v.peptideId === pid && (v.id === selected || (vRemaining(v) > 0 && vialExpiry(v) > Date.now()))).forEach(v => {
-    const o = document.createElement('option'); o.value = v.id;
-    o.textContent = (v.pen ? '🖊 ' + (v.model || 'Картридж') : '🧪 Флакон') + ' · ' + (+(vRemaining(v) / 1000).toFixed(3)) + ' мг осталось';
-    sel.appendChild(o);
-  });
-  if (selected) sel.value = selected; else if (sel.options.length > 1 && !editingId) sel.selectedIndex = 1;
-  updateUHint();
-}
-function updateUHint(){
-  const v = byId(vials, $('#f-vial').value), h = $('#f-uhint');
-  const m = toMcg(parseFloat(String($('#f-dose').value).replace(',', '.')), $('#f-unit').value);
-  if (!v || !(m > 0)){ h.textContent = ''; return; }
-  if (v.pen){ h.textContent = '🖊 Остаток картриджа спишется по мг / мкг. Перевод в клики или деления ручки не рассчитывается.'; return; }
-  h.textContent = '💉 Остаток флакона учитывается по мг / мкг. Объём и деления обычного шприца сверяйте с концентрацией и маркировкой конкретного шприца.';
-}
-$('#f-pep').addEventListener('change', () => fillVialSelect());
-['f-dose', 'f-unit', 'f-vial'].forEach(id => { $('#' + id).addEventListener('input', updateUHint); $('#' + id).addEventListener('change', updateUHint); });
-
-function fillConsumables(selected){
-  const el = $('#f-supply-list'); if (!el) return;
-  el.innerHTML = '';
-  const chosen = Array.isArray(selected) ? selected : [];
-  const items = vials.filter(v => v.kind === 'supply' && ((Number(v.quantity) > 0) || chosen.some(c => c.stockId === v.id)));
-  if (!items.length){ const msg = document.createElement('span'); msg.className = 'muted small'; msg.textContent = 'Нет расходников в наличии. Добавьте их на экране «Запасы».'; el.appendChild(msg); return; }
-  items.forEach(item => {
-    const saved = chosen.find(c => c.stockId === item.id);
-    const row = document.createElement('div'); row.className = 'row'; row.style.padding = '6px 0';
-    const check = document.createElement('input'); check.type = 'checkbox'; check.style.width = '20px'; check.style.flex = '0 0 20px'; check.checked = !!saved; check.dataset.stockId = item.id;
-    const title = document.createElement('div'); title.className = 'grow muted small'; title.textContent = item.name + ' · осталось ' + item.quantity + ' ' + item.unit;
-    const qty = document.createElement('input'); qty.type = 'number'; qty.min = '0.01'; qty.step = 'any'; qty.inputMode = 'decimal'; qty.style.width = '88px'; qty.value = saved ? saved.quantity : '1'; qty.disabled = !saved; qty.setAttribute('aria-label', 'Количество расходника ' + item.name);
-    check.addEventListener('change', () => { qty.disabled = !check.checked; });
-    row.appendChild(check); row.appendChild(title); row.appendChild(qty); el.appendChild(row);
-  });
-}
-function collectConsumables(){
-  const el = $('#f-supply-list'); if (!el) return [];
-  return Array.from(el.querySelectorAll('input[type="checkbox"]')).filter(c => c.checked).map(c => {
-    const row = c.closest('.row'), qty = Number(row.querySelector('input[type="number"]').value);
-    return { stockId: c.dataset.stockId, quantity: qty };
-  });
-}
-
-/* ================= Проверка дозы ================= */
-let forceSave = false;
-function doseWarnings(pepId, dose, unit, ts, stockId){
-  const w = [], p = byId(peptides, pepId), m = toMcg(dose, unit);
-  if (p){
-    let r = null;
-    if (p.doseDefault === true && Number(p.typicalDose) > 0){
-      if (unit === p.unit) r = dose / p.typicalDose;
-      else if (m != null && toMcg(p.typicalDose, p.unit) > 0) r = m / toMcg(p.typicalDose, p.unit);
-    }
-    if (r != null && r >= 3) w.push('Введённая доза заметно отличается от вашей личной отметки. Проверьте запись и назначение.');
-  }
-  const dup = injections.find(i => i.id !== editingId && i.peptideId === pepId && i.status !== 'skipped' && Math.abs(new Date(i.datetimeISO).getTime() - ts) < 2 * HOUR);
-  if (dup) w.push('Похожая инъекция уже есть: ' + fmtDT(new Date(dup.datetimeISO).getTime()) + '.');
-  const v = byId(vials, stockId);
-  if (v && m == null) w.push('Единица МЕ не переводится в массу для списания из этого запаса.');
-  if (v && m != null){
-    let available = vRemaining(v);
-    const old = editingId ? byId(injections, editingId) : null;
-    if (old && old.status === 'done' && stockIdOf(old) === v.id){ const oldMcg = toMcg(old.dose, old.unit); if (oldMcg != null) available += vUse(v, oldMcg); }
-    if (vUse(v, m) > available) w.push('Остатка в выбранном запасе меньше указанной записи.');
-  }
-  if (v && vialExpiry(v) < Date.now()) w.push('Срок использования выбранного запаса истёк.');
-  return w;
-}
-
-/* ================= Ротация мест ================= */
-const SITES = ['Живот', 'Бедро', 'Плечо', 'Ягодица'];
-function suggestSite(){
-  const last = {};
-  injections.forEach(i => { const t = new Date(i.datetimeISO).getTime(); if (i.status !== 'skipped' && i.site && t <= Date.now() && (!last[i.site] || t > last[i.site])) last[i.site] = t; });
-  let best = SITES[0], bt = Infinity;
-  SITES.forEach(x => { const t = last[x] || 0; if (t < bt){ bt = t; best = x; } });
-  return { site: best, text: '↻ Ротация: ' + best + (bt ? ' (последний раз ' + Math.floor((Date.now() - bt) / (24 * HOUR)) + ' дн. назад)' : ' (ещё не использовалось)') };
-}
-
-/* ================= Курсы ================= */
-function renderCourses(){
-  const el = $('#courseList'); if (!el) return; el.innerHTML = '';
-  courses = courses.filter(c => injections.some(i => i.courseId === c.id));
-  courses.forEach(c => {
-    const mine = injections.filter(i => i.courseId === c.id);
-    const done = mine.filter(i => i.status === 'done').length, pend = mine.filter(i => i.status === 'pending').length;
-    const keys = Array.from(new Set(mine.map(i => dayKey(new Date(i.datetimeISO).getTime())))).sort();
-    const day = Math.min(keys.length, keys.filter(k => k <= dayKey(Date.now())).length);
-    const div = document.createElement('div'); div.className = 'card';
-    div.innerHTML =
-      '<div class="row"><div class="grow"><b>📅 ' + esc(c.name) + '</b><div class="muted small">' +
-      (pend ? (day ? 'День ' + day + ' из ' + keys.length : 'Ещё не начался') : 'Курс завершён') + ' · сделано ' + done + ' из ' + mine.length + '</div></div></div>' +
-      '<div class="bar"><i style="width:' + Math.round(done / mine.length * 100) + '%"></i></div>' +
-      '<div class="btn-row">' + (pend ? '<button class="btn" data-a="shift">Сдвинуть на +1 день</button>' : '') + '<button class="btn btn-danger" data-a="del">' + (pend ? 'Удалить курс' : 'Убрать') + '</button></div>';
-    const sh = div.querySelector('[data-a="shift"]');
-    if (sh) sh.onclick = () => {
-      mine.filter(i => i.status === 'pending').forEach(i => { const t = new Date(i.datetimeISO); t.setDate(t.getDate() + 1); i.datetimeISO = localDTInput(t.getTime()) + ':00'; });
-      saveAll(); renderAll(); toast('Курс сдвинут на день');
-    };
-    div.querySelector('[data-a="del"]').onclick = () => askConfirm('Удалить курс?', 'Невыполненные инъекции курса будут удалены, выполненные останутся в истории.', () => {
-      injections = injections.filter(i => i.courseId !== c.id || i.status !== 'pending');
-      injections.forEach(i => { if (i.courseId === c.id) delete i.courseId; });
-      saveAll(); renderAll(); toast('Курс удалён');
-    });
-    el.appendChild(div);
-  });
-}
-
-/* ================= Шаблоны ================= */
-function autoVial(pid){ const v = vials.find(x => x.peptideId === pid && x.remainingMcg > 0 && vialExpiry(x) > Date.now()); return v ? v.id : ''; }
-function mkInj(it, ts){
-  return { id: uid(), peptideId: it.peptideId, dose: it.dose, unit: it.unit, datetimeISO: localDTInput(ts) + ':00',
-    site: it.site || 'Живот', note: '', status: 'pending', effects: [], vialId: autoVial(it.peptideId) };
-}
-function renderTpl(){
-  const el = $('#tplList'); el.innerHTML = '';
-  templates.forEach(t => {
-    const div = document.createElement('div'); div.className = 'card';
-    div.innerHTML = '<b>' + esc(t.name) + '</b><div class="muted small">' + t.items.map(i => esc(pepName(i.peptideId)) + ' ' + i.dose + ' ' + esc(i.unit)).join(', ') + '</div>' +
-      '<div class="btn-row"><button class="btn" data-a="add">Добавить на сейчас</button><button class="btn btn-danger" data-a="del">Удалить</button></div>';
-    div.querySelector('[data-a="add"]').onclick = () => {
-      const now = Date.now(); t.items.forEach(it => injections.push(mkInj(it, now)));
-      saveAll(); closeModal($('#mTpl')); renderAll(); toast('Добавлено: ' + t.items.length);
-    };
-    div.querySelector('[data-a="del"]').onclick = () => { templates = templates.filter(x => x.id !== t.id); saveAll(); renderTpl(); };
-    el.appendChild(div);
-  });
-}
-$('#btnTpl').onclick = () => { $('#tpl-name').value = ''; $('#tpl-err').classList.remove('show'); renderTpl(); openModal('mTpl'); };
-$('#tpl-save').onclick = () => {
-  const name = $('#tpl-name').value.trim(), k = dayKey(Date.now());
-  const items = injections.filter(i => i.status !== 'skipped' && dayKey(new Date(i.datetimeISO).getTime()) === k)
-    .map(i => ({ peptideId: i.peptideId, dose: i.dose, unit: i.unit, site: i.site }));
-  let err = !name ? 'Введите название шаблона.' : !items.length ? 'Сегодня нет инъекций, из которых можно собрать шаблон.' : '';
-  if (err){ const e = $('#tpl-err'); e.textContent = err; e.classList.add('show'); return; }
-  templates.push({ id: uid(), name, items }); saveAll(); $('#tpl-name').value = ''; renderTpl(); toast('Шаблон сохранён');
-};
-$('#tpl-yday').onclick = () => {
-  const n = new Date(), y = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1), k = dayKey(y.getTime());
-  const src = injections.filter(i => i.status !== 'skipped' && dayKey(new Date(i.datetimeISO).getTime()) === k);
-  if (!src.length){ toast('Вчера записей не было'); return; }
-  src.forEach(i => { const d = new Date(i.datetimeISO); injections.push(mkInj(i, new Date(n.getFullYear(), n.getMonth(), n.getDate(), d.getHours(), d.getMinutes()).getTime())); });
-  saveAll(); closeModal($('#mTpl')); renderAll(); toast('Добавлено: ' + src.length);
-};
-
-/* ================= Статистика и дневник ================= */
-function dayStats(){
-  const m = {}, now = Date.now();
-  injections.forEach(i => {
-    const t = new Date(i.datetimeISO).getTime(), k = dayKey(t), d = m[k] || (m[k] = { done: 0, missed: 0, next: 0 });
-    if (i.status === 'done') d.done++; else if (i.status === 'skipped' || t < now) d.missed++; else d.next++;
-  });
-  return m;
-}
-function renderStats(){
-  const m = dayStats(), now = Date.now(); let dn = 0, ms = 0;
-  for (let k = 0; k < 30; k++){ const d = m[dayKey(now - k * 24 * HOUR)]; if (d){ dn += d.done; ms += d.missed; } }
-  $('#stPct').textContent = dn + ms ? Math.round(dn / (dn + ms) * 100) + '%' : '—';
-  let streak = 0;
-  const ks = Object.keys(m).filter(k => m[k].done + m[k].missed > 0).sort().reverse();
-  for (const k of ks){ if (m[k].missed > 0) break; streak++; }
-  $('#stStreak').textContent = streak + ' дн.';
-  // Тепловая карта: 12 недель, колонки — недели, строки — Пн–Вс
-  const n = new Date(), mon = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7) - 77);
-  let h = '';
-  for (let c = 0; c < 84; c++){
-    const d = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + c), k = dayKey(d.getTime()), st = m[k]; let cls = '';
-    if (st){ if (st.missed) cls = 'hb'; else if (st.done) cls = 'h' + Math.min(3, st.done); }
-    if (d.getTime() > now) cls += ' fut';
-    h += '<i class="' + cls + '" title="' + k + '"></i>';
-  }
-  $('#heat').innerHTML = h;
-  // Побочки по пептидам и местам (считаются только выполненные инъекции)
-  const fx = $('#fxStats'); fx.innerHTML = ''; let any = false;
-  const bar = (label, a, b) => '<div class="muted small" style="margin-top:6px">' + esc(label) + ': ' + a + ' из ' + b + ' (' + Math.round(a / b * 100) + '%)</div><div class="bar"><i class="' + (a / b >= .5 ? 'low' : '') + '" style="width:' + Math.round(a / b * 100) + '%"></i></div>';
-  peptides.forEach(p => {
-    const mine = injections.filter(i => i.peptideId === p.id && i.status === 'done'), cnt = {};
-    mine.forEach(i => (i.effects || []).forEach(e => cnt[e] = (cnt[e] || 0) + 1));
-    const ent = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]); if (!ent.length) return;
-    any = true;
-    const div = document.createElement('div'); div.className = 'card';
-    div.innerHTML = '<b>' + esc(p.name) + '</b><span class="muted small"> · сделано ' + mine.length + '</span>' + ent.map(e => bar(e, cnt[e], mine.length)).join('');
-    fx.appendChild(div);
-  });
-  const done = injections.filter(i => i.status === 'done');
-  const sites = SITES.map(x => { const a = done.filter(i => i.site === x); return a.length ? bar(x, a.filter(i => i.effects && i.effects.length).length, a.length) : ''; }).join('');
-  if (sites){ any = true; const div = document.createElement('div'); div.className = 'card'; div.innerHTML = '<b>По местам инъекций</b><div class="muted small">Доля инъекций с побочками</div>' + sites; fx.appendChild(div); }
-  if (!any) fx.innerHTML = '<div class="card muted" style="text-align:center">Побочки не отмечены. Отмечайте их в форме инъекции — здесь появится сводка.</div>';
-  // Дневник
-  const today = diary.find(x => x.date === dayKey(now));
-  ['d-w', 'd-s', 'd-m'].forEach((id, n2) => $('#' + id).value = today ? (today[['weight', 'sleep', 'mood'][n2]] || '') : '');
-  $('#d-symptom').value = today ? (today.symptom || '') : '';
-  $('#d-severity').value = today && today.symptomSeverity != null ? String(today.symptomSeverity) : '';
-  const MOOD = ['', '😖', '😕', '😐', '🙂', '😄'];
-  $('#diaryList').innerHTML = diary.slice().sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 7).map(e =>
-    '<div class="card muted small">' + esc(fmtDay(new Date(e.date + 'T00:00:00').getTime())) + ' · ' + (e.weight ? '⚖ ' + e.weight + ' кг · ' : '') + (e.sleep ? '😴 ' + e.sleep + ' ч · ' : '') + (MOOD[e.mood] || '') + (e.symptom ? '<div style="margin-top:6px">' + esc(e.symptom) + (e.symptomSeverity != null ? ' · выраженность ' + e.symptomSeverity + '/5' : '') + '</div>' : '') + '</div>').join('');
-  drawWeight();
-}
-$('#d-save').onclick = () => {
-  const n = id => parseFloat(String($('#' + id).value).replace(',', '.'));
-  const w = n('d-w'), sl = n('d-s'), mo = parseInt($('#d-m').value, 10), k = dayKey(Date.now());
-  const symptom = $('#d-symptom').value.trim(), severityRaw = $('#d-severity').value;
-  const severity = severityRaw === '' ? undefined : Number(severityRaw);
-  if (!(w > 0) && !(sl > 0) && !mo && !symptom && severity == null){ toast('Заполните хотя бы одно поле'); return; }
-  let e = diary.find(x => x.date === k); if (!e){ e = { id: uid(), date: k }; diary.push(e); }
-  e.weight = w > 0 ? w : undefined; e.sleep = sl > 0 ? sl : undefined; e.mood = mo || undefined;
-  e.symptom = symptom || undefined; e.symptomSeverity = severity;
-  saveAll(); renderStats(); toast('Записано');
-};
-$('#btnPrintReport').onclick = () => {
-  const statsScreen = $('#screen-stats');
-  if (!statsScreen.classList.contains('active')) {
-    screens.forEach(s => $('#screen-' + s).classList.remove('active'));
-    $('#screen-settings').classList.remove('active');
-    statsScreen.classList.add('active');
-  }
-  window.print();
-};
-function drawWeight(){
-  const c = $('#weightCanvas'), ctx = c.getContext('2d'), dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = 160;
-  c.width = W * dpr; c.height = H * dpr; ctx.scale(dpr, dpr); ctx.clearRect(0, 0, W, H);
-  ctx.font = '11px sans-serif'; ctx.fillStyle = cssVar('--muted'); ctx.textAlign = 'center';
-  const e = diary.filter(d => d.weight > 0).sort((a, b) => a.date < b.date ? -1 : 1);
-  if (e.length < 2){ ctx.fillText('Нужно минимум две записи веса', W / 2, H / 2); return; }
-  const T = d => new Date(d + 'T00:00:00').getTime(), t0 = T(e[0].date), t1 = T(e[e.length - 1].date), span = Math.max(t1 - t0, 1);
-  let lo = Math.min.apply(null, e.map(d => d.weight)), hi = Math.max.apply(null, e.map(d => d.weight));
-  if (hi - lo < 0.5){ lo -= 0.5; hi += 0.5; }
-  const pl = 38, pr = 10, pt = 10, pb = 22, x = t => pl + (t - t0) / span * (W - pl - pr), y = w => pt + (1 - (w - lo) / (hi - lo)) * (H - pt - pb);
-  ctx.strokeStyle = hexA(cssVar('--accent'), .3);
-  new Set(injections.filter(i => i.status === 'done').map(i => dayKey(new Date(i.datetimeISO).getTime()))).forEach(k => {
-    const t = T(k); if (t >= t0 && t <= t1){ ctx.beginPath(); ctx.moveTo(x(t), pt); ctx.lineTo(x(t), H - pb); ctx.stroke(); }
-  });
-  ctx.textAlign = 'right'; ctx.fillText(hi.toFixed(1), pl - 5, pt + 8); ctx.fillText(lo.toFixed(1), pl - 5, H - pb);
-  ctx.textAlign = 'center';
-  [e[0], e[e.length - 1]].forEach(d => { const dt = new Date(T(d.date)); ctx.fillText(pad(dt.getDate()) + '.' + pad(dt.getMonth() + 1), x(T(d.date)), H - 6); });
-  ctx.beginPath(); e.forEach((d, n) => n ? ctx.lineTo(x(T(d.date)), y(d.weight)) : ctx.moveTo(x(T(d.date)), y(d.weight)));
-  ctx.strokeStyle = cssVar('--accent'); ctx.lineWidth = 2; ctx.stroke();
-  e.forEach(d => { ctx.beginPath(); ctx.arc(x(T(d.date)), y(d.weight), 3, 0, 6.283); ctx.fillStyle = cssVar('--accent'); ctx.fill(); });
-}
-$('#btnStats').onclick = () => {
-  screens.forEach(s => $('#screen-' + s).classList.remove('active'));
-  $('#screen-settings').classList.remove('active'); $('#screen-stats').classList.add('active');
-  document.querySelectorAll('#nav button').forEach(b => b.classList.remove('active'));
-  renderStats(); window.scrollTo(0, 0);
-};
-
-/* ================= Календарь (.ics) ================= */
-function exportICS(){
-  const pend = injections.filter(i => i.status === 'pending' && new Date(i.datetimeISO).getTime() > Date.now());
-  if (!pend.length){ toast('Нет будущих инъекций'); return; }
-  const f = iso => iso.replace(/[-:]/g, '').slice(0, 15), esc2 = t => String(t).replace(/([,;\\])/g, '\\$1');
-  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
-  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Peptide Tracker//RU', 'CALSCALE:GREGORIAN'];
-  pend.forEach(i => {
-    const t = new Date(i.datetimeISO).getTime();
-    L.push('BEGIN:VEVENT', 'UID:' + i.id + '@peptide-tracker', 'DTSTAMP:' + stamp, 'DTSTART:' + f(i.datetimeISO), 'DTEND:' + f(localDTInput(t + 15 * MIN) + ':00'),
-      'SUMMARY:' + esc2('💉 ' + pepName(i.peptideId) + ' ' + i.dose + ' ' + i.unit), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Инъекция',
-      'TRIGGER:-PT' + (settings.reminderMinutesBefore || 0) + 'M', 'END:VALARM', 'END:VEVENT');
-  });
-  L.push('END:VCALENDAR');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([L.join('\r\n')], { type: 'text/calendar;charset=utf-8' }));
-  a.download = 'peptide-tracker.ics'; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  toast('Календарь скачан (' + pend.length + ')');
-}
-$('#btnIcs').onclick = exportICS;
-
-/* ================= PIN и биометрия ================= */
-const BM = TG && TG.BiometricManager;
-let lockMode = 'unlock', lockBuf = '', lockFirst = '', hiddenAt = 0;
-async function hashPin(p){
-  try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('pt:' + p)); return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join(''); }
-  catch(e){ return 'x' + btoa(p); }
-}
-function lockDots(){ $('#lockDots').textContent = '●'.repeat(lockBuf.length) + '○'.repeat(4 - lockBuf.length); }
-function lockShow(mode){
-  lockMode = mode; lockBuf = ''; lockFirst = ''; $('#lockErr').textContent = '';
-  $('#lockTitle').textContent = mode === 'unlock' ? 'Введите PIN' : 'Придумайте PIN из 4 цифр';
-  $('#lockBio').style.display = mode === 'unlock' && BM ? 'block' : 'none';
-  $('#lockCancel').style.display = mode === 'unlock' ? 'none' : 'block';
-  $('#lock').classList.add('open'); lockDots();
-}
-function lockHide(){ $('#lock').classList.remove('open'); }
-async function lockKey(k){
-  $('#lockErr').textContent = '';
-  if (k === '<'){ lockBuf = lockBuf.slice(0, -1); lockDots(); return; }
-  if (lockBuf.length >= 4) return;
-  lockBuf += k; lockDots(); if (lockBuf.length < 4) return;
-  const h = await hashPin(lockBuf), entered = lockBuf; lockBuf = ''; lockDots();
-  if (lockMode === 'unlock'){ if (h === settings.pinHash) lockHide(); else { $('#lockErr').textContent = 'Неверный PIN'; haptic('heavy'); } }
-  else if (lockMode === 'set1'){ lockFirst = entered; lockMode = 'set2'; $('#lockTitle').textContent = 'Повторите PIN'; }
-  else if (entered === lockFirst){ settings.pinHash = h; saveAll(); lockHide(); renderSettings(); toast('PIN включён'); }
-  else { lockMode = 'set1'; $('#lockTitle').textContent = 'Придумайте PIN из 4 цифр'; $('#lockErr').textContent = 'PIN не совпал, попробуйте снова'; }
-}
-$('#lockPad').innerHTML = ['1','2','3','4','5','6','7','8','9','_','0','<'].map(k => k === '_' ? '<span></span>' : '<button type="button" data-k="' + k + '">' + (k === '<' ? '⌫' : k) + '</button>').join('');
-$('#lockPad').onclick = e => { const b = e.target.closest('button'); if (b) lockKey(b.dataset.k); };
-$('#lockCancel').onclick = lockHide;
-$('#lockBio').onclick = () => {
-  if (!BM) return;
-  BM.init(() => {
-    if (!BM.isBiometricAvailable){ toast('Биометрия недоступна'); return; }
-    const go = () => BM.authenticate({ reason: 'Вход в Peptide Tracker' }, ok => { if (ok) lockHide(); });
-    if (BM.isAccessGranted) go(); else BM.requestAccess({ reason: 'Быстрый вход по биометрии' }, g => { if (g) go(); });
-  });
-};
-$('#btnPin').onclick = () => {
-  if (settings.pinHash) askConfirm('Отключить PIN?', 'Приложение будет открываться без кода.', () => { delete settings.pinHash; saveAll(); renderSettings(); toast('PIN отключён'); });
-  else lockShow('set1');
-};
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) hiddenAt = Date.now();
-  else if (settings.pinHash && hiddenAt && Date.now() - hiddenAt > 60000) lockShow('unlock');
-});
-
-/* ================= График ================= */
-
-
-let pkTimelineInteraction=null;
-let pkTimelineDragging=false;
-function pkFormatHours(hours){
- if(!Number.isFinite(hours)||hours<0)return '—';
- if(hours<1)return Math.round(hours*60)+' мин';
- if(hours<48)return hours.toFixed(1)+' ч';
- return (hours/24).toFixed(1)+' дн.';
-}
-function pkTimeLabel(ts){
- const d=new Date(ts);
- return d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
-}
-function pkPercentRange(values){
- const clean=values.filter(Number.isFinite);
- if(!clean.length)return 'не рассчитывается';
- const min=Math.min(...clean),max=Math.max(...clean);
- return Math.abs(max-min)<0.05?min.toFixed(1)+'%':min.toFixed(1)+'–'+max.toFixed(1)+'%';
-}
-function formatUserReportedHours(hours){
- if(!Number.isFinite(Number(hours))||Number(hours)<0)return '—';
- const value=Number(hours);
- if(value<1)return Math.round(value*60)+' мин';
- if(value<24)return (Math.round(value*10)/10).toString().replace('.',',')+' ч';
- if(value<48)return Math.round(value)+' ч';
- return (Math.round(value/24*10)/10).toString().replace('.',',')+' дн.';
-}
-function renderUserReportedTime(item){
- const panel=$('#pkReportedTime');
- if(!panel)return;
- const data=item&&item.userReportedTime;
- if(!item){panel.innerHTML='';panel.hidden=true;return;}
- panel.hidden=false;
- if(!data){
-  panel.innerHTML='<div class="pk-reported-time-title">Время из присланного списка</div><p class="muted small">Для этого соединения отдельное значение в списке не найдено.</p>';
-  return;
- }
- const entries=Array.isArray(data.entries)?data.entries:[];
- if(!entries.length){
-  panel.innerHTML='<div class="pk-reported-time-title">Время из присланного списка</div><span class="pk-reported-unverified">Численное значение не указано</span><p class="muted small">'+esc(data.note||'В присланном списке для этого соединения нет численного временного интервала.')+'</p>';
-  return;
- }
- const maxValue=Math.max(1/60,...entries.map(value=>Number(value.maxHours)||0));
- const scale=maxValue*1.15;
- const rows=entries.map(value=>{
-  const min=Math.max(0,Number(value.minHours)||0),max=Math.max(min,Number(value.maxHours)||min);
-  const left=Math.max(0,Math.min(100,min/scale*100));
-  const width=Math.max(2.5,Math.min(100-left,(max-min)/scale*100));
-  const heading=(value.component?esc(value.component)+' · ':'')+esc(value.raw||'Время не указано');
-  const kind=esc(value.kindLabel||'Тип времени не подтверждён');
-  return '<div class="pk-reported-time-item"><div class="pk-reported-time-head"><b>'+heading+'</b><span>'+kind+'</span></div>'+
-   '<div class="pk-reported-track" role="img" aria-label="'+heading+'; непроверенный временной интервал"><i style="left:'+left.toFixed(2)+'%;width:'+width.toFixed(2)+'%"></i></div>'+
-   '<div class="pk-reported-axis"><span>0</span><span>'+esc(formatUserReportedHours(scale))+'</span></div></div>';
- }).join('');
- const verified=hasValidatedHumanPK(item);
- const verifiedText=verified?'Проверенный человеческий t½ указан отдельно выше и используется только в научной модели.':'Для этого соединения нет подтверждённого человеческого t½, поэтому эта полоса не строит кривую выведения.';
- panel.innerHTML='<div class="pk-reported-time-title">Время из присланного списка</div>'+
-  '<span class="pk-reported-unverified">Не подтверждено как человеческий t½</span>'+
-  '<p class="muted small">Полоса показывает только указанный диапазон на временной шкале. Она не рассчитывает остаток вещества и не подменяет научную PK-модель.</p>'+
-  rows+(data.note?'<p class="muted small">'+esc(data.note)+'</p>':'')+
-  '<p class="muted small">'+esc(verifiedText)+'</p>';
-}
-let pkAllReportedTimesRendered=false;
-function renderAllUserReportedTimes(){
- if(pkAllReportedTimesRendered)return;
- const panel=$('#pkAllTimesList'),dataset=window.PT_USER_REPORTED_TIME;
- if(!panel||!dataset||!Array.isArray(dataset.entries))return;
- const personalRecords=peptides.filter(item=>item&&item.isCustom).map(item=>({
-  id:item.id,name:item.name,personal:true
- }));
- const records=dataset.entries.concat(personalRecords);
- panel.innerHTML=records.map(record=>{
-  const item=record.id?byId(peptides,record.id):null;
-  const id=item?item.id:'';
-  const times=record.personal
-   ?(Number(item&&item.halfLifeHours)>0
-      ?'Личная запись · введённое пользователем значение t½: '+formatUserReportedHours(item.halfLifeHours)+' (не проверено)'
-      :'Личная запись · пользовательское значение t½ не указано')
-   :(record.entries&&record.entries.length
-      ?record.entries.map(value=>(value.component?value.component+': ':'')+value.raw).join(' · ')
-      :(record.note||'Не указано в присланном списке'));
-  const human=item&&item.pkDetails&&item.pkDetails.human||{};
-  const validated=!record.personal&&item&&hasValidatedHumanPK(item);
-  const verified=validated?(human.halfLifeText||formatUserReportedHours(item.halfLifeHours)):'Не установлен';
-  const content='<span class="pk-all-times-name">'+esc(record.name)+'</span>'+
-   '<span class="pk-all-times-user">'+esc(times)+'</span>'+
-   '<span class="pk-all-times-verified">'+esc(verified)+'</span>';
-  return id?'<button type="button" class="pk-all-times-row" data-compound-id="'+esc(id)+'">'+content+'</button>':
-   '<div class="pk-all-times-row is-unlinked">'+content+'</div>';
- }).join('');
- panel.querySelectorAll('button[data-compound-id]').forEach(button=>{
-  button.onclick=()=>{
-   const id=button.getAttribute('data-compound-id');
-   if(!byId(peptides,id))return;
-   $('#chartPep').value=id;
-   $('#pkElapsedHours').value='';
-   $('#pkRepeatIntervalHours').value='';
-   renderHalfLifeReference();
-   drawChart();
-  };
- });
- pkAllReportedTimesRendered=true;
-}
-function renderHalfLifeReference(){
- const item=byId(peptides,$('#chartPep').value);
- const canvas=$('#pkReferenceCanvas'),label=$('#pkReferenceText'),source=$('#pkReferenceSource');
- const metrics=$('#pkReferenceMetrics'),details=$('#pkReferenceDetails'),breakdown=$('#pkInjectionBreakdown');
- const elapsedInput=$('#pkElapsedHours'),intervalInput=$('#pkRepeatIntervalHours'),journalToggle=$('#pkUseJournal');
- const slider=$('#pkTimelineSlider'),sliderLabel=$('#pkTimelineSliderLabel'),readout=$('#pkTimelineReadout');
- renderAllUserReportedTimes();
- renderUserReportedTime(item);
- if(!canvas||!label||!source||!metrics||!details)return;
- const ctx=canvas.getContext('2d'),dpr=window.devicePixelRatio||1;
- const rect=canvas.getBoundingClientRect(),W=Math.max(1,Math.round(rect.width||canvas.clientWidth||320)),H=Math.max(1,Math.round(rect.height||canvas.clientHeight||230));
- canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
- const emptyGraph=message=>{ctx.fillStyle=cssVar('--muted');ctx.font='13px sans-serif';ctx.textAlign='center';ctx.fillText(message,W/2,H/2);};
- const disableTimeline=message=>{
-  pkTimelineInteraction=null;pkTimelineDragging=false;
-  if(slider)slider.disabled=true;
-  if(readout)readout.textContent=message||'Временная шкала недоступна';
-  if(breakdown)breakdown.innerHTML='';
- };
- if(!item){label.textContent='Выберите соединение.';metrics.innerHTML='';details.textContent='';source.textContent='';disableTimeline('Выберите соединение');emptyGraph('Нет выбранного соединения');return;}
- const human=item.pkDetails&&item.pkDetails.human||{};
- const parameters=PKModel.resolveParameters(item);
- const t12Text=human.halfLifeText||'Человеческий t½ не установлен.';
- const tmaxText=parameters.tmaxHours?PKModel.formatRange(parameters.tmaxHours,'ч',1):(human.tmax||'Не установлен / не опубликован для этой формы и пути');
- const typeText=human.halfLifeType==='effective'?'эффективный t½':human.halfLifeType==='depot_release'?'высвобождение из депо':'терминальный t½';
- const routeText=human.route||item.route||'путь не уточнён';
- const confidence=human.confidenceLabel||(item.pkEvidence==='label'?'Официальная инструкция':item.pkEvidence==='human_study'?'Исследование у людей':'Доказательства у людей ограничены');
- const metric=(title,value)=>'<div class="pk-metric"><span>'+esc(title)+'</span><b>'+esc(value)+'</b></div>';
- metrics.innerHTML=metric('t½ · '+typeText,t12Text)+metric('Tmax',tmaxText)+metric('Форма / путь',routeText)+metric('Источник данных',confidence);
- const reference=item.pkDetails&&item.pkDetails.referenceEstimate;
- if(!parameters.eligible){
-  label.textContent=t12Text+' '+parameters.reason;
-  details.textContent=reference?'Сравнительная оценка: '+reference.label+' — '+reference.valueText+'. '+reference.relationship+' Это не t½ данного соединения.':'Численное значение не подставляется автоматически. Доклинические данные и родственные молекулы не считаются человеческим PK.';
-  source.innerHTML='';
-  const url=human.sourceUrl||item.sourceUrl;
-  if(url&&/^https:\/\//.test(url))source.innerHTML='<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(human.sourceLabel||item.sourceLabel||'Открыть источник')+' ↗</a>';
-  if(parameters.depotRelease)details.textContent=(details.textContent+' '+(human.note||'')).trim();
-  disableTimeline('Для этого соединения нет проверенной человеческой временной модели');
-  emptyGraph(parameters.depotRelease?'Депо: обычная кривая t½ неприменима':(item.userReportedTime&&item.userReportedTime.entries&&item.userReportedTime.entries.length?'Пользовательский интервал показан отдельно ниже':'Нет проверенной человеческой модели'));
-  if(elapsedInput)elapsedInput.disabled=true;
-  if(intervalInput)intervalInput.disabled=true;
-  if(journalToggle)journalToggle.disabled=true;
-  return;
- }
- if(elapsedInput)elapsedInput.disabled=false;
- if(intervalInput)intervalInput.disabled=false;
- if(journalToggle)journalToggle.disabled=false;
- const scenarios=PKModel.buildScenarios(parameters);
- const maxHalfLife=Math.max(...parameters.halfLifeHours);
- const maxTmax=parameters.tmaxHours?Math.max(...parameters.tmaxHours):0;
- const enteredElapsed=String(elapsedInput&&elapsedInput.value||'').trim();
- const requestedElapsed=enteredElapsed===''?null:Number(enteredElapsed);
- const elapsedValid=requestedElapsed!=null&&Number.isFinite(requestedElapsed)&&requestedElapsed>=0;
- const requestedInterval=Number(intervalInput&&intervalInput.value);
- const hasInterval=String(intervalInput&&intervalInput.value||'').trim()!==''&&Number.isFinite(requestedInterval)&&requestedInterval>0;
- const now=Date.now();
- const journalRequested=!!(journalToggle&&journalToggle.checked);
- const journalRouteCompatible=PKModel.routeMatches(item.route,human.route);
- const journal=journalRequested&&!!parameters.tmaxHours&&journalRouteCompatible;
- if(journalToggle)journalToggle.disabled=!parameters.tmaxHours||!journalRouteCompatible;
- const journalWarning=journalRequested&&!parameters.tmaxHours?'Tmax не установлен для этой формы/пути: точное положение пика относительно инъекции неизвестно, поэтому журнал нельзя накладывать на эту кривую.':
-  (journalRequested&&!journalRouteCompatible?'Путь введения в карточке не совпадает с путём, изученным для PK-модели. Журнал не привязан к этой кривой.':'');
- const repeatLabel=$('#pkRepeatIntervalLabel');
- if(repeatLabel)repeatLabel.textContent=parameters.tmaxHours?'Интервал между условными введениями, ч (необязательно)':'Интервал между условными пиками, ч (Tmax неизвестен)';
- const related=injections.filter(record=>record&&record.peptideId===item.id);
- const doneRecords=related.filter(record=>record.status==='done'&&Number.isFinite(new Date(record.datetimeISO).getTime())&&new Date(record.datetimeISO).getTime()<=now);
- const routeExcluded=doneRecords.filter(record=>!PKModel.routeMatches(record.route||item.route,human.route));
- const unitExcluded=doneRecords.filter(record=>PKModel.routeMatches(record.route||item.route,human.route)&&doseToMg(record.dose,record.unit)==null);
- const skippedCount=related.filter(record=>record.status==='skipped').length;
- const pendingRecords=related.filter(record=>record.status==='pending'&&Number.isFinite(new Date(record.datetimeISO).getTime())&&new Date(record.datetimeISO).getTime()>now)
-  .sort((a,b)=>new Date(a.datetimeISO)-new Date(b.datetimeISO));
- const logged=(journal?doneRecords:[]).filter(record=>PKModel.routeMatches(record.route||item.route,human.route)&&doseToMg(record.dose,record.unit)!=null)
-  .map(record=>({record,time:new Date(record.datetimeISO).getTime(),amount:doseToMg(record.dose,record.unit)}))
-  .sort((a,b)=>a.time-b.time);
- let mode='single',events=[{timeHours:0,amount:1}],baseTime=now,xStart=0,xEnd=Math.max(5*maxHalfLife,maxTmax+5*maxHalfLife);
- let elapsed=0,modeText='Один условный ввод; Cmax нормирован к 100%.';
- if(logged.length){
-  mode='journal';
-  baseTime=logged[0].time;
-  events=logged.map(entry=>({timeHours:(entry.time-baseTime)/HOUR,amount:entry.amount,record:entry.record,datetimeISO:entry.record.datetimeISO}));
-  const nowElapsed=Math.max(0,(now-baseTime)/HOUR);
-  const windowDays=chartRange==='30d'?30:chartRange==='90d'?90:chartRange==='all'?null:7;
-  xStart=windowDays==null?0:Math.max(0,nowElapsed-windowDays*24);
-  xEnd=Math.max(1,nowElapsed);
-  elapsed=elapsedValid?Math.min(xEnd,Math.max(xStart,requestedElapsed)):xEnd;
-  modeText='График синхронизирован с завершёнными инъекциями из журнала. В расчёт входят дата/время, доза и единицы каждой записи, совместимые с PK-путём.';
- }else if(hasInterval){
-  mode='repeat';baseTime=now;
-  const priorCount=Math.min(120,Math.max(3,Math.ceil(8*maxHalfLife/requestedInterval)+1));
-  events=PKModel.buildRepeatedAdministrations(requestedInterval,priorCount,1);
-  elapsed=elapsedValid?requestedElapsed:0;
-  xStart=0;xEnd=Math.max(5*maxHalfLife,requestedInterval*2,maxTmax+maxHalfLife,elapsed);
-  modeText='Условный сценарий повторных введений через '+requestedInterval+' ч; это математическое сравнение, не рекомендация по режиму.';
- }else{
-  baseTime=now;elapsed=elapsedValid?requestedElapsed:0;xStart=0;xEnd=Math.max(5*maxHalfLife,maxTmax+5*maxHalfLife,elapsed);
-  modeText='Одна условная доза; начало временной шкалы — момент модельного введения.';
- }
- if(!logged.length&&journalRequested&&!journalWarning){
-  modeText+=' Совпадающих завершённых записей пока нет — показана отдельная модель одной дозы.';
- }
- if(journal&&logged.length&&elapsedInput&&enteredElapsed==='')elapsedInput.value=elapsed.toFixed(1);
- if(elapsedInput&&enteredElapsed!==''&&elapsed!==requestedElapsed)elapsedInput.value=elapsed.toFixed(1);
- if(sliderLabel)sliderLabel.textContent=mode==='journal'?'Выберите момент в истории инъекций — двигайте курсор по графику':'Переместите курсор по времени после условного введения';
- if($('#pkElapsedLabel'))$('#pkElapsedLabel').textContent=mode==='journal'?'Часы от первой выполненной инъекции':'Часы после условного введения';
- const domain=xEnd-xStart||1;
- const sampleTimes=new Set();
- const sampleCount=chartRange==='all'&&mode==='journal'?600:420;
- for(let n=0;n<=sampleCount;n++)sampleTimes.add(xStart+domain*n/sampleCount);
- events.forEach(event=>{
-  if(event.timeHours>=xStart&&event.timeHours<=xEnd)sampleTimes.add(event.timeHours);
-  if(parameters.tmaxHours)parameters.tmaxHours.forEach(t=>{
-   const peakAt=event.timeHours+t;
-   if(peakAt>=xStart&&peakAt<=xEnd)sampleTimes.add(peakAt);
-  });
- });
- const times=Array.from(sampleTimes).sort((a,b)=>a-b);
- const rawCurves=scenarios.map(scenario=>times.map(time=>({time,value:PKModel.sumDoseResponses(time,scenario,events)})));
- let normalizer=100;
- if(mode==='journal')normalizer=Math.max(1,...rawCurves.flat().map(point=>point.value));
- const curves=rawCurves.map(points=>points.map(point=>({time:point.time,value:point.value/normalizer*100})));
- const allVals=curves.flat().map(point=>point.value);
- const yMax=Math.max(100,Math.ceil(Math.max(...allVals,1)/25)*25);
- const left=46,right=14,top=18,bottom=34,plotW=Math.max(1,W-left-right),plotH=Math.max(1,H-top-bottom);
- const x=time=>left+(time-xStart)/domain*plotW;
- const y=value=>top+(1-value/yMax)*plotH;
- pkTimelineInteraction={xStart,xEnd,baseTime,left,plotW,mode};
- const selectedSlider=Math.round((elapsed-xStart)/domain*1000);
- if(slider){slider.disabled=false;slider.min='0';slider.max='1000';slider.step='1';slider.value=String(Math.max(0,Math.min(1000,selectedSlider)));}
- const selectedTime=baseTime+elapsed*HOUR;
- if(readout)readout.textContent=(mode==='journal'?pkTimeLabel(selectedTime)+' · от первой записи +'+pkFormatHours(elapsed):'T + '+pkFormatHours(elapsed))+(mode==='journal'?' · выбранный момент истории':' · модельный сценарий');
- const valueAtSelection=scenarios.map(scenario=>PKModel.sumDoseResponses(elapsed,scenario,events)/normalizer*100);
- const selectedText=pkPercentRange(valueAtSelection);
- const peakValue=Math.max(...allVals);
- const currentElapsed=mode==='journal'?Math.max(0,(now-baseTime)/HOUR):null;
- const currentValues=mode==='journal'?scenarios.map(scenario=>PKModel.sumDoseResponses(currentElapsed,scenario,events)/normalizer*100):[];
- const currentAverage=currentValues.length?currentValues.reduce((sum,value)=>sum+value,0)/currentValues.length:null;
- const selectedAverage=valueAtSelection.reduce((sum,value)=>sum+value,0)/valueAtSelection.length;
- const deltaText=mode==='journal'&&currentAverage!=null
-  ?' Сейчас: '+pkPercentRange(currentValues)+'; изменение от выбранной точки до сейчас: '+(currentAverage-selectedAverage>=0?'+':'')+(currentAverage-selectedAverage).toFixed(1)+' п.п.':'';
- const recordStatus=mode==='journal'?'Записей в расчёте: '+logged.length+'. Исключено из-за несовпадения пути: '+routeExcluded.length+', неподдерживаемых единиц: '+unitExcluded.length+'. Пропущено: '+skippedCount+'. Будущих планов: '+pendingRecords.length+'.':'Журнал не используется в этом сценарии.';
- metrics.innerHTML+=metric('В выбранный момент',selectedText)+metric('Пик на видимом отрезке',peakValue.toFixed(1)+'%')+metric('Инъекций в расчёте',mode==='journal'?String(logged.length):'0');
- let intervalSummary='';
- if(mode==='repeat'){
-  const accum=scenarios.map(scenario=>PKModel.simulateRepeated(requestedInterval,scenario));
-  const lo=Math.min(...accum.map(result=>result.accumulationPeakRatio)),hi=Math.max(...accum.map(result=>result.accumulationPeakRatio));
-  intervalSummary=' Модельное отношение повторного пика к пику одной дозы: '+(hi-lo<0.01?lo.toFixed(2):lo.toFixed(2)+'–'+hi.toFixed(2))+'×; выбранный интервал задан вручную.';
- }
- const detailsParts=[
-  modeText,
-  'Выбранное время: '+pkTimeLabel(selectedTime)+'.',
-  'Модельный уровень в этой точке: '+selectedText+' от пикового значения видимого/смоделированного отрезка.',
-  deltaText,
-  recordStatus,
-  intervalSummary,
-  journalWarning,
-  'Это нормированный модельный индекс концентрации, не анализ крови, не количество вещества в мг в организме и не прогноз клинического эффекта.'
- ].filter(Boolean);
- details.textContent=detailsParts.join(' ');
- if(breakdown){
-  if(mode==='journal'){
-   const contributions=events.map(event=>{
-    const values=scenarios.map(scenario=>PKModel.sumDoseResponses(elapsed,scenario,[event])/normalizer*100);
-    return {event,low:Math.min(...values),high:Math.max(...values),mean:values.reduce((sum,v)=>sum+v,0)/values.length};
-   }).sort((a,b)=>b.mean-a.mean);
-   const rows=contributions.slice(0,10).map(item=>{
-    const r=item.event.record,contribution=item.high-item.low<0.05?item.mean.toFixed(1)+'%':item.low.toFixed(1)+'–'+item.high.toFixed(1)+'%';
-    return '<div class="pk-injection-row"><span>'+esc(pkTimeLabel(new Date(r.datetimeISO).getTime()))+'<span class="muted">'+esc(String(r.dose)+' '+String(r.unit||''))+(r.site?' · '+esc(r.site):'')+'</span></span><b>'+contribution+'</b></div>';
-   }).join('');
-   const hidden=contributions.length>10?'<p class="muted small">И ещё '+(contributions.length-10)+' более ранних записей.</p>':'';
-   const upcoming=pendingRecords.slice(0,5).map(r=>'<div class="pk-injection-row"><span>'+esc(pkTimeLabel(new Date(r.datetimeISO).getTime()))+'<span class="muted">План · '+esc(String(r.dose)+' '+String(r.unit||''))+'</span></span><b>не включено</b></div>').join('');
-   breakdown.innerHTML='<h4>Вклад завершённых инъекций в выбранный момент</h4>'+(rows||'<p class="muted small">Нет завершённых подходящих записей.</p>')+hidden+(upcoming?'<h4 style="margin-top:10px">Будущие планы — отдельно</h4>'+upcoming:'');
-  }else{
-   breakdown.innerHTML=journalRequested?'<p class="muted small">Совпадающих завершённых записей с подходящими единицами и путём нет. Список появится после того, как запись будет отмечена «Сделано».</p>':'<p class="muted small">Включите «Использовать завершённые записи из моего журнала», чтобы видеть вклад фактических инъекций.</p>';
-  }
- }
- ctx.font='10px sans-serif';ctx.textAlign='right';ctx.fillStyle=cssVar('--muted');
- [0,0.25,0.5,0.75,1].forEach(f=>{
-  const val=yMax*f,yy=y(val);
-  ctx.fillText(Math.round(val)+'%',left-7,yy+3);
-  ctx.strokeStyle=cssVar('--line');ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(W-right,yy);ctx.stroke();
- });
- ctx.textAlign='center';
- for(let n=0;n<=4;n++){
-  const time=xStart+domain*n/4;
-  let tick;
-  if(mode==='journal'){
-   const dt=new Date(baseTime+time*HOUR);
-   tick=dt.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})+' '+pad(dt.getHours())+':'+pad(dt.getMinutes());
-  }else tick=domain<=72?time.toFixed(0)+' ч':(time/24).toFixed(1)+' дн.';
-  ctx.fillText(tick,x(time),H-8);
- }
- const drawCurve=(points,index)=>{
-  if(!points.length)return;
-  ctx.beginPath();points.forEach((point,index)=>index?ctx.lineTo(x(point.time),y(point.value)):ctx.moveTo(x(point.time),y(point.value)));
-  ctx.save();ctx.strokeStyle=cssVar('--accent');ctx.lineWidth=2;ctx.setLineDash(index%2?[5,4]:[]);ctx.stroke();ctx.restore();
- };
- if(curves.length>1){
-  const upper=curves[0].map((point,index)=>({time:point.time,value:Math.max(...curves.map(curve=>curve[index].value))}));
-  const lower=curves[0].map((point,index)=>({time:point.time,value:Math.min(...curves.map(curve=>curve[index].value))}));
-  ctx.beginPath();upper.forEach((point,index)=>index?ctx.lineTo(x(point.time),y(point.value)):ctx.moveTo(x(point.time),y(point.value)));
-  lower.slice().reverse().forEach(point=>ctx.lineTo(x(point.time),y(point.value)));
-  ctx.closePath();ctx.fillStyle='rgba(10,132,255,.14)';ctx.fill();
- }
- curves.forEach((points,index)=>drawCurve(points,index));
- if(mode==='journal'){
-  events.forEach(event=>{
-   if(event.timeHours<xStart||event.timeHours>xEnd)return;
-   const val=scenarios.map(scenario=>PKModel.sumDoseResponses(event.timeHours,scenario,events)/normalizer*100);
-   const avg=val.reduce((sum,v)=>sum+v,0)/val.length;
-   ctx.save();ctx.strokeStyle=cssVar('--ok');ctx.setLineDash([2,4]);ctx.beginPath();ctx.moveTo(x(event.timeHours),top);ctx.lineTo(x(event.timeHours),H-bottom);ctx.stroke();
-   ctx.beginPath();ctx.arc(x(event.timeHours),y(avg),3.5,0,Math.PI*2);ctx.fillStyle=cssVar('--ok');ctx.fill();ctx.restore();
-   if(parameters.tmaxHours){
-    const t=(Math.min(...parameters.tmaxHours)+Math.max(...parameters.tmaxHours))/2;
-    const peakAt=event.timeHours+t;
-    if(peakAt>=xStart&&peakAt<=xEnd){ctx.save();ctx.strokeStyle=cssVar('--warn');ctx.setLineDash([3,5]);ctx.beginPath();ctx.moveTo(x(peakAt),top+5);ctx.lineTo(x(peakAt),top+17);ctx.stroke();ctx.restore();}
-   }
-  });
- }
- // Movable vertical cursor and point at the selected time.
- const cursorValue=valueAtSelection.reduce((sum,value)=>sum+value,0)/valueAtSelection.length;
- ctx.save();ctx.strokeStyle=cssVar('--ok');ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x(elapsed),top);ctx.lineTo(x(elapsed),H-bottom);ctx.stroke();
- ctx.beginPath();ctx.arc(x(elapsed),y(cursorValue),5,0,Math.PI*2);ctx.fillStyle=cssVar('--ok');ctx.fill();ctx.restore();
- label.textContent=t12Text+' · Tmax: '+tmaxText+'. '+modeText+' Коснитесь графика или двигайте ползунок — вертикальный курсор показывает выбранное время. Зелёные отметки — выполненные инъекции, оранжевые — ожидаемый Tmax.';
- source.innerHTML='';
- const sourceUrl=human.sourceUrl||item.sourceUrl;
- if(sourceUrl&&/^https:\/\//.test(sourceUrl))source.innerHTML='<a href="'+esc(sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(human.sourceLabel||item.sourceLabel||'Источник PK')+' ↗</a>';
- (item.sources||[]).forEach(s=>{if(s&&s.url&&/^https:\/\//.test(s.url))source.innerHTML+=' · <a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.label||'Дополнительный источник')+' ↗</a>';});
-}
-
-function fillChartSelect(){
-  const sel = $('#chartPep'), cur = sel.value;
-  sel.innerHTML = '';
-  const list = peptides.filter(p => p.catalogVisible !== false).slice().sort((a,b)=>a.name.localeCompare(b.name,'ru'));
-  if (!list.length){
-    const o = document.createElement('option'); o.value = ''; o.textContent = 'Каталог пуст'; sel.appendChild(o);
-    return;
-  }
-  list.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
-  sel.value = list.some(p=>p.id===cur) ? cur : list[0].id;
-  renderHalfLifeReference();
-}
-$('#chartPep').onchange = () => {
-  $('#pkElapsedHours').value='';
-  renderHalfLifeReference();
-  drawChart();
-};
-['pkElapsedHours','pkRepeatIntervalHours','pkUseJournal'].forEach(id=>{
- const control=$('#'+id); if(control)control.addEventListener('input',renderHalfLifeReference);
- if(control&&id==='pkUseJournal')control.addEventListener('change',renderHalfLifeReference);
-});
-function pkScrubFromPointer(event){
- const state=pkTimelineInteraction,canvas=$('#pkReferenceCanvas'),input=$('#pkElapsedHours');
- if(!state||!canvas||!input)return;
- const rect=canvas.getBoundingClientRect();
- const px=Math.max(state.left,Math.min(state.left+state.plotW,event.clientX-rect.left));
- const ratio=(px-state.left)/(state.plotW||1);
- const hours=state.xStart+ratio*(state.xEnd-state.xStart);
- input.value=Math.max(0,hours).toFixed(1);
- renderHalfLifeReference();
-}
-const pkTimelineCanvas=$('#pkReferenceCanvas');
-if(pkTimelineCanvas){
- pkTimelineCanvas.addEventListener('pointerdown',event=>{
-  if(!pkTimelineInteraction||$('#pkTimelineSlider').disabled)return;
-  pkTimelineDragging=true;
-  if(pkTimelineCanvas.setPointerCapture)pkTimelineCanvas.setPointerCapture(event.pointerId);
-  pkScrubFromPointer(event);
- });
- pkTimelineCanvas.addEventListener('pointermove',event=>{if(pkTimelineDragging)pkScrubFromPointer(event);});
- const finishScrub=event=>{
-  if(!pkTimelineDragging)return;
-  pkTimelineDragging=false;
-  if(pkTimelineCanvas.releasePointerCapture&&pkTimelineCanvas.hasPointerCapture&&pkTimelineCanvas.hasPointerCapture(event.pointerId))pkTimelineCanvas.releasePointerCapture(event.pointerId);
- };
- pkTimelineCanvas.addEventListener('pointerup',finishScrub);
- pkTimelineCanvas.addEventListener('pointercancel',finishScrub);
-}
-const pkTimelineSlider=$('#pkTimelineSlider');
-if(pkTimelineSlider)pkTimelineSlider.addEventListener('input',()=>{
- const state=pkTimelineInteraction,input=$('#pkElapsedHours');
- if(!state||!input)return;
- const ratio=Number(pkTimelineSlider.value)/1000;
- input.value=(state.xStart+ratio*(state.xEnd-state.xStart)).toFixed(1);
- renderHalfLifeReference();
-});
-function showChartEmpty(message){
- const canvas=$('#chartCanvas'),empty=$('#chartEmpty');
- if(canvas)canvas.hidden=true;
- if(empty)empty.hidden=false;
- const label=$('#chartEmptyText');if(label)label.textContent=message||'Нет данных';
- chartHoverPoints=[];
-}
-function showChartCanvas(){const canvas=$('#chartCanvas'),empty=$('#chartEmpty');if(canvas)canvas.hidden=false;if(empty)empty.hidden=true;}
-$('#chartPkDetails').onclick=()=>{const p=byId(peptides,$('#chartPep').value);if(p){show('peptides');openPepCard(p.id);}};
-
-// Совместимость с прежними вызовами: значение — только модельный остаточный эквивалент в мг.
-function concAt(pep, ts){
-  const result = calculateResidualMg(pep, injections, ts);
-  return result.value == null ? 0 : result.value;
-}
-window.concAt = concAt;
-let chartRange = '7d', chartHoverPoints = [], chartDrawFrame = 0;
-document.querySelectorAll('#chartTimeframe button').forEach(b => b.onclick = () => {
-  if (chartRange === b.dataset.range) return;
-  chartRange = b.dataset.range;
-  document.querySelectorAll('#chartTimeframe button').forEach(x => x.classList.toggle('on', x === b));
-  drawChart();
-});
-function chartPlaceholder(canvas, msg){
-  const ctx = canvas.getContext('2d'), dpr = window.devicePixelRatio || 1;
-  const W = Math.max(1, canvas.clientWidth), H = canvas.clientHeight || 290;
-  canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
-  ctx.clearRect(0,0,W,H); ctx.fillStyle = cssVar('--muted'); ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText(msg, W/2, H/2);
-  chartHoverPoints = [];
-}
-function renderChartNow(){
-  renderHalfLifeReference();
-  const pep = byId(peptides, $('#chartPep').value);
-  const canvas = $('#chartCanvas'), warn = $('#chartWarn'), nowBox = $('#chartNow'), titleEl = $('#chartTitle');
-  const tooltip = $('#chartTooltip'), now = Date.now();
-  const compareLabelEl=$('#chartCompareLabel'),compareSelectEl=$('#chartPep2');
-  const rangeDays = chartRange === '30d' ? 30 : chartRange === '90d' ? 90 : chartRange === 'all' ? null : 7;
-  if (titleEl) titleEl.textContent = chartRange === 'all' ? 'Модель остаточного эквивалента · вся история' : 'Модельный остаточный эквивалент · ' + rangeDays + ' дней истории';
-  if (!pep){
-    nowBox.textContent = 'Выберите соединение для построения модели.';
-    warn.style.display = 'none';
-    showChartEmpty('Выберите соединение для построения модели.');
-    return;
-  }
-  const canModel = hasScalarHumanPK(pep);
-  const legacyPlot = $('#chartPlotContainer');
-  const legacySummary = nowBox && nowBox.parentElement;
-  if (!canModel){
-    if (legacyPlot) legacyPlot.hidden = true;
-    if (legacySummary) legacySummary.hidden = true;
-    if (compareLabelEl) compareLabelEl.hidden = true;
-    if (compareSelectEl) compareSelectEl.hidden = true;
-    if (titleEl && hasValidatedHumanPK(pep)) titleEl.textContent='PK-профиль · '+(chartRange==='all'?'вся история':rangeDays+' дней')+' · журнал инъекций';
-    warn.style.display = 'none';
-    nowBox.textContent = hasValidatedHumanPK(pep) ? 'Человеческий t½ доступен как диапазон; модель остаточного эквивалента не сводит его к одной точке. Смотрите отдельный график t½ выше.' : 'Модель остаточного эквивалента недоступна: человеческий t½ не подтверждён для этой формы/пути. Смотрите отдельный график t½ и источник выше.';
-    showChartEmpty((pep.pkDetails&&pep.pkDetails.human&&pep.pkDetails.halfLifeText)||('Для '+pep.name+' нет подтверждённого человеческого t½.'));
-    if (tooltip) tooltip.textContent = 'Животные и неподтверждённые значения не включаются в человеческую модель.';
-    return;
-  }
-  if (legacyPlot) legacyPlot.hidden = false;
-  if (legacySummary) legacySummary.hidden = false;
-  if (compareLabelEl) compareLabelEl.hidden = false;
-  if (compareSelectEl) compareSelectEl.hidden = false;
-  showChartCanvas();
-  const ctx = canvas.getContext('2d'), dpr = window.devicePixelRatio || 1;
-  const rect = canvas.getBoundingClientRect();
-  const W = Math.max(1, Math.round(rect.width || canvas.clientWidth));
-  const H = Math.max(1, Math.round(rect.height || canvas.clientHeight || 290));
-  canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
-  ctx.clearRect(0,0,W,H);
-  const done = injections.filter(i => i.peptideId === pep.id && i.status === 'done' && new Date(i.datetimeISO).getTime() <= now);
-  const future = injections.filter(i => i.peptideId === pep.id && i.status === 'pending' && new Date(i.datetimeISO).getTime() > now);
-  let start = now - (rangeDays || 365) * 24 * HOUR;
-  if (chartRange === 'all' && done.length){
-    const earliest = Math.min.apply(null, done.map(i => new Date(i.datetimeISO).getTime()));
-    start = Math.min(earliest - 24 * HOUR, now - 7 * 24 * HOUR);
-  }
-  const latestFuture = future.length ? Math.min(Math.max.apply(null, future.map(i => new Date(i.datetimeISO).getTime())), now + 7 * 24 * HOUR) : now;
-  const end = Math.max(now, latestFuture);
-  const span = Math.max(1, end - start);
-  const times = [];
-  const count = chartRange === 'all' ? 360 : Math.max(160, Math.min(900, Math.ceil((now-start)/(3*HOUR))));
-  for (let n=0;n<=count;n++) times.push(start + (now-start)*n/count);
-  times.push(now);
-  done.forEach(i => {
-    const t = new Date(i.datetimeISO).getTime();
-    if (t >= start && t <= now){ times.push(t); times.push(t-1); }
-  });
-  times.sort((a,b)=>a-b);
-  const points=[]; let last=-Infinity;
-  times.forEach(t=>{
-    if (t-last > .5){
-      const res = calculateResidualMg(pep,injections,t);
-      points.push({t,v:res.value || 0,ignored:res.ignoredUnits || 0});
-      last=t;
-    }
-  });
-  const maxValue = points.reduce((m,p)=>Math.max(m,p.v),0);
-  const nowResult = calculateResidualMg(pep,injections,now);
-  const ignoredUnits = nowResult.ignoredUnits || 0;
-  if (!done.length || !(maxValue > 0)){
-    chartPlaceholder(canvas, 'Нет завершённых записей с поддерживаемыми единицами');
-    nowBox.textContent = 'Нет фактических записей для расчёта. Будущие планы не считаются выполненными.';
-    warn.style.display = ignoredUnits ? 'block' : 'none';
-    if (ignoredUnits) warn.textContent = 'Часть записей в МЕ или другой несопоставимой единице исключена: автоматический перевод в массу небезопасен.';
-    if (tooltip) tooltip.textContent = 'Записи со статусом «Ожидает» и «Пропущено» не входят в расчёт.';
-    return;
-  }
-  warn.style.display = ignoredUnits ? 'block' : 'none';
-  if (ignoredUnits) warn.textContent = 'Исключено записей с неподдерживаемыми единицами (например, МЕ): для них нельзя автоматически рассчитать массу.';
-  else warn.textContent = '';
-  const pow = Math.pow(10,Math.floor(Math.log10(maxValue)));
-  let nice = pow*10;
-  [1,2,2.5,5,10].some(m=>{if(maxValue<=m*pow){nice=m*pow;return true;}return false;});
-  const pl=52, pr=38, pt=18, pb=32, plotH=H-pt-pb, plotW=W-pl-pr;
-  const x=t=>pl+(t-start)/span*plotW;
-  const y=v=>pt+(1-v/nice)*plotH;
-  ctx.strokeStyle=cssVar('--line'); ctx.fillStyle=cssVar('--muted'); ctx.font='10px sans-serif'; ctx.textAlign='right';
-  for(let g=0;g<=4;g++){
-    const v=nice*g/4, yy=y(v);
-    ctx.beginPath();ctx.moveTo(pl,yy);ctx.lineTo(W-pr,yy);ctx.stroke();
-    ctx.fillText(v>=10?v.toFixed(1):v.toFixed(v<.1?3:2),pl-6,yy+3);
-  }
-  ctx.textAlign='left';ctx.fillText('мг-экв.',4,pt+2);
-  ctx.textAlign='right';
-  [0,0.5,1].forEach(r=>ctx.fillText(Math.round(r*100)+'%',W-3,pt+(1-r)*plotH+3));
-  ctx.textAlign='center';
-  const ticks=6;
-  for(let j=0;j<=ticks;j++){
-    const t=start+span*j/ticks, dt=new Date(t);
-    const label=pad(dt.getDate())+'.'+pad(dt.getMonth()+1)+(dt.getFullYear()!==new Date(now).getFullYear()?' '+String(dt.getFullYear()).slice(-2):'');
-    ctx.fillText(label,x(t),H-8);
-  }
-  // Вертикальная отметка текущего времени.
-  ctx.save();ctx.setLineDash([3,4]);ctx.strokeStyle=cssVar('--muted');ctx.beginPath();ctx.moveTo(x(now),pt);ctx.lineTo(x(now),H-pb);ctx.stroke();ctx.restore();
-  // Фактическая модель заканчивается на «сейчас»; будущее не экстраполируется.
-  const actualPoints=points.filter(p=>p.t<=now);
-  const accent=cssVar('--accent');
-  if(actualPoints.length){
-    const grad=ctx.createLinearGradient(0,pt,0,H-pb);
-    grad.addColorStop(0,hexA(accent,.28));grad.addColorStop(1,hexA(accent,0));
-    ctx.beginPath();ctx.moveTo(x(actualPoints[0].t),y(actualPoints[0].v));
-    actualPoints.forEach(p=>ctx.lineTo(x(p.t),y(p.v)));
-    ctx.lineTo(x(actualPoints[actualPoints.length-1].t),H-pb);ctx.lineTo(x(actualPoints[0].t),H-pb);ctx.closePath();
-    ctx.fillStyle=grad;ctx.fill();
-    ctx.beginPath();ctx.moveTo(x(actualPoints[0].t),y(actualPoints[0].v));
-    actualPoints.forEach(p=>ctx.lineTo(x(p.t),y(p.v)));
-    ctx.strokeStyle=accent;ctx.lineWidth=2;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();
-  }
-  // Planned future administrations are dashed markers, never added to the actual curve.
-  future.filter(i=>new Date(i.datetimeISO).getTime()<=end).forEach(i=>{
-    const t=new Date(i.datetimeISO).getTime(), xx=x(t);
-    ctx.save();ctx.setLineDash([4,3]);ctx.strokeStyle=cssVar('--warn');ctx.beginPath();ctx.moveTo(xx,pt);ctx.lineTo(xx,H-pb);ctx.stroke();ctx.restore();
-  });
-  // Completed administration markers.
-  done.forEach(i=>{
-    const t=new Date(i.datetimeISO).getTime();if(t<start||t>now)return;
-    const v=calculateResidualMg(pep,[i],t).value || 0;
-    ctx.beginPath();ctx.arc(x(t),y(v),3.5,0,Math.PI*2);
-    ctx.fillStyle=(i.effects&&i.effects.length)?cssVar('--warn'):cssVar('--ok');ctx.fill();
-  });
-  // Optional comparison: each compound is scaled independently to 100%, right axis.
-  const pep2=byId(peptides,$('#chartPep2').value);
-  let compareLabel='';
-  if(pep2&&pep2.id!==pep.id&&hasScalarHumanPK(pep2)){
-    const c2=actualPoints.map(p=>calculateResidualMg(pep2,injections,p.t).value||0);
-    const m2=c2.reduce((m,v)=>Math.max(m,v),0);
-    if(m2>0){
-      ctx.save();ctx.beginPath();ctx.setLineDash([6,4]);ctx.strokeStyle=cssVar('--warn');ctx.lineWidth=1.8;
-      c2.forEach((v,n)=>{const yy=pt+(1-v/m2)*plotH;n?ctx.lineTo(x(actualPoints[n].t),yy):ctx.moveTo(x(actualPoints[n].t),yy);});
-      ctx.stroke();ctx.restore();compareLabel=' · пунктир: '+pep2.name+' (свой масштаб 0–100%)';
-    }
-  }
-  const peak=actualPoints.reduce((best,p)=>p.v>best.v?p:best,actualPoints[0]);
-  const current=nowResult.value || 0;
-  const futureLabel=future.length?' · будущих планов: '+future.length:'';
-  nowBox.textContent='Сейчас: '+current.toFixed(4)+' мг-экв. · максимум на графике: '+peak.v.toFixed(4)+' мг-экв.'+futureLabel+
-    ' · t½ '+pep.halfLifeHours+' ч · модель: экспоненциальный остаточный индекс, не концентрация';
-  ctx.fillStyle=cssVar('--muted');ctx.font='10px sans-serif';ctx.textAlign='left';
-  ctx.fillText(pep.name+compareLabel,pl+4,pt+11);
-  ctx.fillStyle=cssVar('--ok');ctx.fillRect(pl+4,pt+20,7,7);ctx.fillStyle=cssVar('--muted');ctx.fillText('фактическая запись',pl+15,pt+27);
-  if(future.length){ctx.fillStyle=cssVar('--warn');ctx.fillRect(pl+122,pt+20,7,7);ctx.fillStyle=cssVar('--muted');ctx.fillText('план (пунктир)',pl+133,pt+27);}
-  chartHoverPoints=actualPoints.map(p=>({x:x(p.t),t:p.t,v:p.v}));
-  if(tooltip) tooltip.textContent='Сейчас: '+current.toFixed(4)+' мг-экв. · кривая построена только по выполненным записям.';
-}
-function drawChart(){
-  if (chartDrawFrame) cancelAnimationFrame(chartDrawFrame);
-  chartDrawFrame = requestAnimationFrame(() => {
-    chartDrawFrame = 0;
-    const screen = $('#screen-chart');
-    if (!screen || !screen.classList.contains('active')) return;
-    renderChartNow();
-  });
-}
-function fillChart2(){
-  const sel = $('#chartPep2'), cur = sel.value;
-  sel.innerHTML = '<option value="">Не сравнивать</option>';
-  const used = new Set(injections.map(i => i.peptideId));
-  peptides.filter(p => used.has(p.id) && hasScalarHumanPK(p))
-    .forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
-  sel.value = [].some.call(sel.options, o => o.value === cur) ? cur : '';
-}
-$('#chartPep2').onchange = drawChart;
-// Достать значение CSS-переменной
-function cssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
-// Добавить прозрачность к hex-цвету; если цвет не hex — вернуть как есть
-function hexA(hex, a){
-  const m = hex && hex.match(/^#?([0-9a-f]{6})$/i);
-  if (!m) return hex;
-  const n = parseInt(m[1], 16);
-  return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')';
-}
-$('#chartCanvas').addEventListener('pointermove', e => {
-  if (!chartHoverPoints.length) return;
-  const rect = $('#chartCanvas').getBoundingClientRect(), px = e.clientX - rect.left;
-  let best = chartHoverPoints[0];
-  chartHoverPoints.forEach(p => { if (Math.abs(p.x-px) < Math.abs(best.x-px)) best=p; });
-  if ($('#chartTooltip')) $('#chartTooltip').textContent = new Date(best.t).toLocaleString('ru-RU') + ' · ' + best.v.toFixed(4) + ' мг-экв. (расчётный остаток)';
-});
-$('#chartCanvas').addEventListener('pointerleave', () => {
-  if ($('#chartTooltip')) $('#chartTooltip').textContent = 'Коснитесь или наведите курсор для значения в точке графика.';
-});
-const chartCanvasForResize = $('#chartCanvas');
-if (chartCanvasForResize && typeof ResizeObserver !== 'undefined') {
-  const chartResizeObserver = new ResizeObserver(entries => {
-    const entry = entries && entries[0];
-    if (!entry || !entry.contentRect || entry.contentRect.width < 1) return;
-    if ($('#screen-chart').classList.contains('active')) drawChart();
-  });
-  chartResizeObserver.observe(chartCanvasForResize.parentElement || chartCanvasForResize);
-}
-if (window.visualViewport) {
-  window.visualViewport.addEventListener('resize', () => {
-    if ($('#screen-chart').classList.contains('active')) drawChart();
-  });
-}
-window.addEventListener('resize', () => { if ($('#screen-chart').classList.contains('active')) drawChart(); });
-window.addEventListener('orientationchange', () => { if ($('#screen-chart').classList.contains('active')) drawChart(); });
-
-/* ================= Напоминания (MVP) =================
-   Раз в 60 секунд проверяем «ожидающие» инъекции; если время подошло —
-   показываем popup и помечаем напоминание выданным. */
-function checkReminders(){
-  if (!settings.remindersEnabled) return;
-  const now = Date.now();
-  let changed = false;
-  injections.forEach(inj => {
-    if (inj.status !== 'pending' || inj.remindedAt) return;
-    const ts = new Date(inj.datetimeISO).getTime();
-    if (now >= ts - (settings.reminderMinutesBefore || 0) * MIN){
-      inj.remindedAt = now; changed = true;
-      const msg = pepName(inj.peptideId) + ' — ' + inj.dose + ' ' + inj.unit + ', ' + fmtTime(ts);
-      if (TG && TG.showPopup){
-        TG.showPopup({ title:'Напоминание', message: msg,
-          buttons: [{ type:'default', text:'Сделано', id:'d' }, { type:'default', text:'Пропустить', id:'s' }, { type:'cancel', id:'c' }] },
-          r => { if (r === 'd') setStatus(inj.id, 'done'); else if (r === 's') setStatus(inj.id, 'skipped'); });
-      } else toast('⏰ Пора: ' + msg);
-    }
-  });
-  if (changed){ saveAll(); renderToday(); renderHistory(); }
-}
-setInterval(() => { checkReminders(); renderBanner(); renderToday(); }, 60000);
-
-/* ================= Запуск ================= */
-// Загружаем данные: сохранённые или стартовый справочник
-const savedPeptides = load(LS.p, null);
-peptides = Array.isArray(savedPeptides) ? savedPeptides : DEFAULT_PEPTIDES.map(p => Object.assign({}, p));
-DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(def => {
-  const existing = byId(peptides, def.id);
-  if (!existing) peptides.push(Object.assign({}, def));
-  else Object.keys(def).forEach(k => { if (existing[k] == null) existing[k] = Array.isArray(def[k]) ? def[k].slice() : def[k]; });
-});
-peptides = mergeCatalogDefaults(peptides);
-peptides.forEach(p => {
-  applyCatalogMetadata(p);
-  if (p.isCustom && p.doseDefault == null) p.doseDefault = Number(p.typicalDose) > 0;
-  if (!p.isCustom) p.doseDefault = false;
-  if (!p.lastVerified && !p.isCustom) p.lastVerified = PK_VERIFIED_ON;
-});
-injections = load(LS.i, []);
-settings   = load(LS.s, { remindersEnabled: true, reminderMinutesBefore: 15 });
-delete settings.workerUrl;
-vials = (Array.isArray(load(LS.v, [])) ? load(LS.v, []) : []).filter(v => v && typeof v === 'object').map(normalizeStock); courses = load(LS.c, []); templates = load(LS.t, []); diary = load(LS.d, []);
-// Подтягиваем новые поля справочника в ранее сохранённые стандартные пептиды
-peptides.forEach(p => {
-  if (p.isCustom) return;
-  const d = byId(DEFAULT_PEPTIDES, p.id);
-  if (d) ['typicalDose','frequency','storage','reconstitution','cycle','stackWith','pros','cons','notes'].forEach(k => delete p[k]);
-});
-function renderAll(){
-  renderToday(); renderHistory(); renderPeptides(); fillChartSelect(); renderSettings(); renderBanner(); renderVials(); renderCourses(); fillChart2();
-  if ($('#screen-chart').classList.contains('active')) drawChart();
-  if ($('#screen-stats').classList.contains('active')) renderStats();
-}
-$('#btnAddToday').onclick = () => openInjection();
-// Баннер просрочки: открыть историю только с просроченными инъекциями
-$('#overdueBanner').onclick = () => { overdueOnly = true; setHistRange('all'); $('#histFilter').value = ''; show('history'); };
-renderAll();
-renderBadge();
-setSyncStatus(isTG ? "checking" : "local");
-function openCompoundDeepLink(){
-  const params = new URLSearchParams(window.location.search);
-  const fromQuery = params.get('compound');
-  const fromTelegram = TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param;
-  const id = CatalogUX.resolveCompound(peptides, fromQuery || fromTelegram);
-  if (!id) return;
-  show('peptides');
-  openPepCard(id);
-}
-openCompoundDeepLink();
-checkReminders();
-const initialTelegramRestore = !localStorage.getItem(LS.i) ? cloudRestore(true) : Promise.resolve(false);
-initialTelegramRestore.then(() => initializeServerSync()).then(() => loadCloudUsage());
-$('#btnCloudRestore').onclick = () => cloudRestore(false);
-if (settings.pinHash) lockShow('unlock');
-$('#btnOverdueAll').onclick = () => askConfirm('Отметить все?', 'Все просроченные инъекции будут отмечены как сделанные.', () => { injections.filter(isOverdue).forEach(i => setStatus(i.id, 'done', true)); toast('Отмечено'); });
