@@ -201,6 +201,7 @@ document.querySelectorAll('#myInjectionTabs button, #myInjectionTabsChart button
 
 /* ================= Модалки ================= */
 let lastModalTrigger = null;
+let lastModalTriggerLabel = '';
 let modalTriggerCandidate = null;
 document.addEventListener('click', event => {
   const target = event.target && typeof event.target.closest === 'function'
@@ -215,6 +216,7 @@ function openModal(id, trigger){
   const modal = $('#'+id);
   if (!modal) return;
   lastModalTrigger = trigger || modalTriggerCandidate || document.activeElement;
+  lastModalTriggerLabel = lastModalTrigger && lastModalTrigger.getAttribute ? (lastModalTrigger.getAttribute('aria-label') || '') : '';
   modalTriggerCandidate = null;
   modal.classList.add('open');
   modal.setAttribute('aria-hidden','false');
@@ -232,12 +234,19 @@ function closeModal(el){
   if (TG && TG.MainButton) TG.MainButton.offClick(saveInjection);
   if (TG && TG.BackButton){ TG.BackButton.offClick(closeTopModal); TG.BackButton.hide(); }
   const triggerToRestore = lastModalTrigger;
+  const triggerLabelToRestore = lastModalTriggerLabel;
   lastModalTrigger = null;
-  if (triggerToRestore && triggerToRestore.isConnected){
-    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-      if (triggerToRestore.isConnected) triggerToRestore.focus({preventScroll:true});
-    }));
-  }
+  lastModalTriggerLabel = '';
+  const restoreFocus = () => {
+    let target = triggerToRestore && triggerToRestore.isConnected ? triggerToRestore : null;
+    if (!target && triggerLabelToRestore){
+      target = Array.from(document.querySelectorAll('button[aria-label]'))
+        .find(button => button.getAttribute('aria-label') === triggerLabelToRestore) || null;
+    }
+    if (target) target.focus({preventScroll:true});
+  };
+  restoreFocus();
+  window.requestAnimationFrame(() => window.requestAnimationFrame(restoreFocus));
 }
 function closeTopModal(){ const open = document.querySelector('.modal.open'); if (open) closeModal(open); }
 document.addEventListener('keydown', event => {
