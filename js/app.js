@@ -1481,14 +1481,14 @@ $('#fileBackup').onchange = e => {
         !validInjections(data && data.injections) ||
         !validSettings(data && data.settings) ||
         !validVials(data && data.vials)) {
-      askConfirm('Неверный файл', 'Бэкап не соответствует текущему формату или один из разделов повреждён. Проверены версия приложения, дата экспорта, все разделы, повторяющиеся ID и даты дневника. Данные не были изменены.', null);
+      toast('Файл бэкапа не соответствует текущему формату или повреждён. Текущие данные не изменены.');
       return;
     }
     const backupCounts = 'Препараты: ' + data.peptides.length +
       ' · записи: ' + data.injections.length +
       ' · запасы: ' + data.vials.length +
       ' · заметки дневника: ' + data.diary.length + '.';
-    askConfirm('Загрузить бэкап?', backupCounts + '\\nТекущие данные будут заменены. Перед восстановлением скачайте текущую копию, если она ещё нужна. Файл бэкапа содержит личные записи — храните его в безопасном месте.', () => {
+    askConfirm('Загрузить бэкап?', backupCounts + '\nТекущие данные будут заменены. Перед восстановлением скачайте текущую копию, если она ещё нужна. Файл бэкапа содержит личные записи — храните его в безопасном месте.', () => {
       peptides = data.peptides;
       injections = data.injections;
       settings = Object.assign({}, data.settings, { pinHash: settings.pinHash });
