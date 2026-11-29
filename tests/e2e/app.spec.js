@@ -8,12 +8,14 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('all primary navigation screens open', async ({ page }) => {
-  for (const screen of ['history', 'peptides', 'vials', 'today']) {
+  await page.locator('#nav button[data-screen="history"]').click();
+  await expect(page.locator('#screen-history')).toHaveClass(/active/);
+  await page.locator('#myInjectionTabs [data-my-view="chart"]').click();
+  await expect(page.locator('#screen-chart')).toHaveClass(/active/);
+  for (const screen of ['peptides', 'vials', 'today']) {
     await page.locator(`#nav button[data-screen="${screen}"]`).click();
     await expect(page.locator(`#screen-${screen}`)).toHaveClass(/active/);
   }
-  await page.locator('#myInjectionTabs [data-my-view="chart"]').click();
-  await expect(page.locator('#screen-chart')).toHaveClass(/active/);
 });
 
 test('catalog filters, search and card detail work', async ({ page }) => {
