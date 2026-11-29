@@ -180,19 +180,24 @@
 
       const consumedMcg = doseMcg + primeMcg;
       usedMcg += consumedMcg;
-      valid.push(timestamp);
+      valid.push({ timestamp, consumedMcg });
     });
 
     if (valid.length < 2) {
       return { ok: false, reason: 'need-more-history', injectionCount: valid.length, ignoredUnitCount };
     }
-    const firstUse = Math.min.apply(null, valid);
-    const periodDays = (nowMs - firstUse) / DAY;
+    valid.sort((a, b) => a.timestamp - b.timestamp);
+    const firstUse = valid[0].timestamp;
+    const lastUse = valid[valid.length - 1].timestamp;
+    // The first linked record establishes the observed stock-use baseline.
+    // Only later administrations measure consumption across the observed interval.
+    const periodDays = (lastUse - firstUse) / DAY;
     if (!(periodDays >= 1)) {
       return { ok: false, reason: 'need-time-span', injectionCount: valid.length, ignoredUnitCount };
     }
 
-    const averageDailyMcg = usedMcg / periodDays;
+    const observedUseMcg = valid.slice(1).reduce((sum, item) => sum + item.consumedMcg, 0);
+    const averageDailyMcg = observedUseMcg / periodDays;
     if (!(Number.isFinite(averageDailyMcg) && averageDailyMcg > 0)) {
       return { ok: false, reason: 'invalid-usage', injectionCount: valid.length, ignoredUnitCount };
     }
