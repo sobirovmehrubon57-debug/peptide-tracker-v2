@@ -8,7 +8,7 @@
 <title>Peptide Tracker</title>
 <!-- Официальный скрипт Telegram Mini Apps -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="./css/app.css?v=20261129-injection-sync-v3">
+<link rel="stylesheet" href="./css/app.css?v=20261129-catalogue-import-v1">
 </head>
 <body>
 
@@ -56,6 +56,18 @@
     <div class="screen-title">Каталог соединений</div>
     <label style="margin-top:0" for="catalogSearch">Поиск по названию, синониму, коду, мишени или механизму</label>
     <input id="catalogSearch" type="search" placeholder="Например: KK8398, BPC-157, FGFR3, GLP-1" autocomplete="off">
+    <label for="catalogFocusArea">Направление / цель поиска</label>
+    <select id="catalogFocusArea" aria-label="Фильтр по направлению">
+      <option value="all">Все направления</option>
+      <option value="weight_loss">Снижение веса</option>
+      <option value="recovery">Восстановление</option>
+      <option value="muscle_growth">Мышцы / ГР</option>
+      <option value="neuro">Нейро</option>
+      <option value="antiaging">Антивозраст</option>
+      <option value="immunity">Иммунитет</option>
+      <option value="skin">Кожа</option>
+      <option value="libido">Либидо</option>
+    </select>
     <div class="catalog-quick-actions">
       <button type="button" class="btn" id="catalogFavoritesToggle" aria-pressed="false">☆ Только избранное</button>
       <span class="muted small" id="catalogShortcutHint">Избранное и недавно открытые карточки хранятся на этом устройстве.</span>
@@ -84,6 +96,8 @@
         <option value="peptide">Пептиды</option>
         <option value="small_molecule">Малые молекулы</option>
         <option value="hormone">Гормоны и другие</option>
+        <option value="blend">Смеси / комплексы</option>
+        <option value="other">Не классифицировано</option>
       </select>
       <select id="catalogActionClass" aria-label="Класс по механизму действия">
         <option value="all">Все классы действия</option>
@@ -470,11 +484,12 @@
 
 <div id="toast" style="position:fixed; left:50%; bottom:96px; transform:translateX(-50%); background:var(--panel2); border:1px solid var(--line); color:var(--text); padding:10px 16px; border-radius:12px; font-size:14px; z-index:60; opacity:0; transition:opacity .25s; pointer-events:none; max-width:90%; text-align:center"></div>
 
-<script src="./js/catalog-data.js?v=20261129-injection-sync-v3"></script>
-<script src="./js/device-inventory.js?v=20261129-injection-sync-v3"></script>
-<script src="./js/catalog-enhancements.js?v=20261129-injection-sync-v3"></script>
-<script src="./js/compare.js?v=20261129-injection-sync-v3"></script>
-<script src="./js/pk-model.js?v=20261129-injection-sync-v3"></script>
-<script src="./js/app.js?v=20261129-injection-sync-v3"></script>
+<script src="./js/catalog-data.js?v=20261129-catalogue-import-v1"></script>
+<script src="./js/user-submitted-catalogue.js?v=20261129-catalogue-import-v1"></script>
+<script src="./js/device-inventory.js?v=20261129-catalogue-import-v1"></script>
+<script src="./js/catalog-enhancements.js?v=20261129-catalogue-import-v1"></script>
+<script src="./js/compare.js?v=20261129-catalogue-import-v1"></script>
+<script src="./js/pk-model.js?v=20261129-catalogue-import-v1"></script>
+<script src="./js/app.js?v=20261129-catalogue-import-v1"></script>
 </body>
 </html>
