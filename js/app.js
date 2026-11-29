@@ -1819,8 +1819,8 @@ function renderHalfLifeReference(){
  }else{
   const animal=(item.pkDetails&&item.pkDetails.nonclinical||[]).find(x=>x.halfLifeText);
   if(animal){
-   const m=String(animal.halfLifeText).match(/([0-9]+(?:[.,][0-9]+)?)\s*(мин|min|ч|час|h)/i);
-   if(m){let v=Number(m[1].replace(',','.'));if(/мин|min/.test(m[2]))v/=60;values=[v,v];kind='animal';provenance='Только животные данные · не человеческий t½';url=animal.sourceUrl;urlLabel='Доклинический источник';}
+   const m=String(animal.halfLifeText).match(/([<>]?\s*[0-9]+(?:[.,][0-9]+)?)\s*(мин|min|ч|час|h)/i);
+   if(m&&!/[<>]/.test(m[1])){let v=Number(m[1].replace(',','.'));if(/мин|min/.test(m[2]))v/=60;values=[v,v];kind='animal';provenance='Только животные данные · не человеческий t½';url=animal.sourceUrl;urlLabel='Доклинический источник';}
   }
  }
  if(!values){
@@ -1843,7 +1843,7 @@ function renderHalfLifeReference(){
  }else curve(min,cssVar('--accent'),[]);
  label.textContent=(human.halfLifeText||('t½ '+min.toFixed(2)+' ч'))+' · '+provenance+'. Кривая нормирована к 100%; это иллюстрация скорости выведения, не прогноз концентрации/эффекта.';
  source.textContent=urlLabel+(url?' · '+url:'');
- if(url){source.innerHTML='<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(urlLabel||'Открыть источник')+' ↗</a>';}
+ if(url&&/^https:\/\//.test(url)){source.innerHTML='<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(urlLabel||'Открыть источник')+' ↗</a>';}
 }
 
 function fillChartSelect(){
