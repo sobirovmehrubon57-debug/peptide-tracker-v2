@@ -74,20 +74,20 @@ test("selection is capped at two, toggles off, and reports limit reached",()=>{
  let selected=[];
  let result=Compare.toggleSelection(selected,"d23",2);
  selected=result.selected;
- assert.deepEqual(selected,["d23"]);
+ assert.deepEqual(Array.from(selected),["d23"]);
  selected=Compare.toggleSelection(selected,"d20",2).selected;
- assert.deepEqual(selected,["d23","d20"]);
+ assert.deepEqual(Array.from(selected),["d23","d20"]);
  result=Compare.toggleSelection(selected,"d18",2);
  assert.equal(result.changed,false);
  assert.equal(result.limitReached,true);
- assert.deepEqual(result.selected,["d23","d20"]);
+ assert.deepEqual(Array.from(result.selected),["d23","d20"]);
  result=Compare.toggleSelection(result.selected,"d23",2);
- assert.deepEqual(result.selected,["d20"]);
+ assert.deepEqual(Array.from(result.selected),["d20"]);
 });
 
 test("comparison intentionally excludes dosage, preparation and click conversion fields",()=>{
  const keys=Compare.rows(liraglutide,semaglutide).map(row=>row.key);
- assert.deepEqual(keys,["class","status","regulatoryStatus","target","mechanism","route","humanT12","pkEvidence","pkNote"]);
+ assert.deepEqual(Array.from(keys),["class","status","regulatoryStatus","target","mechanism","route","humanT12","pkEvidence","pkNote"]);
  assert.equal(keys.some(key=>/dose|dosage|reconstitution|click|syringe|unit/i.test(key)),false);
 });
 
