@@ -1946,9 +1946,13 @@ function renderHalfLifeReference(){
  }else if(mode==='journal'&&logged.length>1){
   accumulationText=' В кривой суммированы '+logged.length+' завершённых записей; это модель по журналу, не анализ крови.';
  }
- const hlAfterPeak=elapsed!=null&&parameters.tmaxHours?scenarios.map(s=>PKModel.remainingAfterPeakPercent(Math.max(0,elapsed-s.tmaxHours),s.halfLifeHours)):null;
- const afterPeakText=hlAfterPeak&&elapsed!=null?
-  ' При этом после пика модельный остаток терминальной фазы составляет ориентировочно '+Math.min(...hlAfterPeak).toFixed(1)+'–'+Math.max(...hlAfterPeak).toFixed(1)+'% от пикового уровня (если соответствующий Tmax уже пройден).':'';
+ const maxTmax=parameters.tmaxHours?Math.max(...parameters.tmaxHours):null;
+ const hlAfterPeak=elapsed!=null&&maxTmax!=null&&elapsed>=maxTmax?scenarios.map(s=>PKModel.remainingAfterPeakPercent(Math.max(0,elapsed-s.tmaxHours),s.halfLifeHours)):null;
+ const afterPeakText=hlAfterPeak?
+  ' После всех значений Tmax терминальная фаза по диапазону t½ составляет примерно '+Math.min(...hlAfterPeak).toFixed(1)+'–'+Math.max(...hlAfterPeak).toFixed(1)+'% от соответствующего пикового уровня.':
+  (parameters.tmaxHours&&elapsed!=null&&elapsed<maxTmax?' Пик ещё может не наступить для части диапазона Tmax; не считай время от укола как время после пика.':'');
+ const elapsedLabel=$('#pkElapsedLabel');
+ if(elapsedLabel)elapsedLabel.textContent=parameters.tmaxHours?'Время после введения, ч (точка на модельной кривой)':'Время после пика, ч (Tmax неизвестен)';
  label.textContent=t12Text+' · Tmax: '+tmaxText+'. '+modeText;
  details.textContent=valueText+accumulationText+afterPeakText+' Для неизвестного Tmax показана только терминальная фаза после пика; неизвестный параметр не заменяется догадкой.';
  const sourceUrl=human.sourceUrl||item.sourceUrl;
