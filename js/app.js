@@ -176,7 +176,7 @@ function haptic(type){ try { if (TG && TG.HapticFeedback) TG.HapticFeedback.impa
 function askConfirm(title, text, onYes, onNo){
   if (TG && TG.showPopup){
     TG.showPopup({ title, message: text, buttons:[{type:'destructive', text:'Да', id:'y'}, {type:'cancel', id:'n'}] }, r => { if (r === 'y') onYes(); else if (onNo) onNo(); });
-  } else if (confirm(text)) onYes();
+  } else if (confirm(text)) onYes(); else if (onNo) onNo();
 }
 
 /* ================= Навигация ================= */
@@ -1223,41 +1223,303 @@ $('#fileBackup').onchange = e => {
   reader.readAsText(file);
 };
 
-/* ================= Облако Telegram ================= */
+/* ================= Облако Telegram и сервер D1 ================= */
 const CS = TG && TG.CloudStorage;
-let _cloudT;
+const API_SYNC_URL = 'https://peptide-tracker-api.sobirovmehrubon57.workers.dev/api/v1/sync';
+const SERVER_REVISION_KEY = 'pt_api_sync_revision';
+const SERVER_HASH_KEY = 'pt_api_sync_hash';
+let _cloudT, _serverT;
+let serverSyncReady = false;
+let serverSyncPaused = false;
+let serverSyncApplying = false;
+let serverSyncInFlight = false;
+let serverSyncPending = false;
+let serverSyncNoticeShown = false;
+let serverSyncRevision = 0;
+
+function buildSyncPayload(){
+  return {
+    v: 4,
+    peptides: peptides.filter(p => p.isCustom),
+    injections,
+    settings: Object.assign({}, settings, { pinHash: undefined }),
+    vials,
+    courses,
+    templates,
+    diary
+  };
+}
+async function hashSyncPayload(payload){
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+function hasStoredAppData(){
+  return [LS.p, LS.i, LS.s, LS.v, LS.c, LS.t, LS.d].some(key => localStorage.getItem(key) !== null);
+}
+function rememberServerSync(revision, hash){
+  serverSyncRevision = Number(revision) || 0;
+  localStorage.setItem(SERVER_REVISION_KEY, String(serverSyncRevision));
+  localStorage.setItem(SERVER_HASH_KEY, hash);
+}
+async function serverRequest(method, body){
+  const headers = { Authorization: 'tma ' + TG.initData };
+  const options = { method, headers, cache: 'no-store' };
+  if (body) {
+    headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(API_SYNC_URL, options);
+  let result = {};
+  try { result = await response.json(); } catch(err) { result = {}; }
+  if (!response.ok) {
+    const error = new Error(result.error || ('HTTP ' + response.status));
+    error.status = response.status;
+    error.details = result;
+    throw error;
+  }
+  return result;
+}
+function validServerPayload(payload){
+  return Boolean(
+    payload && typeof payload === 'object' && !Array.isArray(payload) &&
+    payload.v === 4 &&
+    Array.isArray(payload.peptides) &&
+    validInjections(payload.injections) &&
+    validSettings(payload.settings) &&
+    validVials(payload.vials) &&
+    Array.isArray(payload.courses) &&
+    Array.isArray(payload.templates) &&
+    Array.isArray(payload.diary)
+  );
+}
+async function writeServerSnapshot(expectedRevision){
+  const payload = buildSyncPayload();
+  const encoded = new TextEncoder().encode(JSON.stringify(payload));
+  if (encoded.byteLength > 512 * 1024) {
+    const error = new Error('payload_too_large');
+    error.status = 413;
+    throw error;
+  }
+  const result = await serverRequest('PUT', { revision: expectedRevision, payload });
+  const hash = await hashSyncPayload(payload);
+  rememberServerSync(result.revision, hash);
+  return result;
+}
+async function applyServerSnapshot(remote){
+  if (!remote || !validServerPayload(remote.payload)) throw new Error('server_payload_invalid');
+  serverSyncApplying = true;
+  try {
+    const localPinHash = settings && settings.pinHash;
+    peptides = mergeCatalogDefaults(remote.payload.peptides || []);
+    peptides.forEach(p => {
+      applyCatalogMetadata(p);
+      if (p.isCustom && p.doseDefault == null) p.doseDefault = Number(p.typicalDose) > 0;
+      if (!p.isCustom) p.doseDefault = false;
+      if (!p.lastVerified && !p.isCustom) p.lastVerified = PK_VERIFIED_ON;
+    });
+    injections = remote.payload.injections;
+    settings = Object.assign({}, remote.payload.settings, { pinHash: localPinHash });
+    vials = remote.payload.vials.map(normalizeStock);
+    courses = remote.payload.courses;
+    templates = remote.payload.templates;
+    diary = remote.payload.diary;
+    saveAll();
+    renderAll();
+    const hash = await hashSyncPayload(buildSyncPayload());
+    rememberServerSync(remote.revision, hash);
+  } finally {
+    serverSyncApplying = false;
+  }
+}
+function reportServerSyncError(error){
+  if (error && error.status === 409) {
+    serverSyncPaused = true;
+    toast('Синхронизация приостановлена: данные изменились на другом устройстве. Перезапустите приложение, чтобы выбрать актуальную копию.');
+    return;
+  }
+  if (error && error.status === 401) {
+    serverSyncPaused = true;
+    toast('Telegram не подтвердил вход. Закройте и заново откройте Mini App из бота.');
+    return;
+  }
+  if (!serverSyncNoticeShown) {
+    serverSyncNoticeShown = true;
+    const message = error && error.status === 413
+      ? 'Данные больше лимита сервера. Локальная копия сохранена; экспортируйте резервную копию.'
+      : 'Сервер временно недоступен. Записи пока остаются на устройстве и в облаке Telegram.';
+    toast(message);
+  }
+}
+async function flushServerSync(){
+  if (!serverSyncReady || serverSyncPaused || serverSyncApplying) return;
+  if (serverSyncInFlight) { serverSyncPending = true; return; }
+  serverSyncInFlight = true;
+  try {
+    await writeServerSnapshot(serverSyncRevision);
+  } catch(error) {
+    reportServerSyncError(error);
+  } finally {
+    serverSyncInFlight = false;
+    if (serverSyncPending && !serverSyncPaused) {
+      serverSyncPending = false;
+      scheduleServerSync();
+    }
+  }
+}
+function scheduleServerSync(){
+  if (!serverSyncReady || serverSyncPaused || serverSyncApplying) return;
+  clearTimeout(_serverT);
+  _serverT = setTimeout(flushServerSync, 1000);
+}
+function chooseServerCopy(remote, title){
+  askConfirm(
+    title || 'Выберите основную копию данных',
+    'На этом устройстве и на сервере есть разные записи. «Да» — загрузить серверную копию на это устройство. «Отмена» — сохранить текущие данные устройства на сервер. Перед выбором желательно скачать резервную копию в Настройках → Резервное копирование.',
+    async () => {
+      try {
+        await applyServerSnapshot(remote);
+        serverSyncReady = true;
+        toast('Данные с сервера загружены. Синхронизация включена.');
+      } catch(error) { reportServerSyncError(error); }
+    },
+    async () => {
+      try {
+        await writeServerSnapshot(Number(remote.revision) || 0);
+        serverSyncReady = true;
+        toast('Текущие данные устройства сохранены на сервере.');
+      } catch(error) { reportServerSyncError(error); }
+    }
+  );
+}
+async function initializeServerSync(){
+  if (!isTG || !TG.initData || typeof fetch !== 'function' || !crypto || !crypto.subtle) return;
+  let remote;
+  try {
+    remote = await serverRequest('GET');
+  } catch(error) {
+    reportServerSyncError(error);
+    return;
+  }
+  if (!remote || !Number.isSafeInteger(Number(remote.revision)) || Number(remote.revision) < 0) {
+    reportServerSyncError(new Error('invalid_server_revision'));
+    return;
+  }
+
+  const localPayload = buildSyncPayload();
+  const localHash = await hashSyncPayload(localPayload);
+  const localExists = hasStoredAppData();
+  const previousHash = localStorage.getItem(SERVER_HASH_KEY);
+  const previousRevisionRaw = localStorage.getItem(SERVER_REVISION_KEY);
+  const hasPreviousSync = !!previousHash && previousRevisionRaw !== null;
+  const remoteRevision = Number(remote.revision);
+
+  if (remote.payload == null) {
+    if (remoteRevision !== 0) {
+      reportServerSyncError(new Error('server_revision_without_payload'));
+      return;
+    }
+    try {
+      await writeServerSnapshot(0);
+      serverSyncReady = true;
+      toast(localExists ? 'Старые записи перенесены в серверную базу.' : 'Серверная синхронизация подключена.');
+    } catch(error) { reportServerSyncError(error); }
+    return;
+  }
+  if (!validServerPayload(remote.payload)) {
+    reportServerSyncError(new Error('server_payload_invalid'));
+    return;
+  }
+
+  const remoteHash = await hashSyncPayload(remote.payload);
+  if (hasPreviousSync) {
+    const previousRevision = Number(previousRevisionRaw);
+    const localChanged = localHash !== previousHash;
+    const remoteChanged = remoteRevision !== previousRevision;
+    if (localChanged && remoteChanged) {
+      chooseServerCopy(remote, 'Обнаружены изменения на двух устройствах');
+    } else if (localChanged) {
+      try {
+        await writeServerSnapshot(remoteRevision);
+        serverSyncReady = true;
+        toast('Изменения устройства отправлены на сервер.');
+      } catch(error) { reportServerSyncError(error); }
+    } else if (remoteChanged) {
+      try {
+        await applyServerSnapshot(remote);
+        serverSyncReady = true;
+        toast('Получены последние данные с сервера.');
+      } catch(error) { reportServerSyncError(error); }
+    } else {
+      rememberServerSync(remoteRevision, localHash);
+      serverSyncReady = true;
+    }
+    return;
+  }
+
+  if (localExists && localHash !== remoteHash) {
+    chooseServerCopy(remote, 'Найдены данные и на устройстве, и на сервере');
+  } else if (localExists) {
+    rememberServerSync(remoteRevision, localHash);
+    serverSyncReady = true;
+    toast('Данные устройства уже совпадают с сервером.');
+  } else {
+    try {
+      await applyServerSnapshot(remote);
+      serverSyncReady = true;
+      toast('Данные восстановлены из серверной базы.');
+    } catch(error) { reportServerSyncError(error); }
+  }
+}
 function cloudSync(){
-  if (!CS) return;
-  clearTimeout(_cloudT);
-  _cloudT = setTimeout(() => {
-    const json = JSON.stringify({ v: 4, peptides: peptides.filter(p => p.isCustom), injections, settings: Object.assign({}, settings, { pinHash: undefined }), vials, courses, templates, diary });
-    const items = {}; let n = 0;
-    for (let k = 0; k < json.length; k += 3000) items['pt_c' + (n++)] = json.slice(k, k + 3000);
-    items.pt_n = String(n);
-    try { CS.setItems(items, err => { if (err) console.warn('cloud', err); }); } catch(e){ console.warn(e); }
-  }, 1500);
+  if (CS) {
+    clearTimeout(_cloudT);
+    _cloudT = setTimeout(() => {
+      const json = JSON.stringify(buildSyncPayload());
+      const items = {}; let n = 0;
+      for (let k = 0; k < json.length; k += 3000) items['pt_c' + (n++)] = json.slice(k, k + 3000);
+      items.pt_n = String(n);
+      try { CS.setItems(items, err => { if (err) console.warn('Telegram CloudStorage', err); }); }
+      catch(e){ console.warn('Telegram CloudStorage', e); }
+    }, 1500);
+  }
+  scheduleServerSync();
 }
 function cloudRestore(auto){
-  if (!CS || !CS.getItem){ if (!auto) toast('Облако Telegram недоступно'); return; }
-  CS.getItem('pt_n', (e, nRaw) => {
-    const n = parseInt(nRaw, 10);
-    if (e || !(n > 0)){ if (!auto) toast('В облаке нет данных'); return; }
-    const keys = []; for (let k = 0; k < n; k++) keys.push('pt_c' + k);
-    CS.getItems(keys, (e2, vals) => {
-      try {
-        if (e2) throw e2;
-        const d = JSON.parse(keys.map(k => vals[k] || '').join(''));
-        if (!validInjections(d.injections) || !validSettings(d.settings) || !validVials(d.vials || [])) throw new Error('bad');
-        const go = () => {
-          peptides = mergeCatalogDefaults(d.peptides || []);
-          injections = d.injections; settings = Object.assign({}, d.settings, { pinHash: settings.pinHash }); vials = (d.vials || []).map(normalizeStock); courses = d.courses || []; templates = d.templates || []; diary = d.diary || [];
-          saveAll(); renderAll(); toast('Данные восстановлены из облака');
-        };
-        if (auto) go(); else askConfirm('Восстановить из облака?', 'Текущие данные будут перезаписаны.', go);
-      } catch(err){ toast('Не удалось прочитать облако'); }
+  return new Promise(resolve => {
+    if (!CS || !CS.getItem){ if (!auto) toast('Облако Telegram недоступно'); resolve(false); return; }
+    CS.getItem('pt_n', (e, nRaw) => {
+      const n = parseInt(nRaw, 10);
+      if (e || !(n > 0)){ if (!auto) toast('В облаке нет данных'); resolve(false); return; }
+      const keys = []; for (let k = 0; k < n; k++) keys.push('pt_c' + k);
+      CS.getItems(keys, (e2, vals) => {
+        try {
+          if (e2) throw e2;
+          const d = JSON.parse(keys.map(k => vals[k] || '').join(''));
+          if (!validInjections(d.injections) || !validSettings(d.settings) || !validVials(d.vials || [])) throw new Error('bad');
+          const go = () => {
+            peptides = mergeCatalogDefaults(d.peptides || []);
+            injections = d.injections;
+            settings = Object.assign({}, d.settings, { pinHash: settings.pinHash });
+            vials = (d.vials || []).map(normalizeStock);
+            courses = d.courses || [];
+            templates = d.templates || [];
+            diary = d.diary || [];
+            saveAll();
+            renderAll();
+            toast('Данные восстановлены из облака Telegram');
+            resolve(true);
+          };
+          if (auto) go(); else askConfirm('Восстановить из облака?', 'Текущие данные будут перезаписаны.', go, () => resolve(false));
+        } catch(err) {
+          toast('Не удалось прочитать облако Telegram');
+          resolve(false);
+        }
+      });
     });
   });
 }
+window.addEventListener('online', scheduleServerSync);
 
 /* ================= Инвентарь: флаконы и картриджи ================= */
 const toMcg = (d, u) => u === 'мкг' ? d : u === 'мг' ? d * 1000 : null;
@@ -2541,7 +2803,8 @@ function openCompoundDeepLink(){
 }
 openCompoundDeepLink();
 checkReminders();
-if (!localStorage.getItem(LS.i)) cloudRestore(true);
+const initialTelegramRestore = !localStorage.getItem(LS.i) ? cloudRestore(true) : Promise.resolve(false);
+initialTelegramRestore.then(() => initializeServerSync());
 $('#btnCloudRestore').onclick = () => cloudRestore(false);
 if (settings.pinHash) lockShow('unlock');
 $('#btnOverdueAll').onclick = () => askConfirm('Отметить все?', 'Все просроченные инъекции будут отмечены как сделанные.', () => { injections.filter(isOverdue).forEach(i => setStatus(i.id, 'done', true)); toast('Отмечено'); });
