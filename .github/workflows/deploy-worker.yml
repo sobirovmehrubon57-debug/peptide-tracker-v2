@@ -1,6 +1,14 @@
 name: Deploy Peptide Tracker API
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'worker/**'
+      - 'wrangler.toml'
+      - 'migrations/**'
+      - '.github/workflows/deploy-worker.yml'
   workflow_dispatch:
 
 permissions:
