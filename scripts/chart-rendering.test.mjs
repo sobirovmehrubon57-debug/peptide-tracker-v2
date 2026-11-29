@@ -180,8 +180,8 @@ test("injection search uses a hidden form value and large native radio-label row
   assert.ok(html.includes('id="f-pep-results"'));
   assert.ok(html.includes('role="radiogroup"'));
   assert.ok(app.includes("row.className='pep-search-result';"));
-  assert.ok(app.includes("radio.type = 'radio';"));
-  assert.ok(app.includes("radio.name = 'f-pep-choice';"));
+  assert.ok(app.includes("radio.type='radio';"));
+  assert.ok(app.includes("radio.name='f-pep-choice';"));
   assert.ok(app.includes("peptideResults.addEventListener('change'"));
   assert.ok(app.includes("$('#f-pep').dispatchEvent(new Event('change'"));
   assert.ok(app.includes("addEventListener('input',refreshInjectionPeptideSearch)"));
