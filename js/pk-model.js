@@ -158,7 +158,8 @@ function rawConcentration(elapsedHours, scenario) {
   if (!finitePositive(scenario.ka)) return Math.exp(-scenario.ke * t);
   const denominator = scenario.ka - scenario.ke;
   if (Math.abs(denominator) < 1e-12) return scenario.ke * t * Math.exp(-scenario.ke * t);
-  return (scenario.ka / denominator) * (Math.exp(-scenario.ke * t) - Math.exp(-scenario.ka * t));
+  return (scenario.ka / denominator) *
+    (-Math.exp(-scenario.ke * t) * Math.expm1(-denominator * t));
 }
 
 function buildScenarios(parameters) {
