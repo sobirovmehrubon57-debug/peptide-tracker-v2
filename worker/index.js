@@ -246,7 +246,7 @@ async function handleUsage(request, env, origin, allowedOrigin) {
   const query = `query Usage($accountTag: String!, $start: Date!, $end: Date!, $datetimeStart: Time!, $datetimeEnd: Time!) {
     viewer { accounts(filter: { accountTag: $accountTag }) {
       d1AnalyticsAdaptiveGroups(limit: 10000, filter: { date_geq: $start, date_leq: $end }) { sum { rowsRead rowsWritten } }
-      workersInvocationsAdaptive(limit: 1000, filter: { datetime_geq: $datetimeStart, datetime_leq: $datetimeEnd }) { sum { requests errors } }
+      workersInvocationsAdaptive(limit: 10000, filter: { datetime_geq: $datetimeStart, datetime_leq: $datetimeEnd }) { sum { requests errors } }
     } }
   }`;
   const variables = { accountTag: accountId, start: date, end: date, datetimeStart: dayStart.toISOString(), datetimeEnd: now.toISOString() };
