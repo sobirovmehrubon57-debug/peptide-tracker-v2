@@ -331,7 +331,7 @@
       <button class="btn" id="btnPin" style="width:auto; min-height:40px; padding:8px 14px">Включить</button></div>
     </div>
     <button class="btn btn-danger" id="btnWipe">Очистить все данные</button>
-    <p class="muted small">Очистка заменяет активную синхронизируемую копию пустым состоянием. Это не подтверждает физическое удаление данных из резервных копий сервисов.</p>
+    <p class="muted small">В Telegram очистка удаляет активную копию D1 и ключи приложения в CloudStorage. Архивные копии провайдера могут сохраняться по его правилам.</p>
     <button class="btn" id="btnBackupToggle" style="margin-top:10px">Резервное копирование</button>
     <div id="backupSection">
       <div class="btn-row" style="margin-top:10px">
@@ -606,7 +606,7 @@
   <div class="backdrop" data-close></div>
   <div class="sheet">
     <div class="grab"></div><h2>Очистить все данные?</h2>
-    <div class="muted">Будут безвозвратно удалены все инъекции и свои пептиды. Для подтверждения введите слово <b style="color:var(--bad)">УДАЛИТЬ</b>.</div>
+    <div class="muted">Будут удалены записи, запасы, курсы, шаблоны и свои пептиды. В Telegram приложение удалит персональные данные из активной записи D1 и свои ключи CloudStorage; в D1 останется только техническая отметка, чтобы старое устройство не восстановило прежние записи. Архивные копии провайдера могут храниться по его срокам. Для подтверждения введите слово <b style="color:var(--bad)">УДАЛИТЬ</b>.</div>
     <input id="wipe-input" placeholder="УДАЛИТЬ" autocomplete="off" autocapitalize="characters" style="margin-top:12px">
     <div class="btn-row"><button class="btn" data-close>Отмена</button><button class="btn btn-danger" id="wipe-ok" disabled>Удалить всё</button></div>
   </div>
@@ -626,7 +626,8 @@
 <script src="./js/historical-entry.js?v=20261129-historical-entry-v1"></script>
 <script src="./js/schedule-builder.js?v=20261129-schedule-builder-v1"></script>
 <script src="./js/backup-validation.js?v=20261130-backup-guards-v1"></script>
-<script src="./js/app.js?v=20261130-backup-guards-v1"></script>
+<script src="./js/remote-erasure.js?v=20261130-data-erasure-v2"></script>
+<script src="./js/app.js?v=20261130-schedule-wizard-v1"></script>
 <script src="./js/report-export.js?v=20261129-pdf-report-v1"></script>
 </body>
 </html>
