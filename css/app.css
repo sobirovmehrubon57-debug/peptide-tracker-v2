@@ -374,3 +374,19 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .catalog-education-sources>div{display:flex;flex-wrap:wrap;gap:7px}
 .catalog-education-source{display:inline-flex;align-items:center;padding:6px 9px;border-radius:9px;background:rgba(99,160,255,.10);font-size:12px;text-decoration:none}
 .catalog-education-panel .muted{margin:10px 0 0;line-height:1.45}
+
+
+/* Evidence-stratified effect cards */
+.catalog-effect-list{margin:12px 0 2px}
+.catalog-education-subhead{display:block;font-size:13px;margin:0 0 8px}
+.catalog-effect-row{padding:10px 0;border-top:1px solid rgba(255,255,255,.08)}
+.catalog-effect-heading{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.catalog-effect-heading>b{font-size:13px;line-height:1.4}
+.catalog-effect-level{display:inline-flex;align-items:center;padding:3px 7px;border-radius:7px;background:rgba(255,255,255,.06);color:var(--muted,#a1a1aa);font-size:10px;line-height:1.35}
+.catalog-effect-level[data-level="approved"]{color:var(--ok);background:rgba(76,195,138,.10)}
+.catalog-effect-level[data-level="human_trial"],.catalog-effect-level[data-level="human_pharm"]{color:var(--accent);background:rgba(99,160,255,.10)}
+.catalog-effect-level[data-level="limited_human"]{color:var(--warn);background:rgba(229,165,75,.10)}
+.catalog-effect-level[data-level="animal"],.catalog-effect-level[data-level="cell"]{color:#c6a9ff;background:rgba(160,115,255,.10)}
+.catalog-effect-level[data-level="hypothesis"]{color:var(--muted,#a1a1aa);background:rgba(255,255,255,.04)}
+.catalog-effect-row p{margin:7px 0 0;font-size:12.5px;line-height:1.55}
+.catalog-effect-row .catalog-education-source{margin-top:7px}
