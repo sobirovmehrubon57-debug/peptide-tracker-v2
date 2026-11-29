@@ -2098,7 +2098,7 @@ if(pkTimelineCanvas){
   if(!pkTimelineInteraction||$('#pkTimelineSlider').disabled)return;
   pkTimelineDragging=true;
   if(pkTimelineCanvas.setPointerCapture)pkTimelineCanvas.setPointerCapture(event.pointerId);
-  event.preventDefault();pkScrubFromPointer(event);
+  pkScrubFromPointer(event);
  });
  pkTimelineCanvas.addEventListener('pointermove',event=>{if(pkTimelineDragging)pkScrubFromPointer(event);});
  const finishScrub=event=>{
