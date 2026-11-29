@@ -29,8 +29,8 @@ jobs:
           node-version: 22
       - name: Validate HTML and local assets
         run: node scripts/validate.mjs
-      - name: Test catalogue and PK evidence integrity
-        run: node --test scripts/catalog.test.mjs scripts/device-inventory.test.mjs scripts/catalog-enhancements.test.mjs
+      - name: Test catalogue, PK evidence, device inventory, catalogue UX and chart rendering
+        run: node --test scripts/catalog.test.mjs scripts/device-inventory.test.mjs scripts/catalog-enhancements.test.mjs scripts/chart-rendering.test.mjs
 
   deploy:
     name: Publish to GitHub Pages
