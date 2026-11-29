@@ -7,6 +7,8 @@ const CatalogEducation = window.PT_CATALOG_EDUCATION;
 if (!CatalogEducation) throw new Error('Catalogue education module did not load');
 const PKModel = window.PT_PK_MODEL;
 if (!PKModel) throw new Error('PK model module did not load');
+const HistoricalEntry = window.PT_HISTORICAL_ENTRY;
+if (!HistoricalEntry) throw new Error('Historical entry module did not load');
 const DEVICE_INVENTORY = window.PT_DEVICE_INVENTORY;
 if (!DEVICE_INVENTORY) throw new Error('Device inventory module did not load');
 const CatalogUX = window.PT_CATALOG_UX;
@@ -501,6 +503,8 @@ function openInjection(id){
   editingId = id || null;
   const inj = editingId ? byId(injections, editingId) : null;
   lastPickerSelection='';
+  $('#f-bulk-dates').value = '';
+  $('#f-bulk-fields').hidden = !!editingId;
   $('#f-search').value = '';
   $('#f-picker-form').value='all';$('#f-picker-type').value='all';$('#f-picker-focus').value='all';
   renderPepOptions('', inj && inj.peptideId, inj ? inj.peptideId : '');
@@ -547,6 +551,11 @@ function openInjection(id){
   else $('#f-save').style.display = 'flex';
 }
 $('#f-save').onclick = saveInjection;
+$('#f-bulk-dates').addEventListener('input', () => {
+  if (!$('#f-bulk-dates').value.trim()) return;
+  injStatus = 'done';
+  document.querySelectorAll('#f-status button').forEach(button => button.classList.toggle('on', button.dataset.v === 'done'));
+});
 
 // Теги побочек + свободный текст
 $('#f-fx').onclick = e => { const b = e.target.closest('.tag'); if (b) b.classList.toggle('on'); };
@@ -603,6 +612,36 @@ function saveInjection(){
   const dtVal = $('#f-dt').value;
   const ts = dtVal ? new Date(dtVal).getTime() : NaN;
   let err = '';
+  const bulkDatesRaw = $('#f-bulk-dates').value.trim();
+  if (bulkDatesRaw) {
+    if (editingId) err = 'Массовое добавление доступно только для новых записей.';
+    else if (!item) err = 'Выберите соединение.';
+    else if (doseDetails.error) err = doseDetails.error;
+    else if (!Number.isFinite(ts)) err = 'Укажите время в поле «Дата и время».';
+    const now = Date.now();
+    const parsed = err ? null : HistoricalEntry.parseDates(bulkDatesRaw, dtVal, now, 365);
+    if (!err && parsed && !parsed.ok) err = parsed.error;
+    if (!err && parsed) {
+      const duplicate = parsed.entries.find(entry => injections.some(record =>
+        record.peptideId === pepId && String(record.datetimeISO || '').slice(0, 16) === entry.datetimeLocal));
+      if (duplicate) err = 'Запись за ' + duplicate.date + ' с этим временем уже существует. Проверьте журнал.';
+    }
+    if (err) { const e = $('#f-err'); e.textContent = err; e.classList.add('show'); return; }
+    const kind = pickerFormKind(item), injectable = kind === 'injectable';
+    const made = parsed.entries.map(entry => ({
+      id: uid(), peptideId: pepId, dose, unit: doseDetails.unit,
+      dosageForm: doseDetails.dosageForm, quantity: doseDetails.quantity,
+      strength: doseDetails.strength, strengthUnit: doseDetails.strengthUnit,
+      datetimeISO: entry.datetimeLocal + ':00',
+      site: injectable ? $('#f-site').value : '', route: item.route || 'other',
+      note: $('#f-note').value.trim(), status: 'done', effects: collectEffects(),
+      stockId: '', vialId: '', consumables: []
+    }));
+    injections = injections.concat(made);
+    haptic('medium'); saveAll(); closeModal(modalInj); renderAll();
+    toast('Добавлено записей: ' + made.length + ' · остатки запасов не изменены');
+    return;
+  }
   if (!item) err = 'Выберите соединение.';
   else if (doseDetails.error) err = doseDetails.error;
   else if (!canScheduleCompound(item)&&injStatus==='pending') err = 'Эта карточка доступна только для истории. Отметьте «Сделано» или «Пропущено».';
@@ -760,7 +799,7 @@ function renderHistory(){
       '<div class="btn-row"><button class="btn" data-act="edit">Изменить</button><button class="btn btn-danger" data-act="del">Удалить</button></div>';
     ['done', 'skipped'].forEach(a => { const b = div.querySelector('[data-act="' + a + '"]'); if (b) b.onclick = () => setStatus(i.id, a); });
     div.querySelector('[data-act="edit"]').onclick = () => openInjection(i.id);
-    div.querySelector('[data-act="del"]').onclick = () => askConfirm('Удалить запись?', 'Инъекция будет удалена безвозвратно.', () => {
+    div.querySelector('[data-act="del"]').onclick = () => askConfirm('Удалить запись?', 'Запись будет удалена безвозвратно.', () => {
       syncVial(i, i.status, 'pending');
       injections = injections.filter(x => x.id !== i.id); saveAll(); renderAll(); toast('Удалено');
     });

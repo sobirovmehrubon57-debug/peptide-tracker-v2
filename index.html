@@ -415,6 +415,11 @@
     </div>
     <label id="f-date-label">Дата и время</label>
     <input type="datetime-local" id="f-dt">
+    <div class="historical-bulk-fields" id="f-bulk-fields">
+      <label for="f-bulk-dates">Добавить эту запись на несколько прошлых дат (необязательно)</label>
+      <textarea id="f-bulk-dates" rows="4" placeholder="Например, 2026-11-20"></textarea>
+      <p class="muted small">Одна дата ГГГГ-ММ-ДД на строку. Время берётся из поля выше. Все записи будут отмечены как «Сделано». Можно добавить до 365 дат за раз; повторные и будущие даты не принимаются. Массовое добавление не меняет остатки флаконов и расходников.</p>
+    </div>
     <div id="f-site-fields">
       <label>Место инъекции</label>
       <select id="f-site"><option>Живот</option><option>Бедро</option><option>Плечо</option><option>Ягодица</option></select>
@@ -577,9 +582,10 @@
 <script src="./js/compare.js?v=20261129-half-life-reference-v1"></script>
 <script src="./js/pk-model.js?v=20261129-absolute-pk-v2"></script>
 <script src="./js/journal-timeline.js?v=20261129-my-injections-v2"></script>
+<script src="./js/historical-entry.js?v=20261129-historical-entry-v1"></script>
 <script src="./js/backup-validation.js?v=20261130-backup-guards-v1"></script>
-<script src="./js/remote-erasure.js?v=20261130-data-erasure-v1"></script>
-<script src="./js/app.js?v=20261130-data-erasure-v1"></script>
+<script src="./js/remote-erasure.js?v=20261130-data-erasure-v2"></script>
+<script src="./js/app.js?v=20261130-data-erasure-v2"></script>
 <script src="./js/report-export.js?v=20261129-pdf-report-v1"></script>
 </body>
 </html>
