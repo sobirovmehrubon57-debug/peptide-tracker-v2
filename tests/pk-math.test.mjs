@@ -190,3 +190,28 @@ test("T7: terminal-phase, single-dose-Tmax and steady-state-peak accumulation ar
   assert.notEqual(terminalRatio, fullAtSingleDoseTmaxRatio);
   assert.notEqual(fullAtSingleDoseTmaxRatio, steadyStatePeakRatio);
 });
+
+
+test("T8: displayed apparent-compartment amount is C × V/F and remains dose-equivalent", () => {
+  const events = [{ timeHours: 0, amount: 6 }];
+  const time = 48;
+  const concentration = concentrationAt(time, RETA, events);
+  const amount = PK.sumApparentAmountMg(time, RETA, events);
+
+  assert.ok(Number.isFinite(amount) && amount > 0);
+  closeRelative(amount, concentration * RETA.apparentVolumeL, 1e-12,
+    "apparent amount must equal model concentration multiplied by apparent V/F");
+  assert.ok(amount < 6, "apparent amount at this time must remain below the administered dose");
+  assert.equal(PK.sumApparentAmountMg(-1, RETA, events), 0,
+    "the model cannot contain dose-equivalent amount before administration");
+
+  const afterSecondDose = PK.sumApparentAmountMg(84 + 24, RETA, [
+    { timeHours: 0, amount: 6 },
+    { timeHours: 84, amount: 6 }
+  ]);
+  const latestDoseOnly = PK.sumApparentAmountMg(84 + 24, RETA, [
+    { timeHours: 84, amount: 6 }
+  ]);
+  assert.ok(afterSecondDose > latestDoseOnly,
+    "completed administrations must add by linear superposition");
+});
