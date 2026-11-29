@@ -2061,7 +2061,11 @@ function fillChartSelect(){
   sel.value = list.some(p=>p.id===cur) ? cur : list[0].id;
   renderHalfLifeReference();
 }
-$('#chartPep').onchange = () => { renderHalfLifeReference(); drawChart(); };
+$('#chartPep').onchange = () => {
+  $('#pkElapsedHours').value='';
+  renderHalfLifeReference();
+  drawChart();
+};
 ['pkElapsedHours','pkRepeatIntervalHours','pkUseJournal'].forEach(id=>{
  const control=$('#'+id); if(control)control.addEventListener('input',renderHalfLifeReference);
  if(control&&id==='pkUseJournal')control.addEventListener('change',renderHalfLifeReference);
@@ -2136,6 +2140,7 @@ function renderChartNow(){
   const pep = byId(peptides, $('#chartPep').value);
   const canvas = $('#chartCanvas'), warn = $('#chartWarn'), nowBox = $('#chartNow'), titleEl = $('#chartTitle');
   const tooltip = $('#chartTooltip'), now = Date.now();
+  const compareLabelEl=$('#chartCompareLabel'),compareSelectEl=$('#chartPep2');
   const rangeDays = chartRange === '30d' ? 30 : chartRange === '90d' ? 90 : chartRange === 'all' ? null : 7;
   if (titleEl) titleEl.textContent = chartRange === 'all' ? 'Модель остаточного эквивалента · вся история' : 'Модельный остаточный эквивалент · ' + rangeDays + ' дней истории';
   if (!pep){
@@ -2150,6 +2155,9 @@ function renderChartNow(){
   if (!canModel){
     if (legacyPlot) legacyPlot.hidden = true;
     if (legacySummary) legacySummary.hidden = true;
+    if (compareLabelEl) compareLabelEl.hidden = true;
+    if (compareSelectEl) compareSelectEl.hidden = true;
+    if (titleEl && hasValidatedHumanPK(pep)) titleEl.textContent='PK-профиль · '+(chartRange==='all'?'вся история':rangeDays+' дней')+' · журнал инъекций';
     warn.style.display = 'none';
     nowBox.textContent = hasValidatedHumanPK(pep) ? 'Человеческий t½ доступен как диапазон; модель остаточного эквивалента не сводит его к одной точке. Смотрите отдельный график t½ выше.' : 'Модель остаточного эквивалента недоступна: человеческий t½ не подтверждён для этой формы/пути. Смотрите отдельный график t½ и источник выше.';
     showChartEmpty((pep.pkDetails&&pep.pkDetails.human&&pep.pkDetails.halfLifeText)||('Для '+pep.name+' нет подтверждённого человеческого t½.'));
@@ -2158,6 +2166,8 @@ function renderChartNow(){
   }
   if (legacyPlot) legacyPlot.hidden = false;
   if (legacySummary) legacySummary.hidden = false;
+  if (compareLabelEl) compareLabelEl.hidden = false;
+  if (compareSelectEl) compareSelectEl.hidden = false;
   showChartCanvas();
   const ctx = canvas.getContext('2d'), dpr = window.devicePixelRatio || 1;
   const rect = canvas.getBoundingClientRect();
