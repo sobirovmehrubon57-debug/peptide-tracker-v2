@@ -26,6 +26,8 @@ function normalizedBuiltIns() {
     const item = clone(definition);
     const metadata = catalogue.LEGACY_CATALOG_META[item.id] || {};
     for (const [key, value] of Object.entries(metadata)) {
+      // A null scalar is intentional when a published human range is present.
+      if (key === "halfLifeHours" && Array.isArray(item.halfLifeRangeHours)) continue;
       if (item[key] == null) item[key] = clone(value);
     }
     if (!item.catalogType) item.catalogType = "peptide";
