@@ -402,6 +402,18 @@ setRange("d49",[139.2,194.4],"5.8–8.1 суток (139.2–194.4 ч; SC, human 
 setRange("d53",[0.5,2.08],"0.5–2.08 ч (dose-dependent range after single IV administration; full-length thymosin β4)");
 setRange("d54",[159,195],"159–195 ч (single-dose SC cohorts; cagrilintide)");
 setRange("d55",[118,130],"118–126 ч after first dose; 125–130 ч after repeat 6 mg dosing");
+
+/* Ensure directly declared range records have a source tier too (not only ranges created by setRange). */
+DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(item=>{
+ if(!Array.isArray(item.halfLifeRangeHours))return;
+ const human=item.pkDetails&&item.pkDetails.human;
+ if(!human)return;
+ if(item.pkEvidence==="label")human.confidence="high";
+ else if(item.pkEvidence==="human_study")human.confidence="moderate";
+ if(!human.confidenceLabel&&human.confidence){
+  human.confidenceLabel=human.confidence==="high"?"Высокий: официальный источник/инструкция":"Умеренный: опубликованные данные у людей";
+ }
+});
 /* Human PK for hexarelin itself: direct plasma PK study, not the GH-response duration. */
 (function(){
  const item=builtinById("d16");
