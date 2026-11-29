@@ -41,10 +41,11 @@ test("weekly six-day half-life scenario computes accumulation without claiming a
 });
 
 test("repeated-dose curve is the sum of individual modelled dose profiles",()=>{
-  const single=PK.singleDoseFraction(168,144,12);
-  const repeated=PK.repeatedDoseFraction(168,144,12,168,2);
+  const single=PK.singleDoseFraction(180,144,12);
+  const newDosePeak=PK.singleDoseFraction(12,144,12);
+  const repeated=PK.repeatedDoseFraction(180,144,12,168,2);
   assert.ok(repeated>1);
-  assert.ok(Math.abs(repeated-(1+single))<1e-8);
+  assert.ok(Math.abs(repeated-(single+newDosePeak))<1e-8);
 });
 
 test("invalid half-life or interval inputs do not produce numeric PK estimates",()=>{
