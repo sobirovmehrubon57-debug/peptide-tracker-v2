@@ -2788,7 +2788,7 @@ function renderJournalTimeline(){
   const selectedTimeValue=selected?new Date(selected.datetimeISO).getTime():selectedTime;
   const laneByStatus=new Map(lanes.map(lane=>[lane.status,lane]));
   const groupedAtTime=new Map();
-  records.forEach((record,index)=>{
+  records.forEach(record=>{
     const time=new Date(record.datetimeISO).getTime();
     const lane=laneByStatus.get(record.status)||lanes[1];
     const x=xForTime(time),y=lane.y;
