@@ -48,6 +48,8 @@ The stock screen estimates pen-cartridge depletion from completed injection reco
 ## Catalog discovery and accessibility
 The compound catalogue supports fuzzy matching across names, aliases and search terms with Cyrillic-to-Latin transliteration and small spelling-error tolerance. Favorites and the five most recently opened cards are stored locally. A compound can be opened from a `?compound=<id>` link or Telegram Mini App `start_param`; cards can be shared as deep links. PK detail rows show a field-level source link when the data provide one, otherwise the profile-level source is used. A large-text preference is stored locally.
 
+The personal administration picker searches all non-archived visible catalogue records and filters them by route/form, catalogue type and curated focus area. Catalogue entries marked history-only can be recorded as completed or skipped facts, but cannot create future reminders, return to pending status, or enter repeat templates. Oral solid-form records store dosage form, unit count and per-unit strength; the journal keeps the computed total active amount in the source unit. Oral liquids can be recorded by active amount or volume. Volume-only entries in mL remain in the journal but are not converted into mg-equivalent values or used by the mass-based PK graph without a concentration-based conversion.
+
 ## Pharmacokinetic evidence policy
 Each built-in item has an explicit human-PK evidence status. When supported by its source, cards display terminal half-life (t½), Tmax, bioavailability, volume of distribution, protein binding, clearance, accumulation, metabolism and excretion.
 

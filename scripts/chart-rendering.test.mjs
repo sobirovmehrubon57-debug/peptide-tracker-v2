@@ -179,9 +179,9 @@ test("injection search uses a hidden form value and large native radio-label row
   assert.match(html,/<select id="f-pep" hidden aria-hidden="true"/);
   assert.ok(html.includes('id="f-pep-results"'));
   assert.ok(html.includes('role="radiogroup"'));
-  assert.ok(app.includes("row.className = 'pep-search-result';"));
-  assert.ok(app.includes("radio.type = 'radio';"));
-  assert.ok(app.includes("radio.name = 'f-pep-choice';"));
+  assert.ok(app.includes("row.className='pep-search-result';"));
+  assert.ok(app.includes("radio.type='radio';"));
+  assert.ok(app.includes("radio.name='f-pep-choice';"));
   assert.ok(app.includes("peptideResults.addEventListener('change'"));
   assert.ok(app.includes("$('#f-pep').dispatchEvent(new Event('change'"));
   assert.ok(app.includes("addEventListener('input',refreshInjectionPeptideSearch)"));
@@ -205,4 +205,40 @@ test("PK chart does not claim an uncertainty band when only one nominal profile 
   assert.ok(app.includes("const curveExplanation = scenarios.length === 1"));
   assert.ok(app.includes("статистический диапазон неопределённости не построен"));
   assert.ok(app.includes("а не доверительный интервал"));
+});
+
+
+test("injection picker includes visible history-only catalogue entries and filters by dosage route, type and focus",()=>{
+  const html=readFileSync(resolve(root,"index.html"),"utf8");
+  assert.ok(html.includes('id="f-picker-form"'));
+  assert.ok(html.includes('id="f-picker-type"'));
+  assert.ok(html.includes('id="f-picker-focus"'));
+  assert.ok(app.includes("entry.p.catalogVisible!==false||entry.p.id===includeId"));
+  assert.equal(app.includes("entry.p.trackable !== false"),false);
+  assert.ok(app.includes("entry.p.focusAreas.includes(focus)"));
+  assert.ok(app.includes("Только история"));
+  assert.ok(app.includes("canScheduleCompound"));
+});
+
+test("oral tablet and capsule entries store quantity, per-unit strength and total active amount",()=>{
+  const html=readFileSync(resolve(root,"index.html"),"utf8");
+  for(const id of ["f-oral-form","f-oral-count","f-oral-strength","f-oral-strength-unit","f-oral-dose-preview"])
+    assert.ok(html.includes('id="'+id+'"'));
+  for(const fragment of [
+    "quantity,strength,strengthUnit",
+    "dose:quantity*strength",
+    "dosageForm:doseDetails.dosageForm",
+    "recordedDoseLabel(i)",
+    "Для этой карточки доступна только личная история"
+  ]) assert.ok(app.includes(fragment), "missing oral/catalogue fragment: "+fragment);
+});
+
+
+test("history-only catalogue entries cannot re-enter future schedules through status or templates",()=>{
+  for(const fragment of [
+    "if (status==='pending'&&!canScheduleCompound",
+    "const addable = t.items.filter(item => canScheduleCompound",
+    "canScheduleCompound(byId(peptides,i.peptideId))",
+    "Нет доступных для расписания записей"
+  ]) assert.ok(app.includes(fragment), "missing history-only schedule guard: "+fragment);
 });

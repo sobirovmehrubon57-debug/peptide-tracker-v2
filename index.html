@@ -8,7 +8,7 @@
 <title>Peptide Tracker</title>
 <!-- Официальный скрипт Telegram Mini Apps -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="./css/app.css?v=20261129-absolute-pk-v2">
+<link rel="stylesheet" href="./css/app.css?v=20261129-full-picker-v1">
 </head>
 <body>
 
@@ -35,13 +35,13 @@
     <div class="screen-title" id="todayTitle">Сегодня</div>
     <div id="todayList"></div>
     <div id="courseList"></div>
-    <button class="btn btn-primary" id="btnAddToday" style="margin-top:6px">+ Добавить инъекцию</button>
+    <button class="btn btn-primary" id="btnAddToday" style="margin-top:6px">+ Добавить приём или инъекцию</button>
     <button class="btn" id="btnTpl" style="margin-top:10px">📋 Шаблоны и повтор вчерашнего</button>
   </section>
 
   <!-- ====== ЭКРАН «Мои инъекции» ====== -->
   <section id="screen-history" class="screen">
-    <div class="screen-title">Мои инъекции</div>
+    <div class="screen-title">Мой журнал</div>
     <div class="seg my-injection-tabs" id="myInjectionTabs">
       <button type="button" data-my-view="history" class="on">Мои записи</button>
       <button type="button" data-my-view="chart">График</button>
@@ -358,16 +358,51 @@
 <div class="modal" id="mInj" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Добавить запись">
   <div class="backdrop" data-close></div>
   <div class="sheet">
-    <div class="grab"></div><h2 id="injTitle">Добавить инъекцию</h2>
-    <label for="f-search">Пептид — найдите название и выберите строку ниже</label>
-    <input id="f-search" type="search" placeholder="Например, BPC157, GHKCU или тирзепатид" autocomplete="off" aria-controls="f-pep-results">
+    <div class="grab"></div><h2 id="injTitle">Добавить запись</h2>
+    <label for="f-search">Найдите препарат по названию, действующему веществу или синониму</label>
+    <input id="f-search" type="search" placeholder="Например, BPC157, RYBELSUS, GHKCU или тирзепатид" autocomplete="off" aria-controls="f-pep-results">
+    <div class="inj-picker-filters">
+      <label>Форма
+        <select id="f-picker-form">
+          <option value="all">Все формы</option>
+          <option value="injectable">Инъекции</option>
+          <option value="oral">Таблетки и другие формы внутрь</option>
+          <option value="other">Другие способы применения</option>
+        </select>
+      </label>
+      <label>Тип
+        <select id="f-picker-type"><option value="all">Все типы</option></select>
+      </label>
+      <label>Направление
+        <select id="f-picker-focus"><option value="all">Все направления</option></select>
+      </label>
+    </div>
     <select id="f-pep" hidden aria-hidden="true" tabindex="-1" aria-label="Выбранное соединение"></select>
     <div id="f-pep-results" class="pep-search-results" role="radiogroup" aria-label="Результаты поиска соединений"></div>
     <div id="f-pep-status" class="muted small" role="status" aria-live="polite">Пептид не выбран. Найдите его и выберите из списка.</div>
-    <div class="row">
-      <div class="grow"><label>Доза</label><input type="number" id="f-dose" min="0" step="any" inputmode="decimal"></div>
-      <div style="width:110px"><label>Единица</label>
-        <select id="f-unit"><option>мкг</option><option>мг</option><option>МЕ</option></select>
+    <div id="f-oral-fields" class="card oral-dose-fields" hidden>
+      <label for="f-oral-form">Форма по вашей упаковке</label>
+      <select id="f-oral-form">
+        <option value="">Выберите форму</option>
+        <option value="tablet">Таблетка</option>
+        <option value="capsule">Капсула</option>
+        <option value="liquid">Раствор / сироп</option>
+        <option value="other">Другая форма внутрь</option>
+      </select>
+      <div id="f-oral-solid-fields" hidden>
+        <div class="row">
+          <div class="grow"><label for="f-oral-count">Количество таблеток / капсул</label><input type="number" id="f-oral-count" min="0" step="any" inputmode="decimal"></div>
+          <div class="grow"><label for="f-oral-strength">Содержание в одной штуке</label><input type="number" id="f-oral-strength" min="0" step="any" inputmode="decimal"></div>
+          <div style="width:100px"><label for="f-oral-strength-unit">Единица</label><select id="f-oral-strength-unit"><option>мг</option><option>мкг</option></select></div>
+        </div>
+        <div class="muted small" id="f-oral-dose-preview" aria-live="polite">Итоговая доза будет рассчитана по количеству и содержанию на упаковке.</div>
+      </div>
+      <p class="muted small" id="f-oral-liquid-note" hidden>Для раствора можно записать дозу действующего вещества в мг/мкг или объём в мл. Объём не переводится в массу для PK-графика без известной концентрации раствора.</p>
+    </div>
+    <div class="row" id="f-standard-dose">
+      <div class="grow"><label id="f-dose-label" for="f-dose">Доза</label><input type="number" id="f-dose" min="0" step="any" inputmode="decimal"></div>
+      <div style="width:110px"><label for="f-unit">Единица</label>
+        <select id="f-unit"><option>мкг</option><option>мг</option><option>МЕ</option><option value="мл">мл</option></select>
       </div>
     </div>
     <div id="f-stock-fields">
@@ -541,7 +576,7 @@
 <script src="./js/compare.js?v=20261129-half-life-reference-v1"></script>
 <script src="./js/pk-model.js?v=20261129-absolute-pk-v2"></script>
 <script src="./js/journal-timeline.js?v=20261129-my-injections-v2"></script>
-<script src="./js/app.js?v=20261129-absolute-pk-v2"></script>
+<script src="./js/app.js?v=20261129-full-picker-v1"></script>
 <script src="./js/report-export.js?v=20261129-pdf-report-v1"></script>
 </body>
 </html>
