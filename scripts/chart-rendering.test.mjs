@@ -160,7 +160,7 @@ test("range-only PK records use the integrated time-series panel, not the obsole
   assert.match(app,/if \(legacyPlot\) legacyPlot\.hidden = true/);
   assert.match(app,/if \(legacySummary\) legacySummary\.hidden = true/);
   assert.match(app,/if \(legacyPlot\) legacyPlot\.hidden = false/);
-  assert.ok(app.includes("PK-профиль · "));
+  assert.ok(app.includes("Модельное количество · мг-экв. · "));
 });
 
 
