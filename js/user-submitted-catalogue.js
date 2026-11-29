@@ -658,7 +658,7 @@
   // Weak estimates are preserved only as text. No scalar is used by the PK graph.
   curateRecord('user_melanotan_1', {
     catalogType: 'peptide', catalogStatus: 'research',
-    target: 'MC1R', mechanism: 'Исследовательский аналог α-MSH; отдельно от afamelanotide (Scenesse) и MT-II.',
+    target: 'Меланокортиновый рецептор 1 (MC1R) меланоцитов', mechanism: 'Исследовательский аналог α-MSH; отдельно от afamelanotide (Scenesse) и MT-II.',
     route: 'SC (small early human PK series)',
     halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'unverified',
     pkDetails: { human: pk('weak_estimate', '0.8–1.7 ч сообщалось в очень маленькой серии (n=3); оставить только текстом, не числом для графика.', 'SC', 'Данные слишком малочисленны для high/moderate numeric catalog tier; не переносить t½ afamelanotide.', { graphEligible: false }), nonclinical: [] },
