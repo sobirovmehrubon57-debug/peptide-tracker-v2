@@ -51,6 +51,14 @@ test('rejects duplicate record IDs that would make updates ambiguous', () => {
   assert.ok(validation.validateBackup(backup).errors.includes('invalid_or_duplicate_ids_injections'));
 });
 
+test('rejects null or primitive entries without throwing', () => {
+  for (const field of ['peptides', 'injections', 'vials', 'courses', 'templates', 'diary']) {
+    const backup = validBackup();
+    backup[field].push(null);
+    assert.equal(validation.validateBackup(backup).valid, false, field);
+  }
+});
+
 test('rejects malformed course, template and diary records', () => {
   const badCourse = validBackup();
   badCourse.courses[0].name = '';
