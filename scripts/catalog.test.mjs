@@ -47,7 +47,7 @@ test("older saved local catalog merges the new featured compounds instead of hid
 test("featured records are explicitly pinned near the top of the catalog",()=>{
   const migrated=ctx.snapshot.merge([]);
   const ids=migrated.filter(p=>p.catalogVisible!==false&&p.catalogFeatured).map(p=>p.id);
-  for(const id of ["d6","d9","d16","d41","d42","d43","d44","d45","d48","d49","d54","d55","d56"]) assert.ok(ids.includes(id),id+" should be featured");
+  for(const id of ["d6","d9","d16","d41","d42","d43","d44","d45","d48","d49","d54","d55","d56","d57","d58","d59","d60","d61","d62","d63","d64","d65","d66"]) assert.ok(ids.includes(id),id+" should be featured");
 });
 
 test("new popular entries keep molecule-specific and route-specific PK evidence",()=>{
