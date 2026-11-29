@@ -2408,9 +2408,9 @@ function renderHalfLifeRegistry(){
 function formatMgPerL(value){
  if(!Number.isFinite(value)||value<0)return '—';
  if(value===0)return '0';
- if(value>=1)return value.toFixed(3).replace(/0+$/,'').replace(/\\.$/,'');
- if(value>=0.01)return value.toFixed(4).replace(/0+$/,'').replace(/\\.$/,'');
- if(value>=0.0001)return value.toFixed(6).replace(/0+$/,'').replace(/\\.$/,'');
+ if(value>=1)return value.toFixed(3).replace(/0+$/,'').replace(/\.$/,'');
+ if(value>=0.01)return value.toFixed(4).replace(/0+$/,'').replace(/\.$/,'');
+ if(value>=0.0001)return value.toFixed(6).replace(/0+$/,'').replace(/\.$/,'');
  return value.toExponential(2);
 }
 function formatMgPerLRange(values){
@@ -2465,9 +2465,9 @@ function renderHalfLifeReference(){
   metric('Tmax',tmaxText)+metric('Форма / путь',routeText)+
   metric('Apparent V/F',volumeText)+metric('Источник данных',confidence);
  const sourceUrl=human.sourceUrl||item.sourceUrl;
- source.innerHTML=sourceUrl&&/^https:\\/\\//.test(sourceUrl)
+ source.innerHTML=sourceUrl&&/^https:\/\/\//.test(sourceUrl)
   ?'<a href="'+esc(sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(human.sourceLabel||item.sourceLabel||'Источник PK')+' ↗</a>':'';
- (item.sources||[]).forEach(s=>{if(s&&s.url&&/^https:\\/\\//.test(s.url))source.innerHTML+=' · <a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.label||'Дополнительный источник')+' ↗</a>';});
+ (item.sources||[]).forEach(s=>{if(s&&s.url&&/^https:\/\/\//.test(s.url))source.innerHTML+=' · <a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.label||'Дополнительный источник')+' ↗</a>';});
  if(!parameters.eligible){
   label.textContent=t12Text+' Для человеческой временной модели нет подтверждённого набора PK-параметров.';
   details.textContent='Пользовательские интервалы и данные животных показаны отдельно и не считаются человеческим t½. По ним абсолютная концентрация мг/л не вычисляется.';
