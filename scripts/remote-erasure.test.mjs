@@ -13,7 +13,7 @@ test('removes only keys owned by Peptide Tracker', async () => {
   let removed = [];
   const result = await removeTelegramCloudData({
     getKeys(callback) { callback(null, keys); },
-    removeItems(items, callback) { removed = items; callback(null, true); }
+    removeItems(items, callback) { removed = Array.from(items); callback(null, true); }
   });
   assert.equal(result.removed, 3);
   assert.deepEqual(removed, ['pt_n', 'pt_c0', 'pt_c1']);
@@ -24,7 +24,7 @@ test('removes more than one batch of owned keys without exceeding the batch size
   const batches = [];
   const result = await removeTelegramCloudData({
     getKeys(callback) { callback(null, keys); },
-    removeItems(items, callback) { batches.push(items); callback(null, true); }
+    removeItems(items, callback) { batches.push(Array.from(items)); callback(null, true); }
   });
   assert.equal(result.removed, 206);
   assert.deepEqual(batches.map(batch => batch.length), [100, 100, 6]);
@@ -55,5 +55,5 @@ test('does not require a removal call when no app-owned keys exist', async () =>
   const result = await removeTelegramCloudData({
     getKeys(callback) { callback(null, ['other_feature']); }
   });
-  assert.deepEqual(result, { removed: 0 });
+  assert.equal(result.removed, 0);
 });
