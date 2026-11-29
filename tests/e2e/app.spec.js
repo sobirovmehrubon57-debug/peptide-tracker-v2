@@ -349,17 +349,17 @@ test('schedule wizard creates interval events, shows a calendar, pauses and edit
   await schedule.locator('#c-gen').click();
   await expect(schedule).toBeHidden();
 
-  let course = page.locator('#courseList .card').filter({ hasText: 'BPC-157' }).first();
+  let course = page.locator('#courseList .card').filter({ hasText: 'Exenatide' }).first();
   await expect(course).toBeVisible();
   await course.locator('[data-a="calendar"]').click();
   await expect(course.locator('.course-calendar')).toBeVisible();
   await expect(course.locator('.course-calendar-day.has-events')).toHaveCount(3);
 
   await course.locator('[data-a="pause"]').click();
-  course = page.locator('#courseList .card').filter({ hasText: 'BPC-157' }).first();
+  course = page.locator('#courseList .card').filter({ hasText: 'Exenatide' }).first();
   await expect(course).toContainText('Расписание приостановлено');
   await course.locator('[data-a="pause"]').click();
-  course = page.locator('#courseList .card').filter({ hasText: 'BPC-157' }).first();
+  course = page.locator('#courseList .card').filter({ hasText: 'Exenatide' }).first();
   await expect(course).not.toContainText('Расписание приостановлено');
 
   await course.locator('[data-a="edit"]').click();
@@ -369,7 +369,7 @@ test('schedule wizard creates interval events, shows a calendar, pauses and edit
   page.once('dialog', confirmation => confirmation.accept());
   await schedule.locator('#c-gen').click();
   await expect(schedule).toBeHidden();
-  course = page.locator('#courseList .card').filter({ hasText: 'BPC-157' }).first();
+  course = page.locator('#courseList .card').filter({ hasText: 'Exenatide' }).first();
   await expect(course).toContainText('4 событий');
 });
 
