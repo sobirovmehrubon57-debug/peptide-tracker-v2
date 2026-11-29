@@ -231,8 +231,13 @@ function closeModal(el){
   if (el.id === 'mInj' && TG && TG.MainButton) TG.MainButton.hide();
   if (TG && TG.MainButton) TG.MainButton.offClick(saveInjection);
   if (TG && TG.BackButton){ TG.BackButton.offClick(closeTopModal); TG.BackButton.hide(); }
-  if (lastModalTrigger && lastModalTrigger.isConnected) lastModalTrigger.focus();
+  const triggerToRestore = lastModalTrigger;
   lastModalTrigger = null;
+  if (triggerToRestore && triggerToRestore.isConnected){
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      if (triggerToRestore.isConnected) triggerToRestore.focus({preventScroll:true});
+    }));
+  }
 }
 function closeTopModal(){ const open = document.querySelector('.modal.open'); if (open) closeModal(open); }
 document.addEventListener('keydown', event => {
