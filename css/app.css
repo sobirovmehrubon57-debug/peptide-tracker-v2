@@ -392,22 +392,15 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .catalog-effect-row .catalog-education-source{margin-top:7px}
 
 
-/* Touch-first searchable peptide picker for Telegram WebViews */
-.pep-search-results{
-  display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow-y:auto;
-  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin-top:8px;
-  padding:2px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)
+/* Native searchable picker: avoids synthetic button taps in embedded mobile browsers */
+.pep-picker-select{
+  display:block;height:auto;min-height:190px;max-height:34vh;
+  padding:6px;border-radius:12px;background:var(--panel2);
+  touch-action:pan-y;overscroll-behavior:contain
 }
-.pep-search-result{
-  display:flex;align-items:center;text-align:left;width:100%;min-height:48px;
-  padding:10px 12px;border:1px solid transparent;border-radius:9px;
-  background:var(--panel);color:var(--text);font-size:14px;line-height:1.35;
-  touch-action:manipulation
-}
-.pep-search-result[aria-selected="true"]{
-  border-color:var(--accent);background:rgba(77,163,255,.13);font-weight:700
-}
-.pep-search-empty{padding:12px;color:var(--muted);font-size:13px}
+.pep-picker-select option{padding:9px 10px;min-height:36px}
+.pep-picker-select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#pkReferenceCanvas{height:280px!important;touch-action:pan-y}
 .pk-half-life-registry{margin:10px 0;padding:12px}
 .pk-half-life-registry>p{margin:5px 0 8px}
 .pk-half-life-row{

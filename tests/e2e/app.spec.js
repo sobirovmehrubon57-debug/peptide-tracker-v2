@@ -18,6 +18,9 @@ test('all primary navigation screens open', async ({ page }) => {
   }
 });
 
+
+
+
 test('catalog filters, search and card detail work', async ({ page }) => {
   const category = page.locator('#catalogCategory');
   for (const value of ['peptide', 'small_molecule', 'hormone', 'blend', 'other', 'all']) {
@@ -80,40 +83,42 @@ test('entry modal supports focus, Escape and close button', async ({ page }) => 
   await expect(dialog).toBeHidden();
 });
 
-test('injection peptide search shows results and makes the selected compound explicit', async ({ page }) => {
+test('injection peptide search filters and selects from the native mobile list', async ({ page }) => {
   await page.locator('#nav button[data-screen="today"]').click();
   await page.locator('#btnAddToday').click();
   const dialog = page.locator('#mInj');
   const search = dialog.locator('#f-search');
   const select = dialog.locator('#f-pep');
-  const results = dialog.locator('#f-pep-results');
   const status = dialog.locator('#f-pep-status');
 
   await expect(status).toContainText('Пептид не выбран');
   await search.fill('BPC-157');
-  const result = results.locator('.pep-search-result').filter({ hasText: 'BPC-157' }).first();
-  await expect(result).toBeVisible();
-  await expect(status).toContainText('Найдено:');
-  await result.click();
-  await expect(select).toHaveValue(/.+/);
-  await expect(status).toContainText('Выбрано: BPC-157');
-  await expect(result).toHaveAttribute('aria-selected', 'true');
+  await expect(select).toBeVisible();
+  await expect(select).toHaveAttribute('size', '5');
+  const firstOption = select.locator('option:not([disabled])').first();
+  const value = await firstOption.getAttribute('value');
+  expect(value).toBeTruthy();
+  await select.selectOption(value);
+  await expect(status).toContainText('Выбрано:');
+  await expect(status).toContainText((await firstOption.textContent()).trim());
+
+  await dialog.locator('#f-status [data-v="done"]').click();
+  await expect(dialog.locator('#f-status [data-v="done"]')).toHaveClass(/on/);
 
   await search.fill('no-such-compound-xyz');
   await expect(status).toContainText('Совпадений не найдено');
-  await expect(results.locator('.pep-search-result')).toHaveCount(0);
   await expect(select).toHaveValue('');
   await expect(dialog.locator('#f-dose')).toHaveValue('');
   await dialog.getByRole('button', { name: 'Отмена' }).click();
 });
 
-test('PK model panel is open and labels the plasma concentration estimate', async ({ page }) => {
+test('PK model panel is open and labels the apparent-compartment amount', async ({ page }) => {
   await page.locator('#nav button[data-screen="history"]').click();
   await page.locator('#myInjectionTabs [data-my-view="chart"]').click();
   const panel = page.locator('#advancedPk');
   await expect(panel).toBeVisible();
   expect(await panel.evaluate(node => node.open)).toBe(true);
-  await expect(panel).toContainText('не результат лабораторного анализа крови');
+  await expect(panel).toContainText('не измерение и не точная суммарная масса препарата');
   await expect(panel.locator('#pkIntervalModeHint')).toContainText('журнала');
 });
 

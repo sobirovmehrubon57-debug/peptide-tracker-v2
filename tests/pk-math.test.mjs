@@ -98,8 +98,8 @@ test("T4: selected-compound filtering occurs before PK events are constructed", 
   assert.ok(eventConstruction > selectionStart, "PK event construction must follow selected-compound filtering");
   const selectionBlock = appSource.slice(selectionStart, eventConstruction);
   assert.ok(selectionBlock.includes("const done=related.filter"), "only selected-compound completed records feed the model");
-  assert.ok(appSource.includes("sumPlasmaConcentrationMgPerL(time,scenario,events)"),
-    "the concentration curve must consume the filtered event list");
+  assert.ok(appSource.includes("sumApparentAmountMg(time,scenario,events)"),
+    "the model amount curve must consume the filtered event list");
 
   const mixed = [
     { timeHours: 0, amount: 6, peptideId: "retatrutide" },
@@ -108,9 +108,9 @@ test("T4: selected-compound filtering occurs before PK events are constructed", 
   const selected = mixed.filter(event => event.peptideId === "retatrutide")
     .map(({ timeHours, amount }) => ({ timeHours, amount }));
   const onlyRetatrutide = [{ timeHours: 0, amount: 6 }];
-  const expected = concentrationAt(40, RETA, onlyRetatrutide);
-  const actual = concentrationAt(40, RETA, selected);
-  closeRelative(actual, expected, 1e-14, "another compound must not contribute to the selected curve");
+  const expected = PK.sumApparentAmountMg(40, RETA, onlyRetatrutide);
+  const actual = PK.sumApparentAmountMg(40, RETA, selected);
+  closeRelative(actual, expected, 1e-14, "another compound must not contribute to the selected amount curve");
 });
 
 test("T5: numerical AUC of the production concentration curve matches D/(V/F × ke)", () => {
@@ -189,4 +189,29 @@ test("T7: terminal-phase, single-dose-Tmax and steady-state-peak accumulation ar
   closeRelative(steadyStatePeakTime, 26.78694, 1e-5, "steady-state peak time at 84 h interval");
   assert.notEqual(terminalRatio, fullAtSingleDoseTmaxRatio);
   assert.notEqual(fullAtSingleDoseTmaxRatio, steadyStatePeakRatio);
+});
+
+
+test("T8: displayed apparent-compartment amount is C × V/F and remains dose-equivalent", () => {
+  const events = [{ timeHours: 0, amount: 6 }];
+  const time = 48;
+  const concentration = concentrationAt(time, RETA, events);
+  const amount = PK.sumApparentAmountMg(time, RETA, events);
+
+  assert.ok(Number.isFinite(amount) && amount > 0);
+  closeRelative(amount, concentration * RETA.apparentVolumeL, 1e-12,
+    "apparent amount must equal model concentration multiplied by apparent V/F");
+  assert.ok(amount < 6, "apparent amount at this time must remain below the administered dose");
+  assert.equal(PK.sumApparentAmountMg(-1, RETA, events), 0,
+    "the model cannot contain dose-equivalent amount before administration");
+
+  const afterSecondDose = PK.sumApparentAmountMg(84 + 24, RETA, [
+    { timeHours: 0, amount: 6 },
+    { timeHours: 84, amount: 6 }
+  ]);
+  const latestDoseOnly = PK.sumApparentAmountMg(84 + 24, RETA, [
+    { timeHours: 84, amount: 6 }
+  ]);
+  assert.ok(afterSecondDose > latestDoseOnly,
+    "completed administrations must add by linear superposition");
 });
