@@ -67,6 +67,9 @@ function validate(value, definition, path = "$") {
     if (definition.format === "uri") {
       try { new URL(value); } catch { errors.push(`${path}: invalid URI`); }
     }
+    if (definition.format === "date" && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value) || Number.isNaN(Date.parse(value)) || new Date(value).toISOString().slice(0, 10) !== value)) {
+      errors.push(`${path}: invalid date`);
+    }
   }
   if (typeof value === "number" && definition.exclusiveMinimum != null && !(value > definition.exclusiveMinimum)) {
     errors.push(`${path}: number must be greater than ${definition.exclusiveMinimum}`);
