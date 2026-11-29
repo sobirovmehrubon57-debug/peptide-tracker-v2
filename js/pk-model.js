@@ -35,6 +35,17 @@ function parseTmaxText(text) {
   return null;
 }
 
+function routeMatches(catalogRoute, studyRoute) {
+  const route=String(catalogRoute||'').toLowerCase();
+  const study=String(studyRoute||'').toLowerCase();
+  if (/subcutaneous|subcut|подкож|\\bsc\\b/.test(route)) return /subcutaneous|subcut|подкож|\\bsc\\b/.test(study);
+  if (/intravenous|intraven|внутрив|\\biv\\b/.test(route)) return /intravenous|intraven|внутрив|\\biv\\b/.test(study);
+  if (/intramuscular|intramus|внутримыш|\\bim\\b/.test(route)) return /intramuscular|intramus|внутримыш|\\bim\\b/.test(study);
+  if (/oral|per os|перораль/.test(route)) return /oral|per os|перораль/.test(study);
+  if (/intranasal|nasal|интраназ|назал/.test(route)) return /intranasal|nasal|интраназ|назал/.test(study);
+  return false;
+}
+
 function normalizeRange(raw, scalar) {
   const values = Array.isArray(raw) && raw.length === 2 ? raw.map(Number) :
     finitePositive(scalar) ? [Number(scalar), Number(scalar)] : null;
@@ -175,6 +186,7 @@ global.PT_PK_MODEL = Object.freeze({
   absorptionRateForTmax,
   rawConcentration,
   buildScenarios,
+  routeMatches,
   normalizedSingleDose,
   remainingAfterPeakPercent,
   sumDoseResponses,
