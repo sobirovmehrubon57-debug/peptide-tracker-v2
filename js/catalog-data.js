@@ -302,6 +302,178 @@ DEFAULT_COMPOUNDS.push(
   pkDetails:{human:{status:"reported",halfLifeText:"Около 8 суток (≈192 ч) в исследовании 16 мг SC",route:"SC",population:"Phase I; 32 взрослых с избыточной массой тела/ожирением, PK-анализ у 21 участника",tmax:"В раннем исследовании медиана около 72 ч; зависит от дозы/этапа",sourceUrl:"https://pmc.ncbi.nlm.nih.gov/articles/PMC12515780/",sourceLabel:"High-dose Phase I human study, 2025",graphEligible:true,note:"Оценка ~8 суток относится к режиму 16 мг в отдельном исследовании. В более раннем исследовании после первой дозы сообщался широкий диапазон 7.3–44.8 суток; это указывает на существенную вариабельность PK."},nonclinical:[]}}
 
 );
+
+/* Human t½ ranges remain ranges. The graph renders an envelope rather than inventing a point estimate. */
+function builtinById(id){return DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).find(x=>x.id===id);}
+function setRange(id, range, text){
+ const item=builtinById(id); if(!item) throw new Error("Missing built-in "+id);
+ item.halfLifeHours=null;
+ item.halfLifeRangeHours=range;
+ if(text)item.pkDetails.human.halfLifeText=text;
+ item.pkDetails.human.graphEligible=true;
+}
+setRange("d49",[139.2,194.4],"5.8–8.1 суток (139.2–194.4 ч; SC, human study)");
+setRange("d53",[0.5,2.08],"0.5–2.08 ч (dose-dependent range after single IV administration; full-length thymosin β4)");
+setRange("d54",[159,195],"159–195 ч (single-dose SC cohorts; cagrilintide)");
+setRange("d55",[118,130],"118–126 ч after first dose; 125–130 ч after repeat 6 mg dosing");
+/* Human PK for hexarelin itself: direct plasma PK study, not the GH-response duration. */
+(function(){
+ const item=builtinById("d16");
+ item.halfLifeHours=2;
+ item.pkEvidence="human_study";
+ item.sourceUrl="https://pubmed.ncbi.nlm.nih.gov/8545255/";
+ item.sourceLabel="Hexarelin human PK study, PMID 8545255";
+ item.pkDetails.human={
+  status:"reported",halfLifeText:"~120 мин (2 ч; терминальный плазменный t½ самого hexarelin)",route:"IV bolus; SC PK was also studied",population:"Взрослые добровольцы; human pharmacokinetic assay study",
+  sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/8545255/",sourceLabel:"Radioimmunoassay and pharmacokinetic studies of hexarelin, PMID 8545255",
+  graphEligible:true,note:"Не путать с ~55 мин — это сообщённый t½ гормона роста после hexarelin, а не t½ самого пептида."
+ };
+})();
+function addReference(id,reference){
+ const item=builtinById(id); if(!item)throw new Error("Missing reference record "+id);
+ item.pkDetails=item.pkDetails||{};
+ item.pkDetails.referenceEstimate=reference;
+}
+addReference("d2",{label:"Ближайшая связанная молекула: full-length thymosin β4",valueText:"0.5–2.08 ч у людей после IV введения",relationship:"TB-500 fragment is not the same molecule; this is parent-protein comparator data, not TB-500 t½.",sourceUrl:"https://pmc.ncbi.nlm.nih.gov/articles/PMC8419156/",sourceLabel:"Human PK study of full-length thymosin β4 (NL005)"});
+addReference("d3",{label:"Ближайший GHRH-аналог: sermorelin",valueText:"11–12 мин после SC введения у людей",relationship:"Sermorelin is a related GHRH(1-29) analogue, not CJC-1295 no-DAC; value is not assigned to CJC.",sourceUrl:"https://onlinelibrary.wiley.com/doi/10.1002/rco2.9",sourceLabel:"Human PK review of GHRH analogues"});
+addReference("d9",{label:"Ближайший клинически изученный агонист melanocortin receptors: bremelanotide (PT-141)",valueText:"~2.7 ч (SC; range 1.9–4.0 ч)",relationship:"Same broad receptor family, different peptide; not Melanotan II t½.",sourceUrl:"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=f1d0c1b5-2f39-4bad-a6a4-0066e3ad5dcf",sourceLabel:"DailyMed VYLEESI label"});
+addReference("d17",{label:"Ближайший GHRH-аналог: sermorelin",valueText:"11–12 мин после SC введения у людей",relationship:"Sermorelin is native GHRH(1-29); modified GRF 1-29 is a distinct analogue. No direct value is assigned.",sourceUrl:"https://onlinelibrary.wiley.com/doi/10.1002/rco2.9",sourceLabel:"Human PK review of GHRH analogues"});
+addReference("d44",{label:"Сравнение с нативным IGF-1",valueText:"~10 мин для свободного нативного IGF-1",relationship:"IGF-1 LR3 has reduced IGF-binding-protein interaction; native IGF-1 half-life cannot be transferred to LR3.",sourceUrl:"https://www.compoundedevidence.com/monographs/igf-1-lr3/pharmacology/",sourceLabel:"IGF-1 LR3 pharmacology review"});
+addReference("d31",{label:"Собственные человеческие данные расходятся между источниками",valueText:"33.5 ч в исторической инструкции; FDA NDA review reports a shorter ~11.6 ч estimate",relationship:"This is the same molecule, not an analogue. Keep both source contexts visible; the displayed historical label value is not silently replaced.",sourceUrl:"https://dailymed.nlm.nih.gov/dailymed/downloadpdffile.cfm?setId=af9a96cf-1cd7-8ace-e053-2a95a90a18cc",sourceLabel:"Historical US infigratinib label"});
+/* Nonclinical values remain visibly separate from human and are not eligible for the human residual curve. */
+{
+ const humanin=builtinById("d50");
+ humanin.pkDetails.nonclinical=[
+  {species:"Mouse; native humanin",route:"IP; plasma immunoassay",halfLifeText:"<1 ч (animal estimate)",sourceUrl:"https://pmc.ncbi.nlm.nih.gov/articles/PMC3776863/"},
+  {species:"Rat; HNG humanin analogue (not native humanin)",route:"IP; plasma immunoassay",halfLifeText:">4 ч (analogue; animal data)",sourceUrl:"https://pmc.ncbi.nlm.nih.gov/articles/PMC3776863/"}
+ ];
+ humanin.pkDetails.evidenceNote="No human PK. Species and analogue differences are retained; neither animal result is used as a human t½.";
+}
+builtinById("d39").pkDetails.evidenceNote="No dedicated PK study of MOTS-c has been published in any species; no defensible half-life proxy is available. The plasma estimate sometimes repeated online is based on an immunoassay and is not a validated PK measurement.";
+builtinById("d40").pkDetails.evidenceNote="No formally characterised KPV plasma t½ was found in humans or animals. A structural-class guess is not displayed as a numerical half-life.";
+builtinById("d58").pkDetails.human.halfLifeType="depot_release";
+builtinById("d59").pkDetails.human.halfLifeType="effective";
+builtinById("d61").pkDetails.human.halfLifeType="effective";
+
+/* Action classes are mechanism-oriented; uncertain mechanisms are explicitly marked. */
+const ACTION_CLASSES={
+ growth_hormone_axis:"Ось GHRH / GHSR и секреция гормона роста",
+ neuroactive_peptides:"Нейроактивные пептиды (механизм ограниченно изучен)",
+ melanocortin:"Меланокортиновая сигнализация",
+ tissue_repair:"Тканевая репарация / цитоскелет (экспериментально)",
+ copper_signalling:"Медно-связывающая и матриксная сигнализация",
+ uncertain_cellular:"Клеточная сигнализация (мишень не установлена)",
+ immunomodulatory:"Иммуномодуляция / воспалительная сигнализация",
+ incretin_metabolic:"Инкретиновая и метаболическая регуляция",
+ amylin_satiety:"Амилиновые рецепторы / насыщение",
+ bone_mineral:"Костно-минеральная гормональная сигнализация",
+ glucagon_metabolic:"Глюкагоновая регуляция обмена",
+ fgfr_inhibitors:"Ингибиторы FGFR (малые молекулы)",
+ mitochondrial:"Митохондриальная сигнализация",
+ anti_inflammatory:"Противовоспалительная / меланокортиновая сигнализация",
+ antimicrobial:"Врожденный иммунитет / антимикробная активность",
+ myostatin_activin:"Миостатин / активин / TGF-β",
+ igf_growth:"IGF / ростовые факторы",
+ reproductive:"Репродуктивная нейроэндокринная ось",
+ somatostatin:"Соматостатиновые рецепторы",
+ gut_trophic:"Трофическая сигнализация кишечника (GLP-2)",
+ skeletal_growth:"NPR-B / C-type natriuretic peptide и рост скелета",
+ bradykinin:"Брадикининовый B2-рецептор",
+ antiplatelet:"Антитромбоцитарная блокада GPIIb/IIIa",
+ androgen:"Андрогенная сигнализация",
+ other_research:"Другой / механизм недостаточно установлен"
+};
+const ACTION_CLASS_BY_ID={
+ d1:"tissue_repair",d2:"tissue_repair",d3:"growth_hormone_axis",d4:"growth_hormone_axis",d5:"growth_hormone_axis",d6:"growth_hormone_axis",
+ d7:"neuroactive_peptides",d8:"neuroactive_peptides",d9:"melanocortin",d10:"melanocortin",d11:"copper_signalling",d12:"uncertain_cellular",
+ d13:"immunomodulatory",d14:"growth_hormone_axis",d15:"growth_hormone_axis",d16:"growth_hormone_axis",d17:"growth_hormone_axis",
+ d18:"incretin_metabolic",d19:"incretin_metabolic",d20:"incretin_metabolic",d21:"androgen",d22:"incretin_metabolic",d23:"incretin_metabolic",
+ d24:"incretin_metabolic",d25:"incretin_metabolic",d26:"amylin_satiety",d27:"bone_mineral",d28:"bone_mineral",d29:"glucagon_metabolic",
+ d30:"fgfr_inhibitors",d31:"fgfr_inhibitors",d32:"fgfr_inhibitors",d33:"fgfr_inhibitors",d34:"fgfr_inhibitors",d35:"fgfr_inhibitors",
+ d36:"fgfr_inhibitors",d38:"fgfr_inhibitors",d39:"mitochondrial",d40:"anti_inflammatory",d41:"growth_hormone_axis",d42:"antimicrobial",
+ d43:"myostatin_activin",d44:"igf_growth",d45:"igf_growth",d46:"fgfr_inhibitors",d47:"fgfr_inhibitors",d48:"mitochondrial",
+ d49:"growth_hormone_axis",d50:"mitochondrial",d51:"reproductive",d52:"immunomodulatory",d53:"tissue_repair",d54:"amylin_satiety",
+ d55:"incretin_metabolic",d56:"incretin_metabolic",d57:"somatostatin",d58:"somatostatin",d59:"somatostatin",d60:"gut_trophic",
+ d61:"melanocortin",d62:"bone_mineral",d63:"skeletal_growth",d64:"bradykinin",d65:"antiplatelet",d66:"reproductive"
+};
+DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(item=>{
+ item.actionClass=ACTION_CLASS_BY_ID[item.id]||"other_research";
+ item.actionClassLabel=ACTION_CLASSES[item.actionClass];
+});
+
+
+DEFAULT_COMPOUNDS.push(
+ {id:"d57",name:"Octreotide (immediate-release)",catalogType:"peptide",catalogStatus:"approved",
+  aliases:["Sandostatin","octreotide acetate","октреотид","SMS 201-995"],target:"Somatostatin receptors (преимущественно SSTR2/SSTR5)",
+  mechanism:"Агонист соматостатиновых рецепторов; подавляет секрецию ряда гормонов",route:"subcutaneous",unit:"мкг",
+  halfLifeHours:null,halfLifeRangeHours:[1.7,1.9],pkEvidence:"label",trackable:true,catalogFeatured:true,
+  regulatoryStatus:"Одобренные лекарственные формы и показания зависят от страны и конкретного продукта. Здесь описана форма immediate-release, не LAR.",
+  sourceUrl:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2022/019667s073lbl.pdf",sourceLabel:"FDA SANDOSTATIN label",
+  pkDetails:{human:{status:"reported_range",halfLifeText:"1.7–1.9 ч (терминальный плазменный t½; immediate-release)",route:"SC и IV; короткодействующий octreotide",population:"Здоровые добровольцы",tmax:"~0.4 ч после SC",sourceUrl:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2022/019667s073lbl.pdf",sourceLabel:"FDA SANDOSTATIN label, pharmacokinetics",graphEligible:true,note:"Диапазон сохраняется на графике как полоса. Не переносить на депо-форму octreotide LAR."},nonclinical:[]}},
+ {id:"d58",name:"Lanreotide (depot)",catalogType:"peptide",catalogStatus:"approved",
+  aliases:["Somatuline Depot","lanreotide acetate","ланреотид"],target:"Somatostatin receptors (SSTR2 и SSTR5)",
+  mechanism:"Длительно действующий агонист соматостатиновых рецепторов; лекарственная форма формирует подкожное депо",route:"subcutaneous",unit:"мг",
+  halfLifeHours:null,pkEvidence:"label",trackable:true,catalogFeatured:true,
+  regulatoryStatus:"Одобрен для отдельных показаний, включая акромегалию и гастроэнтеропанкреатические нейроэндокринные опухоли; показания зависят от юрисдикции.",
+  sourceUrl:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/215395s008lbl.pdf",sourceLabel:"FDA SOMATULINE DEPOT label",
+  pkDetails:{human:{status:"reported",halfLifeText:"23–30 суток — период полувыведения/высвобождения из депо по маркировке; это release-limited профиль, не терминальный плазменный t½ свободного вещества",route:"Глубокое SC введение; depot formulation",population:"Здоровые участники и пациенты с акромегалией / GEP-NET",tmax:"Пик в течение первого дня после введения",sourceUrl:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/215395s008lbl.pdf",sourceLabel:"FDA SOMATULINE DEPOT label, section 12.3",note:"Не включается в стандартную кривую терминального выведения: скорость профиля ограничена высвобождением из депо. Не сравнивать напрямую с короткодействующим octreotide."},nonclinical:[]}},
+ {id:"d59",name:"Pasireotide (subcutaneous)",catalogType:"peptide",catalogStatus:"approved",
+  aliases:["Signifor","pasireotide diaspartate","пасиреотид"],target:"Somatostatin receptors (SSTR1, SSTR2, SSTR3, SSTR5)",
+  mechanism:"Мульти-рецепторный агонист соматостатина",route:"subcutaneous",unit:"мг",
+  halfLifeHours:null,halfLifeRangeHours:[10,13],pkEvidence:"label",trackable:true,catalogFeatured:true,
+  regulatoryStatus:"Одобрен для отдельных эндокринных показаний; профиль зависит от SC или LAR формы.",
+  sourceUrl:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/200677s012lbl.pdf",sourceLabel:"FDA SIGNIFOR label",
+  pkDetails:{human:{status:"reported_range",halfLifeText:"Эффективный t½ около 12 ч (в среднем 10–13 ч по разным дозовым когортам)",route:"SC; SIGNIFOR immediate-release",population:"Здоровые добровольцы в исследованиях многократных доз",sourceUrl:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/200677s012lbl.pdf",sourceLabel:"FDA SIGNIFOR label, steady-state PK",graphEligible:true,note:"Это эффективный t½, рассчитанный по AUC accumulation ratio, а не отдельная оценка терминальной фазы. График помечает этот тип отдельно."},nonclinical:[]}},
+ {id:"d60",name:"Teduglutide",catalogType:"peptide",catalogStatus:"approved",
+  aliases:["Gattex","Revestive","teduglutide rDNA","тедуглутид"],target:"GLP-2 receptor (GLP-2R)",
+  mechanism:"Аналог GLP-2; активирует трофическую сигнализацию кишечника",route:"subcutaneous",unit:"мг",
+  halfLifeHours:null,halfLifeRangeHours:[1.3,2],pkEvidence:"label",trackable:true,catalogFeatured:true,
+  regulatoryStatus:"Одобрен для синдрома короткой кишки у пациентов, зависимых от парентеральной поддержки; возрастные показания зависят от юрисдикции.",
+  sourceUrl:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/203441s022lbl.pdf",sourceLabel:"FDA GATTEX label",
+  pkDetails:{human:{status:"reported_range",halfLifeText:"~2 ч у здоровых взрослых; ~1.3 ч у взрослых с синдромом короткой кишки",route:"SC",population:"Здоровые участники и пациенты с short bowel syndrome",volumeDistribution:"~103 мл/кг",clearance:"~123 мл/ч/кг у здоровых взрослых; почечный клиренс",sourceUrl:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/203441s022lbl.pdf",sourceLabel:"FDA GATTEX label, section 12.3",graphEligible:true,note:"График показывает диапазон между указанными взрослыми популяциями; нарушение функции почек может увеличить экспозицию."},nonclinical:[]}},
+ {id:"d61",name:"Setmelanotide",catalogType:"peptide",catalogStatus:"approved",
+  aliases:["Imcivree","setmelanotide acetate","сетмеланотид"],target:"Melanocortin-4 receptor (MC4R)",
+  mechanism:"Агонист MC4R; восстанавливает сигнал насыщения в отдельных генетических формах ожирения",route:"subcutaneous",unit:"мг",
+  halfLifeHours:11,pkEvidence:"label",trackable:true,catalogFeatured:true,
+  regulatoryStatus:"Одобрен для снижения и поддержания массы тела при отдельных генетических заболеваниях, соответствующих инструкции; не является универсальным препаратом для снижения веса.",
+  sourceUrl:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/213793s007lbl.pdf",sourceLabel:"FDA IMCIVREE label",
+  pkDetails:{human:{status:"reported",halfLifeText:"~11 ч (эффективный период выведения)",route:"SC",population:"Взрослые и педиатрические пациенты в популяционном PK анализе",tmax:"Медиана ~8 ч",volumeDistribution:"~75.2 л",proteinBinding:"~79.1%",clearance:"~7.15 л/ч у типичного взрослого пациента в label model",excretion:"~39% дозы выведено неизменённым с мочой за 24 часа",sourceUrl:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/213793s007lbl.pdf",sourceLabel:"FDA IMCIVREE label, section 12.3",graphEligible:true,note:"Значение относится к конкретной SC лекарственной форме и популяционному PK модели; показания и ограничения строго специфичны."},nonclinical:[]}},
+ {id:"d62",name:"Abaloparatide",catalogType:"peptide",catalogStatus:"approved",
+  aliases:["Tymlos","abaloparatide-SC","абалопаратид"],target:"PTH1 receptor",
+  mechanism:"Аналог паратиреоид-связанного белка (PTHrP); агонист PTH1R",route:"subcutaneous",unit:"мкг",
+  halfLifeHours:1,pkEvidence:"label",trackable:true,catalogFeatured:true,
+  regulatoryStatus:"Одобрен для определённых взрослых пациентов с остеопорозом; назначение зависит от показаний и локальной инструкции.",
+  sourceUrl:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/208743s017lbl.pdf",sourceLabel:"FDA TYMLOS label",
+  pkDetails:{human:{status:"reported",halfLifeText:"~1 ч",route:"SC",population:"Здоровые мужчины и женщины в PK исследованиях; профиль сопоставим между полами",sourceUrl:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/208743s017lbl.pdf",sourceLabel:"FDA TYMLOS label, pharmacokinetics",graphEligible:true,note:"Не путать с teriparatide: это отдельный PTHrP аналог с собственным PK профилем."},nonclinical:[]}},
+ {id:"d63",name:"Vosoritide",catalogType:"peptide",catalogStatus:"approved",
+  aliases:["Voxzogo","vosoritide acetate","восоритид"],target:"Natriuretic peptide receptor B (NPR-B / NPR2)",
+  mechanism:"Аналог C-type natriuretic peptide; активирует NPR-B и регулирует эндохондральный рост костей",route:"subcutaneous",unit:"мкг",
+  halfLifeHours:null,halfLifeRangeHours:[21/60,27.9/60],pkEvidence:"label",trackable:true,catalogFeatured:true,
+  regulatoryStatus:"Одобрен для увеличения линейного роста у детей с ахондроплазией при открытых зонах роста; показания зависят от возраста и инструкции.",
+  sourceUrl:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/214938s004lbl.pdf",sourceLabel:"FDA VOXZOGO label",
+  pkDetails:{human:{status:"reported_range",halfLifeText:"21.0 ± 4.7 до 27.9 ± 9.9 мин в зависимости от периода наблюдения",route:"SC ежедневно",population:"Педиатрические пациенты с ахондроплазией; наблюдение до 52 недель",tmax:"Медиана ~15 мин",sourceUrl:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/214938s004lbl.pdf",sourceLabel:"FDA VOXZOGO label, section 12.3",graphEligible:true,note:"Диапазон отражает mean ± SD в разные периоды терапии; график показывает внешний диапазон опубликованных средних, не индивидуальный прогноз."},nonclinical:[]}},
+ {id:"d64",name:"Icatibant",catalogType:"peptide",catalogStatus:"approved",
+  aliases:["Firazyr","icatibant acetate","икатибант"],target:"Bradykinin B2 receptor (BDKRB2)",
+  mechanism:"Селективный конкурентный антагонист брадикининового B2-рецептора",route:"subcutaneous",unit:"мг",
+  halfLifeHours:1.4,pkEvidence:"label",trackable:true,catalogFeatured:true,
+  regulatoryStatus:"Одобрен для лечения острых приступов наследственного ангионевротического отёка у отдельных групп пациентов; это не средство для общего воспаления.",
+  sourceUrl:"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=aeb5406c-9501-4f43-8134-5b02a7fa7451",sourceLabel:"DailyMed ICATIBANT label",
+  pkDetails:{human:{status:"reported",halfLifeText:"1.4 ± 0.4 ч (mean ± SD)",route:"SC",population:"96 здоровых участников; профиль при HAE сходен",tmax:"~0.75 ч",bioavailability:"~97%",volumeDistribution:"Vss ~29 л",clearance:"245 ± 58 мл/мин",sourceUrl:"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=aeb5406c-9501-4f43-8134-5b02a7fa7451",sourceLabel:"DailyMed ICATIBANT label, section 12.3",graphEligible:true,note:"Официальная маркировка описывает средний терминальный elimination half-life; клиренс и экспозиция меняются с возрастом."},nonclinical:[]}},
+ {id:"d65",name:"Eptifibatide",catalogType:"peptide",catalogStatus:"approved",
+  aliases:["Integrilin","eptifibatide injection","эптифибатид"],target:"Platelet glycoprotein IIb/IIIa (integrin αIIbβ3)",
+  mechanism:"Циклический гептапептид; блокирует связывание фибриногена с тромбоцитами",route:"IV",unit:"мг",
+  halfLifeHours:2.5,pkEvidence:"label",trackable:true,catalogFeatured:true,
+  regulatoryStatus:"Внутривенный антитромбоцитарный препарат для определённых острых коронарных ситуаций; это не исследовательский пептид для самостоятельного использования.",
+  sourceUrl:"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=c0781dae-3ef6-4cab-b084-01d2e45f3764",sourceLabel:"DailyMed EPTIFIBATIDE label",
+  pkDetails:{human:{status:"reported",halfLifeText:"~2.5 ч (плазменный elimination half-life)",route:"IV bolus / infusion",population:"Пациенты с коронарной болезнью сердца и здоровые добровольцы",proteinBinding:"~25%",clearance:"~55 мл/кг/ч при коронарной болезни",excretion:"Почечный клиренс составляет примерно половину общего; значительная часть выводится неизменённой",sourceUrl:"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=c0781dae-3ef6-4cab-b084-01d2e45f3764",sourceLabel:"DailyMed EPTIFIBATIDE label, section 12.3",graphEligible:true,note:"Плазменный t½ зависит от почечного клиренса; показан только как справочная PK характеристика."},nonclinical:[]}},
+ {id:"d66",name:"Ganirelix acetate",catalogType:"peptide",catalogStatus:"approved",
+  aliases:["Orgalutran","Antagon","ganirelix","ганиреликс"],target:"Gonadotropin-releasing hormone receptor (GnRHR)",
+  mechanism:"Конкурентный антагонист GnRH-рецептора гипофиза; подавляет секрецию LH/FSH",route:"subcutaneous",unit:"мкг",
+  halfLifeHours:null,halfLifeRangeHours:[12.8,16.2],pkEvidence:"label",trackable:true,catalogFeatured:true,
+  regulatoryStatus:"Применяется в отдельных протоколах контролируемой стимуляции яичников; показания и режим строго определяются репродуктивным специалистом.",
+  sourceUrl:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2020/021057s020lbl.pdf",sourceLabel:"FDA GANIRELIX label",
+  pkDetails:{human:{status:"reported_range",halfLifeText:"12.8 ± 4.3 ч после однократной SC дозы; 16.2 ± 1.6 ч после повторных ежедневных введений",route:"SC",population:"Здоровые взрослые женщины; single dose и 7-day repeat-dose cohorts",tmax:"~1.1 ч",bioavailability:"~91.1%",volumeDistribution:"Vd/F ~43.7 л после однократной дозы",sourceUrl:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2020/021057s020lbl.pdf",sourceLabel:"FDA GANIRELIX label, Table I",graphEligible:true,note:"График отображает интервал средних значений single-dose и multiple-dose; показатели индивидуальной вариабельности приведены отдельно в тексте."},nonclinical:[]}}
+);
 const ARCHIVED_CATALOG_IDS = new Set(["d21"]);
 const FEATURED_CATALOG_IDS = new Set([
  "d1","d2","d3","d4","d6","d7","d8","d9","d10","d11","d13","d14","d15","d16","d18","d19","d20",
@@ -337,7 +509,7 @@ function cloneCatalogRecord(record){return record==null?record:JSON.parse(JSON.s
 function mergeCatalogDefaults(saved){
  const source=Array.isArray(saved)?saved.filter(p=>p&&typeof p.id==="string"):[];
  const byId=new Map(source.map(p=>[p.id,p]));
- const keys=["name","catalogType","catalogStatus","catalogVisible","catalogFeatured","regulatoryStatus","aliases","target","mechanism","route","unit","halfLifeHours","pkEvidence","pkDetails","absorptionLagHours","trackable","sourceUrl","sourceLabel","sources","lastVerified","doseDefault"];
+ const keys=["name","catalogType","catalogStatus","catalogVisible","catalogFeatured","regulatoryStatus","aliases","target","mechanism","route","unit","halfLifeHours","halfLifeRangeHours","actionClass","actionClassLabel","pkEvidence","pkDetails","absorptionLagHours","trackable","sourceUrl","sourceLabel","sources","lastVerified","doseDefault"];
  DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(def=>{
   const old=byId.get(def.id);
   if(!old){byId.set(def.id,cloneCatalogRecord(def));return;}
@@ -350,7 +522,12 @@ function mergeCatalogDefaults(saved){
 }
 function hasValidatedHumanPK(item){
  const h=item&&item.pkDetails&&item.pkDetails.human,source=h&&(h.sourceUrl||item.sourceUrl);
- return !!item&&!!h&&h.graphEligible===true&&["label","human_study"].includes(item.pkEvidence)&&Number(item.halfLifeHours)>0&&/^https:\/\//.test(source||"");
+ const scalar=Number(item&&item.halfLifeHours)>0;
+ const range=Array.isArray(item&&item.halfLifeRangeHours)&&item.halfLifeRangeHours.length===2&&
+  item.halfLifeRangeHours.every(v=>Number.isFinite(Number(v))&&Number(v)>0)&&
+  Number(item.halfLifeRangeHours[0])<=Number(item.halfLifeRangeHours[1]);
+ return !!item&&!!h&&h.graphEligible===true&&["label","human_study"].includes(item.pkEvidence)&&
+  (scalar||range)&&/^https:\/\//.test(source||"");
 }
 
 global.PT_CATALOG = {
@@ -358,6 +535,7 @@ global.PT_CATALOG = {
   DEFAULT_COMPOUNDS,
   LEGACY_CATALOG_META,
   PK_VERIFIED_ON,
+  ACTION_CLASSES,
   mergeCatalogDefaults,
   hasValidatedHumanPK
 };
