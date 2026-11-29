@@ -104,6 +104,34 @@
             "confidenceLabel": {
               "type": "string",
               "minLength": 1
+            },
+            "tmaxHoursRange": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "description": "Reported Tmax range in hours. Keep route/population context in the accompanying tmax field."
+            },
+            "repeatIntervalHours": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Interval observed in a clinical protocol or product label; must not be presented as a dosing recommendation."
+            },
+            "repeatIntervalLabel": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tmaxSourceUrl": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://"
+            },
+            "tmaxSourceLabel": {
+              "type": "string",
+              "minLength": 1
             }
           }
         },
