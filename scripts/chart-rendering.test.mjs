@@ -64,7 +64,7 @@ test("Tmax-aware PK chart models single doses, repeat scenarios, and the adminis
 });
 
 test("residual dose model only accepts a scalar human half-life, never a range midpoint", () => {
-  assert.match(app, /function hasScalarHumanPK\(item\).*Number\.isFinite\(Number\(item\.halfLifeHours\)\)/);
+  assert.match(app, /function hasScalarHumanPK\(item\)\s*\{[\s\S]*?Number\.isFinite\(Number\(item\.halfLifeHours\)\)/);
   assert.match(app, /if \(!hasScalarHumanPK\(item\)\) return \{ value: null/);
 });
 
