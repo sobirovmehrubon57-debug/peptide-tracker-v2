@@ -397,11 +397,12 @@
         </div>
         <div class="muted small" id="f-oral-dose-preview" aria-live="polite">Итоговая доза будет рассчитана по количеству и содержанию на упаковке.</div>
       </div>
+      <p class="muted small" id="f-oral-liquid-note" hidden>Для раствора можно записать дозу действующего вещества в мг/мкг или объём в мл. Объём не переводится в массу для PK-графика без известной концентрации раствора.</p>
     </div>
     <div class="row" id="f-standard-dose">
       <div class="grow"><label id="f-dose-label" for="f-dose">Доза</label><input type="number" id="f-dose" min="0" step="any" inputmode="decimal"></div>
       <div style="width:110px"><label for="f-unit">Единица</label>
-        <select id="f-unit"><option>мкг</option><option>мг</option><option>МЕ</option></select>
+        <select id="f-unit"><option>мкг</option><option>мг</option><option>МЕ</option><option value="мл">мл</option></select>
       </div>
     </div>
     <div id="f-stock-fields">
