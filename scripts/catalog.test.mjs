@@ -190,3 +190,9 @@ test("device calculator focuses the first input only when opened by the user",()
 
 test("Retatrutide is retained, classified and has explicit Tmax range",()=>{const p=get("d19");assert.ok(p);assert.equal(p.catalogVisible,true);assert.equal(p.halfLifeHours,null);assert.deepEqual([...p.halfLifeRangeHours],[134,165]);assert.deepEqual([...p.pkDetails.human.tmaxRangeHours],[12,72]);assert.equal(p.actionClass,"incretin_metabolic");});
 test("legacy data merge restores canonical built-ins and preserves personal records",()=>{const old=ctx.snapshot.merge([{id:"d19",isCustom:true,name:"old saved copy"},{id:"u-test",isCustom:true,name:"Personal item"}]);const p=old.find(x=>x.id==="d19");assert.equal(p.name,"Retatrutide");assert.equal(p.isCustom,false);assert.equal(p.actionClass,"incretin_metabolic");assert.ok(old.some(x=>x.id==="u-test"));});
+
+test("current clinical small-molecule FGFR additions retain unique records and evidence labels",()=>{
+  for(const id of ["d67","d68","d70"]){const p=get(id);assert.ok(p,p&&p.name);assert.equal(p.catalogType,"small_molecule");assert.equal(p.actionClass,"fgfr_inhibitors");assert.equal(p.pkDetails.human.status,"not_established");}
+  assert.equal(get("d69"),undefined,"ABSK061 is already represented by canonical Lavengratinib d36");
+  assert.ok(get("d36").aliases.includes("ABSK-061"));
+});
