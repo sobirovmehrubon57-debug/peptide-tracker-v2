@@ -153,11 +153,12 @@ test("calculatePenDose rejects invalid values and a target above cartridge conte
 test("pen forecast estimates depletion from completed injections linked to the exact cartridge", () => {
   const now = Date.parse("2026-03-31T00:00:00Z");
   const daysAgo = days => new Date(now - days * 24 * 60 * 60 * 1000).toISOString();
-  const pen = { id: "pen-a", pen: true, mg: 40, remainingMcg: 10000 };
+  const pen = { id: "pen-a", peptideId: "pep-a", pen: true, mg: 40, remainingMcg: 10000 };
   const injections = [
-    { id: "a", stockId: "pen-a", status: "done", dose: 2, unit: "мг", datetimeISO: daysAgo(20) },
-    { id: "b", vialId: "pen-a", status: "done", dose: 1000, unit: "мкг", datetimeISO: daysAgo(10) },
-    { id: "c", stockId: "pen-a", status: "done", dose: 2, unit: "мг", datetimeISO: daysAgo(1) },
+    { id: "a", stockId: "pen-a", peptideId: "pep-a", status: "done", dose: 2, unit: "мг", datetimeISO: daysAgo(20) },
+    { id: "b", vialId: "pen-a", peptideId: "pep-a", status: "done", dose: 1000, unit: "мкг", datetimeISO: daysAgo(10) },
+    { id: "c", stockId: "pen-a", peptideId: "pep-a", status: "done", dose: 2, unit: "мг", datetimeISO: daysAgo(1) },
+    { id: "wrong-peptide", stockId: "pen-a", peptideId: "pep-b", status: "done", dose: 30, unit: "мг", datetimeISO: daysAgo(5) },
     { id: "other", stockId: "pen-b", status: "done", dose: 50, unit: "мг", datetimeISO: daysAgo(5) },
     { id: "pending", stockId: "pen-a", status: "pending", dose: 100, unit: "мг", datetimeISO: daysAgo(2) },
     { id: "skipped", stockId: "pen-a", status: "skipped", dose: 100, unit: "мг", datetimeISO: daysAgo(3) },
@@ -167,6 +168,7 @@ test("pen forecast estimates depletion from completed injections linked to the e
   const result = Device.forecastPenStock(pen, injections, now, 30, 0);
   assert.equal(result.ok, true);
   assert.equal(result.eventCount, 3);
+  assert.equal(result.ignoredUnitCount, 1);
   assert.equal(result.observationDays, 20);
   assert.ok(Math.abs(result.usedMg - 5) < 1e-12);
   assert.ok(Math.abs(result.dailyUseMg - 0.25) < 1e-12);
@@ -212,4 +214,27 @@ test("pen forecast reports no recent linked use and rejects non-pen stock", () =
   const pen = { id: "pen-a", pen: true, mg: 40, remainingMcg: 10000 };
   assert.equal(Device.forecastPenStock(pen, [], now, 30).reason, "no_recent_use");
   assert.equal(Device.forecastPenStock({ ...pen, pen: false }, [], now, 30).reason, "invalid_stock");
+});
+
+
+test("pen forecast accepts explicit English mg and mcg labels", () => {
+  const now = Date.parse("2026-03-31T00:00:00Z");
+  const daysAgo = days => new Date(now - days * 24 * 60 * 60 * 1000).toISOString();
+  const result = Device.forecastPenStock(
+    { id: "pen-a", pen: true, mg: 20, remainingMcg: 10000 },
+    [
+      { stockId: "pen-a", status: "done", dose: 500, unit: "mcg", datetimeISO: daysAgo(10) },
+      { stockId: "pen-a", status: "done", dose: 1, unit: "mg", datetimeISO: daysAgo(1) }
+    ],
+    now, 30, 0
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.eventCount, 2);
+});
+
+test("pen forecast refuses a missing or over-capacity stored remainder", () => {
+  const now = Date.parse("2026-03-31T00:00:00Z");
+  const pen = { id: "pen-a", pen: true, mg: 20 };
+  assert.equal(Device.forecastPenStock(pen, [], now).reason, "invalid_stock");
+  assert.equal(Device.forecastPenStock({ ...pen, remainingMcg: 21000 }, [], now).reason, "invalid_stock");
 });
