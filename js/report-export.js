@@ -148,10 +148,6 @@
         printWindow.document.open();
         printWindow.document.write(html);
         printWindow.document.close();
-        printWindow.onload = function () {
-          printWindow.focus();
-          printWindow.print();
-        };
         root.setTimeout(function () {
           try { printWindow.focus(); printWindow.print(); } catch (ignore) { /* print UI may be blocked by the host */ }
         }, 350);
