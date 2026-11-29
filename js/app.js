@@ -2364,7 +2364,7 @@ function renderHalfLifeRegistry(){
    value=human.halfLifeText||PKModel.formatRange(params.halfLifeHours,'ч',1);
    status=params.concentrationEligible
     ?'Человеческий t½ подтверждён; полный набор параметров прошёл проверку'
-    :'Человеческий t½ подтверждён; нет полного набора для расчёта мг/л';
+    :'Человеческий t½ подтверждён; нет полного набора для расчёта мг-экв.';
    group='verified';
   } else {
    const reported=String(human.halfLifeText||'').trim();
