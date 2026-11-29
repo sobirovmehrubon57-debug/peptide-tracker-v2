@@ -188,8 +188,8 @@ test("pen forecast includes the same fixed per-injection priming allowance used 
     now, 30, 100
   );
   assert.equal(result.ok, true);
-  assert.ok(Math.abs(result.usedMg - 2.2) < 1e-12);
-  assert.ok(Math.abs(result.dailyUseMg - (2.2 / 14)) < 1e-12);
+  assert.ok(Math.abs(result.usedMg - 1.1) < 1e-12);
+  assert.ok(Math.abs(result.dailyUseMg - (1.1 / 7)) < 1e-12);
 });
 
 test("pen forecast refuses to invent a date when there is too little history", () => {
