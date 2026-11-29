@@ -6,6 +6,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const source=readFileSync(resolve(root,"js/catalog-data.js"),"utf8");
+const schema=JSON.parse(readFileSync(resolve(root,"schemas/catalog-record.schema.json"),"utf8"));
 const ctx=createContext({window:{}});
 runInContext(source+"\nglobalThis.snapshot={peptides:window.PT_CATALOG.DEFAULT_PEPTIDES,compounds:window.PT_CATALOG.DEFAULT_COMPOUNDS,eligible:window.PT_CATALOG.hasValidatedHumanPK,merge:window.PT_CATALOG.mergeCatalogDefaults};",ctx);
 const all=[...ctx.snapshot.peptides,...ctx.snapshot.compounds],get=id=>all.find(p=>p.id===id);
@@ -20,6 +21,12 @@ test("CJC-1295 DAC is separate from no-DAC",()=>{assert.equal(get("d3").halfLife
 test("kisspeptin clinical IV data are not treated as SC or self-tracking advice",()=>{const p=get("d51");assert.ok(p);assert.equal(p.trackable,false);assert.equal(p.pkDetails.human.graphEligible,undefined);});
 test("legacy hormone and expanded FGFR compounds remain visible in the full catalogue",()=>{for(const id of ["d21","d67","d68","d70"]){assert.ok(get(id),id);assert.equal(get(id).catalogVisible,true,id);}});
 test("no built-in has preset doses or preparation/cycle instructions",()=>{for(const p of all){assert.equal(p.doseDefault,false,p.name);for(const k of ["typicalDose","frequency","cycle","stackWith","reconstitution","storage"])assert.equal(Object.hasOwn(p,k),false,p.name+" "+k);}});
+test("raw catalogue source and schema contain no preset dosing or preparation fields", () => {
+  for (const key of ["typicalDose", "frequency", "cycle", "stackWith", "reconstitution", "storage"]) {
+    assert.doesNotMatch(source, new RegExp("\\b" + key + "\\s*:"));
+    assert.equal(Object.hasOwn(schema.properties || {}, key), false, key + " must not be a catalogue schema property");
+  }
+});
 
 test("catalog, device, catalog UX and app scripts parse together in browser load order",()=>{
   const deviceSource=readFileSync(resolve(root,"js/device-inventory.js"),"utf8");

@@ -4,7 +4,7 @@
 
 This batch adds a separate `catalogCuration` marker to records whose target, mechanism, route, regulatory status or PK fields were reviewed against the supplied master list and available primary sources. Original user-submitted time estimates remain in `js/user-reported-time-data.js` as `verified: false`; they are not promoted by this patch.
 
-No dose, dose schedule, titration, frequency, cycle, time-of-day, food instruction, reconstitution or storage guidance is added. Numeric human PK requires an HTTPS source and a tier. Weak estimates remain in `halfLifeText` only. Complex products and mixtures have `halfLifeHours: null`, no range and `graphEligible: false`.
+No dose, dose schedule, titration, frequency, cycle, time-of-day, food instruction, reconstitution or storage guidance is added. This PR also removes the legacy preset-dose, frequency/cycle, stack, reconstitution and storage properties from the static built-in catalogue; the schema does not declare those fields. Personal administration records are kept separate from catalogue reference data. Numeric human PK requires an HTTPS source and a tier. Weak estimates remain in `halfLifeText` only. Complex products and mixtures have `halfLifeHours: null`, no range and `graphEligible: false`.
 
 ## Numeric human PK added or corrected
 
@@ -49,6 +49,10 @@ No dose, dose schedule, titration, frequency, cycle, time-of-day, food instructi
 - Exact numerical human t½ for CJC-1295 without DAC, GHRP-2, thymalfasin, Melanotan I, DSIP, Survodutide, Melanotan II, BPC-157, TB-500, KPV, LL-37, NAD+ and topical copper peptides.
 - Route/formulation-specific PK for unregistered research products and for product blends.
 - Full primary clinical PK tables not visible in indexed abstracts (notably the 2026 Survodutide Phase 1 paper) require direct article access before any scalar t½ can be promoted.
+
+## Legacy catalogue cleanup
+
+The original `js/catalog-data.js` contained template `typicalDose`, `frequency`, `cycle`, `stackWith`, `reconstitution` and `storage` properties on built-in records, despite the app already setting `doseDefault: false` and stripping these fields from persisted non-custom records at startup. They have now been removed from the source dataset itself. The application still stores actual user-entered administration records separately; those are not catalogue recommendations.
 
 ## Validation
 
