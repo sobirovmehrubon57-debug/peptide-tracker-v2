@@ -479,10 +479,11 @@ if(retatrutideRecord){
  retatrutideRecord.pkDetails.human.tmax="12–72 ч после однократного SC введения (диапазон по когортам); в фазе 1b сообщалось 12–48 ч.";
  retatrutideRecord.pkDetails.human.tmaxSourceUrl="https://pubmed.ncbi.nlm.nih.gov/35985340/";
  retatrutideRecord.pkDetails.human.tmaxSourceLabel="Cell Metabolism, first-in-human phase 1 study";
- retatrutideRecord.pkDetails.human.note="Терминальный t½ около 6 дней; Tmax зависит от дозы/когорты. Модель ниже — нормированная одно-компартментная аппроксимация, не измеренная индивидуальная концентрация. В небольшом аналитическом исследовании 2026 года (4 добровольца, две SC-администрации) ретатрутид обнаруживался в плазме на 28-й день; обнаружение аналита не означает сохранение эффекта или активной концентрации.";
+ retatrutideRecord.pkDetails.human.note="Терминальный t½ около 6 дней; Tmax зависит от дозы и когорты. Модель ниже — нормированная PK-аппроксимация, не измеренная индивидуальная концентрация.";
+ retatrutideRecord.pkDetails.human.tmaxSourceUrl="https://www.lilly.com/hcp/medical-information/answers/what-is-the-mechanism-of-action-of-retatrutide-301926";
+ retatrutideRecord.pkDetails.human.tmaxSourceLabel="Eli Lilly medical information: t½ ~6 days, Tmax 12–72 h";
  retatrutideRecord.pkDetails.human.fieldSources=Object.assign({},retatrutideRecord.pkDetails.human.fieldSources||{},{
-  tmax:{url:"https://pubmed.ncbi.nlm.nih.gov/35985340/",label:"First-in-human phase 1 study"},
-  note:{url:"https://pmc.ncbi.nlm.nih.gov/articles/PMC13578828/",label:"2026 human plasma detection study (n=4)"}
+  tmax:{url:retatrutideRecord.pkDetails.human.tmaxSourceUrl,label:retatrutideRecord.pkDetails.human.tmaxSourceLabel}
  });
  retatrutideRecord.sources=(retatrutideRecord.sources||[]).concat([{url:"https://www.nejm.org/doi/full/10.1056/NEJMoa2604169",label:"NEJM 2026 phase 3 trial"}]);
  retatrutideRecord.pkDetails.human.confidence="moderate";
