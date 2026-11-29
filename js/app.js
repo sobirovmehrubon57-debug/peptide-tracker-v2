@@ -2,7 +2,7 @@
 'use strict';
 
 // Catalogue data is isolated in its own closure to prevent browser global lexical collisions.
-const { DEFAULT_PEPTIDES, DEFAULT_COMPOUNDS, LEGACY_CATALOG_META, PK_VERIFIED_ON, ACTION_CLASSES, mergeCatalogDefaults, hasValidatedHumanPK } = window.PT_CATALOG;
+const { DEFAULT_PEPTIDES, DEFAULT_COMPOUNDS, LEGACY_CATALOG_META, PK_VERIFIED_ON, ACTION_CLASSES, FOCUS_AREA_LABELS, catalogTypeLabel, mergeCatalogDefaults, hasValidatedHumanPK } = window.PT_CATALOG;
 const PKModel = window.PT_PK_MODEL;
 if (!PKModel) throw new Error('PK model module did not load');
 const DEVICE_INVENTORY = window.PT_DEVICE_INVENTORY;
@@ -15,10 +15,6 @@ if (!CompareUX) throw new Error('Comparison module did not load');
 /* ================= Поиск и метаданные каталога ================= */
 function normalizeCatalogText(value){ return CatalogUX.normalize(value); }
 function catalogSearchScore(item, query){ return CatalogUX.searchScore(item, query); }
-const FOCUS_AREA_LABELS = Object.freeze({
-  weight_loss:'Снижение веса', recovery:'Восстановление', muscle_growth:'Мышцы / ГР',
-  neuro:'Нейро', antiaging:'Антивозраст', immunity:'Иммунитет', skin:'Кожа', libido:'Либидо'
-});
 function applyCatalogMetadata(item){
   const meta = LEGACY_CATALOG_META[item.id] || {};
   Object.keys(meta).forEach(k => { if (item[k] == null) item[k] = Array.isArray(meta[k]) ? meta[k].slice() : meta[k]; });
@@ -634,7 +630,7 @@ function renderPeptides(){
       heading.innerHTML = '<b>' + esc(p.actionClassLabel || 'Другие соединения') + '</b>';
       el.appendChild(heading);
     }
-    const kind = p.catalogType === 'small_molecule' ? 'Малая молекула' : p.catalogType === 'hormone' ? 'Гормон / другое' : p.catalogType === 'blend' ? 'Смесь / комплекс' : p.catalogType === 'other' ? 'Не классифицировано' : 'Пептид / белок';
+    const kind = catalogTypeLabel(p.catalogType);
     const statusLabel = {approved:'Одобрено для отдельных показаний',clinical:'Клиническое исследование',preclinical:'Доклинические данные',research:'Исследовательское / ограниченные данные'}[p.catalogStatus] || 'Статус не проверен';
     const human = p.pkDetails && p.pkDetails.human;
     const pkLabel = human && human.halfLifeText ? 'Человеческий t½: ' + human.halfLifeText :
@@ -672,7 +668,14 @@ $('#btnTextSize').onclick=()=>{
   applyAccessibleTextPreference();
 };
 applyAccessibleTextPreference();
-$('#catalogSearch').oninput = renderPeptides;
+let catalogSearchDebounceTimer = null;
+$('#catalogSearch').oninput = () => {
+  if (catalogSearchDebounceTimer !== null) clearTimeout(catalogSearchDebounceTimer);
+  catalogSearchDebounceTimer = setTimeout(() => {
+    catalogSearchDebounceTimer = null;
+    renderPeptides();
+  }, 175);
+};
 $('#catalogCategory').onchange = renderPeptides;
 $('#catalogActionClass').onchange = renderPeptides;
 $('#catalogStatus').onchange = renderPeptides;
@@ -985,7 +988,7 @@ function openPepCard(id){
   CatalogUX.addRecent(id,catalogStorage());
   renderCatalogRecent();
   applyCatalogMetadata(p);
-  const kind = p.catalogType === 'small_molecule' ? 'Малая молекула' : p.catalogType === 'hormone' ? 'Гормон / другое' : p.catalogType === 'blend' ? 'Смесь / комплекс' : p.catalogType === 'other' ? 'Не классифицировано' : 'Пептид / белок';
+  const kind = catalogTypeLabel(p.catalogType);
   const status = {approved:'Одобрено для отдельных показаний',clinical:'Клиническое исследование',preclinical:'Доклинические данные',research:'Исследовательское / статус ограничен'}[p.catalogStatus] || 'Статус не проверен';
   const human = p.pkDetails && p.pkDetails.human;
   const pk = hasValidatedHumanPK(p) ? (human.halfLifeText || (p.halfLifeHours ? p.halfLifeHours + ' ч' : 'Диапазон: '+p.halfLifeRangeHours.join('–')+' ч')) : ((human && human.halfLifeText) || 'Человеческий t½ не установлен');
@@ -1066,7 +1069,7 @@ $('#p-save').onclick = () => {
     unit: $('#p-unit').value, frequency: '', pros: lines($('#p-pros').value), cons: lines($('#p-cons').value),
     notes: $('#p-notes').value.trim(), isCustom: true, trackable: true,
     storage: '', reconstitution: '', cycle: '', stackWith: '' });
-  saveAll(); closeModal($('#mPepForm')); renderAll(); toast('Соединение добавлено');
+  saveAll(); closeModal($('#mPepForm')); pkAllReportedTimesRendered = false; renderAll(); toast('Соединение добавлено');
 };
 
 /* ================= Настройки ================= */
@@ -1892,14 +1895,22 @@ function renderAllUserReportedTimes(){
  if(pkAllReportedTimesRendered)return;
  const panel=$('#pkAllTimesList'),dataset=window.PT_USER_REPORTED_TIME;
  if(!panel||!dataset||!Array.isArray(dataset.entries))return;
- panel.innerHTML=dataset.entries.map(record=>{
-  const item=peptides.find(value=>value.name===record.name);
+ const personalRecords=peptides.filter(item=>item&&item.isCustom).map(item=>({
+  id:item.id,name:item.name,personal:true
+ }));
+ const records=dataset.entries.concat(personalRecords);
+ panel.innerHTML=records.map(record=>{
+  const item=record.id?byId(peptides,record.id):null;
   const id=item?item.id:'';
-  const times=record.entries&&record.entries.length
-   ?record.entries.map(value=>(value.component?value.component+': ':'')+value.raw).join(' · ')
-   :(record.note||'Не указано в присланном списке');
+  const times=record.personal
+   ?(Number(item&&item.halfLifeHours)>0
+      ?'Личная запись · введённое пользователем значение t½: '+formatUserReportedHours(item.halfLifeHours)+' (не проверено)'
+      :'Личная запись · пользовательское значение t½ не указано')
+   :(record.entries&&record.entries.length
+      ?record.entries.map(value=>(value.component?value.component+': ':'')+value.raw).join(' · ')
+      :(record.note||'Не указано в присланном списке'));
   const human=item&&item.pkDetails&&item.pkDetails.human||{};
-  const validated=item&&hasValidatedHumanPK(item);
+  const validated=!record.personal&&item&&hasValidatedHumanPK(item);
   const verified=validated?(human.halfLifeText||formatUserReportedHours(item.halfLifeHours)):'Не установлен';
   const content='<span class="pk-all-times-name">'+esc(record.name)+'</span>'+
    '<span class="pk-all-times-user">'+esc(times)+'</span>'+
