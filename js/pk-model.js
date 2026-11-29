@@ -53,6 +53,18 @@ function normalizeRange(raw, scalar) {
   return values;
 }
 
+function hasParameterEvidence(human, key) {
+  const parameter = human && human.parameterEvidence && human.parameterEvidence[key];
+  if (!parameter || !finitePositive(parameter.value)) return false;
+  return typeof parameter.unit === 'string' && parameter.unit.length > 0 &&
+    typeof parameter.sourceUrl === 'string' && /^https:\/\//.test(parameter.sourceUrl) &&
+    Number.isInteger(Number(parameter.year)) && Number(parameter.year) >= 1900 &&
+    typeof parameter.population === 'string' && parameter.population.trim().length > 0 &&
+    typeof parameter.dose === 'string' && parameter.dose.trim().length > 0 &&
+    typeof parameter.route === 'string' && parameter.route.trim().length > 0 &&
+    ['published_human_study', 'regulatory_label', 'derived'].includes(parameter.evidence);
+}
+
 function resolveParameters(item) {
   const human = item && item.pkDetails && item.pkDetails.human || {};
   const evidenceOk = item && ['label', 'human_study'].includes(item.pkEvidence) && human.graphEligible === true;
@@ -72,8 +84,36 @@ function resolveParameters(item) {
       ? normalizeRange(concentrationModel.apparentVolumeL, null)
       : normalizeRange(null, concentrationModel.apparentVolumeL))
     : null;
-  const concentrationEligible = !!(tmaxHours && concentrationModel &&
-    concentrationModel.type === 'one_compartment_first_order_absorption' && apparentVolumeL);
+  const apparentClearanceLPerHour = concentrationModel && concentrationModel.clearanceBasis === 'CL/F'
+    ? (Array.isArray(concentrationModel.apparentClearanceLPerHour)
+      ? normalizeRange(concentrationModel.apparentClearanceLPerHour, null)
+      : normalizeRange(null, concentrationModel.apparentClearanceLPerHour))
+    : null;
+  const scenarioProfiles = concentrationModel && Array.isArray(concentrationModel.scenarioProfiles)
+    ? concentrationModel.scenarioProfiles : null;
+  const profilesComplete = !!(scenarioProfiles && scenarioProfiles.length &&
+    scenarioProfiles.every(profile =>
+      finitePositive(profile.halfLifeHours) && finitePositive(profile.tmaxHours) &&
+      (finitePositive(profile.apparentVolumeL) ||
+        (finitePositive(profile.apparentClearanceLPerHour) &&
+         finitePositive(profile.apparentVolumeL) === false))));
+  const provenance = {
+    halfLife: hasParameterEvidence(human, 'halfLife'),
+    tmax: hasParameterEvidence(human, 'tmax'),
+    apparentVolume: hasParameterEvidence(human, 'apparentVolume'),
+    apparentClearance: hasParameterEvidence(human, 'apparentClearance')
+  };
+  const exposureEvidenceOk = provenance.apparentVolume || provenance.apparentClearance;
+  const provenanceOk = provenance.halfLife && provenance.tmax && exposureEvidenceOk;
+  const modelParametersOk = !!(tmaxHours && concentrationModel &&
+    concentrationModel.type === 'one_compartment_first_order_absorption' &&
+    (apparentVolumeL || apparentClearanceLPerHour || profilesComplete));
+  const concentrationEligible = !!(provenanceOk && modelParametersOk);
+  let concentrationReason = '';
+  if (!provenance.halfLife) concentrationReason = 'Нет отдельного первичного источника человеческого t½.';
+  else if (!provenance.tmax) concentrationReason = 'Нет отдельного первичного источника человеческого Tmax.';
+  else if (!exposureEvidenceOk) concentrationReason = 'Нет человеческого apparent V/F или CL/F с источником.';
+  else if (!modelParametersOk) concentrationReason = 'В модели отсутствует apparent V/F или CL/F для расчёта концентрации.';
   return {
     eligible: true,
     reason: '',
@@ -83,10 +123,13 @@ function resolveParameters(item) {
     halfLifeType: human.halfLifeType || 'terminal',
     absorptionKnown: !!tmaxHours,
     concentrationEligible,
-    concentrationReason: concentrationEligible ? '' :
-      'Для этой формы/пути нет полного набора человеческих Tmax и apparent V/F для расчёта мг/л.',
+    concentrationReason,
+    parameterProvenance: provenance,
     apparentVolumeL,
-    volumeBasis: concentrationModel && concentrationModel.volumeBasis || null
+    apparentClearanceLPerHour,
+    scenarioProfiles,
+    volumeBasis: concentrationModel && concentrationModel.volumeBasis || null,
+    clearanceBasis: concentrationModel && concentrationModel.clearanceBasis || null
   };
 }
 
@@ -188,14 +231,70 @@ function simulateRepeated(intervalHours, scenario, count) {
 }
 
 function buildConcentrationScenarios(parameters) {
-  if (!parameters || !parameters.eligible || !parameters.concentrationEligible ||
-      !Array.isArray(parameters.apparentVolumeL)) return [];
+  if (!parameters || !parameters.eligible || !parameters.concentrationEligible) return [];
+  const model = parameters.human && parameters.human.concentrationModel || {};
+  const makeScenario = profile => {
+    const halfLifeHours = Number(profile.halfLifeHours);
+    const ke = finitePositive(profile.eliminationRatePerHour)
+      ? Number(profile.eliminationRatePerHour)
+      : finitePositive(profile.kePerHour) ? Number(profile.kePerHour) : LN2 / halfLifeHours;
+    const tmaxHours = Number(profile.tmaxHours);
+    const ka = finitePositive(profile.absorptionRatePerHour)
+      ? Number(profile.absorptionRatePerHour)
+      : absorptionRateForTmax(halfLifeHours, tmaxHours);
+    const apparentVolumeL = finitePositive(profile.apparentVolumeL)
+      ? Number(profile.apparentVolumeL)
+      : finitePositive(profile.apparentClearanceLPerHour) && finitePositive(ke)
+        ? Number(profile.apparentClearanceLPerHour) / ke : null;
+    const modeledTmaxHours = finitePositive(ka) && ka > ke
+      ? Math.log(ka / ke) / (ka - ke) : tmaxHours;
+    const rawPeak = finitePositive(ka) ? rawConcentration(modeledTmaxHours, {ke, ka}) : 1;
+    return {
+      halfLifeHours, tmaxHours: modeledTmaxHours, reportedTmaxHours: tmaxHours,
+      ke, ka, apparentVolumeL, apparentClearanceLPerHour: profile.apparentClearanceLPerHour || null,
+      rawPeak: finitePositive(rawPeak) ? rawPeak : 1,
+      absorptionKnown: finitePositive(ka),
+      populationProfile: profile.population || null,
+      concentrationUnit: 'mg/L'
+    };
+  };
+  if (Array.isArray(parameters.scenarioProfiles) && parameters.scenarioProfiles.length) {
+    return parameters.scenarioProfiles.map(makeScenario)
+      .filter(scenario => finitePositive(scenario.apparentVolumeL) &&
+        finitePositive(scenario.ke) && finitePositive(scenario.ka));
+  }
   const base = buildScenarios(parameters);
-  return base.flatMap(scenario => parameters.apparentVolumeL.map(apparentVolumeL => ({
-    ...scenario,
-    apparentVolumeL,
-    concentrationUnit: 'mg/L'
-  })));
+  const scenarios = [];
+  base.forEach(scenario => {
+    if (Array.isArray(parameters.apparentVolumeL)) {
+      parameters.apparentVolumeL.forEach(apparentVolumeL => {
+        scenarios.push(makeScenario({...scenario, ...model, halfLifeHours:scenario.halfLifeHours,
+          tmaxHours:scenario.tmaxHours, apparentVolumeL}));
+      });
+    } else if (Array.isArray(parameters.apparentClearanceLPerHour)) {
+      parameters.apparentClearanceLPerHour.forEach(apparentClearanceLPerHour => {
+        scenarios.push(makeScenario({...scenario, ...model, halfLifeHours:scenario.halfLifeHours,
+          tmaxHours:scenario.tmaxHours, apparentClearanceLPerHour}));
+      });
+    }
+  });
+  return scenarios.filter(scenario => finitePositive(scenario.apparentVolumeL) &&
+    finitePositive(scenario.ke) && finitePositive(scenario.ka));
+}
+
+function accumulationRatioAtPeak(intervalHours, scenario, maxPreviousDoses = 300) {
+  if (!finitePositive(intervalHours) || !scenario ||
+      !finitePositive(scenario.rawPeak) || !finitePositive(scenario.ka) ||
+      !finitePositive(scenario.ke)) return null;
+  const peakTime = Number(scenario.tmaxHours);
+  const singlePeak = rawConcentration(peakTime, scenario);
+  if (!finitePositive(singlePeak)) return null;
+  let total = 0;
+  const count = Math.min(1000, Math.max(1, Math.floor(Number(maxPreviousDoses) || 300)));
+  for (let index = 0; index <= count; index++) {
+    total += rawConcentration(peakTime + index * Number(intervalHours), scenario);
+  }
+  return total / singlePeak;
 }
 
 function sumPlasmaConcentrationMgPerL(elapsedHours, scenario, administrations) {
@@ -223,6 +322,7 @@ global.PT_PK_MODEL = Object.freeze({
   rawConcentration,
   buildScenarios,
   buildConcentrationScenarios,
+  accumulationRatioAtPeak,
   sumPlasmaConcentrationMgPerL,
   routeMatches,
   normalizedSingleDose,
