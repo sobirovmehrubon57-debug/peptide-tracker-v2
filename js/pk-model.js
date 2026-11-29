@@ -310,6 +310,14 @@ function sumPlasmaConcentrationMgPerL(elapsedHours, scenario, administrations) {
   }, 0);
 }
 
+ // Dose-equivalent amount in the apparent one-compartment model: C(t) × V/F.
+ // This is not a measured total-body mass across all tissues.
+ function sumApparentAmountMg(elapsedHours, scenario, administrations) {
+   if (!scenario || !finitePositive(scenario.apparentVolumeL)) return 0;
+   return sumPlasmaConcentrationMgPerL(elapsedHours, scenario, administrations) *
+     Number(scenario.apparentVolumeL);
+ }
+
 function formatRange(range, unit, digits) {
   if (!range) return 'не установлено';
   const fmt = value => Number(value).toFixed(digits == null ? 1 : digits).replace(/\.0$/, '');
@@ -325,6 +333,7 @@ global.PT_PK_MODEL = Object.freeze({
   buildConcentrationScenarios,
   accumulationRatioAtPeak,
   sumPlasmaConcentrationMgPerL,
+  sumApparentAmountMg,
   routeMatches,
   normalizedSingleDose,
   remainingAfterPeakPercent,
