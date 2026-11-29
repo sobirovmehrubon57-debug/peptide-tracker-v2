@@ -148,3 +148,85 @@ test("calculatePenDose rejects invalid values and a target above cartridge conte
   assert.equal(Device.calculatePenDose(dosePen, 15, 0, true).ok, false);
   assert.equal(Device.calculatePenDose({ ...dosePen, totalUnits: 0 }, 15, 1, true).ok, false);
 });
+
+
+const DAY = 24 * 60 * 60 * 1000;
+const NOW = Date.parse("2026-11-29T12:00:00Z");
+const trackedPen = {
+  id: "pen-a",
+  pen: true,
+  mg: 20,
+  remainingMcg: 18000
+};
+
+test("pen forecast estimates depletion from completed records linked to the same cartridge", () => {
+  const records = [
+    { status: "done", stockId: "pen-a", dose: 2, unit: "мг", datetimeISO: new Date(NOW - 10 * DAY).toISOString() },
+    { status: "done", vialId: "pen-a", dose: 1, unit: "мг", datetimeISO: new Date(NOW).toISOString() },
+    { status: "done", stockId: "other-pen", dose: 100, unit: "мг", datetimeISO: new Date(NOW).toISOString() },
+    { status: "pending", stockId: "pen-a", dose: 20, unit: "мг", datetimeISO: new Date(NOW).toISOString() },
+    { status: "skipped", stockId: "pen-a", dose: 20, unit: "мг", datetimeISO: new Date(NOW).toISOString() },
+    { status: "done", stockId: "pen-a", dose: 50, unit: "мг", datetimeISO: new Date(NOW + DAY).toISOString() }
+  ];
+  const result = Device.forecastPenStock(trackedPen, records, NOW);
+  assert.equal(result.ok, true);
+  assert.equal(result.injectionCount, 2);
+  assert.ok(Math.abs(result.averageDailyMg - 0.3) < 1e-12);
+  assert.ok(Math.abs(result.daysRemaining - 60) < 1e-9);
+  assert.equal(result.expectedEmptyAt, NOW + 60 * DAY);
+});
+
+test("pen forecast accepts mg and mcg, and reports ignored unsupported units", () => {
+  const records = [
+    { status: "done", stockId: "pen-a", dose: 500, unit: "мкг", datetimeISO: new Date(NOW - 2 * DAY).toISOString() },
+    { status: "done", stockId: "pen-a", dose: 1, unit: "mg", datetimeISO: new Date(NOW).toISOString() },
+    { status: "done", stockId: "pen-a", dose: 10, unit: "МЕ", datetimeISO: new Date(NOW).toISOString() }
+  ];
+  const result = Device.forecastPenStock(trackedPen, records, NOW);
+  assert.equal(result.ok, true);
+  assert.equal(result.injectionCount, 2);
+  assert.equal(result.ignoredUnitCount, 1);
+  assert.ok(Math.abs(result.averageDailyMg - 0.75) < 1e-12);
+});
+
+test("pen forecast refuses to extrapolate from fewer than two completed linked injections", () => {
+  const result = Device.forecastPenStock(trackedPen, [
+    { status: "done", stockId: "pen-a", dose: 1, unit: "мг", datetimeISO: new Date(NOW - 2 * DAY).toISOString() }
+  ], NOW);
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "need-more-history");
+});
+
+test("pen forecast refuses same-day history and requires a full day of observation", () => {
+  const result = Device.forecastPenStock(trackedPen, [
+    { status: "done", stockId: "pen-a", dose: 1, unit: "мг", datetimeISO: new Date(NOW - 2 * 60 * 60 * 1000).toISOString() },
+    { status: "done", stockId: "pen-a", dose: 1, unit: "мг", datetimeISO: new Date(NOW).toISOString() }
+  ], NOW);
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "need-time-span");
+});
+
+test("pen forecast excludes records older than lookback and future-dated entries", () => {
+  const result = Device.forecastPenStock(trackedPen, [
+    { status: "done", stockId: "pen-a", dose: 1, unit: "мг", datetimeISO: new Date(NOW - 31 * DAY).toISOString() },
+    { status: "done", stockId: "pen-a", dose: 1, unit: "мг", datetimeISO: new Date(NOW + DAY).toISOString() }
+  ], NOW);
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "need-more-history");
+});
+
+test("pen forecast validates pen type and remaining stock boundaries", () => {
+  assert.equal(Device.forecastPenStock({ ...trackedPen, pen: false }, [], NOW).reason, "not-pen");
+  assert.equal(Device.forecastPenStock({ ...trackedPen, remainingMcg: 21000 }, [], NOW).reason, "invalid-stock");
+  assert.equal(Device.forecastPenStock({ ...trackedPen, remainingMcg: -1 }, [], NOW).reason, "invalid-stock");
+});
+
+test("pen forecast includes stored legacy priming consumption when present", () => {
+  const pen = { ...trackedPen, prime: 1, unitsPerMl: 100, waterMl: 2 };
+  const result = Device.forecastPenStock(pen, [
+    { status: "done", stockId: "pen-a", dose: 1, unit: "мг", datetimeISO: new Date(NOW - 2 * DAY).toISOString() },
+    { status: "done", stockId: "pen-a", dose: 1, unit: "мг", datetimeISO: new Date(NOW).toISOString() }
+  ], NOW);
+  // 0.1 mg legacy priming + 1 mg per recorded injection.
+  assert.ok(Math.abs(result.averageDailyMg - 1.1) < 1e-12);
+});
