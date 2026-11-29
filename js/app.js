@@ -2480,18 +2480,18 @@ function renderHalfLifeReference(){
  (item.sources||[]).forEach(s=>{if(s&&s.url&&/^https:\/\/\//.test(s.url))source.innerHTML+=' · <a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.label||'Дополнительный источник')+' ↗</a>';});
  if(!parameters.eligible){
   label.textContent=t12Text+' Для человеческой временной модели нет подтверждённого набора PK-параметров.';
-  details.textContent='Пользовательские интервалы и данные животных показаны отдельно и не считаются человеческим t½. По ним абсолютная концентрация мг/л не вычисляется.';
+  details.textContent='Пользовательские интервалы и данные животных показаны отдельно и не считаются человеческим t½. По ним оценка количества в модельном компартменте не рассчитывается.';
   if($('#pkIntervalModeHint'))$('#pkIntervalModeHint').textContent='Нет пригодного подтверждённого человеческого t½ для выбранной формы/пути.';
   disableTimeline('Нет подтверждённого человеческого t½');
   emptyGraph('Человеческий t½ не подтверждён');
   return;
  }
  if(!parameters.concentrationEligible){
-  label.textContent='t½ подтверждён: '+t12Text+'. Но для расчёта мг/л не хватает Tmax и/или apparent V/F для этой конкретной формы и пути.';
-  details.textContent=parameters.concentrationReason||'Неизвестный параметр не заменяется средним или предполагаемым значением. График в мг/л будет доступен только при наличии всех необходимых PK-данных.';
-  if($('#pkIntervalModeHint'))$('#pkIntervalModeHint').textContent='Период полувыведения показан в карточке, но абсолютная кривая мг/л не рассчитывается: отсутствует полный набор человеческих параметров.';
-  disableTimeline('Недостаточно данных для расчёта мг/л');
-  emptyGraph('Нет V/F или Tmax — мг/л не рассчитывается');
+  label.textContent='t½ подтверждён: '+t12Text+'. Но для оценки количества в модельном компартменте не хватает Tmax и/или apparent V/F для этой конкретной формы и пути.';
+  details.textContent=parameters.concentrationReason||'Неизвестный параметр не заменяется средним или предполагаемым значением. График в мг-экв. будет доступен только при наличии всех необходимых PK-данных.';
+  if($('#pkIntervalModeHint'))$('#pkIntervalModeHint').textContent='Период полувыведения показан в карточке, но кривая мг-экв. не рассчитывается: отсутствует полный набор человеческих параметров.';
+  disableTimeline('Недостаточно данных для расчёта мг-экв.');
+  emptyGraph('Нет V/F или Tmax — мг-экв. не рассчитывается');
   return;
  }
  const routeCompatible=PKModel.routeMatches(item.route,human.route);
@@ -2558,7 +2558,7 @@ function renderHalfLifeReference(){
  });
  const times=Array.from(sampleTimes).sort((a,b)=>a-b);
  const curves=scenarios.map(scenario=>times.map(time=>({
-  time,value:PKModel.sumPlasmaConcentrationMgPerL(time,scenario,events)
+  time,value:PKModel.sumApparentAmountMg(time,scenario,events)
  })));
  const allValues=curves.flat().map(point=>point.value).filter(Number.isFinite);
  const maximum=Math.max(0,...allValues);
@@ -2573,7 +2573,7 @@ function renderHalfLifeReference(){
  const ratio=maximum/magnitude;
  const stepFactor=[1,2,2.5,5,10].find(v=>ratio<=v)||10;
  const yMax=magnitude*stepFactor;
- const left=58,right=12,top=18,bottom=40,plotW=Math.max(1,W-left-right),plotH=Math.max(1,H-top-bottom);
+ const left=58,right=12,top=18,bottom=50,plotW=Math.max(1,W-left-right),plotH=Math.max(1,H-top-bottom);
  const x=time=>left+(time-xStart)/domain*plotW;
  const y=value=>top+(1-value/yMax)*plotH;
  pkTimelineInteraction={xStart,xEnd,baseTime,left,plotW,mode:'journal'};
@@ -2584,16 +2584,16 @@ function renderHalfLifeReference(){
  const selectedSlider=Math.round((elapsed-xStart)/domain*1000);
  if(slider){slider.disabled=false;slider.min='0';slider.max='1000';slider.step='1';slider.value=String(Math.max(0,Math.min(1000,selectedSlider)));}
  const selectedTime=baseTime+elapsed*HOUR;
- if(sliderLabel)sliderLabel.textContent='Выберите дату и время на шкале — двигайте курсор по графику';
- if(readout)readout.textContent=pkTimeLabel(selectedTime)+' · выбранный момент истории';
- const atSelection=scenarios.map(s=>PKModel.sumPlasmaConcentrationMgPerL(elapsed,s,events));
- const currentValues=scenarios.map(s=>PKModel.sumPlasmaConcentrationMgPerL(nowElapsed,s,events));
+ if(sliderLabel)sliderLabel.textContent='Двигайте ползунок или курсор по графику, чтобы выбрать дату и время (UTC)';
+ const atSelection=scenarios.map(s=>PKModel.sumApparentAmountMg(elapsed,s,events));
+ const currentValues=scenarios.map(s=>PKModel.sumApparentAmountMg(nowElapsed,s,events));
  const currentAverage=currentValues.reduce((sum,v)=>sum+v,0)/currentValues.length;
  const selectedAverage=atSelection.reduce((sum,v)=>sum+v,0)/atSelection.length;
+ if(readout)readout.textContent=pkTimeLabel(selectedTime)+' · '+formatModelAmountMg(selectedAverage)+' мг-экв. · выбранный момент';
  const peakValue=maximum;
- const metricValues=metric('В выбранный момент',formatModelAmountMgRange(atSelection))+
-  metric('Сейчас',formatModelAmountMgRange(currentValues))+
-  metric('Максимум на видимом отрезке',formatModelAmountMg(peakValue)+' мг/л')+
+ const metricValues=metric('Количество в выбранный момент',formatModelAmountMgRange(atSelection))+
+  metric('Количество сейчас',formatModelAmountMgRange(currentValues))+
+  metric('Максимум на видимом отрезке',formatModelAmountMg(peakValue)+' мг-экв.')+
   metric('Завершённых записей',String(logged.length));
  metrics.innerHTML+=metricValues;
  const formatTick=value=>formatModelAmountMg(value);
@@ -2603,13 +2603,15 @@ function renderHalfLifeReference(){
   ctx.fillText(formatTick(value),left-7,yy+3);
   ctx.strokeStyle=cssVar('--line');ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(W-right,yy);ctx.stroke();
  });
- ctx.save();ctx.translate(12,top+plotH/2);ctx.rotate(-Math.PI/2);ctx.textAlign='center';ctx.fillStyle=cssVar('--muted');ctx.fillText('мг/л плазмы',0,0);ctx.restore();
- ctx.textAlign='center';ctx.fillStyle=cssVar('--muted');ctx.font='9px sans-serif';
- for(let n=0;n<=4;n++){
-  const time=xStart+domain*n/4;
+ ctx.save();ctx.translate(12,top+plotH/2);ctx.rotate(-Math.PI/2);ctx.textAlign='center';ctx.fillStyle=cssVar('--muted');ctx.fillText('мг-экв.',0,0);ctx.restore();
+ ctx.textAlign='center';ctx.fillStyle=cssVar('--muted');ctx.font='10px sans-serif';
+ for(let n=0;n<=2;n++){
+  const time=xStart+domain*n/2;
   const tickDate=new Date(baseTime+time*HOUR);
-  const tick=tickDate.toLocaleString('ru-RU',{timeZone:'UTC',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-  ctx.fillText(tick,x(time),H-8);
+  const date=tickDate.toLocaleDateString('ru-RU',{timeZone:'UTC',day:'2-digit',month:'2-digit'});
+  const clock=tickDate.toLocaleTimeString('ru-RU',{timeZone:'UTC',hour:'2-digit',minute:'2-digit'});
+  ctx.fillText(date,x(time),H-23);
+  ctx.fillText(clock+' UTC',x(time),H-8);
  }
  const center=times.map((time,index)=>({
   time,
@@ -2626,7 +2628,7 @@ function renderHalfLifeReference(){
  ctx.strokeStyle=cssVar('--accent');ctx.lineWidth=2.2;ctx.stroke();
  events.forEach(event=>{
   if(event.timeHours<xStart||event.timeHours>xEnd)return;
-  const value=scenarios.reduce((sum,s)=>sum+PKModel.sumPlasmaConcentrationMgPerL(event.timeHours,s,events),0)/scenarios.length;
+  const value=scenarios.reduce((sum,s)=>sum+PKModel.sumApparentAmountMg(event.timeHours,s,events),0)/scenarios.length;
   ctx.save();ctx.strokeStyle=cssVar('--ok');ctx.setLineDash([2,4]);ctx.beginPath();
   ctx.moveTo(x(event.timeHours),top);ctx.lineTo(x(event.timeHours),H-bottom);ctx.stroke();
   ctx.beginPath();ctx.arc(x(event.timeHours),y(value),3.5,0,Math.PI*2);ctx.fillStyle=cssVar('--ok');ctx.fill();ctx.restore();
@@ -2635,33 +2637,34 @@ function renderHalfLifeReference(){
  ctx.save();ctx.strokeStyle=cssVar('--ok');ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x(elapsed),top);ctx.lineTo(x(elapsed),H-bottom);ctx.stroke();
  ctx.beginPath();ctx.arc(x(elapsed),selectedY,5,0,Math.PI*2);ctx.fillStyle=cssVar('--ok');ctx.fill();ctx.restore();
  const delta=currentAverage-selectedAverage;
- label.textContent='Модельная концентрация '+item.name+' в плазме (мг/л) по '+logged.length+
-  ' завершённым записям. Зелёные вертикальные отметки — фактические даты введения; синяя линия — средняя кривая доступных сценариев, полупрозрачная полоса — диапазон от опубликованных значений t½/Tmax/V/F.';
+ label.textContent='Расчётное количество '+item.name+' в модельном распределительном компартменте (мг-экв.) по '+logged.length+
+  ' завершённым записям. Значение получается из модельной концентрации, умноженной на apparent V/F. Зелёные отметки — фактические даты введения; синяя линия — средняя оценка, полупрозрачная полоса — диапазон опубликованных сценариев.';
  const detailsParts=[
   'Выбранный момент: '+pkTimeLabel(selectedTime)+'.',
-  'Расчётная концентрация: '+formatModelAmountMgRange(atSelection)+'.',
+  'Расчётное количество в модельном компартменте: '+formatModelAmountMgRange(atSelection)+'.',
   'Сейчас: '+formatModelAmountMgRange(currentValues)+'.',
-  'Изменение от выбранной точки до сейчас по средней кривой: '+(delta>=0?'+':'')+formatModelAmountMg(delta)+' мг/л.',
-  'Модель использует дозы в мг, точные даты/время завершённых записей и человеческие параметры этой формы/пути.',
+  'Изменение от выбранной точки до сейчас по средней кривой: '+(delta>=0?'+':'')+formatModelAmountMg(delta)+' мг-экв.',
+  'Модель использует дозы в мг, точные даты/время завершённых записей и подтверждённые человеческие параметры этой формы/пути.',
+  'Оценка количества рассчитывается как модельная концентрация × apparent V/F для соответствующего сценария.',
   'Исключено из-за несовпадения пути: '+routeExcluded.length+'; неподдерживаемые единицы (например, МЕ): '+unitExcluded.length+'; дозы вне опубликованного исследованного диапазона: '+doseExcluded.length+'; будущие планы не включены: '+pending.length+'.',
   human.concentrationModel&&human.concentrationModel.note||'',
-  'Это популяционная однокамерная оценка, а не измерение крови и не мг вещества во всём организме.'
+  'Это популяционная оценка количества в модельном компартменте (мг-экв.), а не точная масса препарата во всех тканях и органах и не результат измерения.'
  ].filter(Boolean);
  details.textContent=detailsParts.join(' ');
  if(breakdown){
   const contributions=events.map(event=>{
-   const vals=scenarios.map(s=>PKModel.sumPlasmaConcentrationMgPerL(elapsed,s,[event]));
+   const vals=scenarios.map(s=>PKModel.sumApparentAmountMg(elapsed,s,[event]));
    return {event,low:Math.min(...vals),high:Math.max(...vals),mean:vals.reduce((sum,v)=>sum+v,0)/vals.length};
   }).sort((a,b)=>b.mean-a.mean);
   const rows=contributions.slice(0,10).map(entry=>{
    const record=entry.event.record;
    const value=Math.abs(entry.high-entry.low)<Math.max(1e-12,entry.high*0.0005)
-    ?formatModelAmountMg(entry.mean)+' мг/л':formatModelAmountMg(entry.low)+'–'+formatModelAmountMg(entry.high)+' мг/л';
+    ?formatModelAmountMg(entry.mean)+' мг-экв.':formatModelAmountMg(entry.low)+'–'+formatModelAmountMg(entry.high)+' мг-экв.';
    return '<div class="pk-injection-row"><span>'+esc(pkTimeLabel(new Date(record.datetimeISO).getTime()))+
     '<span class="muted">'+esc(String(record.dose)+' '+String(record.unit||''))+'</span></span><b>'+value+'</b></div>';
   }).join('');
   const hidden=contributions.length>10?'<p class="muted small">И ещё '+(contributions.length-10)+' более ранних записей.</p>':'';
-  breakdown.innerHTML='<h4>Вклад каждой завершённой записи в выбранный момент</h4>'+rows+hidden;
+  breakdown.innerHTML='<h4>Вклад каждой завершённой записи в модельное количество</h4>'+rows+hidden;
  }
 }
 
@@ -2760,7 +2763,7 @@ function renderChartNow(){
   const tooltip = $('#chartTooltip'), now = Date.now();
   const compareLabelEl=$('#chartCompareLabel'),compareSelectEl=$('#chartPep2');
   const rangeDays = chartRange === '30d' ? 30 : chartRange === '90d' ? 90 : chartRange === 'all' ? null : 7;
-  if (titleEl) titleEl.textContent = pep ? 'Расчётная концентрация в плазме (мг/л) · ' + pep.name : 'Расчётная концентрация в плазме · мг/л';
+  if (titleEl) titleEl.textContent = pep ? 'Расчётное количество в модельном компартменте (мг-экв.) · ' + pep.name : 'Расчётное количество в модельном компартменте · мг-экв.';
   if (!pep){
     nowBox.textContent = 'Выберите соединение для построения модели.';
     warn.style.display = 'none';
