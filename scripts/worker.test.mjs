@@ -94,7 +94,7 @@ test("usage endpoint requires Telegram authentication", async () => {
 });
 
 test("usage endpoint reports when analytics credentials are not configured", async () => {
-  const initData = await signedInitData({ id: 987654321 });
+  const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
   const response = await Worker.fetch(new Request("https://example.workers.dev/api/v1/usage", { headers: { Authorization: "tma " + initData } }), {
     TELEGRAM_BOT_TOKEN: BOT_TOKEN, APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io"
   });
