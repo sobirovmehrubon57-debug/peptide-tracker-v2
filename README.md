@@ -107,15 +107,10 @@ This is a reachability check, not a scientific literature review or a verificati
 
 The administration form accepts one past date per line for bulk backfilling. The selected time is reused for every date; duplicate, invalid and future dates are rejected. Bulk backfilled records are marked completed so the journal timeline and PK chart use their actual timestamps. They do not consume current vial or consumable balances. Existing journal records can be edited or deleted from the history screen.
 
+
 ## Schedules and reminders
 
 Schedules can repeat daily, on selected weekdays, every N days or on explicit dates. Each schedule has a monthly calendar view and can be edited or paused. Editing replaces only future pending events after confirmation; completed, skipped and past records remain in the journal. Existing Telegram pop-up reminders run only while the Mini App is open; this project does not configure background push notifications.
-
-
-## Deleting synchronized personal data
-
-The Settings screen requires the explicit confirmation word `УДАЛИТЬ` before clearing account records. In Telegram, the app removes only its own CloudStorage keys (`pt_n` and `pt_c*`) and sends an authenticated DELETE request to the Worker. D1 clears the active personal payload and retains a minimal tombstone (Telegram user ID, revision and deletion time) so updated devices do not silently restore stale snapshots. This does not erase provider Time Travel backups, downloaded JSON exports or copies outside the app; retention depends on the provider and its policies.
-
 
 ## Deleting synchronized personal data
 
