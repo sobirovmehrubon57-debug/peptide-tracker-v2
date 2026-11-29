@@ -431,6 +431,66 @@ builtinById("d58").pkDetails.human.halfLifeType="depot_release";
 builtinById("d59").pkDetails.human.halfLifeType="effective";
 builtinById("d61").pkDetails.human.halfLifeType="effective";
 
+/* Machine-readable time-to-peak and study-interval fields for the time-based PK view.
+   Ranges are kept as ranges; a protocol interval is a modelling scenario, not a dosing instruction. */
+const PK_TIME_PROFILES = {
+ d10:{tmaxHoursRange:[0.5,1],tmaxLabel:"0.5–1 ч; медиана около 1 ч"},
+ d13:{tmaxHoursRange:[1,2],tmaxLabel:"1–2 ч"},
+ d14:{tmaxHoursRange:[0.15,0.15],tmaxLabel:"около 0.15 ч"},
+ d18:{tmaxHoursRange:[8,72],tmaxLabel:"8–72 ч",repeatIntervalHours:168,repeatIntervalLabel:"7 дней в зарегистрированной схеме клинического применения"},
+ d19:{tmaxHoursRange:[12,72],tmaxLabel:"12–72 ч; однократное SC введение, диапазон между когортами",repeatIntervalHours:168,repeatIntervalLabel:"7 дней — интервал исследованных клинических протоколов, не рекомендация"},
+ d20:{tmaxHoursRange:[24,72],tmaxLabel:"24–72 ч",repeatIntervalHours:168,repeatIntervalLabel:"7 дней по официальной инструкции для SC-формы"},
+ d22:{tmaxHoursRange:[2.1,2.1],tmaxLabel:"медиана около 2.1 ч"},
+ d24:{tmaxHoursRange:[24,72],tmaxLabel:"24–72 ч при steady state",repeatIntervalHours:168,repeatIntervalLabel:"7 дней по официальной инструкции"},
+ d25:{tmaxHoursRange:[1,3.5],tmaxLabel:"1–3.5 ч"},
+ d26:{tmaxHoursRange:[19/60,21/60],tmaxLabel:"19–21 мин"},
+ d27:{tmaxHoursRange:[0.5,0.5],tmaxLabel:"около 30 мин",repeatIntervalHours:24,repeatIntervalLabel:"24 ч — интервал из официальной инструкции"},
+ d28:{tmaxHoursRange:[23/60,23/60],tmaxLabel:"около 23 мин после SC"},
+ d30:{tmaxHoursRange:[2,6],tmaxLabel:"2–6 ч",repeatIntervalHours:24,repeatIntervalLabel:"24 ч по официальной инструкции"},
+ d31:{tmaxHoursRange:[2,7],tmaxLabel:"2–7 ч",repeatIntervalHours:24,repeatIntervalLabel:"24 ч по исторической официальной инструкции; проверь актуальный статус продукта"},
+ d34:{tmaxHoursRange:[2,4],tmaxLabel:"около 2–4 ч"},
+ d46:{tmaxHoursRange:[0.5,6],tmaxLabel:"0.5–6 ч",repeatIntervalHours:24,repeatIntervalLabel:"24 ч по официальной инструкции"},
+ d47:{tmaxHoursRange:[1.2,23],tmaxLabel:"1.2–23 ч",repeatIntervalHours:24,repeatIntervalLabel:"24 ч по официальной инструкции"},
+ d48:{tmaxHoursRange:[0.5,1],tmaxLabel:"0.5–1 ч",repeatIntervalHours:24,repeatIntervalLabel:"24 ч — интервал исследованного режима/инструкции"},
+ d49:{tmaxHoursRange:[1,1.5],tmaxLabel:"1–1.5 ч"},
+ d53:{tmaxHoursRange:[0.05,0.25],tmaxLabel:"3–15 мин после IV"},
+ d54:{tmaxHoursRange:[24,24],tmaxLabel:"около 24 ч"},
+ d55:{tmaxHoursRange:[7.5,48],tmaxLabel:"7.5–48 ч; зависит от когорты и первой/повторной дозы",repeatIntervalHours:168,repeatIntervalLabel:"7 дней — интервал клинических исследований"},
+ d56:{tmaxHoursRange:[72,72],tmaxLabel:"около 72 ч в раннем исследовании; зависит от дозы/этапа",repeatIntervalHours:168,repeatIntervalLabel:"7 дней — интервал клинических исследований"},
+ d57:{tmaxHoursRange:[0.4,0.4],tmaxLabel:"около 0.4 ч после SC"},
+ d61:{tmaxHoursRange:[8,8],tmaxLabel:"медиана около 8 ч",repeatIntervalHours:24,repeatIntervalLabel:"24 ч по официальной инструкции"},
+ d63:{tmaxHoursRange:[0.25,0.25],tmaxLabel:"медиана около 15 мин",repeatIntervalHours:24,repeatIntervalLabel:"24 ч по официальной инструкции"},
+ d64:{tmaxHoursRange:[0.75,0.75],tmaxLabel:"около 45 мин"},
+ d66:{tmaxHoursRange:[1.1,1.1],tmaxLabel:"около 1.1 ч",repeatIntervalHours:24,repeatIntervalLabel:"24 ч в изученных протоколах"}
+};
+const PK_RECORDS = new Map(DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).map(item=>[item.id,item]));
+Object.entries(PK_TIME_PROFILES).forEach(([id,profile])=>{
+ const item=PK_RECORDS.get(id); if(!item)return;
+ item.pkDetails=item.pkDetails||{human:{status:"not_established",halfLifeText:"Не установлен."},nonclinical:[]};
+ item.pkDetails.human=item.pkDetails.human||{status:"not_established",halfLifeText:"Не установлен."};
+ Object.assign(item.pkDetails.human,profile);
+});
+/* Retatrutide remains an investigational phase-3 compound; it is not an approved medicine.
+   The 6-day t½ comes from human studies; Tmax 12–72 h is cohort-dependent after SC dosing. */
+const retatrutideRecord=PK_RECORDS.get("d19");
+if(retatrutideRecord){
+ retatrutideRecord.catalogStatus="clinical";
+ retatrutideRecord.regulatoryStatus="Исследуемый тройной агонист GIP/GLP-1/глюкагоновых рецепторов; опубликованы результаты исследований фазы 3, но препарат не следует обозначать как одобренный.";
+ retatrutideRecord.pkDetails.human.tmax="12–72 ч после однократного SC введения (диапазон по когортам); в фазе 1b сообщалось 12–48 ч.";
+ retatrutideRecord.pkDetails.human.tmaxSourceUrl="https://pubmed.ncbi.nlm.nih.gov/35985340/";
+ retatrutideRecord.pkDetails.human.tmaxSourceLabel="Cell Metabolism, first-in-human phase 1 study";
+ retatrutideRecord.pkDetails.human.note="Терминальный t½ около 6 дней; Tmax зависит от дозы/когорты. Модель ниже — нормированная одно-компартментная аппроксимация, не измеренная индивидуальная концентрация.";
+ retatrutideRecord.pkDetails.human.confidence="moderate";
+ retatrutideRecord.pkDetails.human.confidenceLabel="Умеренный: опубликованные клинические исследования";
+}
+const testosteroneRecord=PK_RECORDS.get("d21");
+if(testosteroneRecord){
+ testosteroneRecord.catalogType="hormone";
+ testosteroneRecord.catalogStatus="approved";
+ testosteroneRecord.catalogVisible=true;
+ testosteroneRecord.regulatoryStatus="Рецептурный андрогенный препарат; включён в группу гормонов, а не в пептидные соединения. Для масляного depot терминальный t½ в инструкции не следует подменять длительностью высвобождения.";
+}
+
 /* Action classes are mechanism-oriented; uncertain mechanisms are explicitly marked. */
 const ACTION_CLASSES={
  growth_hormone_axis:"Ось GHRH / GHSR и секреция гормона роста",
@@ -476,7 +536,7 @@ DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(item=>{
  item.actionClass=ACTION_CLASS_BY_ID[item.id]||"other_research";
  item.actionClassLabel=ACTION_CLASSES[item.actionClass];
 });
-const ARCHIVED_CATALOG_IDS = new Set(["d21"]);
+const ARCHIVED_CATALOG_IDS = new Set([]);
 const FEATURED_CATALOG_IDS = new Set([
  "d1","d2","d3","d4","d6","d7","d8","d9","d10","d11","d13","d14","d15","d16","d18","d19","d20",
  "d39","d40","d41","d42","d43","d44","d45","d48","d49","d50","d51","d52","d53","d54","d55","d56","d57","d58","d59","d60","d61","d62","d63","d64","d65","d66"
