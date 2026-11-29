@@ -72,7 +72,6 @@ if (TG) {
  const syncViewport=()=>{const height=TG.viewportStableHeight||TG.viewportHeight||window.innerHeight;document.documentElement.style.setProperty('--app-height',height+'px');};
  syncViewport();if(TG.onEvent)TG.onEvent('viewportChanged',syncViewport);
 }
-window.addEventListener('resize',()=>{if($('#screen-chart').classList.contains('active'))drawChart();});
 
 // Применяем цвета темы Telegram; значения по умолчанию — тёмные
 function applyTheme(){
@@ -164,6 +163,7 @@ function askConfirm(title, text, onYes, onNo){
 /* ================= Навигация ================= */
 const screens = ['today','history','peptides','chart','vials'];
 function show(name){
+  if (name !== 'chart' && chartDrawFrame){ cancelAnimationFrame(chartDrawFrame); chartDrawFrame = 0; }
   screens.forEach(s => $('#screen-' + s).classList.toggle('active', s === name));
   $('#screen-settings').classList.remove('active'); $('#screen-stats').classList.remove('active');
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.screen === name));
@@ -1638,31 +1638,12 @@ function showChartEmpty(message){
 function showChartCanvas(){const canvas=$('#chartCanvas'),empty=$('#chartEmpty');if(canvas)canvas.hidden=false;if(empty)empty.hidden=true;}
 $('#chartPkDetails').onclick=()=>{const p=byId(peptides,$('#chartPep').value);if(p){show('peptides');openPepCard(p.id);}};
 
-// Диапазон графика объявлен в новом PK-разделе ниже.
-document.querySelectorAll('#chartTimeframe button').forEach(b => b.onclick = () => {
-  if (chartRange === b.dataset.range) return;
-  chartRange = b.dataset.range;
-  document.querySelectorAll('#chartTimeframe button').forEach(x => x.classList.toggle('on', x === b));
-  drawChart();
-});
-
-// Заглушка на пустом канвасе
-function chartPlaceholder(canvas, msg){
-  const ctx = canvas.getContext('2d');
-  const dpr = window.devicePixelRatio || 1;
-  const W = canvas.clientWidth, H = canvas.clientHeight || 260;
-  canvas.width = W * dpr; canvas.height = H * dpr; ctx.scale(dpr, dpr);
-  ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = cssVar('--muted'); ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText(msg, W / 2, H / 2);
-}
-
 // Совместимость с прежними вызовами: значение — только модельный остаточный эквивалент в мг.
 function concAt(pep, ts){
   const result = calculateResidualMg(pep, injections, ts);
   return result.value == null ? 0 : result.value;
 }
-let chartRange = '7d', chartHoverPoints = [];
+let chartRange = '7d', chartHoverPoints = [], chartDrawFrame = 0;
 document.querySelectorAll('#chartTimeframe button').forEach(b => b.onclick = () => {
   if (chartRange === b.dataset.range) return;
   chartRange = b.dataset.range;
@@ -1677,7 +1658,7 @@ function chartPlaceholder(canvas, msg){
   ctx.fillText(msg, W/2, H/2);
   chartHoverPoints = [];
 }
-function drawChart(){
+function renderChartNow(){
   const pep = byId(peptides, $('#chartPep').value);
   const canvas = $('#chartCanvas'), warn = $('#chartWarn'), nowBox = $('#chartNow'), titleEl = $('#chartTitle');
   const tooltip = $('#chartTooltip'), now = Date.now();
@@ -1699,7 +1680,9 @@ function drawChart(){
   }
   showChartCanvas();
   const ctx = canvas.getContext('2d'), dpr = window.devicePixelRatio || 1;
-  const W = Math.max(1, canvas.clientWidth), H = canvas.clientHeight || 290;
+  const rect = canvas.getBoundingClientRect();
+  const W = Math.max(1, Math.round(rect.width || canvas.clientWidth));
+  const H = Math.max(1, Math.round(rect.height || canvas.clientHeight || 290));
   canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,W,H);
   const done = injections.filter(i => i.peptideId === pep.id && i.status === 'done' && new Date(i.datetimeISO).getTime() <= now);
@@ -1816,6 +1799,15 @@ function drawChart(){
   if(future.length){ctx.fillStyle=cssVar('--warn');ctx.fillRect(pl+122,pt+20,7,7);ctx.fillStyle=cssVar('--muted');ctx.fillText('план (пунктир)',pl+133,pt+27);}
   chartHoverPoints=actualPoints.map(p=>({x:x(p.t),t:p.t,v:p.v}));
   if(tooltip) tooltip.textContent='Сейчас: '+current.toFixed(4)+' мг-экв. · кривая построена только по выполненным записям.';
+}
+function drawChart(){
+  if (chartDrawFrame) cancelAnimationFrame(chartDrawFrame);
+  chartDrawFrame = requestAnimationFrame(() => {
+    chartDrawFrame = 0;
+    const screen = $('#screen-chart');
+    if (!screen || !screen.classList.contains('active')) return;
+    renderChartNow();
+  });
 }
 function fillChart2(){
   const sel = $('#chartPep2'), cur = sel.value;
