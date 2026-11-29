@@ -104,6 +104,42 @@
             "confidenceLabel": {
               "type": "string",
               "minLength": 1
+            },
+            "route": {
+              "type": "string",
+              "minLength": 1
+            },
+            "population": {
+              "type": "string",
+              "minLength": 1
+            },
+            "note": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tmax": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tmaxRangeHours": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "description": "Reported human time-to-maximum-concentration range in hours."
+            },
+            "halfLifeType": {
+              "enum": [
+                "terminal",
+                "effective",
+                "depot_release"
+              ]
+            },
+            "graphEligible": {
+              "type": "boolean"
             }
           }
         },
@@ -130,27 +166,6 @@
       "minLength": 1
     },
     "actionClassLabel": {
-      "type": "string",
-      "minLength": 1
-    },
-    "tmaxRangeHours": {
-      "type": "array",
-      "minItems": 2,
-      "maxItems": 2,
-      "items": {
-        "type": "number",
-        "exclusiveMinimum": 0
-      },
-      "description": "Reported human Tmax range in hours."
-    },
-    "halfLifeType": {
-      "enum": [
-        "terminal",
-        "effective",
-        "depot_release"
-      ]
-    },
-    "humanRoute": {
       "type": "string",
       "minLength": 1
     }
