@@ -12,15 +12,16 @@ const PK = context.window.PT_PK_MODEL;
 
 test("Retatrutide uses the published six-day human half-life and 12–72 h Tmax range", () => {
   const item = {
-    halfLifeHours: 144,
+    halfLifeHours: null,
+    halfLifeRangeHours: [134, 165],
     pkEvidence: "human_study",
     pkDetails: { human: { graphEligible: true, tmaxRangeHours: [12, 72] } }
   };
   const p = PK.resolveParameters(item);
   assert.equal(p.eligible, true);
-  assert.deepEqual(Array.from(p.halfLifeHours), [144, 144]);
+  assert.deepEqual(Array.from(p.halfLifeHours), [134, 165]);
   assert.deepEqual(Array.from(p.tmaxHours), [12, 72]);
-  assert.equal(PK.buildScenarios(p).length, 2);
+  assert.equal(PK.buildScenarios(p).length, 4);
 });
 
 test("one-compartment elimination after the peak halves at one half-life", () => {
@@ -89,4 +90,14 @@ test("unverified and unknown human PK are not plotted as human profiles", () => 
   });
   assert.equal(p.eligible, false);
   assert.deepEqual(Array.from(PK.buildScenarios(p)), []);
+});
+
+test("half-life ranges parsed from reported text never become a midpoint", () => {
+  const p = PK.resolveParameters({
+    halfLifeHours: 0.555,
+    pkEvidence: "human_study",
+    pkDetails: { human: { graphEligible: true, halfLifeText: "0.42–0.69 ч" } }
+  });
+  assert.equal(p.eligible, true);
+  assert.deepEqual(Array.from(p.halfLifeHours), [0.42, 0.69]);
 });
