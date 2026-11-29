@@ -174,3 +174,13 @@ test("Tmax ranges and PK type distinctions are represented in the catalogue sche
   assert.deepEqual(retatrutide.pkDetails.human.tmaxRangeHours, [12, 72]);
   assert.ok(["terminal", "effective", "depot_release"].includes(retatrutide.pkDetails.human.halfLifeType));
 });
+
+test("Retatrutide, tirzepatide and semaglutide store Tmax in the human PK section", () => {
+  for (const id of ["d18", "d19", "d20"]) {
+    const item = records.find(record => record.id === id);
+    assert.ok(item, id);
+    assert.ok(Array.isArray(item.pkDetails.human.tmaxRangeHours), id);
+    assert.equal(validate(item, schema).length, 0, id);
+  }
+  assert.deepEqual(records.find(record => record.id === "d19").pkDetails.human.tmaxRangeHours, [12, 72]);
+});
