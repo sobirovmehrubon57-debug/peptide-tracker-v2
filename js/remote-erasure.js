@@ -1,7 +1,7 @@
 (function attachRemoteErasure(root) {
   'use strict';
 
-  const OWNED_KEY = /^(?:pt_n|pt_c\\d+)$/;
+  const OWNED_KEY = /^(?:pt_n|pt_c\d+)$/;
   const CHUNK_SIZE = 100;
 
   function callbackCall(storage, method, args, expectsValue) {
