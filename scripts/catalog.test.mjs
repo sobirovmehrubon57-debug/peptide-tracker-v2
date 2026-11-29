@@ -72,15 +72,22 @@ test("legacy popular compounds are visible and unsupported human values stay unk
   assert.equal(get("d16").halfLifeHours,null);
 });
 
-test("inventory calculator does not convert drug doses into U-100 units or pen clicks",()=>{
+test("pen calculator is integrated with prescription input, label confirmation and non-splitting warnings",()=>{
   const app=readFileSync(resolve(root,"js/app.js"),"utf8");
   const html=readFileSync(resolve(root,"index.html"),"utf8");
-  assert.equal(app.includes("c-dose"),false);
-  assert.equal(app.includes("$('#v-lot')"),false);
-  assert.equal(html.includes('id="v-lot"'),false);
+  const device=readFileSync(resolve(root,"js/device-inventory.js"),"utf8");
+  assert.ok(html.includes('id="calc-target-dose-mg"'));
+  assert.ok(html.includes('id="calc-step-units"'));
+  assert.ok(html.includes('id="calc-label-confirm"'));
+  assert.ok(html.includes('id="calc-dose-output"'));
+  assert.ok(app.includes("DEVICE_INVENTORY.calculatePenDose"));
+  assert.ok(app.includes("function haptic(type)"));
+  assert.ok(device.includes("function calculatePenDose"));
+  assert.ok(device.includes("stepAligned"));
+  assert.ok(device.includes("exceedsMax"));
+  assert.ok(!device.includes("Math.ceil(doseUnits / maxSingleUnits)"));
   assert.ok(html.includes('id="v-pen-capacity"'));
   assert.ok(html.includes('id="v-pen-max"'));
-  assert.ok(html.includes('id="calc-stock-output"'));
 });
 
 test("new human and preclinical half-life entries keep route and species boundaries",()=>{
@@ -122,10 +129,11 @@ test("device inventory module is loaded and calculator UI has persistence / copy
   assert.ok(html.includes('id="stock-calc-form"'));
   for(const id of ["calc-total-units","calc-max-single","calc-save-pen","calc-copy","calc-reset"]) assert.ok(html.includes('id="'+id+'"'),id);
   assert.ok(app.includes("DEVICE_INVENTORY.savePen"));
-  assert.ok(app.includes("event.preventDefault(); renderStockCalculator();"));
-  assert.equal(app.includes("mgPerUnit"),false);
-  assert.equal(app.includes("mlPerUnit"),false);
+  assert.ok(app.includes("form.addEventListener('submit', event => {"));
+  assert.ok(app.includes("renderPenDoseCalculator();"));
+  assert.ok(app.includes("DEVICE_INVENTORY.calculatePenDose"));
   assert.ok(device.includes("function validatePen"));
+  assert.ok(device.includes("function calculatePenDose"));
 });
 
 test("legacy approved peptide medicines expose label-backed human PK fields",()=>{

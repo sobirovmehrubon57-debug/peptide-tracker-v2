@@ -196,7 +196,7 @@ nav button{min-width:0;padding:7px 1px 5px;font-size:clamp(10px,2.8vw,12px);line
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 
-/* Inventory calculator and featured catalogue */
+/* Pen calculator and featured catalogue */
 .stock-calculator{margin:12px 0;padding:12px}
 .stock-calculator>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between}
 .stock-calculator>summary::marker{color:var(--accent)}
@@ -280,3 +280,13 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .catalog-compare-source{display:inline-block;margin-top:5px;color:var(--accent);font-size:11px;text-decoration:none}
 .catalog-compare-btn:focus-visible,.catalog-compare-actions button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:420px){.catalog-compare-actions{flex-direction:column}.catalog-compare-actions .btn{width:100%}}
+
+
+.calc-dose-panel{margin:14px 0 10px;padding:12px 0;border-top:1px solid var(--line)}
+.calc-dose-panel h3{margin:0 0 6px;font-size:16px}
+.calc-confirm{display:flex;align-items:flex-start;gap:10px;margin:12px 0;padding:10px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;font-size:13px;line-height:1.45;text-transform:none;letter-spacing:0}
+.calc-confirm input{flex:0 0 20px;width:20px;min-height:20px;margin:1px 0 0;accent-color:var(--accent)}
+.calc-dose-value{font-size:24px!important;color:var(--accent)}
+.calc-status-ok,.calc-status-warn{margin-top:10px;padding:10px;border-radius:9px;font-size:13px;line-height:1.4}
+.calc-status-ok{background:rgba(52,199,89,.12);color:var(--ok)}
+.calc-status-warn{background:rgba(255,159,10,.14);color:var(--warn)}

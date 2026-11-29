@@ -79,6 +79,68 @@
     };
   }
 
+  function calculatePenDose(pen, requestedDoseMg, stepUnits, confirmedLabel) {
+    if (confirmedLabel !== true) {
+      return { ok: false, error: 'Сначала подтвердите маркировку именно этой ручки и картриджа' };
+    }
+
+    const totalUnits = parseNum(pen && pen.totalUnits);
+    const cartridgeMl = parseNum(pen && pen.cartridgeMl);
+    const drugMg = parseNum(pen && pen.drugMg);
+    const doseMg = parseNum(requestedDoseMg);
+    const step = parseNum(stepUnits);
+    const maxRaw = pen && pen.maxSingleUnits;
+    const maxSingleUnits = maxRaw == null || String(maxRaw).trim() === ''
+      ? null
+      : parseNum(maxRaw);
+
+    if (!(Number.isFinite(totalUnits) && totalUnits > 0)) {
+      return { ok: false, error: 'Укажите полную шкалу ручки по инструкции производителя' };
+    }
+    if (!(Number.isFinite(cartridgeMl) && cartridgeMl > 0)) {
+      return { ok: false, error: 'Укажите объём картриджа по маркировке' };
+    }
+    if (!(Number.isFinite(drugMg) && drugMg > 0)) {
+      return { ok: false, error: 'Укажите общее количество вещества по маркировке' };
+    }
+    if (!(Number.isFinite(doseMg) && doseMg > 0)) {
+      return { ok: false, error: 'Введите положительную дозу из назначения в мг' };
+    }
+    if (doseMg > drugMg) {
+      return { ok: false, error: 'Указанная доза превышает всё количество вещества в картридже' };
+    }
+    if (!(Number.isFinite(step) && step > 0)) {
+      return { ok: false, error: 'Шаг установки ручки должен быть больше 0' };
+    }
+    if (maxSingleUnits != null &&
+        (!(Number.isFinite(maxSingleUnits) && maxSingleUnits > 0) ||
+         maxSingleUnits > totalUnits)) {
+      return { ok: false, error: 'Максимум на окне должен соответствовать маркировке и не превышать полную шкалу' };
+    }
+
+    const mgPerUnit = drugMg / totalUnits;
+    const mlPerUnit = cartridgeMl / totalUnits;
+    const doseUnits = doseMg / mgPerUnit;
+    const volumeMl = doseUnits * mlPerUnit;
+    const stepCount = doseUnits / step;
+    const stepAligned = Math.abs(stepCount - Math.round(stepCount)) <=
+      Math.max(1e-8, Math.abs(stepCount) * 1e-8);
+    const exceedsMax = maxSingleUnits != null &&
+      doseUnits > maxSingleUnits + Math.max(1e-8, maxSingleUnits * 1e-8);
+
+    return {
+      ok: true,
+      requestedDoseMg: doseMg,
+      doseUnits,
+      volumeMl,
+      mgPerUnit,
+      stepUnits: step,
+      stepAligned,
+      maxSingleUnits,
+      exceedsMax
+    };
+  }
+
   function storageRef(explicitStorage) {
     if (explicitStorage) return explicitStorage;
     try { return root.localStorage; }
@@ -127,6 +189,7 @@
     format,
     validatePen,
     summarizeInventory,
+    calculatePenDose,
     loadPen,
     savePen,
     clearPen

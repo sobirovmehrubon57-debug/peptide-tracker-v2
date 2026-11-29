@@ -647,9 +647,9 @@ $('#catalogCategory').onchange = renderPeptides;
 $('#catalogStatus').onchange = renderPeptides;
 // Строка «ключ — значение» для карточки
 const kv = (k, v) => '<div class="kv"><span>' + k + '</span><b>' + esc(v || '—') + '</b></div>';
-// Inventory-only calculator: tracks label contents and remaining stock.
-// It intentionally does not calculate an administration dose, syringe marks or pen clicks.
+// Pen calculator and stock inventory: device values are read from the exact product label.
 let stockCalcSummary = null;
+let penDoseSummary = null;
 function stockCalcOptionalNum(id){
   const value = $('#' + id).value;
   return String(value == null ? '' : value).trim() === '' ? null : DEVICE_INVENTORY.parseNum(value);
@@ -667,6 +667,71 @@ function stockCalcSyringeMl(){
   $('#calc-custom-wrap').hidden = type !== 'custom';
   return type === 'custom' ? DEVICE_INVENTORY.parseNum($('#calc-custom-ml').value) : DEVICE_INVENTORY.parseNum(type);
 }
+function renderPenDoseCalculator(){
+  const out = $('#calc-dose-output');
+  if (!out) return;
+  penDoseSummary = null;
+  const doseRaw = $('#calc-target-dose-mg').value;
+  const stepRaw = $('#calc-step-units').value;
+  const confirmed = $('#calc-label-confirm').checked;
+  if (String(doseRaw || '').trim() === ''){
+    out.innerHTML = '<span class="muted small">Введите дозу из назначения и подтвердите паспортные данные конкретной ручки.</span>';
+    return;
+  }
+  const result = DEVICE_INVENTORY.calculatePenDose(stockCalcPenFields(), doseRaw, stepRaw, confirmed);
+  if (!result.ok){
+    out.innerHTML = '<span class="err show">' + esc(result.error) + '</span>';
+    return;
+  }
+  penDoseSummary = result;
+  const fmt = DEVICE_INVENTORY.format;
+  const warningStep = result.stepAligned
+    ? '<div class="calc-status-ok">Расчётное значение совпадает с указанным шагом установки.</div>'
+    : '<div class="calc-status-warn">Точное значение не соответствует указанному шагу ручки. Не округляйте результат самостоятельно; сверьте параметры с инструкцией и специалистом.</div>';
+  const warningMax = result.exceedsMax
+    ? '<div class="calc-status-warn">Расчётное значение выше максимума окна этой ручки. Не делите дозу автоматически и не меняйте схему введения — проверьте назначение с врачом или фармацевтом.</div>'
+    : '';
+  out.innerHTML =
+    '<div class="calc-output-grid">' +
+      '<div><span class="muted small">Расчётное значение шкалы</span><b class="calc-dose-value">' + fmt(result.doseUnits, 3) + ' ед.</b></div>' +
+      '<div><span class="muted small">Соответствующий объём</span><b>' + fmt(result.volumeMl, 3) + ' мл</b></div>' +
+      '<div><span class="muted small">Содержание на 1 ед. шкалы</span><b>' + fmt(result.mgPerUnit, 5) + ' мг/ед.</b></div>' +
+      '<div><span class="muted small">Введённая назначенная доза</span><b>' + fmt(result.requestedDoseMg, 3) + ' мг</b></div>' +
+    '</div>' + warningStep + warningMax +
+    '<button type="button" class="btn" id="calc-dose-copy" style="margin-top:10px">Копировать результат</button>';
+  $('#calc-dose-copy').addEventListener('click', copyPenDoseSummary);
+}
+async function copyPenDoseSummary(){
+  if (!penDoseSummary) return;
+  const r = penDoseSummary, fmt = DEVICE_INVENTORY.format;
+  const text = [
+    'Расчёт по маркировке конкретной шприц-ручки',
+    'Назначенная доза: ' + fmt(r.requestedDoseMg, 3) + ' мг',
+    'Расчётное значение шкалы: ' + fmt(r.doseUnits, 3) + ' ед.',
+    'Соответствующий объём: ' + fmt(r.volumeMl, 3) + ' мл',
+    'Содержание на 1 ед. шкалы: ' + fmt(r.mgPerUnit, 5) + ' мг/ед.',
+    'Шаг установки совпадает: ' + (r.stepAligned ? 'да' : 'нет'),
+    'Выше максимума окна: ' + (r.exceedsMax ? 'да' : 'нет'),
+    'Сверьте результат с маркировкой, инструкцией устройства и назначением.'
+  ].join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Результат скопирован');
+    haptic('light');
+  } catch (error) {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    const copied = document.execCommand('copy');
+    area.remove();
+    toast(copied ? 'Результат скопирован' : 'Не удалось скопировать результат');
+    haptic('light');
+  }
+}
 function renderStockCalculator(){
   const out = $('#calc-stock-output');
   if (!out) return;
@@ -676,8 +741,8 @@ function renderStockCalculator(){
   const empty = ['calc-total-mg','calc-total-ml','calc-total-units','calc-max-single','calc-remaining-ml']
     .every(id => String($('#' + id).value || '').trim() === '');
   stockCalcSummary = null;
-  if (empty){
-    out.innerHTML = '<span class="muted small">Введите значения с маркировки и фактический остаток, чтобы сверить запас.</span>';
+  if (empty || remainingRaw == null){
+    out.innerHTML = '<span class="muted small">Для учёта запаса укажите фактический остаток жидкости в мл. Расчёт назначенной дозы отображается выше отдельно.</span>';
     return;
   }
   const result = DEVICE_INVENTORY.summarizeInventory(pen, remainingRaw, syringeMl);
@@ -704,7 +769,7 @@ function renderStockCalculator(){
       scaleRow +
     '</div>' +
     '<div class="muted small" style="margin-top:8px">' + compare + '</div>' +
-    '<div class="muted small">Шкала и максимум показаны только как паспортные данные устройства. Расчёт не связывает единицы шкалы с массой препарата, не определяет дозу и не считает щелчки.</div>';
+    '<div class="muted small">Этот блок предназначен для учёта объёма запаса. Пересчёт назначенной дозы в шкалу ручки и объём жидкости показан в блоке выше.</div>';
 }
 function loadStockCalculatorSettings(){
   const saved = DEVICE_INVENTORY.loadPen();
@@ -755,10 +820,29 @@ function initStockCalculator(){
     }, 120);
   });
   loadStockCalculatorSettings();
-  form.addEventListener('submit', event => { event.preventDefault(); renderStockCalculator(); });
-  ['calc-total-units','calc-total-mg','calc-total-ml','calc-max-single','calc-remaining-ml','calc-custom-ml'].forEach(id => {
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    renderStockCalculator();
+    renderPenDoseCalculator();
+    if (penDoseSummary && TG && TG.HapticFeedback) {
+      try { TG.HapticFeedback.notificationOccurred(
+        penDoseSummary.exceedsMax || !penDoseSummary.stepAligned ? 'warning' : 'success'
+      ); } catch (error) {}
+    }
+  });
+  ['calc-total-units','calc-total-mg','calc-total-ml','calc-max-single'].forEach(id => {
+    $('#' + id).addEventListener('input', () => {
+      renderStockCalculator();
+      renderPenDoseCalculator();
+    });
+  });
+  ['calc-remaining-ml','calc-custom-ml'].forEach(id => {
     $('#' + id).addEventListener('input', renderStockCalculator);
   });
+  ['calc-target-dose-mg','calc-step-units'].forEach(id => {
+    $('#' + id).addEventListener('input', renderPenDoseCalculator);
+  });
+  $('#calc-label-confirm').addEventListener('change', renderPenDoseCalculator);
   $('#calc-syringe-type').addEventListener('change', renderStockCalculator);
   $('#calc-save-pen').addEventListener('click', saveStockCalculatorSettings);
   $('#calc-copy').addEventListener('click', copyStockCalculatorSummary);
@@ -766,11 +850,14 @@ function initStockCalculator(){
     form.reset();
     DEVICE_INVENTORY.clearPen();
     stockCalcSummary = null;
+    penDoseSummary = null;
     renderStockCalculator();
+    renderPenDoseCalculator();
     toast('Поля калькулятора очищены');
     haptic('light');
   });
   renderStockCalculator();
+  renderPenDoseCalculator();
 }
 initStockCalculator();
 

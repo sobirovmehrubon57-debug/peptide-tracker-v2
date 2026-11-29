@@ -13,7 +13,7 @@ Publishing this repository updates the website. It does not change the Mini App 
 - css/app.css — responsive styling and Telegram/iOS safe-area layout
 - js/catalog-data.js — built-in catalogue and source-linked pharmacokinetic data
 - js/app.js — UI, local/cloud storage, records, inventory and chart logic
-- js/device-inventory.js — strict input parsing, device-label validation, inventory summaries and safe local-storage helpers
+- js/device-inventory.js — strict input parsing, manufacturer-label validation, pen-scale dose conversion, inventory summaries and safe local-storage helpers
 - js/catalog-enhancements.js — fuzzy search/transliteration, favorites, recently viewed entries, deep-link resolution and accessibility preference storage
 - scripts/validate.mjs — HTML, asset and JavaScript syntax validation
 - scripts/catalog.test.mjs — catalogue, PK evidence and app bootstrap regression tests
@@ -31,6 +31,10 @@ Requires Node.js 22 or newer:
     node --test scripts/catalog.test.mjs scripts/device-inventory.test.mjs scripts/catalog-enhancements.test.mjs
 
 GitHub Actions runs checks on pull requests and publishes GitHub Pages after successful validation on pushes to main.
+
+## Pen calculator
+
+The catalogue screen includes a pen calculator that derives a device-scale setting and corresponding liquid volume from the prescribed amount and the total active-ingredient content, cartridge volume and total dose scale printed for the same pen/cartridge. The user must explicitly confirm that the figures refer to the same device and that its scale is proportional to the labelled contents. The calculator checks the stated device increment and maximum window value; it does not round an unachievable setting or automatically split a dose. Device-specific instructions and the prescription remain authoritative.
 
 ## Catalog discovery and accessibility
 The compound catalogue supports fuzzy matching across names, aliases and search terms with Cyrillic-to-Latin transliteration and small spelling-error tolerance. Favorites and the five most recently opened cards are stored locally. A compound can be opened from a `?compound=<id>` link or Telegram Mini App `start_param`; cards can be shared as deep links. PK detail rows show a field-level source link when the data provide one, otherwise the profile-level source is used. A large-text preference is stored locally.
