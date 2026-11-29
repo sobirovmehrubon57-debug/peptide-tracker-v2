@@ -161,7 +161,6 @@
     const primeMcg = Number(pen.prime) > 0 && Number(pen.unitsPerMl) > 0 && Number(pen.waterMl) > 0
       ? Number(pen.prime) / (Number(pen.unitsPerMl) * Number(pen.waterMl)) * totalMcg
       : 0;
-    let usedMcg = 0;
     let ignoredUnitCount = 0;
     const valid = [];
 
@@ -179,7 +178,6 @@
       else { ignoredUnitCount++; return; }
 
       const consumedMcg = doseMcg + primeMcg;
-      usedMcg += consumedMcg;
       valid.push({ timestamp, consumedMcg });
     });
 
