@@ -547,20 +547,15 @@ function renderPeptides(){
     const favorite = favorites.includes(p.id);
     const div = document.createElement('div');
     div.className = 'card catalog-card';
-    div.setAttribute('role','button');
-    div.setAttribute('tabindex','0');
-    div.setAttribute('aria-label','Открыть карточку '+p.name);
-    div.innerHTML = '<div class="row"><div class="grow"><b>' + esc(p.name) + '</b>' +
+    div.setAttribute('role','group');
+    div.innerHTML = '<div class="row"><div class="grow"><button type="button" class="catalog-open-btn" aria-label="Открыть карточку '+esc(p.name)+'"><b>' + esc(p.name) + '</b></button>' +
       (p.isCustom ? ' <span class="chip">личная запись</span>' : '') +
       (p.catalogFeatured ? ' <span class="catalog-chip featured-chip">Популярное / новое</span>' : '') +
       '<div style="margin-top:4px"><span class="catalog-chip">' + esc(kind) + '</span><span class="catalog-chip">' + esc(statusLabel) + '</span></div>' +
       '<div class="muted small">' + esc((p.target || 'Мишень не указана')) + ' · ' + esc(pkLabel) + '</div></div>' +
-      '<div class="catalog-card-actions"><button type="button" class="catalog-fav-btn" aria-label="' + (favorite ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + (favorite ? 'true' : 'false') + '">' + (favorite ? '★' : '☆') + '</button><span class="muted">›</span></div></div>';
-    div.onclick = event => { if (event.target.closest('.catalog-fav-btn')) return; openPepCard(p.id); };
-    div.onkeydown = event => {
-      if (event.target === div && (event.key === 'Enter' || event.key === ' ')){ event.preventDefault(); openPepCard(p.id); }
-    };
-    div.querySelector('.catalog-fav-btn').onclick = event => { event.stopPropagation(); toggleCatalogFavorite(p.id); };
+      '<div class="catalog-card-actions"><button type="button" class="catalog-fav-btn" aria-label="' + (favorite ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + (favorite ? 'true' : 'false') + '">' + (favorite ? '★' : '☆') + '</button></div></div>';
+    div.querySelector('.catalog-open-btn').onclick = () => openPepCard(p.id);
+    div.querySelector('.catalog-fav-btn').onclick = () => toggleCatalogFavorite(p.id);
     el.appendChild(div);
   });
 }
