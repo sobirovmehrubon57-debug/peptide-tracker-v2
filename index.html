@@ -8,7 +8,7 @@
 <title>Peptide Tracker</title>
 <!-- Официальный скрипт Telegram Mini Apps -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="./css/app.css?v=20261129-pk-model-v2">
+<link rel="stylesheet" href="./css/app.css?v=20261129-injection-sync-v3">
 </head>
 <body>
 
@@ -199,7 +199,7 @@
       <div class="muted small" id="pkReferenceDetails"></div>
       <div class="muted small" id="pkReferenceSource"></div>
     </div>
-    <label>Сравнить профиль с (каждый нормирован к 100%)</label>
+    <label id="chartCompareLabel">Сравнить профиль с (каждый нормирован к 100%; доступно для точечного t½)</label>
     <select id="chartPep2"></select>
     <div id="chartWarn" class="chip warn" style="display:none; margin-top:10px; padding:8px 12px; white-space:normal; line-height:1.4"></div>
     <div class="seg wrap" id="chartTimeframe" style="margin-bottom:10px">
@@ -470,11 +470,11 @@
 
 <div id="toast" style="position:fixed; left:50%; bottom:96px; transform:translateX(-50%); background:var(--panel2); border:1px solid var(--line); color:var(--text); padding:10px 16px; border-radius:12px; font-size:14px; z-index:60; opacity:0; transition:opacity .25s; pointer-events:none; max-width:90%; text-align:center"></div>
 
-<script src="./js/catalog-data.js?v=20261129-pk-model-v2"></script>
-<script src="./js/device-inventory.js?v=20261129-pk-model-v2"></script>
-<script src="./js/catalog-enhancements.js?v=20261129-pk-model-v2"></script>
-<script src="./js/compare.js?v=20261129-pk-model-v2"></script>
-<script src="./js/pk-model.js?v=20261129-pk-model-v2"></script>
-<script src="./js/app.js?v=20261129-pk-model-v2"></script>
+<script src="./js/catalog-data.js?v=20261129-injection-sync-v3"></script>
+<script src="./js/device-inventory.js?v=20261129-injection-sync-v3"></script>
+<script src="./js/catalog-enhancements.js?v=20261129-injection-sync-v3"></script>
+<script src="./js/compare.js?v=20261129-injection-sync-v3"></script>
+<script src="./js/pk-model.js?v=20261129-injection-sync-v3"></script>
+<script src="./js/app.js?v=20261129-injection-sync-v3"></script>
 </body>
 </html>
