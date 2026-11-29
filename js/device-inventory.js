@@ -184,12 +184,94 @@
     }
   }
 
+
+  // Estimate cartridge depletion from completed injections linked to this exact stock ID.
+  // The estimate uses labelled mass units only; it never converts pen dial units or volume.
+  function forecastPenStock(pen, injectionRecords, nowMs, lookbackDays, extraUseMcg) {
+    const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    const windowDays = Number.isFinite(Number(lookbackDays)) && Number(lookbackDays) > 0
+      ? Number(lookbackDays) : 30;
+    const extraMcg = Number.isFinite(Number(extraUseMcg)) && Number(extraUseMcg) >= 0
+      ? Number(extraUseMcg) : 0;
+    const totalMcg = parseNum(pen && pen.mg) * 1000;
+    const remainingMcg = pen && Number.isFinite(pen.remainingMcg) ? pen.remainingMcg : NaN;
+    const stockId = pen && typeof pen.id === 'string' ? pen.id : '';
+
+    if (!pen || pen.pen !== true || !stockId || !Array.isArray(injectionRecords) ||
+        !Number.isFinite(now) ||
+        !(Number.isFinite(totalMcg) && totalMcg > 0) ||
+        !(Number.isFinite(remainingMcg) && remainingMcg >= 0 && remainingMcg <= totalMcg)) {
+      return { ok: false, reason: 'invalid_stock', eventCount: 0 };
+    }
+
+    const dayMs = 24 * 60 * 60 * 1000;
+    const cutoff = now - windowDays * dayMs;
+    const usage = [];
+    let ignoredUnitCount = 0;
+
+    injectionRecords.forEach(record => {
+      if (!record || record.status !== 'done' ||
+          String(record.stockId || record.vialId || '') !== stockId ||
+          (pen.peptideId && record.peptideId && record.peptideId !== pen.peptideId)) return;
+      const timestamp = new Date(record.datetimeISO).getTime();
+      if (!Number.isFinite(timestamp) || timestamp < cutoff || timestamp > now) return;
+
+      const dose = parseNum(record.dose);
+      if (!(Number.isFinite(dose) && dose > 0)) return;
+      const unit = String(record.unit || '').trim().toLowerCase();
+      let doseMcg = NaN;
+      if (unit === 'мг' || unit === 'mg') doseMcg = dose * 1000;
+      else if (unit === 'мкг' || unit === 'µg' || unit === 'ug' || unit === 'mcg') doseMcg = dose;
+      else { ignoredUnitCount++; return; }
+      if (!(Number.isFinite(doseMcg) && doseMcg > 0)) return;
+      usage.push({ timestamp, usedMcg: doseMcg + extraMcg });
+    });
+
+    usage.sort((a, b) => a.timestamp - b.timestamp);
+    if (!usage.length) return { ok: false, reason: 'no_recent_use', eventCount: 0, ignoredUnitCount };
+
+    const observationDays = (now - Math.max(cutoff, usage[0].timestamp)) / dayMs;
+    if (usage.length < 2 || observationDays < 7) {
+      return {
+        ok: false,
+        reason: 'need_more_history',
+        eventCount: usage.length,
+        observationDays,
+        ignoredUnitCount
+      };
+    }
+
+    // The first event establishes the observation baseline; only later events
+    // represent consumption measured during that interval.
+    const usedMcg = usage.slice(1).reduce((sum, item) => sum + item.usedMcg, 0);
+    const dailyUseMcg = usedMcg / observationDays;
+    if (!(dailyUseMcg > 0 && Number.isFinite(dailyUseMcg))) {
+      return { ok: false, reason: 'no_recent_use', eventCount: usage.length, ignoredUnitCount };
+    }
+
+    const remaining = Math.max(0, remainingMcg);
+    const daysLeft = remaining / dailyUseMcg;
+    return {
+      ok: true,
+      remainingMg: remaining / 1000,
+      usedMg: usedMcg / 1000,
+      dailyUseMg: dailyUseMcg / 1000,
+      daysLeft,
+      projectedEmptyAt: now + daysLeft * dayMs,
+      observationDays,
+      eventCount: usage.length,
+      lookbackDays: windowDays,
+      ignoredUnitCount
+    };
+  }
+
   root.PT_DEVICE_INVENTORY = Object.freeze({
     parseNum,
     format,
     validatePen,
     summarizeInventory,
     calculatePenDose,
+    forecastPenStock,
     loadPen,
     savePen,
     clearPen
