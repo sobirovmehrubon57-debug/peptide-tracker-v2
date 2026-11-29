@@ -24,7 +24,9 @@ const items = [
   { id: "d18", name: "Tirzepatide", aliases: ["Mounjaro", "Мунджаро", "тирзепатид"] },
   { id: "d20", name: "Semaglutide", aliases: ["Ozempic", "Wegovy", "семаглутид"] },
   { id: "d30", name: "Erdafitinib", aliases: ["Balversa", "JNJ-42756493"] },
-  { id: "d39", name: "MOTS-c", aliases: ["MOTS C"] }
+  { id: "d39", name: "MOTS-c", aliases: ["MOTS C"] },
+  { id: "d1", name: "BPC-157", aliases: ["Body Protection Compound-157"] },
+  { id: "d11", name: "GHK-Cu", aliases: ["Copper tripeptide-1", "GHK Cu"] }
 ];
 
 test("normalization transliterates Russian input into Latin search terms", () => {
@@ -38,6 +40,15 @@ test("catalog fuzzy search matches Russian aliases, English names and minor typo
   assert.ok(UX.searchScore(items[1], "ozempic") > 0);
   assert.ok(UX.searchScore(items[0], "tirzepatde") > 0);
   assert.equal(UX.searchScore(items[2], "semaglutide"), 0);
+});
+
+test("compact search handles peptide aliases when punctuation is omitted", () => {
+  assert.ok(UX.searchScore(items[4], "BPC157") > 0);
+  assert.ok(UX.searchScore(items[4], "BPC-157") > 0);
+  assert.ok(UX.searchScore(items[5], "GHKCU") > 0);
+  assert.ok(UX.searchScore(items[5], "GHK-Cu") > 0);
+  assert.ok(UX.searchScore(items[3], "MOTSc") > 0);
+  assert.equal(UX.searchScore(items[4], "GHKCU"), 0);
 });
 
 test("multi-token fuzzy search requires every token to match the record", () => {
