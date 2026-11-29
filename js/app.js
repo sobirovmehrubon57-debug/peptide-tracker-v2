@@ -1809,11 +1809,11 @@ function renderHalfLifeReference(){
   values=range||[scalar,scalar];kind='human';provenance='Человеческие данные · '+(item.pkEvidence==='label'?'официальная инструкция':'опубликованное исследование');
   url=human.sourceUrl||item.sourceUrl;urlLabel=human.sourceLabel||item.sourceLabel||'Источник';
  }else if(ref&&ref.valueText){
-  const m=String(ref.valueText).match(/([0-9]+(?:[.,][0-9]+)?)\s*(мин|min|ч|час|h|сут|дн|day)/i);
-  if(m){
-   let v=Number(m[1].replace(',','.')),u=m[2].toLowerCase();
-   if(/мин|min/.test(u))v/=60;else if(/сут|дн|day/.test(u))v*=24;
-   values=[v,v];kind='analogue';provenance='Оценка по родственной молекуле · не t½ этого соединения';
+  const m=String(ref.valueText).match(/([<>]?\s*[0-9]+(?:[.,][0-9]+)?)\s*(мин|min|ч|час|h|сут|дн|day)(?:\s*(?:–|-|to|до)\s*([<>]?\s*[0-9]+(?:[.,][0-9]+)?)\s*(?:мин|min|ч|час|h|сут|дн|day)?)?/i);
+  if(m&&!/[<>]/.test(m[1]+(m[3]||''))){
+   const unit=m[2].toLowerCase(),convert=value=>{let v=Number(value.replace(',','.'));if(/мин|min/.test(unit))v/=60;else if(/сут|дн|day/.test(unit))v*=24;return v;};
+   const v1=convert(m[1]),v2=m[3]?convert(m[3]):v1;
+   values=[Math.min(v1,v2),Math.max(v1,v2)];kind='analogue';provenance='Оценка по родственной молекуле · не t½ этого соединения';
    url=ref.sourceUrl;urlLabel=ref.sourceLabel||'Источник сравнения';
   }
  }else{
