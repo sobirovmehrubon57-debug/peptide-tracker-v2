@@ -448,10 +448,8 @@ function updateSelectedPeptide(applyDefaults){
     setUnit(p.unit||'мг');
     $('#f-oral-form').value='';$('#f-oral-count').value='';$('#f-oral-strength').value='';
     $('#f-oral-strength-unit').value='мг';
-    if(!canScheduleCompound(p)){
-      injStatus='done';
-      document.querySelectorAll('#f-status button').forEach(button=>button.classList.toggle('on',button.dataset.v==='done'));
-    }
+    injStatus=canScheduleCompound(p)?'pending':'done';
+    document.querySelectorAll('#f-status button').forEach(button=>button.classList.toggle('on',button.dataset.v===injStatus));
   } else if(!p&&applyDefaults!==false){
     $('#f-dose').value='';setUnit('мг');
     $('#f-oral-form').value='';$('#f-oral-count').value='';$('#f-oral-strength').value='';
@@ -474,7 +472,7 @@ $('#f-unit').addEventListener('change', () => {
   const sel = $('#f-unit'), cur = sel.value, old = prevUnit;
   prevUnit = cur;
   if (!old || old === cur) return;
-  if (old === 'МЕ' || cur === 'МЕ'){ $('#f-dose').value = ''; return; }
+  if (['МЕ','мл'].includes(old) || ['МЕ','мл'].includes(cur)){ $('#f-dose').value = ''; return; }
   const v = parseFloat(String($('#f-dose').value).replace(',', '.'));
   if (!isFinite(v) || !(v > 0)) return;
   if (old === 'мкг' && cur === 'мг') $('#f-dose').value = String(v / 1000);
