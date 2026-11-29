@@ -97,7 +97,7 @@ test("app integrates favorites, recent cards, deep links, share and field-level 
 
 test("catalog cards expose separate accessible open and favorite buttons",()=>{
   const app = readFileSync(resolve(root, "js/app.js"), "utf8");
-  assert.ok(app.includes('role','group') || app.includes("setAttribute('role','group')"));
+  assert.ok(app.includes("setAttribute('role','group')"));
   assert.ok(app.includes("catalog-open-btn"));
   assert.ok(app.includes("catalog-fav-btn"));
   assert.equal(app.includes("setAttribute('role','button')"), false);
