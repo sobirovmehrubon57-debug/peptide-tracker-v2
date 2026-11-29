@@ -520,8 +520,8 @@ function mergeCatalogDefaults(saved){
  DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(def=>{
   const old=byId.get(def.id);
   if(!old){byId.set(def.id,cloneCatalogRecord(def));return;}
-  if(old.isCustom)return;
   keys.forEach(k=>{if(Object.prototype.hasOwnProperty.call(def,k))old[k]=cloneCatalogRecord(def[k]);else delete old[k];});
+  old.isCustom=false;
   old.doseDefault=false;
   ["typicalDose","frequency","cycle","stackWith","reconstitution","storage","pros","cons","notes"].forEach(k=>delete old[k]);
  });
