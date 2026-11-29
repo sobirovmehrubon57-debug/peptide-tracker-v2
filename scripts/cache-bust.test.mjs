@@ -8,7 +8,7 @@ test("cache busting updates every local CSS and JavaScript asset", () => {
     '<script src="./js/app.js?v=older-version"></script>',
     '<script src="./js/new-module.js"></script>',
     '<script src="https://telegram.org/js/telegram-web-app.js"></script>'
-  ].join("\\n");
+  ].join("\n");
   const result = applyCacheBust(html, "abc123def4567890");
   assert.equal(result.split("?v=abc123def456").length - 1, 3);
   assert.ok(result.includes('https://telegram.org/js/telegram-web-app.js'));
