@@ -222,7 +222,7 @@
   addAliases('AOD-9604', ['AOD9604']);
   addAliases('Cibinetide (ARA-290)', ['ARA-290']);
   addAliases('CJC-1295 (с DAC)', ['CJC-1295 DAC']);
-  addAliases('CJC-1295 (без DAC)', ['CJC-1295 no DAC', 'Mod GRF 1-29']);
+  addAliases('CJC-1295 (без DAC)', ['CJC-1295 no DAC']);
   addAliases('Kisspeptin-10', ['Kisspeptin 10']);
   addAliases('Elamipretide (SS-31)', ['SS31']);
 })(window);
