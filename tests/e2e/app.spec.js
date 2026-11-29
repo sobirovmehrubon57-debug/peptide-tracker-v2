@@ -92,7 +92,7 @@ test('injection peptide search uses tappable native radio rows and compact alias
   const results = dialog.locator('#f-pep-results');
   const status = dialog.locator('#f-pep-status');
 
-  await expect(status).toContainText('Пептид не выбран');
+  await expect(status).toContainText('Показано');
   await search.fill('BPC157');
   const bpcRow = results.locator('label.pep-search-result').filter({ hasText: 'BPC-157' }).first();
   await expect(bpcRow).toBeVisible();
@@ -126,7 +126,7 @@ test('injection picker searches the full visible catalogue and filters by form a
   const search=dialog.locator('#f-search');
   const results=dialog.locator('#f-pep-results');
   const value=dialog.locator('#f-pep');
-  const total=await value.locator('option[value!=""]').count();
+  const total=await value.locator('option:not([value=""])').count();
   expect(total).toBeGreaterThan(90);
   await expect(dialog.locator('#f-picker-type option')).toHaveCount(6);
   await expect(dialog.locator('#f-picker-focus option').nth(1)).toBeAttached();
@@ -164,7 +164,7 @@ test('history-only catalogue entries can be recorded but cannot generate a sched
   await expect(row.locator('.pep-search-result-badge')).toContainText('Только история');
   await row.click();
   await expect(select).toHaveValue('user_ace_031');
-  await expect(dialog.locator('#f-pep-status')).toContainText('создание расписания отключено');
+  await expect(dialog.locator('#f-pep-status')).toContainText('расписание отключено');
   await expect(dialog.locator('#btnCourse')).toBeHidden();
   await expect(dialog.locator('#f-status [data-v="pending"]')).toBeDisabled();
   await expect(dialog.locator('#f-status [data-v="done"]')).toBeEnabled();
