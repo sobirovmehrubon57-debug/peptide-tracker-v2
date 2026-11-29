@@ -324,6 +324,11 @@ DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(item=>{
    if (item.pkEvidence === "label") human.confidence = "high";
    else if (item.pkEvidence === "human_study") human.confidence = "moderate";
   }
+  if (!human.confidenceLabel && human.confidence) {
+   human.confidenceLabel = human.confidence === "high"
+    ? "Высокий: источник — официальная инструкция"
+    : "Умеренный: источник — опубликованное исследование у людей";
+  }
  }
  item.doseDefault=false;
  ["typicalDose","frequency","cycle","stackWith","reconstitution","storage","pros","cons","notes"].forEach(k=>delete item[k]);
