@@ -19,11 +19,12 @@ function parseTmaxText(text) {
   if (!value) return null;
   const unit = '(?:мин(?:ут(?:а|ы)?)?|min(?:ute)?s?|ч(?:ас(?:а|ов)?)?|h(?:rs?|ours?)?|сут(?:ки|ок)?|дн(?:я|ей)?|days?)';
   const num = '([0-9]+(?:[.,][0-9]+)?)';
-  const range = new RegExp(num + '\\s*(' + unit + ')\\s*(?:–|—|-|\\bto\\b|\\bдо\\b)\\s*' + num + '\\s*(' + unit + ')?', 'i');
+  const range = new RegExp(num + '\\s*(' + unit + ')?\\s*(?:–|—|-|\\bto\\b|\\bдо\\b)\\s*' + num + '\\s*(' + unit + ')', 'i');
   const match = value.match(range);
   if (match) {
-    const first = toHours(match[1], match[2]);
-    const second = toHours(match[3], match[4] || match[2]);
+    const sharedUnit = match[4] || match[2];
+    const first = toHours(match[1], sharedUnit);
+    const second = toHours(match[3], match[4] || sharedUnit);
     if (finitePositive(first) && finitePositive(second)) return [Math.min(first, second), Math.max(first, second)];
   }
   const single = value.match(new RegExp(num + '\\s*(' + unit + ')', 'i'));
