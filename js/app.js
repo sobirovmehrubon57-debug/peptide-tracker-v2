@@ -200,9 +200,49 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { overdu
 document.querySelectorAll('#myInjectionTabs button, #myInjectionTabsChart button').forEach(b => b.onclick = () => show(b.dataset.myView));
 
 /* ================= Модалки ================= */
-function openModal(id){ $('#'+id).classList.add('open'); if (TG && TG.BackButton){ TG.BackButton.show(); TG.BackButton.onClick(closeTopModal); } }
-function closeModal(el){ el.classList.remove('open'); if (el.id === 'mInj' && TG && TG.MainButton) TG.MainButton.hide(); if (TG && TG.MainButton) TG.MainButton.offClick(saveInjection); if (TG && TG.BackButton){ TG.BackButton.offClick(closeTopModal); TG.BackButton.hide(); } }
+let lastModalTrigger = null;
+function openModal(id){
+  const modal = $('#'+id);
+  if (!modal) return;
+  lastModalTrigger = document.activeElement;
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden','false');
+  const sheet = modal.querySelector('.sheet');
+  if (sheet) sheet.setAttribute('tabindex','-1');
+  const first = modal.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])');
+  (first || sheet || modal).focus();
+  if (TG && TG.BackButton){ TG.BackButton.show(); TG.BackButton.onClick(closeTopModal); }
+}
+function closeModal(el){
+  if (!el) return;
+  el.classList.remove('open');
+  el.setAttribute('aria-hidden','true');
+  if (el.id === 'mInj' && TG && TG.MainButton) TG.MainButton.hide();
+  if (TG && TG.MainButton) TG.MainButton.offClick(saveInjection);
+  if (TG && TG.BackButton){ TG.BackButton.offClick(closeTopModal); TG.BackButton.hide(); }
+  if (lastModalTrigger && lastModalTrigger.isConnected) lastModalTrigger.focus();
+  lastModalTrigger = null;
+}
 function closeTopModal(){ const open = document.querySelector('.modal.open'); if (open) closeModal(open); }
+document.addEventListener('keydown', event => {
+  const modal = document.querySelector('.modal.open');
+  if (!modal) return;
+  if (event.key === 'Escape'){
+    event.preventDefault();
+    closeModal(modal);
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  const focusable = Array.from(modal.querySelectorAll('button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'))
+    .filter(element => element.getClientRects().length > 0);
+  if (!focusable.length){ event.preventDefault(); modal.querySelector('.sheet')?.focus(); return; }
+  const first = focusable[0], last = focusable[focusable.length - 1];
+  if (event.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))){
+    event.preventDefault(); last.focus();
+  } else if (!event.shiftKey && document.activeElement === last){
+    event.preventDefault(); first.focus();
+  }
+});
 document.querySelectorAll('[data-close]').forEach(el => el.onclick = () => { const m = el.closest('.modal'); if (m) closeModal(m); });
 
 /* ================= Инъекции ================= */
