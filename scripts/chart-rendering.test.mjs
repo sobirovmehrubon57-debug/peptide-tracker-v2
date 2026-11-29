@@ -70,7 +70,8 @@ test("absolute plasma concentration chart is based on source-backed human PK par
 
 test("unknown human Tmax, apparent volume, route or half-life blocks absolute concentration", () => {
   const model = readFileSync(resolve(root,"js/pk-model.js"),"utf8");
-  assert.ok(model.includes("const concentrationEligible = !!(tmaxHours && concentrationModel"));
+  assert.ok(model.includes("const provenanceOk = provenance.halfLife && provenance.tmax && exposureEvidenceOk"));
+  assert.ok(model.includes("const concentrationEligible = !!(provenanceOk && modelParametersOk)"));
   assert.ok(model.includes("volumeBasis === 'V/F'"));
   assert.ok(app.includes("if(!parameters.concentrationEligible)"));
   assert.ok(app.includes("PKModel.routeMatches(item.route,human.route)"));
