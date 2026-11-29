@@ -76,6 +76,7 @@ nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.
 .modal .backdrop{position:absolute; inset:0; background:rgba(0,0,0,.6)}
 .modal .sheet{
   position:absolute; left:0; right:0; bottom:0; max-height:88%; overflow:auto;
+  -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
   background:var(--panel); border-radius:18px 18px 0 0; border:1px solid var(--line);
   padding:16px 16px calc(16px + env(safe-area-inset-bottom));
 }
