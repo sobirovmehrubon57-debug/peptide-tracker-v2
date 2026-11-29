@@ -56,7 +56,7 @@ test("time-based PK panel uses absorption/Tmax, selected elapsed time and repeat
   assert.ok(app.includes("PK_MODEL.accumulationSummary"));
   assert.ok(app.includes("human.tmaxHoursRange"));
   assert.ok(app.includes("Через 3 дня после пика"));
-  assert.ok(app.includes("не измеренный Cmax"));
+  assert.ok(app.includes("не мг/мл и не количество вещества"));
 });
 test("catalogue is grouped by action class and has an all-items reset control",()=>{
   assert.ok(app.includes("catalog-group-heading"));
