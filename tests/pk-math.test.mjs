@@ -98,8 +98,8 @@ test("T4: selected-compound filtering occurs before PK events are constructed", 
   assert.ok(eventConstruction > selectionStart, "PK event construction must follow selected-compound filtering");
   const selectionBlock = appSource.slice(selectionStart, eventConstruction);
   assert.ok(selectionBlock.includes("const done=related.filter"), "only selected-compound completed records feed the model");
-  assert.ok(appSource.includes("sumPlasmaConcentrationMgPerL(time,scenario,events)"),
-    "the concentration curve must consume the filtered event list");
+  assert.ok(appSource.includes("sumApparentAmountMg(time,scenario,events)"),
+    "the model amount curve must consume the filtered event list");
 
   const mixed = [
     { timeHours: 0, amount: 6, peptideId: "retatrutide" },
@@ -108,9 +108,9 @@ test("T4: selected-compound filtering occurs before PK events are constructed", 
   const selected = mixed.filter(event => event.peptideId === "retatrutide")
     .map(({ timeHours, amount }) => ({ timeHours, amount }));
   const onlyRetatrutide = [{ timeHours: 0, amount: 6 }];
-  const expected = concentrationAt(40, RETA, onlyRetatrutide);
-  const actual = concentrationAt(40, RETA, selected);
-  closeRelative(actual, expected, 1e-14, "another compound must not contribute to the selected curve");
+  const expected = PK.sumApparentAmountMg(40, RETA, onlyRetatrutide);
+  const actual = PK.sumApparentAmountMg(40, RETA, selected);
+  closeRelative(actual, expected, 1e-14, "another compound must not contribute to the selected amount curve");
 });
 
 test("T5: numerical AUC of the production concentration curve matches D/(V/F × ke)", () => {
