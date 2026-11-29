@@ -41,17 +41,17 @@
       if (!hasUniqueIds(payload[key])) errors.push('invalid_or_duplicate_ids_' + key);
     }
 
-    if (!payload.peptides.every(item => typeof item.name === 'string' && item.name.trim())) {
+    if (!payload.peptides.every(item => isPlainObject(item) && typeof item.name === 'string' && item.name.trim())) {
       errors.push('invalid_peptides');
     }
-    if (!payload.courses.every(item => typeof item.name === 'string' && item.name.trim())) {
+    if (!payload.courses.every(item => isPlainObject(item) && typeof item.name === 'string' && item.name.trim())) {
       errors.push('invalid_courses');
     }
     if (!payload.templates.every(item =>
-      typeof item.name === 'string' && item.name.trim() && Array.isArray(item.items))) {
+      isPlainObject(item) && typeof item.name === 'string' && item.name.trim() && Array.isArray(item.items))) {
       errors.push('invalid_templates');
     }
-    if (!payload.diary.every(item => isValidCalendarDate(item.date))) {
+    if (!payload.diary.every(item => isPlainObject(item) && isValidCalendarDate(item.date))) {
       errors.push('invalid_diary_dates');
     }
 
