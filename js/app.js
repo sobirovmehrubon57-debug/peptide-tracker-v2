@@ -741,8 +741,8 @@ function renderStockCalculator(){
   const empty = ['calc-total-mg','calc-total-ml','calc-total-units','calc-max-single','calc-remaining-ml']
     .every(id => String($('#' + id).value || '').trim() === '');
   stockCalcSummary = null;
-  if (empty){
-    out.innerHTML = '<span class="muted small">Введите значения с маркировки и фактический остаток, чтобы сверить запас.</span>';
+  if (empty || remainingRaw == null){
+    out.innerHTML = '<span class="muted small">Для учёта запаса укажите фактический остаток жидкости в мл. Расчёт назначенной дозы отображается выше отдельно.</span>';
     return;
   }
   const result = DEVICE_INVENTORY.summarizeInventory(pen, remainingRaw, syringeMl);
@@ -769,7 +769,7 @@ function renderStockCalculator(){
       scaleRow +
     '</div>' +
     '<div class="muted small" style="margin-top:8px">' + compare + '</div>' +
-    '<div class="muted small">Шкала и максимум показаны только как паспортные данные устройства. Расчёт не связывает единицы шкалы с массой препарата, не определяет дозу и не считает щелчки.</div>';
+    '<div class="muted small">Этот блок предназначен для учёта объёма запаса. Пересчёт назначенной дозы в шкалу ручки и объём жидкости показан в блоке выше.</div>';
 }
 function loadStockCalculatorSettings(){
   const saved = DEVICE_INVENTORY.loadPen();
@@ -824,6 +824,11 @@ function initStockCalculator(){
     event.preventDefault();
     renderStockCalculator();
     renderPenDoseCalculator();
+    if (penDoseSummary && TG && TG.HapticFeedback) {
+      try { TG.HapticFeedback.notificationOccurred(
+        penDoseSummary.exceedsMax || !penDoseSummary.stepAligned ? 'warning' : 'success'
+      ); } catch (error) {}
+    }
   });
   ['calc-total-units','calc-total-mg','calc-total-ml','calc-max-single'].forEach(id => {
     $('#' + id).addEventListener('input', () => {
@@ -845,7 +850,9 @@ function initStockCalculator(){
     form.reset();
     DEVICE_INVENTORY.clearPen();
     stockCalcSummary = null;
+    penDoseSummary = null;
     renderStockCalculator();
+    renderPenDoseCalculator();
     toast('Поля калькулятора очищены');
     haptic('light');
   });
