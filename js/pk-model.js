@@ -66,6 +66,11 @@ function resolveParameters(item) {
     ? rangeFromText : normalizeRange(null, item.halfLifeHours));
   if (!halfLifeHours) return { eligible: false, reason: 'Человеческий t½ не установлен в пригодном для модели виде.', human };
   const tmaxHours = normalizeRange(human.tmaxRangeHours, human.tmaxHours) || parseTmaxText(human.tmax);
+  const concentrationModel = human.concentrationModel || null;
+  const apparentVolumeL = concentrationModel && concentrationModel.volumeBasis === 'V/F'
+    ? normalizeRange(concentrationModel.apparentVolumeL, null) : null;
+  const concentrationEligible = !!(tmaxHours && concentrationModel &&
+    concentrationModel.type === 'one_compartment_first_order_absorption' && apparentVolumeL);
   return {
     eligible: true,
     reason: '',
@@ -73,7 +78,12 @@ function resolveParameters(item) {
     halfLifeHours,
     tmaxHours,
     halfLifeType: human.halfLifeType || 'terminal',
-    absorptionKnown: !!tmaxHours
+    absorptionKnown: !!tmaxHours,
+    concentrationEligible,
+    concentrationReason: concentrationEligible ? '' :
+      'Для этой формы/пути нет полного набора человеческих Tmax и apparent V/F для расчёта мг/л.',
+    apparentVolumeL,
+    volumeBasis: concentrationModel && concentrationModel.volumeBasis || null
   };
 }
 
@@ -174,6 +184,29 @@ function simulateRepeated(intervalHours, scenario, count) {
   };
 }
 
+function buildConcentrationScenarios(parameters) {
+  if (!parameters || !parameters.eligible || !parameters.concentrationEligible ||
+      !Array.isArray(parameters.apparentVolumeL)) return [];
+  const base = buildScenarios(parameters);
+  return base.flatMap(scenario => parameters.apparentVolumeL.map(apparentVolumeL => ({
+    ...scenario,
+    apparentVolumeL,
+    concentrationUnit: 'mg/L'
+  })));
+}
+
+function sumPlasmaConcentrationMgPerL(elapsedHours, scenario, administrations) {
+  const t = Number(elapsedHours);
+  if (!Number.isFinite(t) || !scenario || !finitePositive(scenario.apparentVolumeL) ||
+      !Array.isArray(administrations)) return 0;
+  return administrations.reduce((sum, dose) => {
+    const age = t - Number(dose.timeHours);
+    const amountMg = finitePositive(dose.amount) ? Number(dose.amount) : 0;
+    if (age < 0 || amountMg <= 0) return sum;
+    return sum + (amountMg / scenario.apparentVolumeL) * rawConcentration(age, scenario);
+  }, 0);
+}
+
 function formatRange(range, unit, digits) {
   if (!range) return 'не установлено';
   const fmt = value => Number(value).toFixed(digits == null ? 1 : digits).replace(/\.0$/, '');
@@ -186,6 +219,8 @@ global.PT_PK_MODEL = Object.freeze({
   absorptionRateForTmax,
   rawConcentration,
   buildScenarios,
+  buildConcentrationScenarios,
+  sumPlasmaConcentrationMgPerL,
   routeMatches,
   normalizedSingleDose,
   remainingAfterPeakPercent,
