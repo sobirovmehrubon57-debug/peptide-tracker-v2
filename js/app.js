@@ -2062,7 +2062,6 @@ function renderHalfLifeReference(){
  const selectedTime=baseTime+elapsed*HOUR;
  if(readout)readout.textContent=(mode==='journal'?pkTimeLabel(selectedTime)+' · от первой записи +'+pkFormatHours(elapsed):'T + '+pkFormatHours(elapsed))+(mode==='journal'?' · выбранный момент истории':' · модельный сценарий');
  const valueAtSelection=scenarios.map(scenario=>PKModel.sumDoseResponses(elapsed,scenario,events)/normalizer*100);
- const selectedMin=Math.min(...valueAtSelection),selectedMax=Math.max(...valueAtSelection);
  const selectedText=pkPercentRange(valueAtSelection);
  const peakValue=Math.max(...allVals);
  const currentElapsed=mode==='journal'?Math.max(0,(now-baseTime)/HOUR):null;
@@ -2232,6 +2231,7 @@ function concAt(pep, ts){
   const result = calculateResidualMg(pep, injections, ts);
   return result.value == null ? 0 : result.value;
 }
+window.concAt = concAt;
 let chartRange = '7d', chartHoverPoints = [], chartDrawFrame = 0;
 document.querySelectorAll('#chartTimeframe button').forEach(b => b.onclick = () => {
   if (chartRange === b.dataset.range) return;
