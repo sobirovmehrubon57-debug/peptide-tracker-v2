@@ -30,7 +30,6 @@ function applyCatalogMetadata(item){
   item.doseDefault = false;
   return item;
 }
-function routeIsOral(item){ return !!item && String(item.route || '').toLowerCase() === 'oral'; }
 function pickerFormKind(item){
   if (!item) return 'other';
   const route=String(item.route||'').toLowerCase().replace(/[_-]+/g,' ');
