@@ -272,6 +272,12 @@ test("catalogue labels are centralized and shared by imported records", () => {
   assert.equal(catalogue.catalogTypeLabel("unknown"), "Пептид / белок");
   assert.match(userCatalogueSource, /const areas = focusById\[item\.id\]/);
   assert.doesNotMatch(userCatalogueSource, /const focusByName/);
+  const focusMap = catalogue.FOCUS_AREAS_BY_ID;
+  assert.ok(focusMap && Object.keys(focusMap).length >= 34);
+  for (const [id, areas] of Object.entries(focusMap)) {
+    assert.ok(records.some(item => item.id === id), id + " focus metadata must reference a catalogue ID");
+    assert.ok(areas.length > 0 && areas.every(area => Object.hasOwn(catalogue.FOCUS_AREA_LABELS, area)), id + " must use known focus labels");
+  }
 });
 
 test("reported-time rows and compound selectors use stable catalogue IDs", () => {
