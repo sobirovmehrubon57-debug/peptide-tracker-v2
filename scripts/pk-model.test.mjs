@@ -101,3 +101,11 @@ test("half-life ranges parsed from reported text never become a midpoint", () =>
   assert.equal(p.eligible, true);
   assert.deepEqual(Array.from(p.halfLifeHours), [0.42, 0.69]);
 });
+
+test("journal route must match the route used in the human PK study", () => {
+  assert.equal(PK.routeMatches("subcutaneous", "SC; healthy volunteers"), true);
+  assert.equal(PK.routeMatches("oral", "Oral; infigratinib"), true);
+  assert.equal(PK.routeMatches("intravenous", "IV bolus/infusion"), true);
+  assert.equal(PK.routeMatches("subcutaneous", "IV bolus"), false);
+  assert.equal(PK.routeMatches("other", "SC"), false);
+});
