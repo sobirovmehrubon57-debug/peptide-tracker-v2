@@ -50,7 +50,13 @@ function doseToMg(dose, unit){
   if (u === 'г' || u === 'g') return n * 1000;
   return null;
 }
-function hasScalarHumanPK(item){ return hasValidatedHumanPK(item) && Number.isFinite(Number(item.halfLifeHours)) && Number(item.halfLifeHours)>0; }
+function hasScalarHumanPK(item){
+ if(!hasValidatedHumanPK(item)||!Number.isFinite(Number(item.halfLifeHours))||Number(item.halfLifeHours)<=0)return false;
+ const human=item.pkDetails&&item.pkDetails.human||{};
+ if(Array.isArray(item.halfLifeRangeHours)&&item.halfLifeRangeHours.length===2)return false;
+ const reportedRange=PKModel.parseTmaxText(human.halfLifeText);
+ return !(reportedRange&&reportedRange[0]<reportedRange[1]);
+}
 function calculateResidualMg(item, records, timestamp){
   if (!hasScalarHumanPK(item)) return { value: null, ignoredUnits: 0, eligible: false };
   const halfLife = Number(item.halfLifeHours);
@@ -1854,7 +1860,12 @@ function renderHalfLifeReference(){
  const requestedInterval=Number(intervalInput&&intervalInput.value);
  const hasInterval=String(intervalInput&&intervalInput.value||'').trim()!==''&&Number.isFinite(requestedInterval)&&requestedInterval>0;
  const now=Date.now();
- const journal=journalToggle&&journalToggle.checked;
+ const journalRequested=!!(journalToggle&&journalToggle.checked);
+ const journal=journalRequested&&!!parameters.tmaxHours;
+ if(journalToggle)journalToggle.disabled=!parameters.tmaxHours;
+ const journalWarning=journalRequested&&!parameters.tmaxHours?' Журнал не привязан к этой кривой: для данного вещества/пути не установлен Tmax, поэтому неизвестно, сколько времени прошло от инъекции до пика. Показана терминальная фаза от пика.':'';
+ const repeatLabel=$('#pkRepeatIntervalLabel');
+ if(repeatLabel)repeatLabel.textContent=parameters.tmaxHours?'Интервал между условными введениями, ч (необязательно)':'Интервал между условными пиками, ч (Tmax неизвестен)';
  const logged=(journal?injections:[]).filter(record=>record&&record.peptideId===item.id&&record.status==='done'&&Number.isFinite(new Date(record.datetimeISO).getTime())&&new Date(record.datetimeISO).getTime()<=now)
   .map(record=>({record,time:new Date(record.datetimeISO).getTime(),amount:doseToMg(record.dose,record.unit)}))
   .filter(entry=>entry.amount!=null)
@@ -1876,7 +1887,7 @@ function renderHalfLifeReference(){
   elapsed=elapsedValid?requestedElapsed:0;
   xStart=0;
   xEnd=Math.max(5*maxHalfLife,requestedInterval*2,maxTmax+maxHalfLife);
-  modeText='Сценарий повторных одинаковых условных доз с заданным интервалом '+requestedInterval+' ч; не является рекомендацией по режиму.';
+  modeText=(parameters.tmaxHours?'Сценарий повторных одинаковых условных введений':'Сценарий повторных условных пиков при неизвестном Tmax')+' с интервалом '+requestedInterval+' ч; не является рекомендацией по режиму.';
  }else{
   elapsed=elapsedValid?requestedElapsed:null;
  }
@@ -1954,7 +1965,7 @@ function renderHalfLifeReference(){
  const elapsedLabel=$('#pkElapsedLabel');
  if(elapsedLabel)elapsedLabel.textContent=parameters.tmaxHours?'Время после введения, ч (точка на модельной кривой)':'Время после пика, ч (Tmax неизвестен)';
  label.textContent=t12Text+' · Tmax: '+tmaxText+'. '+modeText;
- details.textContent=valueText+accumulationText+afterPeakText+' Для неизвестного Tmax показана только терминальная фаза после пика; неизвестный параметр не заменяется догадкой.';
+ details.textContent=valueText+accumulationText+afterPeakText+journalWarning+' Для неизвестного Tmax показана только терминальная фаза после пика; неизвестный параметр не заменяется догадкой.';
  const sourceUrl=human.sourceUrl||item.sourceUrl;
  source.innerHTML='';
  if(sourceUrl&&/^https:\/\//.test(sourceUrl)){
