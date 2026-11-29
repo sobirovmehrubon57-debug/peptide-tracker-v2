@@ -84,7 +84,13 @@
     return score;
   }
 
+  function safeStorage(storage) {
+    if (storage) return storage;
+    try { return root.localStorage || null; } catch (error) { return null; }
+  }
+
   function readIds(storage, key, limit) {
+    storage = safeStorage(storage);
     try {
       const raw = storage && storage.getItem(key);
       const data = raw ? JSON.parse(raw) : [];
@@ -97,6 +103,7 @@
   }
 
   function writeIds(storage, key, ids) {
+    storage = safeStorage(storage);
     try {
       if (!storage) return false;
       storage.setItem(key, JSON.stringify(ids));
@@ -107,11 +114,11 @@
   }
 
   function getFavorites(storage) {
-    return readIds(storage || root.localStorage, FAVORITES_KEY);
+    return readIds(safeStorage(storage), FAVORITES_KEY);
   }
 
   function toggleFavorite(id, storage) {
-    const target = storage || root.localStorage;
+    const target = safeStorage(storage);
     const ids = readIds(target, FAVORITES_KEY);
     const exists = ids.includes(id);
     const next = exists ? ids.filter(x => x !== id) : [id].concat(ids);
@@ -119,11 +126,11 @@
   }
 
   function getRecent(storage, limit = 5) {
-    return readIds(storage || root.localStorage, RECENT_KEY, limit);
+    return readIds(safeStorage(storage), RECENT_KEY, limit);
   }
 
   function addRecent(id, storage, limit = 5) {
-    const target = storage || root.localStorage;
+    const target = safeStorage(storage);
     const next = [id].concat(readIds(target, RECENT_KEY).filter(x => x !== id)).slice(0, limit);
     return writeIds(target, RECENT_KEY, next);
   }
@@ -148,7 +155,7 @@
 
   function setLargeText(enabled, storage) {
     try {
-      const target = storage || root.localStorage;
+      const target = safeStorage(storage);
       if (target) target.setItem(FONT_KEY, enabled ? '1' : '0');
       return true;
     } catch (error) {
@@ -158,7 +165,7 @@
 
   function getLargeText(storage) {
     try {
-      const target = storage || root.localStorage;
+      const target = safeStorage(storage);
       return !!target && target.getItem(FONT_KEY) === '1';
     } catch (error) {
       return false;
