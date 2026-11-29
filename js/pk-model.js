@@ -68,7 +68,10 @@ function resolveParameters(item) {
   const tmaxHours = normalizeRange(human.tmaxRangeHours, human.tmaxHours) || parseTmaxText(human.tmax);
   const concentrationModel = human.concentrationModel || null;
   const apparentVolumeL = concentrationModel && concentrationModel.volumeBasis === 'V/F'
-    ? normalizeRange(concentrationModel.apparentVolumeL, null) : null;
+    ? (Array.isArray(concentrationModel.apparentVolumeL)
+      ? normalizeRange(concentrationModel.apparentVolumeL, null)
+      : normalizeRange(null, concentrationModel.apparentVolumeL))
+    : null;
   const concentrationEligible = !!(tmaxHours && concentrationModel &&
     concentrationModel.type === 'one_compartment_first_order_absorption' && apparentVolumeL);
   return {
