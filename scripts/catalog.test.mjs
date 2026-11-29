@@ -12,11 +12,11 @@ const all=[...ctx.snapshot.peptides,...ctx.snapshot.compounds],get=id=>all.find(
 
 test("built-in IDs are unique",()=>{const ids=all.map(p=>p.id);assert.equal(new Set(ids).size,ids.length);});
 test("every built-in has an explicit human PK status",()=>{for(const p of all)assert.ok(p.pkDetails&&p.pkDetails.human&&p.pkDetails.human.status,p.name);});
-test("unsupported human values remain null",()=>{for(const id of ["d1","d2","d3","d7","d8","d9","d11","d12","d16","d17","d21","d32","d33","d35","d36","d38","d39","d40","d41","d42","d43","d44","d45","d50","d52","d53"])assert.equal(get(id).halfLifeHours,null,get(id).name);});
+test("unsupported human values remain null",()=>{for(const id of ["d1","d2","d3","d7","d8","d9","d11","d12","d17","d21","d32","d33","d35","d36","d38","d39","d40","d41","d42","d43","d44","d45","d50","d52","d53"])assert.equal(get(id).halfLifeHours,null,get(id).name);});
 test("graph eligibility requires a sourced human scalar or range",()=>{for(const p of all)if(p.pkDetails.human.graphEligible===true){assert.ok(["label","human_study"].includes(p.pkEvidence),p.name);assert.ok(Number(p.halfLifeHours)>0 || (Array.isArray(p.halfLifeRangeHours)&&p.halfLifeRangeHours.length===2),p.name);assert.match(p.pkDetails.human.sourceUrl||p.sourceUrl||"",/^https:\/\//,p.name);}});
 test("BPC-157 animal data are separate from human PK",()=>{const p=get("d1");assert.equal(p.pkEvidence,"preclinical");assert.equal(p.halfLifeHours,null);assert.deepEqual([...p.pkDetails.nonclinical].map(x=>x.halfLifeMinutes),[5.3,15.2]);assert.equal(ctx.snapshot.eligible(p),false);});
 test("SS-31 has FDA-backed human PK",()=>{const p=get("d48");assert.ok(p);assert.equal(p.halfLifeHours,2.8);assert.equal(p.pkDetails.human.graphEligible,true);assert.match(p.aliases.join(" "),/SS-31/);});
-test("CJC-1295 DAC is separate from no-DAC",()=>{assert.equal(get("d3").halfLifeHours,null);assert.equal(get("d49").halfLifeHours,166.8);assert.notEqual(get("d3").id,get("d49").id);});
+test("CJC-1295 DAC is separate from no-DAC",()=>{assert.equal(get("d3").halfLifeHours,null);assert.equal(get("d49").halfLifeHours,null);assert.deepEqual([...get("d49").halfLifeRangeHours],[139.2,194.4]);assert.notEqual(get("d3").id,get("d49").id);});
 test("kisspeptin clinical IV data are not treated as SC or self-tracking advice",()=>{const p=get("d51");assert.ok(p);assert.equal(p.trackable,false);assert.equal(p.pkDetails.human.graphEligible,undefined);});
 test("low-priority records are archived but not deleted",()=>{for(const id of ["d21"]){assert.ok(get(id));assert.equal(get(id).catalogVisible,false);}});
 test("no built-in has preset doses or preparation/cycle instructions",()=>{for(const p of all){assert.equal(p.doseDefault,false,p.name);for(const k of ["typicalDose","frequency","cycle","stackWith","reconstitution","storage"])assert.equal(Object.hasOwn(p,k),false,p.name+" "+k);}});
@@ -52,15 +52,17 @@ test("featured records are explicitly pinned near the top of the catalog",()=>{
 
 test("new popular entries keep molecule-specific and route-specific PK evidence",()=>{
   const cagri=get("d54"),survo=get("d55"),maz=get("d56"),tb4=get("d53");
-  assert.equal(cagri.halfLifeHours,180);
+  assert.equal(cagri.halfLifeHours,null);
+  assert.deepEqual([...cagri.halfLifeRangeHours],[159,195]);
   assert.equal(cagri.pkEvidence,"human_study");
-  assert.equal(survo.halfLifeHours,125);
+  assert.equal(survo.halfLifeHours,null);
+  assert.deepEqual([...survo.halfLifeRangeHours],[118,130]);
   assert.match(survo.pkDetails.human.halfLifeText,/118–126/);
   assert.equal(maz.halfLifeHours,192);
   assert.match(maz.pkDetails.human.halfLifeText,/8 суток/);
   assert.equal(tb4.halfLifeHours,null,"dose-dependent range is displayed but not collapsed into a single graph value");
   assert.match(tb4.pkDetails.human.halfLifeText,/0.5–2.08 ч/);
-  assert.equal(tb4.pkDetails.human.graphEligible,undefined);
+  assert.equal(tb4.pkDetails.human.graphEligible,true);
 });
 
 test("legacy popular compounds are visible and unsupported human values stay unknown",()=>{
@@ -69,7 +71,8 @@ test("legacy popular compounds are visible and unsupported human values stay unk
   }
   assert.equal(get("d41").halfLifeHours,null);
   assert.equal(get("d42").halfLifeHours,null);
-  assert.equal(get("d16").halfLifeHours,null);
+  assert.equal(get("d16").halfLifeHours,2);
+  assert.equal(get("d16").pkEvidence,"human_study");
 });
 
 test("pen calculator is integrated with prescription input, label confirmation and non-splitting warnings",()=>{
