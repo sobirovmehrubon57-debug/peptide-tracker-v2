@@ -189,4 +189,4 @@ test("device calculator focuses the first input only when opened by the user",()
 });
 
 test("Retatrutide is retained, classified and has explicit Tmax range",()=>{const p=get("d19");assert.ok(p);assert.equal(p.catalogVisible,true);assert.equal(p.halfLifeHours,144);assert.deepEqual([...p.pkDetails.human.tmaxRangeHours],[12,72]);assert.equal(p.actionClass,"incretin_metabolic");});
-test("legacy data merge restores canonical built-ins and their mechanism classes",()=>{const old=ctx.snapshot.merge([{id:"d19",isCustom:true,name:"old saved copy"},{id:"u-test",isCustom:true,name:"Personal item"}]);const p=old.find(x=>x.id==="d19");assert.equal(p.name,"Retatrutide");assert.equal(p.actionClass,"incretin_metabolic");assert.ok(old.some(x=>x.id==="u-test"));});
+test("legacy data merge restores canonical built-ins and preserves personal records",()=>{const old=ctx.snapshot.merge([{id:"d19",isCustom:true,name:"old saved copy"},{id:"u-test",isCustom:true,name:"Personal item"}]);const p=old.find(x=>x.id==="d19");assert.equal(p.name,"Retatrutide");assert.equal(p.isCustom,false);assert.equal(p.actionClass,"incretin_metabolic");assert.ok(old.some(x=>x.id==="u-test"));});
