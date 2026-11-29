@@ -2278,7 +2278,7 @@ let pkTimelineInteraction=null;
 let pkTimelineDragging=false;
 function pkTimeLabel(ts){
  const d=new Date(ts);
- return d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+ return d.toLocaleString('ru-RU',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})+' UTC';
 }
 function formatUserReportedHours(hours){
  if(!Number.isFinite(Number(hours))||Number(hours)<0)return '—';
@@ -2373,24 +2373,40 @@ function renderHalfLifeRegistry(){
   panel.innerHTML='<p class="muted small">Пока нет препаратов в журнале.</p>';
   return;
  }
- panel.innerHTML=items.map(item=>{
+ const humanRows=[],userRows=[];
+ items.forEach(item=>{
   const params=PKModel.resolveParameters(item);
   const human=item.pkDetails&&item.pkDetails.human||{};
-  const t12=params.eligible?(human.halfLifeText||PKModel.formatRange(params.halfLifeHours,'ч',1)):'Человеческий t½ не подтверждён';
-  const userValue=item.isCustom&&Number(item.halfLifeHours)>0
-    ?' · личная отметка '+esc(formatUserReportedHours(Number(item.halfLifeHours)))+' (не проверено)':'';
-  const status=params.eligible?'Источник человеческих PK-данных есть':'В научную модель не подставляется';
-  const selected=item.id===$('#chartPep').value;
-  return '<button type="button" class="pk-half-life-row" data-compound-id="'+esc(item.id)+'" aria-current="'+(selected?'true':'false')+'">'+
-   '<span><span class="pk-half-life-name">'+esc(item.name)+'</span><span class="pk-half-life-status">'+esc(status)+userValue+'</span></span>'+
-   '<span class="pk-half-life-value">'+esc(t12)+'</span></button>';
- }).join('');
+  const userEntered=!!(item.isCustom||item.pkEvidence==='user_entered')&&Number(item.halfLifeHours)>0;
+  let value='Нет подтверждённых данных на людях';
+  let status='Не используется в абсолютной модели';
+  if(params.eligible){
+   value=human.halfLifeText||PKModel.formatRange(params.halfLifeHours,'ч',1);
+   status=params.concentrationEligible?'Человеческий PK подтверждён; проверка полной модели пройдена':'Человеческий t½ подтверждён; полного набора для мг/л пока нет';
+  } else if(userEntered){
+   value=formatUserReportedHours(Number(item.halfLifeHours));
+   status='Личное значение — не подтверждено; не используется в модели';
+  } else if(human.halfLifeText&&human.status!=='not_established'){
+   value=human.halfLifeText;
+   status='Недостаточно проверенных данных для человеческой модели';
+  }
+  const row='<button type="button" class="pk-half-life-row" data-compound-id="'+esc(item.id)+'" aria-current="'+(item.id===$('#chartPep').value?'true':'false')+'">'+
+   '<span><span class="pk-half-life-name">'+esc(item.name)+'</span><span class="pk-half-life-status">'+esc(status)+'</span></span>'+
+   '<span class="pk-half-life-value">'+esc(value)+'</span></button>';
+  if(userEntered)userRows.push(row); else humanRows.push(row);
+ });
+ const group=(title,rows,empty)=>'<section class="pk-half-life-group"><b>'+title+'</b>'+
+  (rows.length?rows.join(''):'<p class="muted small">'+empty+'</p>')+'</section>';
+ panel.innerHTML=
+  group('Подтверждённые человеческие данные',humanRows,'В журнале пока нет соединений с подтверждённым человеческим t½.')+
+  group('Пользовательские значения t½',userRows,'Пользовательские значения t½ не добавлены.');
  panel.querySelectorAll('button[data-compound-id]').forEach(button=>{
   button.onclick=()=>{
-   const id=button.dataset.compoundId;
+   const id=button.getAttribute('data-compound-id');
    if(!byId(peptides,id))return;
    $('#chartPep').value=id;
    $('#pkElapsedHours').value='';
+   $('#pkRepeatIntervalHours').value='';
    renderHalfLifeReference();
    drawChart();
   };
@@ -2450,12 +2466,21 @@ function renderHalfLifeReference(){
  const tmaxText=parameters.tmaxHours?PKModel.formatRange(parameters.tmaxHours,'ч',1):(human.tmax||'Не установлен');
  const routeText=human.route||item.route||'путь не уточнён';
  const confidence=human.confidenceLabel||(item.pkEvidence==='label'?'Официальная инструкция':item.pkEvidence==='human_study'?'Исследование у людей':'Не подтверждено у людей');
- const volumeText=parameters.apparentVolumeL
-  ?PKModel.formatRange(parameters.apparentVolumeL,'л',1)+' (V/F)'
-  :'Не опубликован для модели';
+ const profileVolumes=parameters.scenarioProfiles
+  ?parameters.scenarioProfiles.map(profile=>Number(profile.apparentVolumeL)).filter(Number.isFinite):[];
+ const volumeRange=parameters.apparentVolumeL||
+  (profileVolumes.length?[Math.min(...profileVolumes),Math.max(...profileVolumes)]:null);
+ const volumeText=volumeRange
+  ?PKModel.formatRange(volumeRange,'л',1)+' (apparent V/F)'
+  :parameters.apparentClearanceLPerHour?'вычисляется из CL/F ÷ ke':'Не опубликован';
+ const clearanceText=parameters.apparentClearanceLPerHour
+  ?PKModel.formatRange(parameters.apparentClearanceLPerHour,'л/ч',3)+' (apparent CL/F)'
+  :parameters.scenarioProfiles&&parameters.scenarioProfiles.length
+   ?PKModel.formatRange([Math.min(...parameters.scenarioProfiles.map(p=>Number(p.apparentClearanceLPerHour)).filter(Number.isFinite)),Math.max(...parameters.scenarioProfiles.map(p=>Number(p.apparentClearanceLPerHour)).filter(Number.isFinite))],'л/ч',3)+' (CL/F)'
+   :'Не опубликован';
  metrics.innerHTML=metric('Человеческий t½',t12Text)+
   metric('Tmax',tmaxText)+metric('Форма / путь',routeText)+
-  metric('Apparent V/F',volumeText)+metric('Источник данных',confidence);
+  metric('Apparent V/F',volumeText)+metric('Apparent CL/F',clearanceText)+metric('Источник данных',confidence);
  const sourceUrl=human.sourceUrl||item.sourceUrl;
  source.innerHTML=sourceUrl&&/^https:\/\/\//.test(sourceUrl)
   ?'<a href="'+esc(sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(human.sourceLabel||item.sourceLabel||'Источник PK')+' ↗</a>':'';
@@ -2490,14 +2515,20 @@ function renderHalfLifeReference(){
  const done=related.filter(record=>record.status==='done'&&Number.isFinite(new Date(record.datetimeISO).getTime())&&new Date(record.datetimeISO).getTime()<=now);
  const routeExcluded=done.filter(record=>!PKModel.routeMatches(record.route||item.route,human.route));
  const routeOk=done.filter(record=>PKModel.routeMatches(record.route||item.route,human.route));
- const unitExcluded=routeOk.filter(record=>doseToMg(record.dose,record.unit)==null);
- const logged=routeOk.map(record=>({record,time:new Date(record.datetimeISO).getTime(),amount:doseToMg(record.dose,record.unit)}))
-  .filter(entry=>entry.amount>0&&Number.isFinite(entry.time)).sort((a,b)=>a.time-b.time);
+ const doseRange=human.concentrationModel&&Array.isArray(human.concentrationModel.doseRangeMg)
+  ?human.concentrationModel.doseRangeMg.map(Number):null;
+ const doseEntries=routeOk.map(record=>({record,time:new Date(record.datetimeISO).getTime(),amount:doseToMg(record.dose,record.unit)}));
+ const unitExcluded=doseEntries.filter(entry=>entry.amount==null);
+ const doseExcluded=doseRange?doseEntries.filter(entry=>entry.amount>0&&
+  (entry.amount<doseRange[0]-1e-12||entry.amount>doseRange[1]+1e-12)):[];
+ const logged=doseEntries.filter(entry=>entry.amount>0&&Number.isFinite(entry.time)&&!doseExcluded.includes(entry))
+  .sort((a,b)=>a.time-b.time);
  const pending=related.filter(record=>record.status==='pending'&&Number.isFinite(new Date(record.datetimeISO).getTime())&&new Date(record.datetimeISO).getTime()>now);
  const skippedCount=related.filter(record=>record.status==='skipped').length;
  if($('#pkIntervalModeHint'))$('#pkIntervalModeHint').textContent=
-  'Используются только завершённые записи: точные дата/время, фактическая доза и единицы. Включено '+logged.length+
-  ' записей; исключено из-за пути '+routeExcluded.length+', из-за неподдерживаемых единиц '+unitExcluded.length+
+  'Используются только завершённые записи: реальные дата/время (UTC), фактическая доза и единицы. Включено '+logged.length+
+  ' записей; исключено из-за пути '+routeExcluded.length+', неподдерживаемых единиц '+unitExcluded.length+
+  ', выхода за исследованный диапазон доз '+doseExcluded.length+
   '. Будущие планы ('+pending.length+') и пропущенные записи ('+skippedCount+') не входят в кривую.';
  if(!logged.length){
   label.textContent='t½ и параметры модели известны, но нет завершённых записей с подходящими дозой, единицами и путём введения.';
@@ -2527,9 +2558,9 @@ function renderHalfLifeReference(){
  for(let n=0;n<=sampleCount;n++)sampleTimes.add(xStart+domain*n/sampleCount);
  events.forEach(event=>{
   if(event.timeHours>=xStart&&event.timeHours<=xEnd)sampleTimes.add(event.timeHours);
-  parameters.tmaxHours.forEach(t=>{
-   const peakAt=event.timeHours+t;
-   if(peakAt>=xStart&&peakAt<=xEnd)sampleTimes.add(peakAt);
+  scenarios.forEach(scenario=>{
+   const peakAt=event.timeHours+scenario.tmaxHours;
+   if(Number.isFinite(peakAt)&&peakAt>=xStart&&peakAt<=xEnd)sampleTimes.add(peakAt);
   });
  });
  const times=Array.from(sampleTimes).sort((a,b)=>a-b);
@@ -2584,7 +2615,7 @@ function renderHalfLifeReference(){
  for(let n=0;n<=4;n++){
   const time=xStart+domain*n/4;
   const tickDate=new Date(baseTime+time*HOUR);
-  const tick=tickDate.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  const tick=tickDate.toLocaleString('ru-RU',{timeZone:'UTC',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
   ctx.fillText(tick,x(time),H-8);
  }
  const center=times.map((time,index)=>({
@@ -2619,7 +2650,7 @@ function renderHalfLifeReference(){
   'Сейчас: '+formatMgPerLRange(currentValues)+'.',
   'Изменение от выбранной точки до сейчас по средней кривой: '+(delta>=0?'+':'')+formatMgPerL(delta)+' мг/л.',
   'Модель использует дозы в мг, точные даты/время завершённых записей и человеческие параметры этой формы/пути.',
-  'Исключено из-за несовпадения пути: '+routeExcluded.length+'; неподдерживаемые единицы (например, МЕ): '+unitExcluded.length+'; будущие планы не включены: '+pending.length+'.',
+  'Исключено из-за несовпадения пути: '+routeExcluded.length+'; неподдерживаемые единицы (например, МЕ): '+unitExcluded.length+'; дозы вне опубликованного исследованного диапазона: '+doseExcluded.length+'; будущие планы не включены: '+pending.length+'.',
   human.concentrationModel&&human.concentrationModel.note||'',
   'Это популяционная однокамерная оценка, а не измерение крови и не мг вещества во всём организме.'
  ].filter(Boolean);
