@@ -185,14 +185,18 @@ function show(name){
   if (name !== 'chart' && chartDrawFrame){ cancelAnimationFrame(chartDrawFrame); chartDrawFrame = 0; }
   screens.forEach(s => $('#screen-' + s).classList.toggle('active', s === name));
   $('#screen-settings').classList.remove('active'); $('#screen-stats').classList.remove('active');
-  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.screen === name));
+  const activeNavScreen = name === 'chart' ? 'history' : name;
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.screen === activeNavScreen));
+  document.querySelectorAll('#myInjectionTabs button, #myInjectionTabsChart button').forEach(b => b.classList.toggle('on', b.dataset.myView === name));
   if (name === 'chart') drawChart();
+  if (name === 'history') renderHistory();
   if (name === 'today'){ renderToday(); renderBanner(); }
   if (name === 'history') renderHistory();
   if (name === 'vials') renderVials();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { overdueOnly = false; show(b.dataset.screen); });
+document.querySelectorAll('#myInjectionTabs button, #myInjectionTabsChart button').forEach(b => b.onclick = () => show(b.dataset.myView));
 
 /* ================= Модалки ================= */
 function openModal(id){ $('#'+id).classList.add('open'); if (TG && TG.BackButton){ TG.BackButton.show(); TG.BackButton.onClick(closeTopModal); } }
@@ -452,6 +456,15 @@ $('#btnOverdueReset').onclick = () => { overdueOnly = false; renderHistory(); };
 function renderHistory(){
   fillHistFilter();
   const f = $('#histFilter').value;
+  const summary = $('#myInjectionSummary');
+  if (summary) {
+    const doneCount = injections.filter(i => i.status === 'done').length;
+    const pendingCount = injections.filter(i => i.status === 'pending').length;
+    const skippedCount = injections.filter(i => i.status === 'skipped').length;
+    summary.textContent = injections.length
+      ? 'Всего записей: ' + injections.length + ' · Сделано: ' + doneCount + ' · Ожидает: ' + pendingCount + ' · Пропущено: ' + skippedCount
+      : 'Пока нет записей. Добавьте первую запись на вкладке «Сегодня».';
+  }
   $('#btnOverdueReset').style.display = overdueOnly ? 'flex' : 'none';
   $('#btnOverdueAll').style.display = overdueOnly ? 'flex' : 'none';
   const list = injections
@@ -1489,42 +1502,6 @@ async function initializeServerSync(){
   }
 }
 
-const API_USAGE_URL='https://peptide-tracker-api.sobirovmehrubon57.workers.dev/api/v1/usage';
-let cloudUsageLoading=false;
-function formatUsageNumber(value){return Number(value||0).toLocaleString('ru-RU');}
-function setUsageBar(id,used,limit){
- const bar=document.getElementById(id),ratio=limit>0?Math.min(100,Math.max(0,used/limit*100)):0;
- bar.style.width=ratio.toFixed(1)+'%';bar.classList.toggle('warn',ratio>=80&&ratio<95);bar.classList.toggle('low',ratio>=95);
-}
-function setUsageMetric(textId,barId,used,limit){
- document.getElementById(textId).textContent=formatUsageNumber(used)+' / '+formatUsageNumber(limit);setUsageBar(barId,used,limit);
-}
-async function loadCloudUsage(){
- if(cloudUsageLoading)return;const status=document.getElementById('cloudUsageStatus');if(!status)return;
- if(!isTG||!TG.initData){status.textContent='Мониторинг доступен при открытии приложения через Telegram.';return;}
- cloudUsageLoading=true;status.textContent='Получаем показатели Cloudflare…';
- try{
-  const response=await fetch(API_USAGE_URL,{method:'GET',headers:{Authorization:'tma '+TG.initData},cache:'no-store'}),data=await response.json();
-  if(!response.ok){
-   status.textContent=data.error==='analytics_not_configured'?'Для точных квот нужно подключить отдельный токен Cloudflare с правами Account Analytics Read и D1 Metadata Read. Синхронизация записей уже работает.':'Не удалось получить аналитику Cloudflare. Проверьте подключение и повторите попытку.';
-   document.getElementById('cloudUsageMetrics').style.display='none';return;
-  }
-  const d=data.d1,w=data.workers;document.getElementById('cloudUsageMetrics').style.display='block';
-  setUsageMetric('usageWorkerText','usageWorkerBar',w.requests,w.dailyLimit);
-  setUsageMetric('usageReadText','usageReadBar',d.rowsRead,d.dailyRowsReadLimit);
-  setUsageMetric('usageWriteText','usageWriteBar',d.rowsWritten,d.dailyRowsWrittenLimit);
-  setUsageMetric('usageStorageText','usageStorageBar',d.databaseBytes,d.databaseLimitBytes);
-  document.getElementById('usageStorageText').textContent=(d.databaseBytes/(1024*1024)).toFixed(2).replace('.',',')+' МБ / 500 МБ';
-  const warning=[w.requests/w.dailyLimit,d.rowsRead/d.dailyRowsReadLimit,d.rowsWritten/d.dailyRowsWrittenLimit,d.databaseBytes/d.databaseLimitBytes].some(x=>x>=.8);
-  status.textContent=warning?'Внимание: один из лимитов использован более чем на 80%.':'Сервер доступен. Использование пока в безопасном диапазоне.';
-  document.getElementById('cloudUsageUpdated').textContent='Обновлено: '+new Date(data.collectedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' · сброс суточных лимитов в 00:00 UTC';
-  document.getElementById('cloudUsageNote').textContent=data.note;
- }catch(error){status.textContent='Нет связи с мониторингом Cloudflare. Синхронизация записей проверяется отдельно.';}
- finally{cloudUsageLoading=false;}
-}
-document.getElementById('btnRefreshCloudUsage').addEventListener('click',loadCloudUsage);
-setInterval(loadCloudUsage,15*60*1000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadCloudUsage();});
 
 function cloudSync(){
   if (CS) {
@@ -2494,9 +2471,12 @@ function renderHalfLifeReference(){
 function fillChartSelect(){
   const sel = $('#chartPep'), cur = sel.value;
   sel.innerHTML = '';
-  const list = peptides.filter(p => p.catalogVisible !== false).slice().sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+  const latestFirst = injections.slice().sort((a,b) => new Date(b.datetimeISO) - new Date(a.datetimeISO));
+  const usedIds = [...new Set(latestFirst.map(record => record.peptideId).filter(Boolean))];
+  const list = usedIds.map(id => byId(peptides,id)).filter(Boolean);
   if (!list.length){
-    const o = document.createElement('option'); o.value = ''; o.textContent = 'Каталог пуст'; sel.appendChild(o);
+    const o = document.createElement('option'); o.value = ''; o.textContent = 'Сначала добавьте запись в свой журнал'; sel.appendChild(o);
+    renderHalfLifeReference();
     return;
   }
   list.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
@@ -2579,6 +2559,7 @@ function chartPlaceholder(canvas, msg){
   chartHoverPoints = [];
 }
 function renderChartNow(){
+  renderJournalTimeline();
   renderHalfLifeReference();
   const pep = byId(peptides, $('#chartPep').value);
   const canvas = $('#chartCanvas'), warn = $('#chartWarn'), nowBox = $('#chartNow'), titleEl = $('#chartTitle');
@@ -2594,7 +2575,7 @@ function renderChartNow(){
   }
   const canModel = hasScalarHumanPK(pep);
   const legacyPlot = $('#chartPlotContainer');
-  const legacySummary = nowBox && nowBox.parentElement;
+  const legacySummary = $('#chartLegacySummary');
   if (!canModel){
     if (legacyPlot) legacyPlot.hidden = true;
     if (legacySummary) legacySummary.hidden = true;
@@ -2733,6 +2714,140 @@ function renderChartNow(){
   chartHoverPoints=actualPoints.map(p=>({x:x(p.t),t:p.t,v:p.v}));
   if(tooltip) tooltip.textContent='Сейчас: '+current.toFixed(4)+' мг-экв. · кривая построена только по выполненным записям.';
 }
+
+/* ================= Личный график записей =================
+   Это хронология реальных записей, а не PK-оценка и не шкала концентрации.
+   Данные берутся напрямую из injections — отдельная копия графика не хранится. */
+const JournalTimeline = window.PT_JOURNAL_TIMELINE;
+if (!JournalTimeline) throw new Error('Journal timeline module did not load');
+let journalTimelineRange = '30d';
+let journalTimelineDragging = false;
+let journalTimelineState = null;
+let journalTimelineScrubValue = 1000;
+
+function drawJournalTimelineEmpty(message){
+  const canvas = $('#journalTimelineCanvas');
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const width = Math.max(1, Math.round(rect.width || canvas.clientWidth || 320));
+  const height = Math.max(1, Math.round(rect.height || 250));
+  canvas.width = width*dpr; canvas.height = height*dpr;
+  const ctx = canvas.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,width,height);
+  ctx.fillStyle = cssVar('--muted'); ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(message, width/2, height/2);
+  journalTimelineState = null;
+  $('#journalTimelineSlider').disabled = true;
+  $('#journalTimelineReadout').textContent = message;
+  $('#journalTimelineSummary').textContent = '';
+}
+function journalStatusLabel(status){
+  return status === 'done' ? 'Сделано' : status === 'pending' ? 'Ожидает' : status === 'skipped' ? 'Пропущено' : 'Неизвестный статус';
+}
+function journalStatusColor(status){
+  return status === 'done' ? cssVar('--ok') : status === 'pending' ? cssVar('--accent') : cssVar('--muted');
+}
+function renderJournalTimeline(){
+  const canvas = $('#journalTimelineCanvas');
+  if (!canvas) return;
+  const pep = byId(peptides, $('#chartPep').value);
+  if (!pep){ drawJournalTimelineEmpty('В личном журнале пока нет записей'); return; }
+  const now = Date.now();
+  const records = JournalTimeline.selectRecords(injections, pep.id, journalTimelineRange, now);
+  if (!records.length){ drawJournalTimelineEmpty('За выбранный период записей нет'); return; }
+  const bounds = JournalTimeline.getBounds(records, journalTimelineRange, now);
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const width = Math.max(1, Math.round(rect.width || canvas.clientWidth || 320));
+  const height = Math.max(1, Math.round(rect.height || 250));
+  canvas.width = width*dpr; canvas.height = height*dpr;
+  const ctx = canvas.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,width,height);
+  const left=76,right=18,top=22,bottom=34,plotWidth=Math.max(1,width-left-right),plotHeight=height-top-bottom;
+  const xForTime=time=>left+(time-bounds.start)/(bounds.end-bounds.start||1)*plotWidth;
+  const lanes=[
+    {status:'done',label:'Сделано',y:top+plotHeight*.2},
+    {status:'pending',label:'Ожидает',y:top+plotHeight*.52},
+    {status:'skipped',label:'Пропущено',y:top+plotHeight*.84}
+  ];
+  ctx.font='10px sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';
+  lanes.forEach(lane=>{
+    ctx.fillStyle=cssVar('--muted');ctx.fillText(lane.label,left-9,lane.y);
+    ctx.strokeStyle=cssVar('--line');ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,lane.y);ctx.lineTo(width-right,lane.y);ctx.stroke();
+  });
+  const dateFormatter=new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'short'});
+  [0,.5,1].forEach(ratio=>{
+    const time=bounds.start+ratio*(bounds.end-bounds.start);
+    const x=left+ratio*plotWidth;
+    ctx.strokeStyle=cssVar('--line');ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,height-bottom+2);ctx.stroke();
+    ctx.fillStyle=cssVar('--muted');ctx.textAlign=ratio===0?'left':ratio===1?'right':'center';ctx.textBaseline='alphabetic';
+    ctx.fillText(dateFormatter.format(new Date(time)),x,height-8);
+  });
+  const value=Number(journalTimelineScrubValue)/1000;
+  const selectedTime=bounds.start+value*(bounds.end-bounds.start);
+  const selected=JournalTimeline.nearestRecord(records,selectedTime);
+  const selectedTimeValue=selected?new Date(selected.datetimeISO).getTime():selectedTime;
+  const laneByStatus=new Map(lanes.map(lane=>[lane.status,lane]));
+  const groupedAtTime=new Map();
+  records.forEach((record,index)=>{
+    const time=new Date(record.datetimeISO).getTime();
+    const lane=laneByStatus.get(record.status)||lanes[1];
+    const x=xForTime(time),y=lane.y;
+    const groupKey=record.status+':'+Math.round(x/4);
+    const stack=groupedAtTime.get(groupKey)||0;groupedAtTime.set(groupKey,stack+1);
+    const offset=(stack%3-1)*7;
+    ctx.strokeStyle=hexA(journalStatusColor(record.status),.55);ctx.beginPath();ctx.moveTo(x+offset,y-9);ctx.lineTo(x+offset,y+9);ctx.stroke();
+    ctx.fillStyle=journalStatusColor(record.status);ctx.beginPath();ctx.arc(x+offset,y,4.2,0,Math.PI*2);ctx.fill();
+    if(records.length<=8){
+      ctx.fillStyle=cssVar('--text');ctx.font='10px sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';
+      ctx.fillText(String(record.dose)+' '+String(record.unit||''),x+offset,y-8);
+    }
+    if(record.id===selected.id){
+      ctx.strokeStyle=cssVar('--text');ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x+offset,y,8,0,Math.PI*2);ctx.stroke();
+    }
+  });
+  const selectedX=xForTime(selectedTimeValue);
+  ctx.strokeStyle=cssVar('--accent');ctx.setLineDash([4,3]);ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(selectedX,top-5);ctx.lineTo(selectedX,height-bottom+2);ctx.stroke();ctx.setLineDash([]);
+  const slider=$('#journalTimelineSlider');slider.disabled=false;slider.value=String(Math.max(0,Math.min(1000,journalTimelineScrubValue)));
+  const selectedTs=new Date(selected.datetimeISO).getTime();
+  $('#journalTimelineReadout').textContent=new Date(selectedTs).toLocaleString('ru-RU')+' · '+selected.dose+' '+selected.unit+' · '+journalStatusLabel(selected.status)+(selected.site?' · '+selected.site:'')+(selected.note?' · '+selected.note:'');
+  const counts=JournalTimeline.summarize(records);
+  $('#journalTimelineSummary').textContent='Записей за период: '+records.length+' · Сделано: '+counts.done+' · Ожидает: '+counts.pending+' · Пропущено: '+counts.skipped;
+  journalTimelineState={start:bounds.start,end:bounds.end,left,plotWidth};
+}
+function updateJournalTimelineFromPointer(event){
+  const state=journalTimelineState,canvas=$('#journalTimelineCanvas');
+  if(!state||!canvas)return;
+  const rect=canvas.getBoundingClientRect(),px=Math.max(state.left,Math.min(state.left+state.plotWidth,event.clientX-rect.left));
+  journalTimelineScrubValue=Math.round((px-state.left)/(state.plotWidth||1)*1000);
+  renderJournalTimeline();
+}
+$('#journalTimelineSlider').addEventListener('input',()=>{
+  journalTimelineScrubValue=Number($('#journalTimelineSlider').value);
+  renderJournalTimeline();
+});
+$('#journalTimelineRanges').querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>{
+  journalTimelineRange=button.dataset.range;journalTimelineScrubValue=1000;
+  $('#journalTimelineRanges').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===button));
+  renderJournalTimeline();
+}));
+const journalTimelineCanvas=$('#journalTimelineCanvas');
+journalTimelineCanvas.addEventListener('pointerdown',event=>{
+  if(!journalTimelineState)return;
+  journalTimelineDragging=true;
+  if(journalTimelineCanvas.setPointerCapture)journalTimelineCanvas.setPointerCapture(event.pointerId);
+  updateJournalTimelineFromPointer(event);
+});
+journalTimelineCanvas.addEventListener('pointermove',event=>{if(journalTimelineDragging)updateJournalTimelineFromPointer(event);});
+const finishJournalTimelineScrub=event=>{
+  if(!journalTimelineDragging)return;
+  journalTimelineDragging=false;
+  if(journalTimelineCanvas.releasePointerCapture&&journalTimelineCanvas.hasPointerCapture&&journalTimelineCanvas.hasPointerCapture(event.pointerId))journalTimelineCanvas.releasePointerCapture(event.pointerId);
+};
+journalTimelineCanvas.addEventListener('pointerup',finishJournalTimelineScrub);
+journalTimelineCanvas.addEventListener('pointercancel',finishJournalTimelineScrub);
+$('#advancedPk').addEventListener('toggle',()=>{if($('#advancedPk').open)drawChart();});
+
 function drawChart(){
   if (chartDrawFrame) cancelAnimationFrame(chartDrawFrame);
   chartDrawFrame = requestAnimationFrame(() => {
@@ -2860,7 +2975,7 @@ function openCompoundDeepLink(){
 openCompoundDeepLink();
 checkReminders();
 const initialTelegramRestore = !localStorage.getItem(LS.i) ? cloudRestore(true) : Promise.resolve(false);
-initialTelegramRestore.then(() => initializeServerSync()).then(() => loadCloudUsage());
+initialTelegramRestore.then(() => initializeServerSync());
 $('#btnCloudRestore').onclick = () => cloudRestore(false);
 if (settings.pinHash) lockShow('unlock');
 $('#btnOverdueAll').onclick = () => askConfirm('Отметить все?', 'Все просроченные инъекции будут отмечены как сделанные.', () => { injections.filter(isOverdue).forEach(i => setStatus(i.id, 'done', true)); toast('Отмечено'); });
