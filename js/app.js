@@ -15,6 +15,10 @@ if (!CompareUX) throw new Error('Comparison module did not load');
 /* ================= Поиск и метаданные каталога ================= */
 function normalizeCatalogText(value){ return CatalogUX.normalize(value); }
 function catalogSearchScore(item, query){ return CatalogUX.searchScore(item, query); }
+const FOCUS_AREA_LABELS = Object.freeze({
+  weight_loss:'Снижение веса', recovery:'Восстановление', muscle_growth:'Мышцы / ГР',
+  neuro:'Нейро', antiaging:'Антивозраст', immunity:'Иммунитет', skin:'Кожа', libido:'Либидо'
+});
 function applyCatalogMetadata(item){
   const meta = LEGACY_CATALOG_META[item.id] || {};
   Object.keys(meta).forEach(k => { if (item[k] == null) item[k] = Array.isArray(meta[k]) ? meta[k].slice() : meta[k]; });
@@ -585,14 +589,16 @@ function renderPeptides(){
   const cat = $('#catalogCategory') ? $('#catalogCategory').value : 'all';
   const actionClass = $('#catalogActionClass') ? $('#catalogActionClass').value : 'all';
   const status = $('#catalogStatus') ? $('#catalogStatus').value : 'all';
+  const focusArea = $('#catalogFocusArea') ? $('#catalogFocusArea').value : 'all';
   const favorites = CatalogUX.getFavorites(catalogStorage());
   const recent = CatalogUX.getRecent(catalogStorage(), 5);
-  const groupedByAction = actionClass === 'all' && !q && cat === 'all' && status === 'all' && !catalogFavoritesOnly;
+  const groupedByAction = actionClass === 'all' && !q && cat === 'all' && status === 'all' && focusArea === 'all' && !catalogFavoritesOnly;
   const list = peptides.map(applyCatalogMetadata).filter(p =>
     p.catalogVisible !== false &&
     (cat === 'all' || p.catalogType === cat) &&
     (actionClass === 'all' || p.actionClass === actionClass) &&
     (status === 'all' || p.catalogStatus === status) &&
+    (focusArea === 'all' || (Array.isArray(p.focusAreas) && p.focusAreas.includes(focusArea))) &&
     (!catalogFavoritesOnly || favorites.includes(p.id)) &&
     catalogSearchScore(p, q) > 0
   ).sort((a,b) =>
@@ -628,11 +634,13 @@ function renderPeptides(){
       heading.innerHTML = '<b>' + esc(p.actionClassLabel || 'Другие соединения') + '</b>';
       el.appendChild(heading);
     }
-    const kind = p.catalogType === 'small_molecule' ? 'Малая молекула' : p.catalogType === 'hormone' ? 'Гормон / другое' : 'Пептид / белок';
+    const kind = p.catalogType === 'small_molecule' ? 'Малая молекула' : p.catalogType === 'hormone' ? 'Гормон / другое' : p.catalogType === 'blend' ? 'Смесь / комплекс' : p.catalogType === 'other' ? 'Не классифицировано' : 'Пептид / белок';
     const statusLabel = {approved:'Одобрено для отдельных показаний',clinical:'Клиническое исследование',preclinical:'Доклинические данные',research:'Исследовательское / ограниченные данные'}[p.catalogStatus] || 'Статус не проверен';
     const human = p.pkDetails && p.pkDetails.human;
     const pkLabel = human && human.halfLifeText ? 'Человеческий t½: ' + human.halfLifeText :
       (p.pkDetails && p.pkDetails.nonclinical && p.pkDetails.nonclinical.length ? 'Только доклиническая PK' : 'Человеческие PK не установлены');
+    const focusTags = (p.focusAreas || []).map(key => FOCUS_AREA_LABELS[key]).filter(Boolean).map(label => '<span class="catalog-chip">' + esc(label) + '</span>').join('');
+    const importChip = p.recordOrigin === 'user_submitted' ? '<span class="catalog-chip">Из пользовательского списка · не проверено</span>' : '';
     const favorite = favorites.includes(p.id);
     const compareSelected = catalogCompareIds.includes(p.id);
     const div = document.createElement('div');
@@ -641,7 +649,7 @@ function renderPeptides(){
     div.innerHTML = '<div class="row"><div class="grow"><button type="button" class="catalog-open-btn" aria-label="Открыть карточку '+esc(p.name)+'"><b>' + esc(p.name) + '</b></button>' +
       (p.isCustom ? ' <span class="chip">личная запись</span>' : '') +
       (p.catalogFeatured ? ' <span class="catalog-chip featured-chip">Популярное / новое</span>' : '') +
-      '<div style="margin-top:4px"><span class="catalog-chip">' + esc(kind) + '</span><span class="catalog-chip">' + esc(statusLabel) + '</span><span class="catalog-chip">' + esc(p.actionClassLabel || 'Класс не указан') + '</span></div>' +
+      '<div style="margin-top:4px"><span class="catalog-chip">' + esc(kind) + '</span><span class="catalog-chip">' + esc(statusLabel) + '</span><span class="catalog-chip">' + esc(p.actionClassLabel || 'Класс не указан') + '</span>' + focusTags + importChip + '</div>' +
       '<div class="muted small">' + esc((p.target || 'Мишень не указана')) + ' · ' + esc(pkLabel) + '</div></div>' +
       '<div class="catalog-card-actions"><button type="button" class="catalog-fav-btn" aria-label="' + (favorite ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + (favorite ? 'true' : 'false') + '">' + (favorite ? '★' : '☆') + '</button>' +
       '<button type="button" class="catalog-compare-btn" aria-label="' + (compareSelected ? 'Убрать из сравнения' : 'Добавить в сравнение') + '" aria-pressed="' + (compareSelected ? 'true' : 'false') + '">' + (compareSelected ? '✓' : '⇄') + '</button></div></div>';
@@ -668,11 +676,13 @@ $('#catalogSearch').oninput = renderPeptides;
 $('#catalogCategory').onchange = renderPeptides;
 $('#catalogActionClass').onchange = renderPeptides;
 $('#catalogStatus').onchange = renderPeptides;
+$('#catalogFocusArea').onchange = renderPeptides;
 $('#catalogResetFilters').onclick = () => {
  $('#catalogSearch').value='';
  $('#catalogCategory').value='all';
  $('#catalogActionClass').value='all';
  $('#catalogStatus').value='all';
+ $('#catalogFocusArea').value='all';
  catalogFavoritesOnly=false;
  renderPeptides();
 };
@@ -975,7 +985,7 @@ function openPepCard(id){
   CatalogUX.addRecent(id,catalogStorage());
   renderCatalogRecent();
   applyCatalogMetadata(p);
-  const kind = p.catalogType === 'small_molecule' ? 'Малая молекула' : p.catalogType === 'hormone' ? 'Гормон / другое' : 'Пептид / белок';
+  const kind = p.catalogType === 'small_molecule' ? 'Малая молекула' : p.catalogType === 'hormone' ? 'Гормон / другое' : p.catalogType === 'blend' ? 'Смесь / комплекс' : p.catalogType === 'other' ? 'Не классифицировано' : 'Пептид / белок';
   const status = {approved:'Одобрено для отдельных показаний',clinical:'Клиническое исследование',preclinical:'Доклинические данные',research:'Исследовательское / статус ограничен'}[p.catalogStatus] || 'Статус не проверен';
   const human = p.pkDetails && p.pkDetails.human;
   const pk = hasValidatedHumanPK(p) ? (human.halfLifeText || (p.halfLifeHours ? p.halfLifeHours + ' ч' : 'Диапазон: '+p.halfLifeRangeHours.join('–')+' ч')) : ((human && human.halfLifeText) || 'Человеческий t½ не установлен');
@@ -991,6 +1001,7 @@ function openPepCard(id){
     '<div><span class="chip">' + esc(kind) + '</span><span class="chip">' + esc(status) + '</span>' + (p.isCustom ? '<span class="chip">личная запись</span>' : '') + '</div>' +
     '<div class="kvbox">' +
     kv('Регуляторный / исследовательский статус', p.regulatoryStatus || 'Не проверен') +
+    (p.recordOrigin === 'user_submitted' ? kv('Примечание к импорту', p.catalogNote || 'Данные не проверены') : '') +
     kv('Синонимы и кодовые названия', (p.aliases || []).join(', ') || '—') +
     kv('Класс действия', p.actionClassLabel || 'Не классифицирован') +
     kv('Мишень', p.target || 'Не указана') +
@@ -1833,12 +1844,90 @@ function pkPercentRange(values){
  const min=Math.min(...clean),max=Math.max(...clean);
  return Math.abs(max-min)<0.05?min.toFixed(1)+'%':min.toFixed(1)+'–'+max.toFixed(1)+'%';
 }
+function formatUserReportedHours(hours){
+ if(!Number.isFinite(Number(hours))||Number(hours)<0)return '—';
+ const value=Number(hours);
+ if(value<1)return Math.round(value*60)+' мин';
+ if(value<24)return (Math.round(value*10)/10).toString().replace('.',',')+' ч';
+ if(value<48)return Math.round(value)+' ч';
+ return (Math.round(value/24*10)/10).toString().replace('.',',')+' дн.';
+}
+function renderUserReportedTime(item){
+ const panel=$('#pkReportedTime');
+ if(!panel)return;
+ const data=item&&item.userReportedTime;
+ if(!item){panel.innerHTML='';panel.hidden=true;return;}
+ panel.hidden=false;
+ if(!data){
+  panel.innerHTML='<div class="pk-reported-time-title">Время из присланного списка</div><p class="muted small">Для этого соединения отдельное значение в списке не найдено.</p>';
+  return;
+ }
+ const entries=Array.isArray(data.entries)?data.entries:[];
+ if(!entries.length){
+  panel.innerHTML='<div class="pk-reported-time-title">Время из присланного списка</div><span class="pk-reported-unverified">Численное значение не указано</span><p class="muted small">'+esc(data.note||'В присланном списке для этого соединения нет численного временного интервала.')+'</p>';
+  return;
+ }
+ const maxValue=Math.max(1/60,...entries.map(value=>Number(value.maxHours)||0));
+ const scale=maxValue*1.15;
+ const rows=entries.map(value=>{
+  const min=Math.max(0,Number(value.minHours)||0),max=Math.max(min,Number(value.maxHours)||min);
+  const left=Math.max(0,Math.min(100,min/scale*100));
+  const width=Math.max(2.5,Math.min(100-left,(max-min)/scale*100));
+  const heading=(value.component?esc(value.component)+' · ':'')+esc(value.raw||'Время не указано');
+  const kind=esc(value.kindLabel||'Тип времени не подтверждён');
+  return '<div class="pk-reported-time-item"><div class="pk-reported-time-head"><b>'+heading+'</b><span>'+kind+'</span></div>'+
+   '<div class="pk-reported-track" role="img" aria-label="'+heading+'; непроверенный временной интервал"><i style="left:'+left.toFixed(2)+'%;width:'+width.toFixed(2)+'%"></i></div>'+
+   '<div class="pk-reported-axis"><span>0</span><span>'+esc(formatUserReportedHours(scale))+'</span></div></div>';
+ }).join('');
+ const verified=hasValidatedHumanPK(item);
+ const verifiedText=verified?'Проверенный человеческий t½ указан отдельно выше и используется только в научной модели.':'Для этого соединения нет подтверждённого человеческого t½, поэтому эта полоса не строит кривую выведения.';
+ panel.innerHTML='<div class="pk-reported-time-title">Время из присланного списка</div>'+
+  '<span class="pk-reported-unverified">Не подтверждено как человеческий t½</span>'+
+  '<p class="muted small">Полоса показывает только указанный диапазон на временной шкале. Она не рассчитывает остаток вещества и не подменяет научную PK-модель.</p>'+
+  rows+(data.note?'<p class="muted small">'+esc(data.note)+'</p>':'')+
+  '<p class="muted small">'+esc(verifiedText)+'</p>';
+}
+let pkAllReportedTimesRendered=false;
+function renderAllUserReportedTimes(){
+ if(pkAllReportedTimesRendered)return;
+ const panel=$('#pkAllTimesList'),dataset=window.PT_USER_REPORTED_TIME;
+ if(!panel||!dataset||!Array.isArray(dataset.entries))return;
+ panel.innerHTML=dataset.entries.map(record=>{
+  const item=peptides.find(value=>value.name===record.name);
+  const id=item?item.id:'';
+  const times=record.entries&&record.entries.length
+   ?record.entries.map(value=>(value.component?value.component+': ':'')+value.raw).join(' · ')
+   :(record.note||'Не указано в присланном списке');
+  const human=item&&item.pkDetails&&item.pkDetails.human||{};
+  const validated=item&&hasValidatedHumanPK(item);
+  const verified=validated?(human.halfLifeText||formatUserReportedHours(item.halfLifeHours)):'Не установлен';
+  const content='<span class="pk-all-times-name">'+esc(record.name)+'</span>'+
+   '<span class="pk-all-times-user">'+esc(times)+'</span>'+
+   '<span class="pk-all-times-verified">'+esc(verified)+'</span>';
+  return id?'<button type="button" class="pk-all-times-row" data-compound-id="'+esc(id)+'">'+content+'</button>':
+   '<div class="pk-all-times-row is-unlinked">'+content+'</div>';
+ }).join('');
+ panel.querySelectorAll('button[data-compound-id]').forEach(button=>{
+  button.onclick=()=>{
+   const id=button.getAttribute('data-compound-id');
+   if(!byId(peptides,id))return;
+   $('#chartPep').value=id;
+   $('#pkElapsedHours').value='';
+   $('#pkRepeatIntervalHours').value='';
+   renderHalfLifeReference();
+   drawChart();
+  };
+ });
+ pkAllReportedTimesRendered=true;
+}
 function renderHalfLifeReference(){
  const item=byId(peptides,$('#chartPep').value);
  const canvas=$('#pkReferenceCanvas'),label=$('#pkReferenceText'),source=$('#pkReferenceSource');
  const metrics=$('#pkReferenceMetrics'),details=$('#pkReferenceDetails'),breakdown=$('#pkInjectionBreakdown');
  const elapsedInput=$('#pkElapsedHours'),intervalInput=$('#pkRepeatIntervalHours'),journalToggle=$('#pkUseJournal');
  const slider=$('#pkTimelineSlider'),sliderLabel=$('#pkTimelineSliderLabel'),readout=$('#pkTimelineReadout');
+ renderAllUserReportedTimes();
+ renderUserReportedTime(item);
  if(!canvas||!label||!source||!metrics||!details)return;
  const ctx=canvas.getContext('2d'),dpr=window.devicePixelRatio||1;
  const rect=canvas.getBoundingClientRect(),W=Math.max(1,Math.round(rect.width||canvas.clientWidth||320)),H=Math.max(1,Math.round(rect.height||canvas.clientHeight||230));
@@ -1869,7 +1958,7 @@ function renderHalfLifeReference(){
   if(url&&/^https:\/\//.test(url))source.innerHTML='<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(human.sourceLabel||item.sourceLabel||'Открыть источник')+' ↗</a>';
   if(parameters.depotRelease)details.textContent=(details.textContent+' '+(human.note||'')).trim();
   disableTimeline('Для этого соединения нет проверенной человеческой временной модели');
-  emptyGraph(parameters.depotRelease?'Депо: обычная кривая t½ неприменима':'Нет проверенной человеческой модели');
+  emptyGraph(parameters.depotRelease?'Депо: обычная кривая t½ неприменима':(item.userReportedTime&&item.userReportedTime.entries&&item.userReportedTime.entries.length?'Пользовательский интервал показан отдельно ниже':'Нет проверенной человеческой модели'));
   if(elapsedInput)elapsedInput.disabled=true;
   if(intervalInput)intervalInput.disabled=true;
   if(journalToggle)journalToggle.disabled=true;

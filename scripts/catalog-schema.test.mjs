@@ -8,10 +8,14 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const schema = JSON.parse(readFileSync(resolve(root, "schemas/catalog-record.schema.json"), "utf8"));
 const catalogueSource = readFileSync(resolve(root, "js/catalog-data.js"), "utf8");
+const userCatalogueSource = readFileSync(resolve(root, "js/user-submitted-catalogue.js"), "utf8");
+const userTimeSource = readFileSync(resolve(root, "js/user-reported-time-data.js"), "utf8");
 const uxSource = readFileSync(resolve(root, "js/catalog-enhancements.js"), "utf8");
 const appSource = readFileSync(resolve(root, "js/app.js"), "utf8");
 const context = createContext({ window: {} });
 runInContext(catalogueSource, context);
+runInContext(userCatalogueSource, context);
+runInContext(userTimeSource, context);
 runInContext(uxSource, context);
 const catalogue = context.window.PT_CATALOG;
 const UX = context.window.PT_CATALOG_UX;
@@ -183,4 +187,76 @@ test("Retatrutide, tirzepatide and semaglutide store Tmax in the human PK sectio
     assert.equal(validate(item, schema).length, 0, id);
   }
   assert.deepEqual(records.find(record => record.id === "d19").pkDetails.human.tmaxRangeHours, [12, 72]);
+});
+
+test("user-submitted entries are searchable reference records, not dose or PK recommendations", () => {
+  const imported = records.filter(item => item.recordOrigin === "user_submitted");
+  assert.ok(imported.length >= 35, "submitted list should contribute new reference records");
+  for (const item of imported) {
+    assert.equal(item.trackable, false, item.name + " must remain outside injection scheduling until verified");
+    assert.equal(item.doseDefault, false, item.name + " must not prefill a dose");
+    assert.equal(item.halfLifeHours, null, item.name + " must not invent a human half-life");
+    assert.equal(item.pkEvidence, "unverified", item.name + " must be marked unverified");
+    assert.equal(item.pkDetails.human.graphEligible, false, item.name + " must not enter the PK graph");
+    assert.ok(Array.isArray(item.focusAreas) && item.focusAreas.length > 0, item.name + " needs navigation tags");
+    for (const key of ["typicalDose", "frequency", "cycle", "stackWith", "reconstitution", "storage"]) {
+      assert.equal(Object.hasOwn(item, key), false, item.name + " must not contain " + key);
+    }
+  }
+});
+
+test("focus labels are searchable and imported records retain their provenance", () => {
+  const amino = records.find(item => item.name === "5-Amino-1MQ");
+  const blend = records.find(item => item.name === "KLOW");
+  assert.ok(amino);
+  assert.ok(blend);
+  assert.ok(UX.searchScore(amino, "снижение веса") > 0);
+  assert.ok(UX.searchScore(blend, "восстановление") > 0);
+  assert.equal(blend.recordOrigin, "user_submitted");
+});
+
+
+test("all supplied time references are attached to the matching catalogue cards", () => {
+  const dataset = context.window.PT_USER_REPORTED_TIME;
+  assert.ok(dataset, "user-reported time registry should be loaded");
+  assert.deepEqual(Array.from(dataset.missingRecords), [], "every supplied name should match one catalogue record");
+  assert.ok(dataset.entries.length >= 65, "the submitted list should contribute a complete time index");
+  for (const record of dataset.entries) {
+    const item = records.find(value => value.name === record.name);
+    assert.ok(item, record.name + " should have a catalogue card");
+    assert.ok(item.userReportedTime, record.name + " should carry its submitted time entry");
+    assert.equal(item.userReportedTime.source, "user_supplied_list");
+    assert.equal(item.userReportedTime.verified, false);
+    for (const entry of item.userReportedTime.entries) {
+      assert.equal(entry.verified, false, record.name + " submitted interval must remain unverified");
+      assert.ok(Number.isFinite(entry.minHours) && entry.minHours >= 0);
+      assert.ok(Number.isFinite(entry.maxHours) && entry.maxHours >= entry.minHours);
+    }
+  }
+});
+
+test("submitted intervals never replace verified human half-life or become PK graph inputs", () => {
+  const tirzepatide = records.find(item => item.name === "Tirzepatide");
+  const retatrutide = records.find(item => item.name === "Retatrutide");
+  const carnitine = records.find(item => item.name === "L-Carnitine (liquid)");
+  assert.ok(tirzepatide && retatrutide && carnitine);
+  assert.equal(tirzepatide.pkEvidence, "label");
+  assert.equal(tirzepatide.pkDetails.human.graphEligible, true);
+  assert.ok(tirzepatide.pkDetails.human.sourceUrl.startsWith("https://"));
+  assert.equal(tirzepatide.userReportedTime.verified, false);
+  assert.equal(retatrutide.userReportedTime.verified, false);
+  assert.ok(carnitine.userReportedTime.entries.some(entry => entry.kind === "tmax"));
+  assert.ok(carnitine.userReportedTime.entries.some(entry => entry.kind === "plasma_duration"));
+  assert.equal(carnitine.userReportedTime.entries.some(entry => entry.kind === "unspecified_time"), false);
+  assert.match(appSource, /renderUserReportedTime\(item\)/);
+  assert.match(appSource, /renderAllUserReportedTimes\(\)/);
+});
+
+test("combination cards retain component-specific times instead of one synthetic half-life", () => {
+  const combo = records.find(item => item.name === "KLOW");
+  assert.ok(combo);
+  assert.equal(combo.userReportedTime.entries.length, 4);
+  assert.deepEqual(Array.from(combo.userReportedTime.entries, entry => entry.component), ["KPV", "BPC-157", "TB-500", "GHK-Cu"]);
+  assert.equal(combo.halfLifeHours, null);
+  assert.equal(combo.pkDetails.human.graphEligible, false);
 });
