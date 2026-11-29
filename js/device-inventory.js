@@ -228,7 +228,7 @@
     });
 
     usage.sort((a, b) => a.timestamp - b.timestamp);
-    if (!usage.length) return { ok: false, reason: 'no_recent_use', eventCount: 0 };
+    if (!usage.length) return { ok: false, reason: 'no_recent_use', eventCount: 0, ignoredUnitCount };
 
     const observationDays = (now - Math.max(cutoff, usage[0].timestamp)) / dayMs;
     if (usage.length < 2 || observationDays < 7) {
@@ -236,14 +236,17 @@
         ok: false,
         reason: 'need_more_history',
         eventCount: usage.length,
-        observationDays
+        observationDays,
+        ignoredUnitCount
       };
     }
 
-    const usedMcg = usage.reduce((sum, item) => sum + item.usedMcg, 0);
+    // The first event establishes the observation baseline; only later events
+    // represent consumption measured during that interval.
+    const usedMcg = usage.slice(1).reduce((sum, item) => sum + item.usedMcg, 0);
     const dailyUseMcg = usedMcg / observationDays;
     if (!(dailyUseMcg > 0 && Number.isFinite(dailyUseMcg))) {
-      return { ok: false, reason: 'no_recent_use', eventCount: usage.length };
+      return { ok: false, reason: 'no_recent_use', eventCount: usage.length, ignoredUnitCount };
     }
 
     const remaining = Math.max(0, remainingMcg);
