@@ -41,7 +41,7 @@ test("older saved local catalog merges the new featured compounds instead of hid
     assert.ok(find(id),"restored popular entry "+id);
     assert.equal(find(id).catalogVisible,true,id+" should be visible");
   }
-  assert.equal(find("d21").catalogVisible,false,"testosterone remains outside peptide catalogue");
+  assert.equal(find("d21").catalogVisible,true,"the hormone record remains visible and filterable");
 });
 
 test("featured records are explicitly pinned near the top of the catalog",()=>{
