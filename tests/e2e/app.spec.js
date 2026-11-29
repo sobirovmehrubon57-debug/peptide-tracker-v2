@@ -168,6 +168,12 @@ test('history-only catalogue entries can be recorded but cannot generate a sched
   await expect(dialog.locator('#btnCourse')).toBeHidden();
   await expect(dialog.locator('#f-status [data-v="pending"]')).toBeDisabled();
   await expect(dialog.locator('#f-status [data-v="done"]')).toBeEnabled();
+  await dialog.locator('#f-dose').fill('1');
+  await dialog.locator('#f-status [data-v="done"]').click();
+  await dialog.locator('#f-save').click();
+  const entry=page.locator('#todayList .card').filter({hasText:'ACE-031'}).first();
+  await expect(entry).toBeVisible();
+  await expect(entry.locator('[data-act="pending"]')).toHaveCount(0);
 });
 
 test('PK model panel is open and labels the apparent-compartment amount', async ({ page }) => {
