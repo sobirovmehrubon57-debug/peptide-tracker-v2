@@ -2778,7 +2778,7 @@ function renderChartNow(){
     if (legacySummary) legacySummary.hidden = true;
     if (compareLabelEl) compareLabelEl.hidden = true;
     if (compareSelectEl) compareSelectEl.hidden = true;
-    if (titleEl && hasValidatedHumanPK(pep)) titleEl.textContent='PK-профиль · '+(chartRange==='all'?'вся история':rangeDays+' дней')+' · журнал инъекций';
+    if (titleEl && hasValidatedHumanPK(pep)) titleEl.textContent='Модельное количество · мг-экв. · '+(chartRange==='all'?'вся история':rangeDays+' дней')+' · журнал инъекций';
     warn.style.display = 'none';
     nowBox.textContent = hasValidatedHumanPK(pep) ? 'Человеческий t½ доступен как диапазон; модель остаточного эквивалента не сводит его к одной точке. Смотрите отдельный график t½ выше.' : 'Модель остаточного эквивалента недоступна: человеческий t½ не подтверждён для этой формы/пути. Смотрите отдельный график t½ и источник выше.';
     showChartEmpty((pep.pkDetails&&pep.pkDetails.human&&pep.pkDetails.halfLifeText)||('Для '+pep.name+' нет подтверждённого человеческого t½.'));
