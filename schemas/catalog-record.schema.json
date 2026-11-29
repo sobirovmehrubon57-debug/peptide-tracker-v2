@@ -132,6 +132,27 @@
     "actionClassLabel": {
       "type": "string",
       "minLength": 1
+    },
+    "tmaxRangeHours": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "description": "Reported human Tmax range in hours."
+    },
+    "halfLifeType": {
+      "enum": [
+        "terminal",
+        "effective",
+        "depot_release"
+      ]
+    },
+    "humanRoute": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "allOf": [
@@ -196,6 +217,32 @@
                     }
                   ]
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "halfLifeRangeHours"
+        ],
+        "properties": {
+          "halfLifeRangeHours": {
+            "type": "array"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "pkDetails": {
+            "properties": {
+              "human": {
+                "required": [
+                  "sourceUrl",
+                  "confidence"
+                ]
               }
             }
           }
