@@ -15,6 +15,10 @@ if (!CompareUX) throw new Error('Comparison module did not load');
 /* ================= Поиск и метаданные каталога ================= */
 function normalizeCatalogText(value){ return CatalogUX.normalize(value); }
 function catalogSearchScore(item, query){ return CatalogUX.searchScore(item, query); }
+const FOCUS_AREA_LABELS = Object.freeze({
+  weight_loss:'Снижение веса', recovery:'Восстановление', muscle_growth:'Мышцы / ГР',
+  neuro:'Нейро', antiaging:'Антивозраст', immunity:'Иммунитет', skin:'Кожа', libido:'Либидо'
+});
 function applyCatalogMetadata(item){
   const meta = LEGACY_CATALOG_META[item.id] || {};
   Object.keys(meta).forEach(k => { if (item[k] == null) item[k] = Array.isArray(meta[k]) ? meta[k].slice() : meta[k]; });
@@ -585,14 +589,16 @@ function renderPeptides(){
   const cat = $('#catalogCategory') ? $('#catalogCategory').value : 'all';
   const actionClass = $('#catalogActionClass') ? $('#catalogActionClass').value : 'all';
   const status = $('#catalogStatus') ? $('#catalogStatus').value : 'all';
+  const focusArea = $('#catalogFocusArea') ? $('#catalogFocusArea').value : 'all';
   const favorites = CatalogUX.getFavorites(catalogStorage());
   const recent = CatalogUX.getRecent(catalogStorage(), 5);
-  const groupedByAction = actionClass === 'all' && !q && cat === 'all' && status === 'all' && !catalogFavoritesOnly;
+  const groupedByAction = actionClass === 'all' && !q && cat === 'all' && status === 'all' && focusArea === 'all' && !catalogFavoritesOnly;
   const list = peptides.map(applyCatalogMetadata).filter(p =>
     p.catalogVisible !== false &&
     (cat === 'all' || p.catalogType === cat) &&
     (actionClass === 'all' || p.actionClass === actionClass) &&
     (status === 'all' || p.catalogStatus === status) &&
+    (focusArea === 'all' || (Array.isArray(p.focusAreas) && p.focusAreas.includes(focusArea))) &&
     (!catalogFavoritesOnly || favorites.includes(p.id)) &&
     catalogSearchScore(p, q) > 0
   ).sort((a,b) =>
@@ -628,11 +634,13 @@ function renderPeptides(){
       heading.innerHTML = '<b>' + esc(p.actionClassLabel || 'Другие соединения') + '</b>';
       el.appendChild(heading);
     }
-    const kind = p.catalogType === 'small_molecule' ? 'Малая молекула' : p.catalogType === 'hormone' ? 'Гормон / другое' : 'Пептид / белок';
+    const kind = p.catalogType === 'small_molecule' ? 'Малая молекула' : p.catalogType === 'hormone' ? 'Гормон / другое' : p.catalogType === 'blend' ? 'Смесь / комплекс' : p.catalogType === 'other' ? 'Не классифицировано' : 'Пептид / белок';
     const statusLabel = {approved:'Одобрено для отдельных показаний',clinical:'Клиническое исследование',preclinical:'Доклинические данные',research:'Исследовательское / ограниченные данные'}[p.catalogStatus] || 'Статус не проверен';
     const human = p.pkDetails && p.pkDetails.human;
     const pkLabel = human && human.halfLifeText ? 'Человеческий t½: ' + human.halfLifeText :
       (p.pkDetails && p.pkDetails.nonclinical && p.pkDetails.nonclinical.length ? 'Только доклиническая PK' : 'Человеческие PK не установлены');
+    const focusTags = (p.focusAreas || []).map(key => FOCUS_AREA_LABELS[key]).filter(Boolean).map(label => '<span class="catalog-chip">' + esc(label) + '</span>').join('');
+    const importChip = p.recordOrigin === 'user_submitted' ? '<span class="catalog-chip">Из пользовательского списка · не проверено</span>' : '';
     const favorite = favorites.includes(p.id);
     const compareSelected = catalogCompareIds.includes(p.id);
     const div = document.createElement('div');
@@ -641,7 +649,7 @@ function renderPeptides(){
     div.innerHTML = '<div class="row"><div class="grow"><button type="button" class="catalog-open-btn" aria-label="Открыть карточку '+esc(p.name)+'"><b>' + esc(p.name) + '</b></button>' +
       (p.isCustom ? ' <span class="chip">личная запись</span>' : '') +
       (p.catalogFeatured ? ' <span class="catalog-chip featured-chip">Популярное / новое</span>' : '') +
-      '<div style="margin-top:4px"><span class="catalog-chip">' + esc(kind) + '</span><span class="catalog-chip">' + esc(statusLabel) + '</span><span class="catalog-chip">' + esc(p.actionClassLabel || 'Класс не указан') + '</span></div>' +
+      '<div style="margin-top:4px"><span class="catalog-chip">' + esc(kind) + '</span><span class="catalog-chip">' + esc(statusLabel) + '</span><span class="catalog-chip">' + esc(p.actionClassLabel || 'Класс не указан') + '</span>' + focusTags + importChip + '</div>' +
       '<div class="muted small">' + esc((p.target || 'Мишень не указана')) + ' · ' + esc(pkLabel) + '</div></div>' +
       '<div class="catalog-card-actions"><button type="button" class="catalog-fav-btn" aria-label="' + (favorite ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + (favorite ? 'true' : 'false') + '">' + (favorite ? '★' : '☆') + '</button>' +
       '<button type="button" class="catalog-compare-btn" aria-label="' + (compareSelected ? 'Убрать из сравнения' : 'Добавить в сравнение') + '" aria-pressed="' + (compareSelected ? 'true' : 'false') + '">' + (compareSelected ? '✓' : '⇄') + '</button></div></div>';
@@ -668,11 +676,13 @@ $('#catalogSearch').oninput = renderPeptides;
 $('#catalogCategory').onchange = renderPeptides;
 $('#catalogActionClass').onchange = renderPeptides;
 $('#catalogStatus').onchange = renderPeptides;
+$('#catalogFocusArea').onchange = renderPeptides;
 $('#catalogResetFilters').onclick = () => {
  $('#catalogSearch').value='';
  $('#catalogCategory').value='all';
  $('#catalogActionClass').value='all';
  $('#catalogStatus').value='all';
+ $('#catalogFocusArea').value='all';
  catalogFavoritesOnly=false;
  renderPeptides();
 };
@@ -991,6 +1001,7 @@ function openPepCard(id){
     '<div><span class="chip">' + esc(kind) + '</span><span class="chip">' + esc(status) + '</span>' + (p.isCustom ? '<span class="chip">личная запись</span>' : '') + '</div>' +
     '<div class="kvbox">' +
     kv('Регуляторный / исследовательский статус', p.regulatoryStatus || 'Не проверен') +
+    (p.recordOrigin === 'user_submitted' ? kv('Примечание к импорту', p.catalogNote || 'Данные не проверены') : '') +
     kv('Синонимы и кодовые названия', (p.aliases || []).join(', ') || '—') +
     kv('Класс действия', p.actionClassLabel || 'Не классифицирован') +
     kv('Мишень', p.target || 'Не указана') +
