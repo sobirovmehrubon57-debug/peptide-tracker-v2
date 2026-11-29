@@ -359,14 +359,48 @@
   <div class="backdrop" data-close></div>
   <div class="sheet">
     <div class="grab"></div><h2 id="injTitle">Добавить инъекцию</h2>
-    <label for="f-search">Пептид — найдите название и выберите строку ниже</label>
-    <input id="f-search" type="search" placeholder="Например, BPC157, GHKCU или тирзепатид" autocomplete="off" aria-controls="f-pep-results">
+    <label for="f-search">Найдите препарат по названию, действующему веществу или синониму</label>
+    <input id="f-search" type="search" placeholder="Например, BPC157, RYBELSUS, GHKCU или тирзепатид" autocomplete="off" aria-controls="f-pep-results">
+    <div class="inj-picker-filters">
+      <label>Форма
+        <select id="f-picker-form">
+          <option value="all">Все формы</option>
+          <option value="injectable">Инъекции</option>
+          <option value="oral">Таблетки и другие формы внутрь</option>
+          <option value="other">Другие способы применения</option>
+        </select>
+      </label>
+      <label>Тип
+        <select id="f-picker-type"><option value="all">Все типы</option></select>
+      </label>
+      <label>Направление
+        <select id="f-picker-focus"><option value="all">Все направления</option></select>
+      </label>
+    </div>
     <select id="f-pep" hidden aria-hidden="true" tabindex="-1" aria-label="Выбранное соединение"></select>
     <div id="f-pep-results" class="pep-search-results" role="radiogroup" aria-label="Результаты поиска соединений"></div>
     <div id="f-pep-status" class="muted small" role="status" aria-live="polite">Пептид не выбран. Найдите его и выберите из списка.</div>
-    <div class="row">
-      <div class="grow"><label>Доза</label><input type="number" id="f-dose" min="0" step="any" inputmode="decimal"></div>
-      <div style="width:110px"><label>Единица</label>
+    <div id="f-oral-fields" class="card oral-dose-fields" hidden>
+      <label for="f-oral-form">Форма по вашей упаковке</label>
+      <select id="f-oral-form">
+        <option value="">Выберите форму</option>
+        <option value="tablet">Таблетка</option>
+        <option value="capsule">Капсула</option>
+        <option value="liquid">Раствор / сироп</option>
+        <option value="other">Другая форма внутрь</option>
+      </select>
+      <div id="f-oral-solid-fields" hidden>
+        <div class="row">
+          <div class="grow"><label for="f-oral-count">Количество таблеток / капсул</label><input type="number" id="f-oral-count" min="0" step="any" inputmode="decimal"></div>
+          <div class="grow"><label for="f-oral-strength">Содержание в одной штуке</label><input type="number" id="f-oral-strength" min="0" step="any" inputmode="decimal"></div>
+          <div style="width:100px"><label for="f-oral-strength-unit">Единица</label><select id="f-oral-strength-unit"><option>мг</option><option>мкг</option></select></div>
+        </div>
+        <div class="muted small" id="f-oral-dose-preview" aria-live="polite">Итоговая доза будет рассчитана по количеству и содержанию на упаковке.</div>
+      </div>
+    </div>
+    <div class="row" id="f-standard-dose">
+      <div class="grow"><label id="f-dose-label" for="f-dose">Доза</label><input type="number" id="f-dose" min="0" step="any" inputmode="decimal"></div>
+      <div style="width:110px"><label for="f-unit">Единица</label>
         <select id="f-unit"><option>мкг</option><option>мг</option><option>МЕ</option></select>
       </div>
     </div>
