@@ -164,7 +164,7 @@ test('history-only catalogue entries can be recorded but cannot generate a sched
   await expect(row.locator('.pep-search-result-badge')).toContainText('Только история');
   await row.click();
   await expect(select).toHaveValue('user_ace_031');
-  await expect(dialog.locator('#f-pep-status')).toContainText('расписание отключено');
+  await expect(dialog.locator('#f-pep-status')).toContainText('создание расписания отключено');
   await expect(dialog.locator('#btnCourse')).toBeHidden();
   await expect(dialog.locator('#f-status [data-v="pending"]')).toBeDisabled();
   await expect(dialog.locator('#f-status [data-v="done"]')).toBeEnabled();
