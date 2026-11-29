@@ -63,7 +63,7 @@ test("rejects expired Telegram initData", async () => {
 });
 
 test("rejects initData with duplicate keys or an invalid user", async () => {
-  const duplicate = "auth_date=" + NOW + "&auth_date=" + NOW;
+  const duplicate = (await signedInitData({ id: 987654321 })) + "&auth_date=" + NOW;
   assert.equal(await verifyTelegramInitData(duplicate, BOT_TOKEN, NOW), null);
   const noUser = await signedInitData({});
   assert.equal(await verifyTelegramInitData(noUser, BOT_TOKEN, NOW), null);
