@@ -47,20 +47,20 @@ test("multi-token fuzzy search requires every token to match the record", () => 
 
 test("favorites toggle, persistence and ordering are deterministic", () => {
   const storage = makeStorage();
-  assert.deepEqual(UX.getFavorites(storage), []);
+  assert.deepEqual(Array.from(UX.getFavorites(storage)), []);
   const added = UX.toggleFavorite("d18", storage);
   assert.equal(added.ok, true);
   assert.equal(added.favorite, true);
-  assert.deepEqual(UX.getFavorites(storage), ["d18"]);
+  assert.deepEqual(Array.from(UX.getFavorites(storage)), ["d18"]);
   const removed = UX.toggleFavorite("d18", storage);
   assert.equal(removed.favorite, false);
-  assert.deepEqual(UX.getFavorites(storage), []);
+  assert.deepEqual(Array.from(UX.getFavorites(storage)), []);
 });
 
 test("recently viewed list moves the newest item to the front and is capped at five", () => {
   const storage = makeStorage();
   ["a","b","c","d","e","f","c"].forEach(id => UX.addRecent(id, storage, 5));
-  assert.deepEqual(UX.getRecent(storage, 5), ["c","f","e","d","b"]);
+  assert.deepEqual(Array.from(UX.getRecent(storage, 5)), ["c","f","e","d","b"]);
 });
 
 test("deep links resolve IDs, aliases, names and Telegram start_param variants", () => {
