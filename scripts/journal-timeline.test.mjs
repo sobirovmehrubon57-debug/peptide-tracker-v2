@@ -33,5 +33,5 @@ test("timeline cursor selects the nearest saved event",()=>{
   assert.equal(timeline.nearestRecord(selected,Date.parse("2026-11-26T00:00:00Z")).id,"a");
 });
 test("timeline summary counts each status without combining doses or units",()=>{
-  assert.deepEqual(timeline.summarize(timeline.selectRecords(records,"x","all",now)),{done:1,pending:1,skipped:1});
+  assert.equal(JSON.stringify(timeline.summarize(timeline.selectRecords(records,"x","all",now))),JSON.stringify({done:1,pending:1,skipped:1}));
 });
