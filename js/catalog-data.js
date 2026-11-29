@@ -149,6 +149,30 @@ const LEGACY_CATALOG_META = {
 /* Source-backed pharmacokinetic registry. Null = no validated human value found.
    Animal values are displayed separately and are never substituted into the human graph. */
 const PK_VERIFIED_ON = "2026-11-29";
+const PK_SOURCE = Object.freeze({
+  retatrutide:{url:"https://doi.org/10.1016/j.cmet.2022.07.013",doi:"10.1016/j.cmet.2022.07.013",pmid:"35985340",year:2022,population:"45 здоровых добровольцев; Phase 1 single-ascending-dose cohorts",dose:"Однократные SC дозы 0.1–6 мг",route:"SC",evidence:"published_human_study"},
+  tirzepatide:{url:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/217806s031lbl.pdf",year:2025,population:"Здоровые участники и пациенты с ожирением/избыточной массой тела",dose:"SC; популяционный PK-анализ в диапазоне терапевтических доз",route:"SC",evidence:"regulatory_label"},
+  semaglutideSC:{url:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/209637s038lbl.pdf",year:2026,population:"Пациенты с диабетом 2 типа; популяционный PK-анализ",dose:"SC; инъекционная лекарственная форма",route:"SC",evidence:"regulatory_label"},
+  exenatide:{url:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/021773Orig1s051lbl.pdf",year:2025,population:"Пациенты с диабетом 2 типа",dose:"BYETTA immediate-release SC 5–10 мкг; Cmax/AUC после разовой дозы 10 мкг",route:"SC",evidence:"regulatory_label"},
+  liraglutide:{url:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/206321s020lbl.pdf",year:2025,population:"Пациенты с ожирением/избыточной массой тела; PK данные из регуляторной инструкции",dose:"SC; V/F указан после 3 мг у человека около 100 кг",route:"SC",evidence:"regulatory_label"},
+  dulaglutide:{url:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/125469s063lbl.pdf",year:2025,population:"Здоровые участники и пациенты с диабетом 2 типа",dose:"SC 0.75 и 1.5 мг для абсолютной F; популяционный анализ доз 0.75–4.5 мг",route:"SC",evidence:"regulatory_label"},
+  cagrilintide:{url:"https://pmc.ncbi.nlm.nih.gov/articles/PMC13356073/",doi:"10.1007/s40262-026-01654-0",pmid:"42228334",year:2026,population:"Нормальная функция почек, n=14; средний возраст 64.4 года, BMI 28.0 кг/м²; хорошее общее состояние здоровья",dose:"Однократная SC доза 0.6 мг",route:"SC",evidence:"published_human_study"},
+  survodutide:{url:"https://doi.org/10.1111/dom.71591",doi:"10.1111/dom.71591",pmid:"43074490",year:2026,population:"30 китайских взрослых; две BMI-группы 27–40 и 24–27 кг/м²",dose:"Первая однократная SC доза 0.3 мг; PK-профили стратифицированы по BMI",route:"SC",evidence:"published_human_study"},
+  mazdutide:{url:"https://doi.org/10.1016/j.eclinm.2021.101088",doi:"10.1016/j.eclinm.2021.101088",pmid:"34631822",year:2021,population:"Китайские взрослые с избыточной массой тела/ожирением; Phase 1b cohorts",dose:"SC; дозоэскалационные когорты",route:"SC",evidence:"published_human_study"},
+  semaglutideOral:{url:"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=27f15fac-7d98-4114-a2ec-92494a91da98",year:2026,population:"Пациенты с диабетом 2 типа; исследования таблетированных форм у здоровых добровольцев",dose:"RYBELSUS oral tablets 3, 7 и 14 мг",route:"oral",evidence:"regulatory_label"},
+  orforglipron:{url:"https://dailymed.nlm.nih.gov/dailymed/fda/fdaDrugXsl.cfm?setid=8ac446c5-feba-474f-a103-23facb9b5c62&type=display",year:2026,population:"Здоровые участники и пациенты с избыточной массой тела (BMI ≥27) или ожирением",dose:"FOUNDAYO oral tablets; F measured after 0.8 мг, systemic CL in IV PK cohorts",route:"oral",evidence:"regulatory_label"}
+});
+function pkParameter(source,value,unit,extra){
+ const more=extra||{};
+ return {
+  value,unit,sourceUrl:source.url,year:source.year,population:source.population,
+  dose:source.dose,route:source.route,evidence:more.evidence||source.evidence,
+  ...(source.doi?{doi:source.doi}:{}),...(source.pmid?{pmid:source.pmid}:{}),
+  ...(more.range?{range:more.range}:{}),...(more.cv!=null?{cv:more.cv}:{}),
+  ...(more.method?{method:more.method}:{}),...(more.note?{note:more.note}:{})
+ };
+}
+
 const PK_UPDATES = {
  d22:{halfLifeHours:2.4,pkEvidence:"label",sourceUrl:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/021773Orig1s051lbl.pdf",sourceLabel:"FDA BYETTA label (2025)",
   pkDetails:{human:{status:"reported",halfLifeText:"2.4 ч (terminal)",route:"SC; exenatide immediate-release / BYETTA",population:"Пациенты с диабетом 2 типа",tmax:"Median 2.1 ч",volumeDistribution:"V/F 28.3 л",clearance:"CL/F 9.1 л/ч",metabolism:"Преимущественно гломерулярная фильтрация с последующим протеолитическим разрушением",sourceUrl:"https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/021773Orig1s051lbl.pdf",sourceLabel:"FDA BYETTA label, section 12.3",graphEligible:true,note:"Значения относятся к BYETTA immediate-release; не переносить на extended-release exenatide."},nonclinical:[]}},
