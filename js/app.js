@@ -1004,23 +1004,6 @@ function catalogEducationMarkup(item){
    '</section>';
 }
 
-function compoundShareUrl(id){
-  const url = new URL(window.location.href);
-  url.searchParams.set('compound',id);
-  url.hash = '';
-  return url.toString();
-}
-async function sharePepCard(id, name){
-  const url = compoundShareUrl(id);
-  try {
-    if (navigator.share) await navigator.share({title:name,text:'Карточка соединения: '+name,url});
-    else if (navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(url); toast('Ссылка на карточку скопирована'); }
-    else throw new Error('Share unavailable');
-  } catch (error) {
-    if (error && error.name === 'AbortError') return;
-    toast('Не удалось поделиться. Ссылка: '+url);
-  }
-}
 function openPepCard(id){
   const p = byId(peptides, id); if (!p) return;
   CatalogUX.addRecent(id,catalogStorage());
@@ -1038,7 +1021,6 @@ function openPepCard(id){
   sourceMap.forEach((label,url) => sourceRows.push('<a class="catalog-source" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + ' ↗</a>'));
   $('#pepCardBody').innerHTML =
     '<h2>' + esc(p.name) + '</h2>' +
-    '<div class="pep-card-actions"><button type="button" class="btn" id="pep-share">Поделиться карточкой ↗</button><button type="button" class="btn" id="pep-copy-link">Скопировать ссылку</button></div>' +
     '<div><span class="chip">' + esc(kind) + '</span><span class="chip">' + esc(status) + '</span>' + (p.isCustom ? '<span class="chip">личная запись</span>' : '') + '</div>' +
     '<div class="kvbox">' +
     kv('Регуляторный / исследовательский статус', p.regulatoryStatus || 'Не проверен') +
@@ -1060,11 +1042,6 @@ function openPepCard(id){
     (p.isCustom ? '<label>Личная отметка дозы</label><div class="muted">' + (Number(p.typicalDose) > 0 ? esc(p.typicalDose + ' ' + p.unit) : 'Не задана') + '</div>' : '') +
     (p.trackable !== false ? '<button class="btn btn-primary" id="pep-use" style="margin-top:12px">＋ Добавить запись приёма / введения</button>' : '<div class="muted small" style="margin-top:12px">Доклиническая / архивная запись: добавление в журнал отключено.</div>');
   $('#btnDelPep').style.display = p.isCustom ? 'flex' : 'none';
-  $('#pep-share').onclick = () => sharePepCard(p.id,p.name);
-  $('#pep-copy-link').onclick = async () => {
-    try { await navigator.clipboard.writeText(compoundShareUrl(p.id)); toast('Ссылка скопирована'); }
-    catch (error) { toast('Буфер обмена недоступен. Используйте «Поделиться карточкой».'); }
-  };
   const useBtn = $('#pep-use');
   if (useBtn) useBtn.onclick = () => {
     closeModal($('#mPepCard'));
