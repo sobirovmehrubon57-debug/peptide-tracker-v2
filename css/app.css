@@ -442,3 +442,23 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .pk-half-life-row{gap:10px}
 .pk-half-life-row .pk-half-life-name{font-size:13px}
 .pk-half-life-row .pk-half-life-status{max-width:48vw;line-height:1.35}
+
+
+/* Full catalogue picker: search, route/type/direction filters, and clear recordability labels. */
+.inj-picker-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:9px 0}
+.inj-picker-filters label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:11px;color:var(--muted)}
+.inj-picker-filters label:first-child{grid-column:1/-1}
+.inj-picker-filters select{width:100%;min-width:0;min-height:40px;padding:8px;font-size:12px}
+.pep-search-result{align-items:flex-start}
+.pep-search-result-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px;pointer-events:none}
+.pep-search-result-copy strong{font-size:13px;line-height:1.3}
+.pep-search-result-copy small{color:var(--muted);font-size:10px;line-height:1.35;white-space:normal}
+.pep-search-result-badge{align-self:center;flex:0 0 auto;padding:4px 6px;border-radius:7px;background:var(--panel2);color:var(--muted);font-size:9px;line-height:1.2;font-weight:700}
+.pep-search-result-badge.history-only{background:rgba(229,165,75,.12);color:var(--warn)}
+.oral-dose-fields{margin:8px 0;padding:10px}
+.oral-dose-fields>label{margin-top:0}
+.oral-dose-fields .row{align-items:flex-end;gap:8px}
+.oral-dose-fields input,.oral-dose-fields select{min-width:0}
+#f-oral-dose-preview{padding:7px 0;line-height:1.4}
+#f-oral-fields[hidden],#f-oral-solid-fields[hidden],#f-standard-dose[hidden]{display:none!important}
+@media(min-width:420px){.inj-picker-filters{grid-template-columns:1fr 1fr 1fr}.inj-picker-filters label:first-child{grid-column:auto}}
