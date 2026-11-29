@@ -114,6 +114,24 @@
           }
         }
       }
+    },
+    "halfLifeRangeHours": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "description": "Reported human t½ range in hours; not collapsed into a single point estimate."
+    },
+    "actionClass": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actionClassLabel": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "allOf": [
