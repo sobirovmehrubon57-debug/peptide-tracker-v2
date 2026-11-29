@@ -179,7 +179,7 @@ test("injection search uses a hidden form value and large native radio-label row
   assert.match(html,/<select id="f-pep" hidden aria-hidden="true"/);
   assert.ok(html.includes('id="f-pep-results"'));
   assert.ok(html.includes('role="radiogroup"'));
-  assert.ok(app.includes("row.className = 'pep-search-result';"));
+  assert.ok(app.includes("row.className='pep-search-result';"));
   assert.ok(app.includes("radio.type = 'radio';"));
   assert.ok(app.includes("radio.name = 'f-pep-choice';"));
   assert.ok(app.includes("peptideResults.addEventListener('change'"));
@@ -213,7 +213,7 @@ test("injection picker includes visible history-only catalogue entries and filte
   assert.ok(html.includes('id="f-picker-form"'));
   assert.ok(html.includes('id="f-picker-type"'));
   assert.ok(html.includes('id="f-picker-focus"'));
-  assert.ok(app.includes("entry.p.catalogVisible!==false&&entry.score>0"));
+  assert.ok(app.includes("entry.p.catalogVisible!==false||entry.p.id===includeId"));
   assert.equal(app.includes("entry.p.trackable !== false"),false);
   assert.ok(app.includes("entry.p.focusAreas.includes(focus)"));
   assert.ok(app.includes("Только история"));
