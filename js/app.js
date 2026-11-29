@@ -1861,12 +1861,14 @@ function renderHalfLifeReference(){
  const hasInterval=String(intervalInput&&intervalInput.value||'').trim()!==''&&Number.isFinite(requestedInterval)&&requestedInterval>0;
  const now=Date.now();
  const journalRequested=!!(journalToggle&&journalToggle.checked);
- const journal=journalRequested&&!!parameters.tmaxHours;
- if(journalToggle)journalToggle.disabled=!parameters.tmaxHours;
- const journalWarning=journalRequested&&!parameters.tmaxHours?' Журнал не привязан к этой кривой: для данного вещества/пути не установлен Tmax, поэтому неизвестно, сколько времени прошло от инъекции до пика. Показана терминальная фаза от пика.':'';
+ const journalRouteCompatible=PKModel.routeMatches(item.route,human.route);
+ const journal=journalRequested&&!!parameters.tmaxHours&&journalRouteCompatible;
+ if(journalToggle)journalToggle.disabled=!parameters.tmaxHours||!journalRouteCompatible;
+ const journalWarning=journalRequested&&!parameters.tmaxHours?' Журнал не привязан к этой кривой: для данного вещества/пути не установлен Tmax, поэтому неизвестно, сколько времени прошло от инъекции до пика. Показана терминальная фаза от пика.':
+  (journalRequested&&!journalRouteCompatible?' Журнал не использован: путь введения в карточке не совпадает с путём, исследованным для этой PK-модели.':'');
  const repeatLabel=$('#pkRepeatIntervalLabel');
  if(repeatLabel)repeatLabel.textContent=parameters.tmaxHours?'Интервал между условными введениями, ч (необязательно)':'Интервал между условными пиками, ч (Tmax неизвестен)';
- const logged=(journal?injections:[]).filter(record=>record&&record.peptideId===item.id&&record.status==='done'&&Number.isFinite(new Date(record.datetimeISO).getTime())&&new Date(record.datetimeISO).getTime()<=now)
+ const logged=(journal?injections:[]).filter(record=>record&&record.peptideId===item.id&&record.status==='done'&&PKModel.routeMatches(record.route||item.route,human.route)&&Number.isFinite(new Date(record.datetimeISO).getTime())&&new Date(record.datetimeISO).getTime()<=now)
   .map(record=>({record,time:new Date(record.datetimeISO).getTime(),amount:doseToMg(record.dose,record.unit)}))
   .filter(entry=>entry.amount!=null)
   .sort((a,b)=>a.time-b.time);
