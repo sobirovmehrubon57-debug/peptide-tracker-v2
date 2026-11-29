@@ -153,3 +153,102 @@ test("journal route must match the human study route before its points are used"
   assert.equal(PK.routeMatches("intramuscular","SC; human study"),false);
   assert.equal(PK.routeMatches("oral","SC; human study"),false);
 });
+
+
+test("plasma concentration scenarios require verified human volume and Tmax data", () => {
+  const valid = {
+    halfLifeHours: 24,
+    pkEvidence: "label",
+    pkDetails: { human: {
+      graphEligible: true,
+      tmaxHours: 4,
+      concentrationModel: {
+        type: "one_compartment_first_order_absorption",
+        apparentVolumeL: [10, 12],
+        volumeBasis: "V/F"
+      }
+    } }
+  };
+  const p = PK.resolveParameters(valid);
+  assert.equal(p.concentrationEligible, true);
+  assert.deepEqual(Array.from(p.apparentVolumeL), [10, 12]);
+  assert.equal(PK.buildConcentrationScenarios(p).length, 2);
+});
+
+test("plasma concentration model follows the dose, absorption peak and apparent V/F", () => {
+  const p = PK.resolveParameters({
+    halfLifeHours: 24,
+    pkEvidence: "human_study",
+    pkDetails: { human: {
+      graphEligible: true,
+      tmaxHours: 4,
+      concentrationModel: {
+        type: "one_compartment_first_order_absorption",
+        apparentVolumeL: 10,
+        volumeBasis: "V/F"
+      }
+    } }
+  });
+  const scenario = PK.buildConcentrationScenarios(p)[0];
+  const events = [{ timeHours: 0, amount: 1 }];
+  const atZero = PK.sumPlasmaConcentrationMgPerL(0, scenario, events);
+  const atPeak = PK.sumPlasmaConcentrationMgPerL(4, scenario, events);
+  const before = PK.sumPlasmaConcentrationMgPerL(2, scenario, events);
+  const after = PK.sumPlasmaConcentrationMgPerL(8, scenario, events);
+  assert.equal(atZero, 0);
+  assert.ok(atPeak > before);
+  assert.ok(atPeak > after);
+  const doubled = PK.sumPlasmaConcentrationMgPerL(4, scenario, [{ timeHours: 0, amount: 2 }]);
+  assert.ok(Math.abs(doubled - 2 * atPeak) < 1e-12);
+  assert.ok(atPeak > 0 && atPeak < 1);
+});
+
+test("plasma concentration refuses missing volume, missing Tmax and unverified half-life", () => {
+  const noVolume = PK.resolveParameters({
+    halfLifeHours: 24,
+    pkEvidence: "label",
+    pkDetails: { human: { graphEligible: true, tmaxHours: 4 } }
+  });
+  assert.equal(noVolume.eligible, true);
+  assert.equal(noVolume.concentrationEligible, false);
+  assert.deepEqual(Array.from(PK.buildConcentrationScenarios(noVolume)), []);
+
+  const noTmax = PK.resolveParameters({
+    halfLifeHours: 24,
+    pkEvidence: "label",
+    pkDetails: { human: { graphEligible: true,
+      concentrationModel: { type: "one_compartment_first_order_absorption", apparentVolumeL: 10, volumeBasis: "V/F" }
+    } }
+  });
+  assert.equal(noTmax.concentrationEligible, false);
+
+  const unverified = PK.resolveParameters({
+    halfLifeHours: null,
+    pkEvidence: "preclinical",
+    pkDetails: { human: { graphEligible: false,
+      concentrationModel: { type: "one_compartment_first_order_absorption", apparentVolumeL: 10, volumeBasis: "V/F" }
+    } }
+  });
+  assert.equal(unverified.eligible, false);
+  assert.equal(unverified.concentrationEligible, undefined);
+});
+
+test("concentration ranges preserve half-life, Tmax and V/F endpoints instead of inventing a midpoint", () => {
+  const p = PK.resolveParameters({
+    halfLifeRangeHours: [120, 144],
+    pkEvidence: "label",
+    pkDetails: { human: {
+      graphEligible: true,
+      tmaxRangeHours: [8, 72],
+      concentrationModel: {
+        type: "one_compartment_first_order_absorption",
+        apparentVolumeL: [9.7, 11.8],
+        volumeBasis: "V/F"
+      }
+    } }
+  });
+  assert.equal(PK.buildConcentrationScenarios(p).length, 8);
+  assert.deepEqual(Array.from(p.halfLifeHours), [120, 144]);
+  assert.deepEqual(Array.from(p.tmaxHours), [8, 72]);
+  assert.deepEqual(Array.from(p.apparentVolumeL), [9.7, 11.8]);
+});
