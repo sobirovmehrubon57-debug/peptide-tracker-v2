@@ -188,8 +188,17 @@
     'd41': ['weight_loss'],
     'd42': ['recovery', 'immunity', 'skin'],
     'd43': ['muscle_growth'],
-    'd44': ['muscle_growth', 'recovery']
+    'd44': ['muscle_growth', 'recovery'],
+    'd48': ['antiaging'],
+    'd49': ['muscle_growth', 'antiaging', 'recovery'],
+    'd50': ['antiaging'],
+    'd51': ['libido'],
+    'd52': ['recovery', 'neuro'],
+    'd54': ['weight_loss'],
+    'd55': ['weight_loss'],
+    'd56': ['weight_loss']
   });
+  catalogue.FOCUS_AREAS_BY_ID = focusById;
   const allRecords = catalogue.DEFAULT_PEPTIDES.concat(catalogue.DEFAULT_COMPOUNDS);
   allRecords.forEach(item => {
     const areas = focusById[item.id];
