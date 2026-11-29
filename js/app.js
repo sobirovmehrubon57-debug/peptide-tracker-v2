@@ -290,30 +290,22 @@ function renderSelectedPeptideStatus(matchCount, filter){
 }
 function renderPepOptions(filter, includeId, selectedId){
   const sel = $('#f-pep');
-  const results = $('#f-pep-results');
   const f = String(filter || '').trim();
   const wanted = arguments.length >= 3 ? String(selectedId || '') : String(sel.value || '');
   const matches = peptides.map((p,index) => ({p,index,score:catalogSearchScore(p,f)}))
     .filter(entry => entry.p.trackable !== false && (entry.p.catalogVisible !== false || entry.p.id === includeId) && entry.score > 0)
     .sort((a,b) => b.score - a.score || a.index - b.index);
+
+  // Keep the platform-native select: it opens and selects reliably in iOS/Android WebViews.
+  sel.size = 5;
   sel.innerHTML = '';
-  if (results) results.innerHTML = '';
   matches.forEach(({p}) => {
     const option = document.createElement('option');
     option.value = p.id;
     option.textContent = p.name;
     sel.appendChild(option);
-    if (results) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'pep-search-result';
-      button.dataset.peptideId = p.id;
-      button.setAttribute('role','option');
-      button.setAttribute('aria-selected',p.id === wanted ? 'true' : 'false');
-      button.textContent = p.name;
-      results.appendChild(button);
-    }
   });
+
   if (!matches.length) {
     const empty = document.createElement('option');
     empty.value = '';
@@ -321,12 +313,6 @@ function renderPepOptions(filter, includeId, selectedId){
     empty.disabled = true;
     sel.appendChild(empty);
     sel.selectedIndex = 0;
-    if (results) {
-      const message = document.createElement('div');
-      message.className = 'pep-search-empty';
-      message.textContent = f ? 'Совпадений не найдено. Проверьте название или попробуйте синоним.' : 'Нет доступных для журнала соединений.';
-      results.appendChild(message);
-    }
   } else if (wanted && matches.some(entry => entry.p.id === wanted)) {
     sel.value = wanted;
   } else {
@@ -334,16 +320,6 @@ function renderPepOptions(filter, includeId, selectedId){
   }
   renderSelectedPeptideStatus(matches.length,f);
 }
-const peptideResults = $('#f-pep-results');
-if (peptideResults) peptideResults.addEventListener('click',event=>{
-  const button = event.target.closest('button[data-peptide-id]');
-  if (!button) return;
-  const id = button.dataset.peptideId;
-  if (!byId(peptides,id)) return;
-  $('#f-pep').value = id;
-  $('#f-pep').dispatchEvent(new Event('change',{bubbles:true}));
-  renderPepOptions($('#f-search').value, editingId && byId(injections,editingId) ? byId(injections,editingId).peptideId : null, id);
-});
 // prevUnit нужен для пересчёта дозы при смене единиц
 let prevUnit = null;
 function setUnit(u){ $('#f-unit').value = u; prevUnit = u; }
@@ -2430,7 +2406,7 @@ function renderHalfLifeRegistry(){
  });
 }
 
-function formatMgPerL(value){
+function formatModelAmountMg(value){
  if(!Number.isFinite(value)||value<0)return '—';
  if(value===0)return '0';
  if(value>=1)return value.toFixed(3).replace(/0+$/,'').replace(/\.$/,'');
@@ -2438,12 +2414,12 @@ function formatMgPerL(value){
  if(value>=0.0001)return value.toFixed(6).replace(/0+$/,'').replace(/\.$/,'');
  return value.toExponential(2);
 }
-function formatMgPerLRange(values){
+function formatModelAmountMgRange(values){
  const clean=values.filter(Number.isFinite);
  if(!clean.length)return 'не рассчитывается';
  const min=Math.min(...clean),max=Math.max(...clean);
- const a=formatMgPerL(min),b=formatMgPerL(max);
- return Math.abs(max-min)<Math.max(1e-12,Math.abs(max)*0.0005)?a+' мг/л':a+'–'+b+' мг/л';
+ const a=formatModelAmountMg(min),b=formatModelAmountMg(max);
+ return Math.abs(max-min)<Math.max(1e-12,Math.abs(max)*0.0005)?a+' мг-экв.':a+'–'+b+' мг-экв.';
 }
 function renderHalfLifeReference(){
  const item=byId(peptides,$('#chartPep').value);
@@ -2615,12 +2591,12 @@ function renderHalfLifeReference(){
  const currentAverage=currentValues.reduce((sum,v)=>sum+v,0)/currentValues.length;
  const selectedAverage=atSelection.reduce((sum,v)=>sum+v,0)/atSelection.length;
  const peakValue=maximum;
- const metricValues=metric('В выбранный момент',formatMgPerLRange(atSelection))+
-  metric('Сейчас',formatMgPerLRange(currentValues))+
-  metric('Максимум на видимом отрезке',formatMgPerL(peakValue)+' мг/л')+
+ const metricValues=metric('В выбранный момент',formatModelAmountMgRange(atSelection))+
+  metric('Сейчас',formatModelAmountMgRange(currentValues))+
+  metric('Максимум на видимом отрезке',formatModelAmountMg(peakValue)+' мг/л')+
   metric('Завершённых записей',String(logged.length));
  metrics.innerHTML+=metricValues;
- const formatTick=value=>formatMgPerL(value);
+ const formatTick=value=>formatModelAmountMg(value);
  ctx.font='10px sans-serif';ctx.textAlign='right';ctx.fillStyle=cssVar('--muted');
  [0,0.25,0.5,0.75,1].forEach(f=>{
   const value=yMax*f,yy=y(value);
@@ -2663,9 +2639,9 @@ function renderHalfLifeReference(){
   ' завершённым записям. Зелёные вертикальные отметки — фактические даты введения; синяя линия — средняя кривая доступных сценариев, полупрозрачная полоса — диапазон от опубликованных значений t½/Tmax/V/F.';
  const detailsParts=[
   'Выбранный момент: '+pkTimeLabel(selectedTime)+'.',
-  'Расчётная концентрация: '+formatMgPerLRange(atSelection)+'.',
-  'Сейчас: '+formatMgPerLRange(currentValues)+'.',
-  'Изменение от выбранной точки до сейчас по средней кривой: '+(delta>=0?'+':'')+formatMgPerL(delta)+' мг/л.',
+  'Расчётная концентрация: '+formatModelAmountMgRange(atSelection)+'.',
+  'Сейчас: '+formatModelAmountMgRange(currentValues)+'.',
+  'Изменение от выбранной точки до сейчас по средней кривой: '+(delta>=0?'+':'')+formatModelAmountMg(delta)+' мг/л.',
   'Модель использует дозы в мг, точные даты/время завершённых записей и человеческие параметры этой формы/пути.',
   'Исключено из-за несовпадения пути: '+routeExcluded.length+'; неподдерживаемые единицы (например, МЕ): '+unitExcluded.length+'; дозы вне опубликованного исследованного диапазона: '+doseExcluded.length+'; будущие планы не включены: '+pending.length+'.',
   human.concentrationModel&&human.concentrationModel.note||'',
@@ -2680,7 +2656,7 @@ function renderHalfLifeReference(){
   const rows=contributions.slice(0,10).map(entry=>{
    const record=entry.event.record;
    const value=Math.abs(entry.high-entry.low)<Math.max(1e-12,entry.high*0.0005)
-    ?formatMgPerL(entry.mean)+' мг/л':formatMgPerL(entry.low)+'–'+formatMgPerL(entry.high)+' мг/л';
+    ?formatModelAmountMg(entry.mean)+' мг/л':formatModelAmountMg(entry.low)+'–'+formatModelAmountMg(entry.high)+' мг/л';
    return '<div class="pk-injection-row"><span>'+esc(pkTimeLabel(new Date(record.datetimeISO).getTime()))+
     '<span class="muted">'+esc(String(record.dose)+' '+String(record.unit||''))+'</span></span><b>'+value+'</b></div>';
   }).join('');
