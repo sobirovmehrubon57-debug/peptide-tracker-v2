@@ -1400,6 +1400,17 @@ function renderVials(){
     const name = v.pen ? (v.model ? esc(v.model) : 'Картридж') : 'Флакон';
     const dateText = v.openedISO ? 'Вскрыт / разведен: ' + esc(fmtDay(new Date(v.openedISO).getTime())) : 'Запечатан · дата вскрытия не указана';
     const remainingText = remaining >= 1000 ? (+(remaining / 1000).toFixed(3)) + ' мг' : Math.round(remaining) + ' мкг';
+    const forecast = v.pen ? DEVICE_INVENTORY.forecastPenStock(v, injections, Date.now(), 30, vPrimeMcg(v)) : null;
+    const forecastText = !v.pen ? '' : forecast.ok
+      ? '<div class="pen-forecast">📊 Средний расход: ' + DEVICE_INVENTORY.format(forecast.dailyUseMg, 4) + ' мг/день · ' +
+        forecast.eventCount + ' инъекций за ' + DEVICE_INVENTORY.format(forecast.observationDays, 1) + ' дн.<br>' +
+        'Остатка хватит примерно на ' + (forecast.daysLeft <= 0 ? 0 : Math.ceil(forecast.daysLeft)) + ' дн. · прогноз окончания: ' +
+        esc(fmtDay(forecast.projectedEmptyAt)) + '</div>'
+      : '<div class="pen-forecast muted small">📈 ' +
+        (forecast.reason === 'no_recent_use'
+          ? 'Пока нет завершённых инъекций за последние 30 дней, привязанных к этому картриджу.'
+          : 'Для прогноза нужны минимум 2 завершённые инъекции за последние 30 дней и не менее 7 дней истории.') +
+        '</div>';
     const div = document.createElement('div'); div.className = 'card';
     div.innerHTML =
       '<div class="row"><div class="grow"><b>' + (v.pen ? '🖊 ' : '🧪 ') + esc(pepName(v.peptideId)) + '</b> <span class="chip">' + kind + '</span> ' +
@@ -1407,6 +1418,7 @@ function renderVials(){
       (low ? '<span class="chip bad">Мало остатка</span>' : '') + '</div></div>' +
       '<div class="bar"><i class="' + (low ? 'low' : '') + '" style="width:' + pct + '%"></i></div>' +
       '<div class="muted small">Осталось ' + remainingText + ' из ' + (+(total / 1000).toFixed(3)) + ' мг (' + pct + '%)</div>' +
+      forecastText +
       '<div class="muted small">' + kind + ': ' + name + '</div>' +
       (v.waterMl > 0 ? '<div class="muted small">' + (v.pen ? 'Объём картриджа: ' : 'Объём жидкости: ') + Number(v.waterMl) + ' мл</div>' : '') +
       (v.pen && Number(v.penCapacityUnits)>0 ? '<div class="muted small">Заявленная вместимость по маркировке: ' + Number(v.penCapacityUnits) + ' ед.</div>' : '') +
