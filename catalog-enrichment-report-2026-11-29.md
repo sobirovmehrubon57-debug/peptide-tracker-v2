@@ -23,6 +23,7 @@ No dose, dose schedule, titration, frequency, cycle, time-of-day, food instructi
 | Elamipretide / SS-31 (Forzinity) | 2.8 ± 0.3 h steady state, n=5 | moderate; SC Forzinity | [FDA Integrated Review NDA 215244, Table 7](https://www.accessdata.fda.gov/drugsatfda_docs/nda/2025/215244Orig1s000IntegratedR.pdf) |
 | Mazdutide | ~192 h in a Phase 1 SC cohort | moderate; SC clinical study | [Phase 1 human study, PMC12515780](https://pmc.ncbi.nlm.nih.gov/articles/PMC12515780/) |
 | CJC-1295 with DAC | 5.8–8.1 days (139.2–194.4 h) | moderate; SC | [Teichman et al. 2006, PMID 16352683](https://pubmed.ncbi.nlm.nih.gov/16352683/) |
+| ACE-031 | 10–15 days (240–360 h) | moderate; SC, Phase 1, n=48 | [Attie et al. 2013, PMID 23169607](https://pubmed.ncbi.nlm.nih.gov/23169607/) |
 | Retatrutide | ~6 days; existing cohort range retained | moderate; SC | existing primary Phase 1/1b source in catalogue |
 
 ## Text-only / null decisions

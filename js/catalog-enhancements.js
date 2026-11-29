@@ -64,6 +64,11 @@
     const q = normalize(query);
     if (!q) return 1;
     const tokens = q.split(' ').filter(Boolean);
+    const focusLabels = (Array.isArray(item && item.focusAreas) ? item.focusAreas : [])
+      .map(area => {
+        const labels = root.PT_CATALOG && (root.PT_CATALOG.FOCUS_AREA_LABELS || root.PT_CATALOG.FOCUS_LABELS);
+        return labels && labels[area] ? labels[area] : area;
+      });
     const searchable = [
       item && item.name,
       item && item.aliases,
@@ -73,7 +78,8 @@
       item && item.catalogType,
       item && item.catalogStatus,
       item && item.brandNames,
-      item && item.focusAreas
+      item && item.focusAreas,
+      focusLabels
     ].flat().filter(Boolean).join(' ');
     const normalized = normalize(searchable);
     const words = normalized.split(' ');
