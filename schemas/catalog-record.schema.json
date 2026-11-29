@@ -207,8 +207,7 @@
         "source": {"enum": ["user_supplied_list"]},
         "verified": {"type": "boolean"}
       }
-    }
-  },
+    },
     "catalogCuration": {
       "type": "object",
       "required": ["status", "lastVerified", "sourceReview"],
@@ -224,7 +223,8 @@
       "uniqueItems": true,
       "items": { "type": "string", "minLength": 1 }
     },
-    "compositionNote": { "type": "string" },
+    "compositionNote": { "type": "string" }
+  },
   "allOf": [
     {
       "if": {

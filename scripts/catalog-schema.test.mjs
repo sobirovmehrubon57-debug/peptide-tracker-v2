@@ -67,6 +67,9 @@ function validate(value, definition, path = "$") {
     if (definition.format === "uri") {
       try { new URL(value); } catch { errors.push(`${path}: invalid URI`); }
     }
+    if (definition.format === "date" && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value)) || new Date(value).toISOString().slice(0, 10) !== value)) {
+      errors.push(`${path}: invalid date`);
+    }
   }
   if (typeof value === "number" && definition.exclusiveMinimum != null && !(value > definition.exclusiveMinimum)) {
     errors.push(`${path}: number must be greater than ${definition.exclusiveMinimum}`);
@@ -107,6 +110,38 @@ test("all built-in catalogue cards satisfy the JSON Schema", () => {
     const errors = validate(record, schema);
     assert.deepEqual(errors, [], `${record.id} ${record.name}: ${errors.join("; ")}`);
   }
+});
+
+test("catalogue curation and mixture metadata are nested under properties and validated", () => {
+  for (const key of ["catalogCuration", "mixture", "componentIds", "compositionNote"]) {
+    assert.ok(schema.properties[key], key + " must be declared inside properties");
+  }
+  const sample = clone(records[0]);
+  sample.catalogCuration = {
+    status: "curated",
+    lastVerified: "2026-11-29",
+    sourceReview: "Reviewed against cited sources."
+  };
+  sample.mixture = true;
+  sample.componentIds = ["d1", "d2"];
+  sample.compositionNote = "Combination; component PK is not inferred.";
+  assert.deepEqual(validate(sample, schema), []);
+
+  for (const [key, invalid] of [
+    ["catalogCuration", "curated"],
+    ["mixture", "yes"],
+    ["componentIds", "d1,d2"],
+    ["compositionNote", 42]
+  ]) {
+    const broken = clone(sample);
+    broken[key] = invalid;
+    assert.ok(validate(broken, schema).some(message => message.startsWith("$.") && message.includes(key)),
+      key + " must reject an invalid value");
+  }
+  const brokenCuration = clone(sample);
+  brokenCuration.catalogCuration.lastVerified = "not-a-date";
+  assert.ok(validate(brokenCuration, schema).some(message => message.includes("$.catalogCuration.lastVerified")),
+    "curation date must be validated");
 });
 
 test("numeric human half-life values require an HTTPS source and explicit confidence grade", () => {
