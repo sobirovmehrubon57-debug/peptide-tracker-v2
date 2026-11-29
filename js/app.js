@@ -1405,11 +1405,13 @@ function renderVials(){
       ? '<div class="pen-forecast">📊 Средний расход: ' + DEVICE_INVENTORY.format(forecast.dailyUseMg, 4) + ' мг/день · ' +
         forecast.eventCount + ' инъекций за ' + DEVICE_INVENTORY.format(forecast.observationDays, 1) + ' дн.<br>' +
         'Остатка хватит примерно на ' + (forecast.daysLeft <= 0 ? 0 : Math.ceil(forecast.daysLeft)) + ' дн. · прогноз окончания: ' +
-        esc(fmtDay(forecast.projectedEmptyAt)) + '</div>'
+        esc(fmtDay(forecast.projectedEmptyAt)) +
+        (forecast.ignoredUnitCount ? '<br>Исключено записей с неподдерживаемыми единицами (например, МЕ): ' + forecast.ignoredUnitCount + '.' : '') +
+        '<br><span class="muted small">Оценка по фактическим записям; это не рекомендация по дозировке и не гарантия даты.</span></div>'
       : '<div class="pen-forecast muted small">📈 ' +
         (forecast.reason === 'no_recent_use'
           ? 'Пока нет завершённых инъекций за последние 30 дней, привязанных к этому картриджу.'
-          : 'Для прогноза нужны минимум 2 завершённые инъекции за последние 30 дней и не менее 7 дней истории.') +
+          : 'Для прогноза нужны минимум 2 завершённые инъекции за последние 30 дней и не менее 7 дней наблюдения.') +
         '</div>';
     const div = document.createElement('div'); div.className = 'card';
     div.innerHTML =
