@@ -270,7 +270,7 @@ test("catalogue labels are centralized and shared by imported records", () => {
   assert.equal(catalogue.catalogTypeLabel("blend"), "Смесь / комплекс");
   assert.equal(catalogue.catalogTypeLabel("small_molecule"), "Малая молекула");
   assert.equal(catalogue.catalogTypeLabel("unknown"), "Пептид / белок");
-  assert.match(userCatalogueSource, /const areas = focusById\\[item\\.id\\]/);
+  assert.match(userCatalogueSource, /const areas = focusById\[item\.id\]/);
   assert.doesNotMatch(userCatalogueSource, /const focusByName/);
 });
 
@@ -281,8 +281,8 @@ test("reported-time rows and compound selectors use stable catalogue IDs", () =>
     assert.ok(item);
     assert.equal(record.id, item.id, record.name + " should have its stable catalogue ID");
   }
-  assert.match(appSource, /byId\\(peptides,record\\.id\\)/);
-  assert.doesNotMatch(appSource, /peptides\\.find\\(value=>value\\.name===record\\.name\\)/);
+  assert.match(appSource, /byId\(peptides,record\.id\)/);
+  assert.doesNotMatch(appSource, /peptides\.find\(value=>value\.name===record\.name\)/);
   assert.match(appSource, /pkAllReportedTimesRendered = false/);
   assert.match(appSource, /catalogSearchDebounceTimer/);
 });
