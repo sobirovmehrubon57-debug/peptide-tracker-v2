@@ -209,6 +209,22 @@
       }
     }
   },
+    "catalogCuration": {
+      "type": "object",
+      "required": ["status", "lastVerified", "sourceReview"],
+      "properties": {
+        "status": { "enum": ["curated"] },
+        "lastVerified": { "type": "string", "format": "date" },
+        "sourceReview": { "type": "string", "minLength": 1 }
+      }
+    },
+    "mixture": { "type": "boolean" },
+    "componentIds": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "compositionNote": { "type": "string" },
   "allOf": [
     {
       "if": {
