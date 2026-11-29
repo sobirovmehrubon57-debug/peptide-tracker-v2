@@ -384,3 +384,39 @@ test("reported-time rows and compound selectors use stable catalogue IDs", () =>
   assert.match(appSource, /pkAllReportedTimesRendered = false/);
   assert.match(appSource, /catalogSearchDebounceTimer/);
 });
+
+
+test("human absolute PK parameters require provenance and the one-compartment model shape",()=>{
+  const retatrutide=records.find(record=>record.id==="d19");
+  assert.ok(retatrutide);
+  const humanSchema=schema.properties.pkDetails.properties.human.properties;
+  assert.ok(humanSchema.parameterEvidence);
+  assert.ok(humanSchema.concentrationModel);
+  const parameters=retatrutide.pkDetails.human.parameterEvidence;
+  for(const key of ["halfLife","tmax","apparentClearance","apparentVolume","absorptionRate"]){
+    const value=parameters[key];
+    assert.ok(value,key+" is required in retatrutide provenance");
+    for(const field of ["value","unit","sourceUrl","year","population","dose","route","evidence"])
+      assert.ok(Object.prototype.hasOwnProperty.call(value,field),key+" must include "+field);
+  }
+  assert.deepEqual(validate(retatrutide,schema),[]);
+  const broken=clone(retatrutide);
+  delete broken.pkDetails.human.parameterEvidence.tmax.sourceUrl;
+  assert.ok(validate(broken,schema).some(message=>message.includes("sourceUrl")),
+    "missing parameter source URL must fail validation");
+  const wrongEvidence=clone(retatrutide);
+  wrongEvidence.pkDetails.human.parameterEvidence.absorptionRate.evidence="animal_model";
+  assert.ok(validate(wrongEvidence,schema).some(message=>message.includes("enum")),
+    "animal evidence must not be accepted for human PK model parameters");
+});
+
+test("ma zdutide can retain human t½/Tmax while lacking the concentration model",()=>{
+  const mazdutide=records.find(record=>record.id==="d56");
+  assert.ok(mazdutide);
+  assert.ok(mazdutide.pkDetails.human.parameterEvidence.halfLife);
+  assert.ok(mazdutide.pkDetails.human.parameterEvidence.tmax);
+  assert.equal(mazdutide.pkDetails.human.parameterEvidence.apparentVolume,undefined);
+  assert.equal(mazdutide.pkDetails.human.parameterEvidence.apparentClearance,undefined);
+  assert.equal(mazdutide.pkDetails.human.concentrationModel,undefined);
+  assert.deepEqual(validate(mazdutide,schema),[]);
+});
