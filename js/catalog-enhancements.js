@@ -48,9 +48,13 @@
   function tokenMatches(token, words) {
     for (const word of words) {
       if (!word) continue;
-      if (word.includes(token) || token.startsWith(word) || word.startsWith(token)) return true;
+      if (word === token) return true;
+      // Do not let one- or two-character words in metadata match the start of a long query.
+      // Prefix/substring matching is useful for real partial terms, but only from 4 characters.
+      if (token.length >= 4 && word.length >= 4 &&
+          (word.includes(token) || token.startsWith(word) || word.startsWith(token))) return true;
       if (token.length < 4 || word.length < 4) continue;
-      const threshold = token.length >= 7 ? 2 : 1;
+      const threshold = token.length >= 7 && word.length >= 7 ? 2 : 1;
       if (editDistance(token, word) <= threshold) return true;
     }
     return false;

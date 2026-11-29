@@ -58,4 +58,8 @@ U-100 describes a specific insulin concentration/compatible scale, not a general
 ## Catalogue maintenance
 Additions and retirements should be source-backed and proposed through pull requests. Popular entries are pinned in the default list; old records are hidden rather than deleted only where they are clearly outside the peptide catalogue, so historical references remain intact.
 
+The built-in catalogue data model is documented by `schemas/catalog-record.schema.json` and checked in CI by `scripts/catalog-schema.test.mjs`. Required fields include the compound name, aliases, class (`catalogType`), status (`catalogStatus`), route, units and an explicit human PK status. A numeric human `halfLifeHours` requires an HTTPS source URL and a confidence tier: `high` means an official product label, while `moderate` means a published human study. This is a source-tier classification, not a formal GRADE assessment. Unknown human t½ remains `null`; animal observations belong only in `pkDetails.nonclinical`, never in the human section.
+
+Brand aliases are search keys, not interchangeable product instructions. Current mappings include Ozempic/Wegovy/Rybelsus → semaglutide, Mounjaro/Zepbound → tirzepatide and Saxenda/Victoza → liraglutide. Product form, indication and local approval remain brand- and jurisdiction-specific.
+
 Never commit Telegram bot tokens, API keys, passwords, private health records or identifying medication records.

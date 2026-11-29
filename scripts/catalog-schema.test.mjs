@@ -1,0 +1,161 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createContext, runInContext } from "node:vm";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const schema = JSON.parse(readFileSync(resolve(root, "schemas/catalog-record.schema.json"), "utf8"));
+const catalogueSource = readFileSync(resolve(root, "js/catalog-data.js"), "utf8");
+const uxSource = readFileSync(resolve(root, "js/catalog-enhancements.js"), "utf8");
+const appSource = readFileSync(resolve(root, "js/app.js"), "utf8");
+const context = createContext({ window: {} });
+runInContext(catalogueSource, context);
+runInContext(uxSource, context);
+const catalogue = context.window.PT_CATALOG;
+const UX = context.window.PT_CATALOG_UX;
+const clone = value => JSON.parse(JSON.stringify(value));
+
+function normalizedBuiltIns() {
+  return [...catalogue.DEFAULT_PEPTIDES, ...catalogue.DEFAULT_COMPOUNDS].map(definition => {
+    const item = clone(definition);
+    const metadata = catalogue.LEGACY_CATALOG_META[item.id] || {};
+    for (const [key, value] of Object.entries(metadata)) {
+      if (item[key] == null) item[key] = clone(value);
+    }
+    if (!item.catalogType) item.catalogType = "peptide";
+    if (!item.catalogStatus) item.catalogStatus = "research";
+    if (!item.route) item.route = "other";
+    if (!Array.isArray(item.aliases)) item.aliases = [];
+    if (!item.pkEvidence) item.pkEvidence = "unverified";
+    if (!item.pkDetails) item.pkDetails = {
+      human: { status: "not_established", halfLifeText: "Человеческий t½ не установлен." },
+      nonclinical: []
+    };
+    return item;
+  });
+}
+const records = normalizedBuiltIns();
+
+function matchesType(value, type) {
+  if (type === "null") return value === null;
+  if (type === "array") return Array.isArray(value);
+  if (type === "object") return value !== null && typeof value === "object" && !Array.isArray(value);
+  if (type === "number") return typeof value === "number" && Number.isFinite(value);
+  if (type === "integer") return Number.isInteger(value);
+  return typeof value === type;
+}
+
+// Small dependency-free validator for the JSON Schema keywords used by this project's schema.
+function validate(value, definition, path = "$") {
+  const errors = [];
+  if (definition.type) {
+    const types = Array.isArray(definition.type) ? definition.type : [definition.type];
+    if (!types.some(type => matchesType(value, type))) {
+      return [`${path}: expected ${types.join(" or ")}`];
+    }
+  }
+  if (definition.enum && !definition.enum.includes(value)) errors.push(`${path}: value is not in enum`);
+  if (typeof value === "string") {
+    if (definition.minLength != null && value.length < definition.minLength) errors.push(`${path}: string is too short`);
+    if (definition.pattern && !(new RegExp(definition.pattern)).test(value)) errors.push(`${path}: string does not match pattern`);
+    if (definition.format === "uri") {
+      try { new URL(value); } catch { errors.push(`${path}: invalid URI`); }
+    }
+  }
+  if (typeof value === "number" && definition.exclusiveMinimum != null && !(value > definition.exclusiveMinimum)) {
+    errors.push(`${path}: number must be greater than ${definition.exclusiveMinimum}`);
+  }
+  if (Array.isArray(value)) {
+    if (definition.minItems != null && value.length < definition.minItems) errors.push(`${path}: array is too short`);
+    if (definition.uniqueItems && new Set(value.map(item => JSON.stringify(item))).size !== value.length) {
+      errors.push(`${path}: array items must be unique`);
+    }
+    if (definition.items) value.forEach((item, index) => errors.push(...validate(item, definition.items, `${path}[${index}]`)));
+  }
+  if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+    for (const key of definition.required || []) {
+      if (!Object.prototype.hasOwnProperty.call(value, key)) errors.push(`${path}: missing required property ${key}`);
+    }
+    for (const [key, propertySchema] of Object.entries(definition.properties || {})) {
+      if (Object.prototype.hasOwnProperty.call(value, key)) errors.push(...validate(value[key], propertySchema, `${path}.${key}`));
+    }
+  }
+  for (const sub of definition.allOf || []) errors.push(...validate(value, sub, path));
+  if (definition.if) {
+    const conditionMatches = validate(value, definition.if, path).length === 0;
+    if (conditionMatches && definition.then) errors.push(...validate(value, definition.then, path));
+    if (!conditionMatches && definition.else) errors.push(...validate(value, definition.else, path));
+  }
+  if (definition.anyOf && !definition.anyOf.some(sub => validate(value, sub, path).length === 0)) {
+    errors.push(`${path}: did not match any allowed schema`);
+  }
+  if (definition.not && validate(value, definition.not, path).length === 0) {
+    errors.push(`${path}: matched a forbidden schema`);
+  }
+  return errors;
+}
+
+test("all built-in catalogue cards satisfy the JSON Schema", () => {
+  assert.ok(records.length >= 50, "catalogue should contain the built-in records");
+  for (const record of records) {
+    const errors = validate(record, schema);
+    assert.deepEqual(errors, [], `${record.id} ${record.name}: ${errors.join("; ")}`);
+  }
+});
+
+test("numeric human half-life values require an HTTPS source and explicit confidence grade", () => {
+  const sample = clone(records.find(item => typeof item.halfLifeHours === "number"));
+  assert.ok(sample, "at least one numeric human PK record is expected");
+  assert.ok(sample.pkDetails.human.sourceUrl);
+  assert.ok(sample.pkDetails.human.confidence);
+  delete sample.pkDetails.human.sourceUrl;
+  delete sample.pkDetails.human.confidence;
+  assert.ok(validate(sample, schema).some(message => message.includes("missing required property")));
+});
+
+test("animal half-life data stay outside the primary human PK section", () => {
+  const unknown = clone(records.find(item => item.halfLifeHours === null && Array.isArray(item.pkDetails.nonclinical)));
+  assert.ok(unknown, "a record with unknown human PK is expected");
+  assert.equal(Object.hasOwn(unknown.pkDetails.human, "animal_t12"), false);
+  assert.equal(validate(unknown, schema).length, 0, "nonclinical section may still contain separate animal observations");
+  unknown.pkDetails.human.animal_t12 = 0.25;
+  assert.ok(validate(unknown, schema).some(message => message.includes("forbidden")));
+});
+
+test("brand aliases resolve to the correct molecule through the production fuzzy search", () => {
+  const expected = [
+    ["Ozempic", "d20"],
+    ["Wegovy", "d20"],
+    ["Rybelsus", "d20"],
+    ["Mounjaro", "d18"],
+    ["Zepbound", "d18"],
+    ["Saxenda", "d23"],
+    ["Victoza", "d23"]
+  ];
+  for (const [brand, id] of expected) {
+    const matches = records.filter(record => UX.searchScore(record, brand) > 0).map(record => record.id);
+    assert.deepEqual(matches, [id], `${brand} must resolve to ${id} only`);
+  }
+});
+
+test("human PK confidence label is present in the existing PK card renderer", () => {
+  const sourced = records.filter(item => item.halfLifeHours !== null);
+  assert.ok(sourced.length > 0);
+  assert.ok(sourced.every(item => ["high", "moderate"].includes(item.pkDetails.human.confidence)));
+  assert.ok(appSource.includes("human.confidenceLabel"));
+});
+
+test("iOS layout adapts to the visual viewport, container resize and safe-area insets", () => {
+  const app = appSource;
+  const html = readFileSync(resolve(root, "index.html"), "utf8");
+  const css = readFileSync(resolve(root, "css/app.css"), "utf8");
+  assert.ok(app.includes("new ResizeObserver"));
+  assert.ok(app.includes("window.visualViewport.addEventListener('resize'"));
+  assert.ok(app.includes("syncAppViewport"));
+  assert.ok(css.includes("-webkit-overflow-scrolling:touch"));
+  assert.ok(css.includes("env(safe-area-inset-bottom)"));
+  assert.match(html, /name=["']viewport["'][^>]*viewport-fit=cover/);
+});
+
