@@ -1,5 +1,11 @@
 import { test, expect } from '@playwright/test';
 
+function dateDaysAgo(days) {
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+}
+
 test.beforeEach(async ({ page }) => {
   await page.route('https://telegram.org/**', route => route.abort());
   await page.goto('/');
@@ -259,4 +265,57 @@ test('backup import rejects an incomplete snapshot without changing saved record
   });
   await expect(page.locator('#toast')).toContainText('не соответствует текущему формату');
   expect(await page.evaluate(() => localStorage.getItem('pt_injections'))).toBe(before);
+});
+
+test('bulk historical journal entry creates completed records at each entered date', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog = page.locator('#mInj');
+  await dialog.locator('#f-search').fill('BPC157');
+  const row = dialog.locator('#f-pep-results label.pep-search-result').filter({ hasText: 'BPC-157' }).first();
+  await expect(row).toBeVisible();
+  await row.click();
+  await dialog.locator('#f-dose').fill('250');
+  await dialog.locator('#f-unit').selectOption('мкг');
+  const firstDate = dateDaysAgo(2);
+  const secondDate = dateDaysAgo(4);
+  await dialog.locator('#f-dt').fill(firstDate + 'T09:00');
+  await dialog.locator('#f-bulk-dates').fill(firstDate + '\n' + secondDate);
+  await expect(dialog.locator('#f-status [data-v="done"]')).toHaveClass(/on/);
+  await dialog.locator('#f-save').click();
+
+  await page.locator('#nav button[data-screen="history"]').click();
+  await expect(page.locator('#myInjectionSummary')).toContainText('Всего записей: 2');
+  await expect(page.locator('#histList .card')).toHaveCount(2);
+  await expect(page.locator('#histList')).toContainText('Сделано');
+});
+
+test('journal records can be edited and deleted after backdating', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog = page.locator('#mInj');
+  await dialog.locator('#f-search').fill('BPC157');
+  const row = dialog.locator('#f-pep-results label.pep-search-result').filter({ hasText: 'BPC-157' }).first();
+  await expect(row).toBeVisible();
+  await row.click();
+  await dialog.locator('#f-dose').fill('250');
+  await dialog.locator('#f-unit').selectOption('мкг');
+  await dialog.locator('#f-dt').fill(dateDaysAgo(4) + 'T10:00');
+  await dialog.locator('#f-status [data-v="done"]').click();
+  await dialog.locator('#f-save').click();
+
+  await page.locator('#nav button[data-screen="history"]').click();
+  let entry = page.locator('#histList .card').filter({ hasText: 'BPC-157' }).first();
+  await expect(entry).toBeVisible();
+  await entry.locator('[data-act="edit"]').click();
+  await expect(dialog.locator('#f-bulk-fields')).toBeHidden();
+  await dialog.locator('#f-dt').fill(dateDaysAgo(3) + 'T11:30');
+  await dialog.locator('#f-note').fill('исправлено');
+  await dialog.locator('#f-save').click();
+  entry = page.locator('#histList .card').filter({ hasText: 'BPC-157' }).first();
+  await expect(entry).toContainText('исправлено');
+
+  page.once('dialog', confirmation => confirmation.accept());
+  await entry.locator('[data-act="del"]').click();
+  await expect(page.locator('#histList .card').filter({ hasText: 'BPC-157' })).toHaveCount(0);
 });
