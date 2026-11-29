@@ -5,28 +5,12 @@
 const { DEFAULT_PEPTIDES, DEFAULT_COMPOUNDS, LEGACY_CATALOG_META, PK_VERIFIED_ON, mergeCatalogDefaults, hasValidatedHumanPK } = window.PT_CATALOG;
 const DEVICE_INVENTORY = window.PT_DEVICE_INVENTORY;
 if (!DEVICE_INVENTORY) throw new Error('Device inventory module did not load');
+const CatalogUX = window.PT_CATALOG_UX;
+if (!CatalogUX) throw new Error('Catalog enhancement module did not load');
 
 /* ================= Поиск и метаданные каталога ================= */
-function normalizeCatalogText(value){
-  return String(value == null ? '' : value).toLowerCase().replace(/ё/g, 'е').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-}
-function catalogSearchScore(item, query){
-  const q = normalizeCatalogText(query);
-  if (!q) return 1;
-  const tokens = q.split(/\s+/).filter(Boolean);
-  const name = normalizeCatalogText(item.name || '');
-  const aliases = normalizeCatalogText((item.aliases || []).join(' '));
-  const targets = normalizeCatalogText(item.target || '');
-  const mechanism = normalizeCatalogText(item.mechanism || '');
-  const body = [name, aliases, targets, mechanism, item.regulatoryStatus || '', item.catalogType || '', item.catalogStatus || ''].map(normalizeCatalogText).join(' ');
-  if (!tokens.every(t => body.includes(t))) return 0;
-  let score = 10;
-  if (name === q) score += 100;
-  else if (name.startsWith(q)) score += 50;
-  if (aliases.split(' ').some(a => a === q)) score += 25;
-  if (targets.includes(q)) score += 15;
-  return score;
-}
+function normalizeCatalogText(value){ return CatalogUX.normalize(value); }
+function catalogSearchScore(item, query){ return CatalogUX.searchScore(item, query); }
 function applyCatalogMetadata(item){
   const meta = LEGACY_CATALOG_META[item.id] || {};
   Object.keys(meta).forEach(k => { if (item[k] == null) item[k] = Array.isArray(meta[k]) ? meta[k].slice() : meta[k]; });
@@ -488,36 +472,111 @@ function renderHistory(){
 $('#histFilter').onchange = renderHistory;
 
 /* ================= Экран «Пептиды» ================= */
+let catalogFavoritesOnly = false;
+function catalogStorage(){
+  try { return window.localStorage; } catch (error) { return null; }
+}
+function renderCatalogRecent(){
+  const el = $('#catalogRecent');
+  if (!el) return;
+  const recent = CatalogUX.getRecent(catalogStorage(), 5)
+    .map(id => byId(peptides, id))
+    .filter(p => p && p.catalogVisible !== false);
+  el.innerHTML = '';
+  if (!recent.length) return;
+  const title = document.createElement('span');
+  title.className = 'catalog-recent-label muted small';
+  title.textContent = 'Недавно открывали';
+  el.appendChild(title);
+  recent.forEach(p => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'recent-chip';
+    button.textContent = p.name;
+    button.onclick = () => openPepCard(p.id);
+    el.appendChild(button);
+  });
+}
+function toggleCatalogFavorite(id){
+  const result = CatalogUX.toggleFavorite(id, catalogStorage());
+  if (!result.ok) toast('Не удалось сохранить избранное на этом устройстве');
+  renderPeptides();
+  renderCatalogRecent();
+}
 function renderPeptides(){
   const el = $('#pepList'); el.innerHTML = '';
   const q = $('#catalogSearch') ? $('#catalogSearch').value : '';
   const cat = $('#catalogCategory') ? $('#catalogCategory').value : 'all';
   const status = $('#catalogStatus') ? $('#catalogStatus').value : 'all';
+  const favorites = CatalogUX.getFavorites(catalogStorage());
+  const recent = CatalogUX.getRecent(catalogStorage(), 5);
   const list = peptides.map(applyCatalogMetadata).filter(p =>
     p.catalogVisible !== false &&
     (cat === 'all' || p.catalogType === cat) &&
     (status === 'all' || p.catalogStatus === status) &&
+    (!catalogFavoritesOnly || favorites.includes(p.id)) &&
     catalogSearchScore(p, q) > 0
-  ).sort((a,b) => Number(!!b.catalogFeatured)-Number(!!a.catalogFeatured) || catalogSearchScore(b,q) - catalogSearchScore(a,q) || a.name.localeCompare(b.name, 'ru'));
-  $('#catalogCount').textContent = 'Найдено: ' + list.length + ' из ' + peptides.length + ' · поиск учитывает синонимы, коды и мишени';
-  if (!list.length){ el.innerHTML = '<div class="card muted" style="text-align:center">Ничего не найдено. Проверьте написание или снимите фильтры.</div>'; return; }
+  ).sort((a,b) =>
+    Number(favorites.includes(b.id))-Number(favorites.includes(a.id)) ||
+    Number(!!b.catalogFeatured)-Number(!!a.catalogFeatured) ||
+    Number(recent.includes(b.id))-Number(recent.includes(a.id)) ||
+    catalogSearchScore(b,q) - catalogSearchScore(a,q) ||
+    a.name.localeCompare(b.name, 'ru')
+  );
+  $('#catalogCount').textContent = 'Найдено: ' + list.length + ' из ' + peptides.length +
+    ' · нечёткий поиск учитывает синонимы, транслитерацию, коды и мишени';
+  const favToggle = $('#catalogFavoritesToggle');
+  if (favToggle){
+    favToggle.classList.toggle('on', catalogFavoritesOnly);
+    favToggle.setAttribute('aria-pressed', catalogFavoritesOnly ? 'true' : 'false');
+    favToggle.textContent = catalogFavoritesOnly ? '★ Показаны избранные' : '☆ Только избранное';
+  }
+  renderCatalogRecent();
+  if (!list.length){
+    el.innerHTML = '<div class="card muted" style="text-align:center">' +
+      (catalogFavoritesOnly && !favorites.length ? 'Пока нет избранных карточек. Нажмите ☆ рядом с названием соединения.' :
+      'Ничего не найдено. Проверьте написание или снимите фильтры.') + '</div>';
+    return;
+  }
   list.forEach(p => {
     const kind = p.catalogType === 'small_molecule' ? 'Малая молекула' : p.catalogType === 'hormone' ? 'Гормон / другое' : 'Пептид / белок';
     const statusLabel = {approved:'Одобрено для отдельных показаний',clinical:'Клиническое исследование',preclinical:'Доклинические данные',research:'Исследовательское / ограниченные данные'}[p.catalogStatus] || 'Статус не проверен';
     const human = p.pkDetails && p.pkDetails.human;
-    const pkLabel = hasValidatedHumanPK(p) ? 'Человеческий t½: ' + (human.halfLifeText || p.halfLifeHours + ' ч') :
+    const pkLabel = human && human.halfLifeText ? 'Человеческий t½: ' + human.halfLifeText :
       (p.pkDetails && p.pkDetails.nonclinical && p.pkDetails.nonclinical.length ? 'Только доклиническая PK' : 'Человеческие PK не установлены');
-    const div = document.createElement('div'); div.className = 'card catalog-card';
+    const favorite = favorites.includes(p.id);
+    const div = document.createElement('div');
+    div.className = 'card catalog-card';
+    div.setAttribute('role','button');
+    div.setAttribute('tabindex','0');
+    div.setAttribute('aria-label','Открыть карточку '+p.name);
     div.innerHTML = '<div class="row"><div class="grow"><b>' + esc(p.name) + '</b>' +
       (p.isCustom ? ' <span class="chip">личная запись</span>' : '') +
       (p.catalogFeatured ? ' <span class="catalog-chip featured-chip">Популярное / новое</span>' : '') +
       '<div style="margin-top:4px"><span class="catalog-chip">' + esc(kind) + '</span><span class="catalog-chip">' + esc(statusLabel) + '</span></div>' +
       '<div class="muted small">' + esc((p.target || 'Мишень не указана')) + ' · ' + esc(pkLabel) + '</div></div>' +
-      '<span class="muted">›</span></div>';
-    div.onclick = () => openPepCard(p.id);
+      '<div class="catalog-card-actions"><button type="button" class="catalog-fav-btn" aria-label="' + (favorite ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + (favorite ? 'true' : 'false') + '">' + (favorite ? '★' : '☆') + '</button><span class="muted">›</span></div></div>';
+    div.onclick = event => { if (event.target.closest('.catalog-fav-btn')) return; openPepCard(p.id); };
+    div.onkeydown = event => {
+      if (event.target === div && (event.key === 'Enter' || event.key === ' ')){ event.preventDefault(); openPepCard(p.id); }
+    };
+    div.querySelector('.catalog-fav-btn').onclick = event => { event.stopPropagation(); toggleCatalogFavorite(p.id); };
     el.appendChild(div);
   });
 }
+$('#catalogFavoritesToggle').onclick = () => { catalogFavoritesOnly = !catalogFavoritesOnly; renderPeptides(); };
+function applyAccessibleTextPreference(){
+  const enabled=CatalogUX.getLargeText(catalogStorage());
+  document.body.classList.toggle('large-text',enabled);
+  const button=$('#btnTextSize');
+  if(button){button.setAttribute('aria-pressed',enabled?'true':'false');button.textContent=enabled?'A−':'A+';button.setAttribute('aria-label',enabled?'Отключить крупный текст':'Увеличить размер текста');}
+}
+$('#btnTextSize').onclick=()=>{
+  const enabled=!document.body.classList.contains('large-text');
+  CatalogUX.setLargeText(enabled,catalogStorage());
+  applyAccessibleTextPreference();
+};
+applyAccessibleTextPreference();
 $('#catalogSearch').oninput = renderPeptides;
 $('#catalogCategory').onchange = renderPeptides;
 $('#catalogStatus').onchange = renderPeptides;
@@ -656,25 +715,72 @@ initStockCalculator();
 
 function pkDetailsMarkup(item){
  const details=item.pkDetails||{},human=details.human||{},rows=[];
- const add=(label,value)=>{if(value!=null&&value!=='')rows.push(kv(label,value));};
- add('Человеческий терминальный t½',human.halfLifeText||'Не установлен');
- add('Изученная форма / путь',human.route);add('Популяция / дизайн',human.population);
- add('Tmax',human.tmax);add('Абсолютная биодоступность',human.bioavailability);
- add('Объём распределения',human.volumeDistribution);add('Связывание с белками',human.proteinBinding);
- add('Клиренс',human.clearance);add('Накопление',human.accumulation);
- add('Метаболизм',human.metabolism);add('Выведение',human.excretion);
- add('Ограничения / примечания',human.note||details.evidenceNote);
- (details.additional||[]).forEach(x=>add(x.label,x.value));
+ const fieldSource=(key)=>{
+  const raw=human.fieldSources&&human.fieldSources[key];
+  if(typeof raw==='string')return {url:raw,label:'Источник поля'};
+  if(raw&&typeof raw==='object'&&raw.url)return raw;
+  const url=human.sourceUrl||item.sourceUrl;
+  return url?{url,label:human.sourceLabel||item.sourceLabel||'Источник PK'}:null;
+ };
+ const add=(label,value,key)=>{
+  if(value==null||value==='')return;
+  const content=kv(label,value);
+  const source=key&&fieldSource(key);
+  const link=source&&typeof source.url==='string'&&/^https:\/\//.test(source.url)
+    ? '<a class="pk-field-source" href="'+esc(source.url)+'" target="_blank" rel="noopener noreferrer" aria-label="Источник для поля '+esc(label)+'">'+esc(source.label||'Источник поля')+' ↗</a>'
+    : '';
+  rows.push('<div class="pk-field-row">'+content+link+'</div>');
+ };
+ add('Человеческий терминальный t½',human.halfLifeText||'Не установлен','halfLife');
+ add('Изученная форма / путь',human.route,'route');
+ add('Популяция / дизайн',human.population,'population');
+ add('Tmax',human.tmax,'tmax');
+ add('Абсолютная биодоступность',human.bioavailability,'bioavailability');
+ add('Объём распределения',human.volumeDistribution,'volumeDistribution');
+ add('Связывание с белками',human.proteinBinding,'proteinBinding');
+ add('Клиренс',human.clearance,'clearance');
+ add('Накопление',human.accumulation,'accumulation');
+ add('Метаболизм',human.metabolism,'metabolism');
+ add('Выведение',human.excretion,'excretion');
+ add('Ограничения / примечания',human.note||details.evidenceNote,'note');
+ (details.additional||[]).forEach(x=>add(x.label,x.value,x.key));
+ const confidence=human.confidenceLabel||(
+   item.pkEvidence==='label'?'Инструкция регулятора / производителя':
+   item.pkEvidence==='human_study'?'Опубликованное исследование у людей':
+   item.pkEvidence==='preclinical'?'Только доклинические источники':
+   'Человеческие PK-данные не установлены или не проверены'
+ );
+ const confidenceRow=kv('Уровень доказательности',confidence);
  const animals=(details.nonclinical||[]).map(x=>'<div class="pk-animal"><b>'+esc(x.species||'Доклинические данные')+'</b><span>'+
  esc([x.route,x.halfLifeText?'t½ '+x.halfLifeText:''].filter(Boolean).join(' · '))+'</span></div>').join('');
  const unknown=human.status==='not_established'?'<div class="pk-unknown">Человеческий PK-профиль не установлен. Значения животных, клеточных моделей и длительность эффекта не подменяют человеческий t½.</div>':'';
- return '<section class="pk-panel"><b>Фармакокинетика</b><div class="pk-grid">'+rows.join('')+'</div>'+unknown+
+ return '<section class="pk-panel"><b>Фармакокинетика</b><div class="pk-confidence">'+confidenceRow+'</div><div class="pk-grid">'+rows.join('')+'</div>'+unknown+
  (animals?'<div class="pk-subtitle">Доклинические данные — не для человеческого графика</div>'+animals:'')+
  '<p class="muted small">PK зависит от молекулярной формы, соли, формуляции, пути и популяции исследования. Не переносить параметры между продуктами автоматически.</p></section>';
 }
 
+
+function compoundShareUrl(id){
+  const url = new URL(window.location.href);
+  url.searchParams.set('compound',id);
+  url.hash = '';
+  return url.toString();
+}
+async function sharePepCard(id, name){
+  const url = compoundShareUrl(id);
+  try {
+    if (navigator.share) await navigator.share({title:name,text:'Карточка соединения: '+name,url});
+    else if (navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(url); toast('Ссылка на карточку скопирована'); }
+    else throw new Error('Share unavailable');
+  } catch (error) {
+    if (error && error.name === 'AbortError') return;
+    toast('Не удалось поделиться. Ссылка: '+url);
+  }
+}
 function openPepCard(id){
   const p = byId(peptides, id); if (!p) return;
+  CatalogUX.addRecent(id,catalogStorage());
+  renderCatalogRecent();
   applyCatalogMetadata(p);
   const kind = p.catalogType === 'small_molecule' ? 'Малая молекула' : p.catalogType === 'hormone' ? 'Гормон / другое' : 'Пептид / белок';
   const status = {approved:'Одобрено для отдельных показаний',clinical:'Клиническое исследование',preclinical:'Доклинические данные',research:'Исследовательское / статус ограничен'}[p.catalogStatus] || 'Статус не проверен';
@@ -688,6 +794,7 @@ function openPepCard(id){
   sourceMap.forEach((label,url) => sourceRows.push('<a class="catalog-source" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + ' ↗</a>'));
   $('#pepCardBody').innerHTML =
     '<h2>' + esc(p.name) + '</h2>' +
+    '<div class="pep-card-actions"><button type="button" class="btn" id="pep-share">Поделиться карточкой ↗</button><button type="button" class="btn" id="pep-copy-link">Скопировать ссылку</button></div>' +
     '<div><span class="chip">' + esc(kind) + '</span><span class="chip">' + esc(status) + '</span>' + (p.isCustom ? '<span class="chip">личная запись</span>' : '') + '</div>' +
     '<div class="kvbox">' +
     kv('Регуляторный / исследовательский статус', p.regulatoryStatus || 'Не проверен') +
@@ -706,6 +813,11 @@ function openPepCard(id){
     (p.isCustom ? '<label>Личная отметка дозы</label><div class="muted">' + (Number(p.typicalDose) > 0 ? esc(p.typicalDose + ' ' + p.unit) : 'Не задана') + '</div>' : '') +
     (p.trackable !== false ? '<button class="btn btn-primary" id="pep-use" style="margin-top:12px">＋ Добавить запись приёма / введения</button>' : '<div class="muted small" style="margin-top:12px">Доклиническая / архивная запись: добавление в журнал отключено.</div>');
   $('#btnDelPep').style.display = p.isCustom ? 'flex' : 'none';
+  $('#pep-share').onclick = () => sharePepCard(p.id,p.name);
+  $('#pep-copy-link').onclick = async () => {
+    try { await navigator.clipboard.writeText(compoundShareUrl(p.id)); toast('Ссылка скопирована'); }
+    catch (error) { toast('Буфер обмена недоступен. Используйте «Поделиться карточкой».'); }
+  };
   const useBtn = $('#pep-use');
   if (useBtn) useBtn.onclick = () => {
     closeModal($('#mPepCard'));
@@ -1800,6 +1912,16 @@ $('#btnAddToday').onclick = () => openInjection();
 $('#overdueBanner').onclick = () => { overdueOnly = true; setHistRange('all'); $('#histFilter').value = ''; show('history'); };
 renderAll();
 renderBadge();
+function openCompoundDeepLink(){
+  const params = new URLSearchParams(window.location.search);
+  const fromQuery = params.get('compound');
+  const fromTelegram = TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param;
+  const id = CatalogUX.resolveCompound(peptides, fromQuery || fromTelegram);
+  if (!id) return;
+  show('peptides');
+  openPepCard(id);
+}
+openCompoundDeepLink();
 checkReminders();
 if (!localStorage.getItem(LS.i)) cloudRestore(true);
 $('#btnCloudRestore').onclick = () => cloudRestore(false);
