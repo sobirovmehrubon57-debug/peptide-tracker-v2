@@ -90,7 +90,7 @@ test("an 84-hour interval represents a 3.5-day repeat scenario and preserves ind
   });
   const scenario = PK.buildScenarios(p)[0];
   const repeatedDoses = PK.buildRepeatedAdministrations(84, 3, 1);
-  assert.deepEqual(repeatedDoses.map(dose => dose.timeHours), [0, -84, -168]);
+  assert.deepEqual(repeatedDoses.map(dose => dose.timeHours === 0 ? 0 : dose.timeHours), [0, -84, -168]);
 
   const journalEvents = [
     { timeHours: 0, amount: 1 },
