@@ -2066,7 +2066,6 @@ $('#chartPep').onchange = () => { renderHalfLifeReference(); drawChart(); };
  const control=$('#'+id); if(control)control.addEventListener('input',renderHalfLifeReference);
  if(control&&id==='pkUseJournal')control.addEventListener('change',renderHalfLifeReference);
 });
-let pkTimelineDragging=false;
 function pkScrubFromPointer(event){
  const state=pkTimelineInteraction,canvas=$('#pkReferenceCanvas'),input=$('#pkElapsedHours');
  if(!state||!canvas||!input)return;
