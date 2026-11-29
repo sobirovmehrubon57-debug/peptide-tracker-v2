@@ -48,7 +48,7 @@ test("unknown or unverified human half-life never reaches the plotted canvas", (
   assert.ok(gate >= 0 && reject > gate && reveal > reject);
 });
 
-test("absolute plasma concentration chart is based on source-backed human PK parameters and dated completed injections", () => {
+test("apparent-compartment amount chart is based on source-backed human PK parameters and dated completed injections", () => {
   const rendererStart = app.indexOf("function renderHalfLifeReference()");
   const rendererEnd = app.indexOf("\nfunction fillChartSelect()", rendererStart);
   assert.ok(rendererStart >= 0 && rendererEnd > rendererStart);
@@ -56,14 +56,14 @@ test("absolute plasma concentration chart is based on source-backed human PK par
   for (const fragment of [
     "PKModel.resolveParameters",
     "PKModel.buildConcentrationScenarios",
-    "PKModel.sumPlasmaConcentrationMgPerL",
+    "PKModel.sumApparentAmountMg",
     "concentrationEligible",
     "apparentVolumeL",
     "record.status==='done'",
     "record.datetimeISO",
     "doseToMg(record.dose,record.unit)",
     "Вклад каждой завершённой записи в выбранный момент",
-    "мг/л",
+    "мг-экв.",
     "Tmax"
   ]) assert.ok(renderer.includes(fragment), "missing renderer fragment: " + fragment);
 });
@@ -78,12 +78,13 @@ test("unknown human Tmax, apparent volume, route or half-life blocks absolute co
   assert.ok(app.includes("PKModel.routeMatches(record.route||item.route,human.route)"));
 });
 
-test("PK model UI labels the estimate, the plasma concentration unit and its limits",()=>{
+test("PK model UI labels the apparent-compartment amount and explains what it does not mean",()=>{
   const html=readFileSync(resolve(root,"index.html"),"utf8");
-  assert.ok(html.includes("Tmax — время максимальной концентрации в плазме"));
-  assert.ok(html.includes("концентрация в плазме, мг/л"));
-  assert.ok(html.includes("не результат лабораторного анализа крови"));
-  assert.ok(html.includes("не масса вещества во всём организме"));
+  assert.ok(html.includes("Tmax остаётся временем пика концентрации в плазме"));
+  assert.ok(html.includes("расчётное количество в модельном распределительном компартменте"));
+  assert.ok(html.includes("мг-экв."));
+  assert.ok(html.includes("apparent V/F"));
+  assert.ok(html.includes("не точная суммарная масса препарата во всех тканях и органах"));
 });
 
 test("PK timeline can be scrubbed by touch and by the accessible range control",()=>{
@@ -142,7 +143,7 @@ test("selected historical time reports per-dose contribution and change through 
     "В выбранный момент",
     "Изменение от выбранной точки до сейчас",
     "const contributions=events.map",
-    "formatMgPerLRange(atSelection)"
+    "formatModelAmountMgRange(atSelection)"
   ]) assert.ok(app.includes(fragment), "missing historical chart fragment: " + fragment);
 });
 
@@ -170,4 +171,15 @@ test("personal journal graph uses saved injection records and does not depend on
   assert.match(app,/JournalTimeline\.summarize/);
   assert.match(app,/function fillChartSelect\(\)[\s\S]*?new Set\(latestFirst\.map\(record => record\.peptideId\)/);
   assert.match(app,/setSyncStatus\("synced"\)/);
+});
+
+
+test("injection search uses a visible native select instead of custom tappable result buttons",()=>{
+  const html=readFileSync(resolve(root,"index.html"),"utf8");
+  assert.match(html,/<select id="f-pep"[^>]*size="5"[^>]*>/);
+  assert.ok(!html.includes('id="f-pep-results"'));
+  assert.ok(!html.includes('pep-search-result'));
+  assert.ok(app.includes("sel.size = 5;"));
+  assert.ok(app.includes("$('#f-pep').onchange = () => updateSelectedPeptide();"));
+  assert.ok(app.includes("$('#f-search').oninput = () =>"));
 });
