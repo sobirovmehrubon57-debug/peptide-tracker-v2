@@ -185,6 +185,8 @@ test("T7: terminal-phase, single-dose-Tmax and steady-state-peak accumulation ar
   closeRelative(terminalRatio, 2.9829131825, 0.005, "terminal-phase accumulation at 84 h");
   closeRelative(fullAtSingleDoseTmaxRatio, 3.1741976201, 0.005, "full model at the single-dose Tmax");
   closeRelative(steadyStatePeakRatio, 3.3131529142, 0.005, "maximum peak in the steady-state interval");
+  const steadyStatePeakTime = Math.log(ka * aElimination / (ke * aAbsorption)) / (ka - ke);
+  closeRelative(steadyStatePeakTime, 26.78694, 1e-5, "steady-state peak time at 84 h interval");
   assert.notEqual(terminalRatio, fullAtSingleDoseTmaxRatio);
   assert.notEqual(fullAtSingleDoseTmaxRatio, steadyStatePeakRatio);
 });
