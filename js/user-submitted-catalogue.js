@@ -880,7 +880,7 @@
   curateRecord('user_afamelanotide', {
     catalogType: 'peptide', catalogStatus: 'approved',
     regulatoryStatus: 'Scenesse is FDA/EMA-authorised for erythropoietic protoporphyria, in a controlled-release SC implant.',
-    target: 'MC1R', mechanism: 'Long-acting α-MSH analogue; melanocortin-1 receptor agonist.',
+    target: 'Melanocortin-1 receptor (MC1R) on melanocytes', mechanism: 'Long-acting α-MSH analogue; melanocortin-1 receptor agonist.',
     route: 'subcutaneous implant',
     halfLifeHours: 15, halfLifeRangeHours: null, pkEvidence: 'label',
     sourceUrl: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=94f53286-11dd-7fbb-e053-2a95a90a7c48',
