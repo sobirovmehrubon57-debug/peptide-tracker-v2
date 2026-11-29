@@ -72,7 +72,8 @@
       item && item.regulatoryStatus,
       item && item.catalogType,
       item && item.catalogStatus,
-      item && item.brandNames
+      item && item.brandNames,
+      item && item.focusAreas
     ].flat().filter(Boolean).join(' ');
     const normalized = normalize(searchable);
     const words = normalized.split(' ');
