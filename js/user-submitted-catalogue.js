@@ -257,8 +257,10 @@
     graphEligible: false,
     note
   }, extra || {});
-  const nonclinical = (species, route, halfLifeText, sourceUrl) => ({
-    species, route, halfLifeText, ...(sourceUrl ? { sourceUrl } : {})
+  const nonclinical = (species, route, halfLifeText, sourceUrl, sourceLabel) => ({
+    species, route, halfLifeText,
+    ...(sourceUrl ? { sourceUrl } : {}),
+    ...(sourceLabel ? { sourceLabel } : {})
   });
 
   // Block A: source-backed human PK and route/formulation-specific records.
@@ -378,16 +380,19 @@
   });
   curateRecord('d16', {
     target: 'GHS-R1a', mechanism: 'Пептидный секретагог гормона роста; агонист GHS-R1a.',
-    route: 'IV bolus (human PK); SC also studied',
-    halfLifeHours: 2, halfLifeRangeHours: null, pkEvidence: 'human_study',
-    sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/8545255/',
-    sourceLabel: 'Human hexarelin pharmacokinetic study, PMID 8545255',
-    pkDetails: { human: pk('reported', '~120 мин (2 ч): терминальный плазменный t½ самого hexarelin после IV bolus.', 'IV bolus; SC PK also studied', 'Прямое человеческое исследование PK. Отдельные ~55 мин описывают спад GH-ответа, а не элиминацию hexarelin.', {
-      sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/8545255/',
-      confidence: 'moderate', confidenceLabel: 'Умеренный: опубликованное исследование у людей',
-      graphEligible: true, halfLifeType: 'terminal'
-    }), nonclinical: [] },
-    curationNote: 'Сохранено первичное human PK-значение 120 мин; это расходится с мастер-листом, где прямую human PK считали отсутствующей.'
+    route: 'Human plasma PK not established; IV dog/rat studies are nonclinical only',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'preclinical',
+    sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/7957536/',
+    sourceLabel: 'Human GH-response study (PD, not PK), PMID 7957536',
+    pkDetails: { human: pk('not_established', 'Человеческий плазменный t½ самого Hexarelin не установлен по доступным концентрационно-временным данным.', 'Human plasma concentration PK not established', 'Около 55 мин в исследовании у мужчин — спад GH-ответа после IV Hexarelin, а не элиминация самого пептида. Значения 120 мин у собак и 75.9 ± 9.3 мин у крыс остаются доклиническими.', {
+      sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/7957536/',
+      confidenceLabel: 'Человеческая концентрационная PK не установлена'
+    }), nonclinical: [
+      nonclinical('Dog', 'IV bolus', 'Terminal t½ 120 мин; clearance 4.28 мл/мин/кг; Vss 387.7 мл/кг', 'https://pubmed.ncbi.nlm.nih.gov/8545255/', 'Hexarelin dog PK study, PMID 8545255'),
+      nonclinical('Rat', 'IV bolus; SC dose cohorts', 'IV t½ 75.9 ± 9.3 мин; SC F 64%; CL/F 12–15 мл/мин/кг; Vz/F 1.208–1.222 л/кг', 'https://pubmed.ncbi.nlm.nih.gov/10611139/', 'Hexarelin rat disposition study, PMID 10611139')
+    ] },
+    curationNote: 'Человеческий показатель ~55 мин относится к GH-ответу (PD), 120 мин — к собакам, 75.9 ± 9.3 мин — к крысам. Ни один из этих показателей не является человеческим плазменным t½ Hexarelin.'
+  });
   });
   curateRecord('d17', {
     name: 'Mod GRF 1-29 (CJC-1295 without DAC)', catalogStatus: 'research',
