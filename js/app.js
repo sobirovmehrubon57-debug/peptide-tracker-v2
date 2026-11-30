@@ -9,6 +9,8 @@ const PKModel = window.PT_PK_MODEL;
 if (!PKModel) throw new Error('PK model module did not load');
 const HistoricalEntry = window.PT_HISTORICAL_ENTRY;
 if (!HistoricalEntry) throw new Error('Historical entry module did not load');
+const ScheduleBuilder = window.PT_SCHEDULE_BUILDER;
+if (!ScheduleBuilder) throw new Error('Schedule builder module did not load');
 const DEVICE_INVENTORY = window.PT_DEVICE_INVENTORY;
 if (!DEVICE_INVENTORY) throw new Error('Device inventory module did not load');
 const CatalogUX = window.PT_CATALOG_UX;
@@ -74,7 +76,7 @@ function configureAdministrationForm(item){
   $('#f-stock-fields').style.display = injectable ? 'block' : 'none';
   $('#f-oral-fields').hidden = !oral;
   $('#f-dose-label').textContent = oral ? 'Доза по упаковке / назначению' : 'Доза';
-  $('#btnCourse').textContent = oral ? '📅 Создать напоминания по введённой схеме' : '📅 Создать расписание по введённой схеме';
+  $('#btnCourse').textContent = '📅 Создать расписание';
   $('#btnCourse').style.display = !editingId && !!item ? 'flex' : 'none';
   refreshOralDosageUI();
 }
@@ -230,8 +232,13 @@ function saveAll(){
 
 /* ================= Просрочка и баннер ================= */
 // Время прошло (для красного чипа) / просрочено более чем на 1 час (для баннера)
-function isPast(i){ return i.status === 'pending' && Date.now() >= new Date(i.datetimeISO).getTime(); }
-function isOverdue(i){ return i.status === 'pending' && Date.now() - new Date(i.datetimeISO).getTime() > HOUR; }
+function isCoursePaused(injection){
+  if (!injection || !injection.courseId) return false;
+  const course = byId(courses, injection.courseId);
+  return !!(course && course.paused);
+}
+function isPast(i){ return !isCoursePaused(i) && i.status === 'pending' && Date.now() >= new Date(i.datetimeISO).getTime(); }
+function isOverdue(i){ return !isCoursePaused(i) && i.status === 'pending' && Date.now() - new Date(i.datetimeISO).getTime() > HOUR; }
 function renderBanner(){
   const n = injections.filter(isOverdue).length, b = $('#overdueBanner');
   b.classList.toggle('show', n > 0);
@@ -374,6 +381,7 @@ document.querySelectorAll('[data-close]').forEach(el => el.onclick = () => { con
 /* ================= Инъекции ================= */
 const modalInj = $('#mInj');
 let editingId = null, injStatus = 'pending';
+let scheduleEditingId = null, scheduleDraft = null;
 
 // Full-catalog picker: all visible catalogue entries are available for personal recordkeeping.
 function initInjectionPickerFilters(){
@@ -550,8 +558,6 @@ function openInjection(id){
   const known = [].map.call(document.querySelectorAll('#f-fx .tag'), b => b.dataset.t);
   document.querySelectorAll('#f-fx .tag').forEach(b => b.classList.toggle('on', fx.includes(b.dataset.t)));
   $('#f-fx-other').value = fx.filter(x => !known.includes(x)).join(', ');
-  $('#courseBox').style.display = 'none';
-  $('#c-start').value = localDTInput(Date.now()).slice(0, 10);
   document.querySelectorAll('#f-status button').forEach(x => {
     x.disabled=false;
     x.classList.toggle('on', x.dataset.v === injStatus);
@@ -582,39 +588,157 @@ const consumablesLine = i => {
   return rows.length ? '<div class="muted small">Расходники: ' + rows.join(', ') + '</div>' : '';
 };
 
-/* ================= Конструктор курсов ================= */
-$('#btnCourse').onclick = () => { const b = $('#courseBox'); b.style.display = b.style.display === 'block' ? 'none' : 'block'; };
-$('#c-gen').onclick = () => {
-  const pepId = $('#f-pep').value;
-  const item=byId(peptides,pepId),doseDetails=readDoseDetails(),dose=doseDetails.dose;
-  const times = $('#c-times').value.split(/[,;\s]+/).filter(Boolean);
-  const days = parseInt($('#c-days').value, 10), start = $('#c-start').value;
-  let err = '';
-  if (!item) err = 'Найдите и выберите соединение из списка.';
-  else if (doseDetails.error) err = doseDetails.error;
-  else if (!times.length || !times.every(t => /^([01]?\d|2[0-3]):[0-5]\d$/.test(t))) err = 'Время укажите как ЧЧ:ММ через запятую, например 09:00, 21:00.';
-  else if (!(days >= 1 && days <= 365)) err = 'Количество дней: от 1 до 365.';
-  else if (days * times.length > 1000) err = 'Слишком много инъекций (максимум 1000 за раз).';
-  else if (!start) err = 'Укажите дату начала.';
-  if (err){ const e = $('#f-err'); e.textContent = err; e.classList.add('show'); return; }
-  const p = start.split('-').map(Number), made = [], cid = uid();
-  let n = 0;
-  for (let k = 0; k < days; k++){
-    times.forEach(t => {
-      const hm = t.split(':').map(Number);
-      const ts = new Date(p[0], p[1] - 1, p[2] + k, hm[0], hm[1]).getTime();
-      made.push({ id: uid() + (n++), peptideId: pepId, dose: dose, unit: doseDetails.unit,
-        dosageForm:doseDetails.dosageForm,quantity:doseDetails.quantity,strength:doseDetails.strength,strengthUnit:doseDetails.strengthUnit,
-        route:(item.route||'other'),datetimeISO: localDTInput(ts) + ':00',
-        site: pickerFormKind(item)==='injectable' ? $('#f-site').value : '', note: $('#f-note').value.trim(),
-        status: 'pending', effects: [], courseId: cid, vialId: pickerFormKind(item)==='injectable' ? ($('#f-vial').value || '') : '' });
-    });
+
+/* ================= Мастер расписания ================= */
+function legacyScheduleFromRecords(){
+  return {pattern:'',startDate:'',days:'',intervalDays:'',weekdays:[],dates:[],times:[]};
+}
+function openScheduleEditor(courseId){
+  let config,course=null;
+  if(courseId){
+    course=courses.find(item=>String(item.id)===String(courseId));
+    const mine=injections.filter(record=>String(record.courseId)===String(courseId));
+    if(!course||!mine.length){toast('Не удалось найти записи расписания.');return;}
+    const first=mine.slice().sort((a,b)=>new Date(a.datetimeISO)-new Date(b.datetimeISO))[0];
+    const item=byId(peptides,first.peptideId);
+    if(!canScheduleCompound(item)){toast('Для этой карточки создание расписания отключено.');return;}
+    scheduleDraft={
+      peptideId:first.peptideId,dose:first.dose,unit:first.unit,dosageForm:first.dosageForm,
+      quantity:first.quantity,strength:first.strength,strengthUnit:first.strengthUnit,
+      route:first.route||'other',site:first.site||'',note:first.note||'',
+      stockId:stockIdOf(first)||'',vialId:first.vialId||stockIdOf(first)||''
+    };
+    config=course.schedule&&typeof course.schedule==='object'
+      ? Object.assign({},course.schedule)
+      : legacyScheduleFromRecords();
+    if(config.pattern==='dates'){
+      config.dates=(Array.isArray(config.dates)?config.dates:String(config.dates||'').split(/\r?\n/));
+    }
+    scheduleEditingId=courseId;
+  } else {
+    const pepId=$('#f-pep').value,item=byId(peptides,pepId),details=readDoseDetails();
+    if(!item||!canScheduleCompound(item)){toast('Сначала выберите соединение, для которого разрешено расписание.');return;}
+    if(details.error){toast(details.error);return;}
+    const injectable=pickerFormKind(item)==='injectable';
+    scheduleDraft={
+      peptideId:pepId,dose:details.dose,unit:details.unit,dosageForm:details.dosageForm,
+      quantity:details.quantity,strength:details.strength,strengthUnit:details.strengthUnit,
+      route:item.route||'other',site:injectable?$('#f-site').value:'',note:$('#f-note').value.trim(),
+      stockId:injectable?($('#f-vial').value||''):'',vialId:injectable?($('#f-vial').value||''):''
+    };
+    config={pattern:'',startDate:'',days:'',intervalDays:'',weekdays:[],dates:[],times:[]};
+    scheduleEditingId=null;
+    closeModal(modalInj);
   }
-  injections = injections.concat(made);
-  courses.push({ id: cid, name: pepName(pepId) + ' · ' + days + ' дн. · ' + times.join(', ') });
-  haptic('medium'); saveAll(); closeModal(modalInj); renderAll();
-  toast('Создано инъекций: ' + made.length);
-};
+  $('#scheduleEditorTitle').textContent=scheduleEditingId?'Изменить расписание':'Мастер расписания';
+  $('#scheduleEditorCompound').textContent=pepName(scheduleDraft.peptideId)+' · '+recordedDoseLabel(scheduleDraft);
+  $('#c-repeat').value=config.pattern||'';
+  $('#c-start').value=config.startDate||'';
+  $('#c-days').value=config.days==null?'':config.days;
+  $('#c-interval').value=config.intervalDays==null?'':config.intervalDays;
+  $('#c-dates').value=(Array.isArray(config.dates)?config.dates:String(config.dates||'').split(/\r?\n/)).join('\n');
+  $('#c-times').value=Array.isArray(config.times)?config.times.join(', '):String(config.times||'');
+  const currentTimeZone=Intl.DateTimeFormat().resolvedOptions().timeZone||'локальный часовой пояс';
+  let timeZoneNote='Время рассчитывается по часовому поясу устройства: '+currentTimeZone+'. Время, которого не существует при переходе на летнее время, будет отклонено; при повторяющемся часу осенью используется первое вхождение.';
+  if(courseId&&!course.schedule)timeZoneNote+=' У старого расписания не сохранены правила повтора — заполните их заново; существующие события не будут изменены до подтверждения.';
+  else if(config.timeZone&&config.timeZone!==currentTimeZone)timeZoneNote+=' Ранее расписание было создано в часовом поясе '+config.timeZone+'; проверьте дату и время перед сохранением.';
+  $('#c-timezone-note').textContent=timeZoneNote;
+  const weekdays=Array.isArray(config.weekdays)?config.weekdays.map(Number):[];
+  document.querySelectorAll('#c-weekday-fields input').forEach(input=>{input.checked=weekdays.includes(Number(input.value));});
+  $('#c-gen').textContent=scheduleEditingId?'Сохранить изменения':'Создать расписание';
+  $('#c-err').textContent='';$('#c-err').classList.remove('show');
+  renderSchedulePatternFields();
+  openModal('mSchedule');
+  renderSchedulePreview();
+}
+function renderSchedulePatternFields(){
+  const pattern=$('#c-repeat').value;
+  $('#c-period-fields').hidden=pattern==='dates';
+  $('#c-weekday-fields').hidden=pattern!=='weekdays';
+  $('#c-interval-fields').hidden=pattern!=='interval';
+  $('#c-date-fields').hidden=pattern!=='dates';
+}
+function readScheduleConfig(){
+  return {
+    pattern:$('#c-repeat').value,startDate:$('#c-start').value,days:$('#c-days').value===''?'':Number($('#c-days').value),
+    intervalDays:$('#c-interval').value===''?'':Number($('#c-interval').value),
+    weekdays:Array.from(document.querySelectorAll('#c-weekday-fields input:checked')).map(input=>Number(input.value)),
+    dates:$('#c-dates').value,times:$('#c-times').value,
+    timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||'local'
+  };
+}
+function renderSchedulePreview(){
+  const result=ScheduleBuilder.generate(readScheduleConfig(),Date.now(),1000);
+  const error=$('#c-err'),preview=$('#c-preview'),button=$('#c-gen');
+  if(!result.ok){
+    error.textContent=result.error;error.classList.add('show');preview.textContent='';button.disabled=true;return;
+  }
+  error.textContent='';error.classList.remove('show');button.disabled=false;
+  const first=result.events[0];
+  preview.textContent='Будет создано '+result.events.length+' событий. Ближайшее: '+first.date+' в '+first.time+
+    (result.skippedPast?' · прошедших времён пропущено: '+result.skippedPast:'')+'.';
+}
+function normalizedScheduleConfig(config){
+  return {
+    pattern:config.pattern,startDate:config.startDate,days:config.days,intervalDays:config.intervalDays,
+    weekdays:config.weekdays.slice(),dates:String(config.dates||'').split(/\r?\n/).map(value=>value.trim()).filter(Boolean),
+    times:String(config.times||'').split(/[,;\s]+/).filter(Boolean),timeZone:config.timeZone||'local'
+  };
+}
+function scheduleRepeatLabel(config){
+  if(config.pattern==='weekdays')return 'по дням недели';
+  if(config.pattern==='interval')return 'каждые '+config.intervalDays+' дн.';
+  if(config.pattern==='dates')return 'по датам';
+  return 'ежедневно';
+}
+function makeScheduleRecord(draft,event,courseId){
+  const item=byId(peptides,draft.peptideId),injectable=pickerFormKind(item)==='injectable';
+  return {
+    id:uid(),peptideId:draft.peptideId,dose:draft.dose,unit:draft.unit,
+    dosageForm:draft.dosageForm,quantity:draft.quantity,strength:draft.strength,strengthUnit:draft.strengthUnit,
+    datetimeISO:event.datetimeLocal+':00',site:injectable?(draft.site||''):'',
+    route:draft.route||'other',note:draft.note||'',status:'pending',effects:[],
+    courseId,stockId:injectable?(draft.stockId||''):'',vialId:injectable?(draft.vialId||draft.stockId||''):'',
+    consumables:[]
+  };
+}
+function saveSchedule(){
+  const config=readScheduleConfig(),generated=ScheduleBuilder.generate(config,Date.now(),1000);
+  if(!generated.ok){$('#c-err').textContent=generated.error;$('#c-err').classList.add('show');return;}
+  if(!scheduleDraft){toast('Не удалось прочитать данные соединения.');return;}
+  const storedConfig=normalizedScheduleConfig(config);
+  const course=scheduleEditingId?byId(courses,scheduleEditingId):null;
+  if(scheduleEditingId&&!course){toast('Расписание больше не найдено.');return;}
+  const now=Date.now();
+  const replaceable=scheduleEditingId?injections.filter(record=>record.courseId===scheduleEditingId&&record.status==='pending'&&new Date(record.datetimeISO).getTime()>now):[];
+  const preserved=scheduleEditingId?injections.filter(record=>!replaceable.includes(record)):injections.slice();
+  const existingKeys=new Set(preserved.filter(record=>record.peptideId===scheduleDraft.peptideId)
+    .map(record=>String(record.datetimeISO||'').slice(0,16)));
+  const newEvents=generated.events.filter(event=>!existingKeys.has(event.datetimeLocal));
+  if(!newEvents.length){$('#c-err').textContent='Все выбранные даты уже есть в журнале. Изменения не сохранены.';$('#c-err').classList.add('show');return;}
+  const courseId=scheduleEditingId||uid();
+  const made=newEvents.map(event=>makeScheduleRecord(scheduleDraft,event,courseId));
+  const name=pepName(scheduleDraft.peptideId)+' · '+scheduleRepeatLabel(storedConfig)+' · '+made.length+' событий';
+  const commit=()=>{
+    injections=preserved.concat(made);
+    if(course){course.schedule=storedConfig;course.name=name;}
+    else courses.push({id:courseId,name,paused:false,schedule:storedConfig});
+    haptic('medium');saveAll();closeModal($('#mSchedule'));renderAll();
+    toast((course?'Расписание обновлено: ':'Создано событий: ')+made.length+(generated.skippedPast?' · прошедшие времена пропущены: '+generated.skippedPast:''));
+    scheduleDraft=null;scheduleEditingId=null;
+  };
+  if(course&&replaceable.length){
+    askConfirm('Обновить расписание?','Будут заменены '+replaceable.length+' будущих ожидающих событий. Выполненные, пропущенные и прошедшие записи сохранятся.',commit);
+  } else commit();
+}
+$('#btnCourse').onclick=()=>openScheduleEditor(null);
+$('#c-gen').onclick=saveSchedule;
+$('#c-repeat').addEventListener('change',()=>{renderSchedulePatternFields();renderSchedulePreview();});
+['#c-start','#c-days','#c-interval','#c-dates','#c-times'].forEach(selector=>{
+  $(selector).addEventListener('input',renderSchedulePreview);
+});
+document.querySelectorAll('#c-weekday-fields input').forEach(input=>input.addEventListener('change',renderSchedulePreview));
+
 
 // Валидация и сохранение инъекции
 function saveInjection(){
@@ -700,6 +824,7 @@ function renderToday(){
   const dayEnd = dayStart + 24 * HOUR;
   $('#todayTitle').textContent = fmtDay(now.getTime());
   const list = injections
+    .filter(i => { const course = i.courseId ? byId(courses, i.courseId) : null; return !(i.status === 'pending' && course && course.paused); })
     .filter(i => { const ts = new Date(i.datetimeISO).getTime(); return ts >= dayStart && ts < dayEnd; })
     .sort((a, b) => new Date(a.datetimeISO) - new Date(b.datetimeISO));
   const el = $('#todayList'); el.innerHTML = '';
@@ -2510,29 +2635,105 @@ function suggestSite(){
 }
 
 /* ================= Курсы ================= */
+function renderCourseCalendar(container,mine,offset){
+  const now=new Date(),month=new Date(now.getFullYear(),now.getMonth()+offset,1);
+  const year=month.getFullYear(),monthIndex=month.getMonth(),daysInMonth=new Date(year,monthIndex+1,0).getDate();
+  const leading=(month.getDay()+6)%7,eventsByDate={};
+  mine.forEach(record=>{const key=dayKey(new Date(record.datetimeISO).getTime());(eventsByDate[key]||(eventsByDate[key]=[])).push(record);});
+  const headings=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(day=>'<span class="course-calendar-weekday">'+day+'</span>').join('');
+  let cells='';
+  for(let index=0;index<leading;index++)cells+='<span class="course-calendar-empty"></span>';
+  for(let day=1;day<=daysInMonth;day++){
+    const key=dayKey(new Date(year,monthIndex,day).getTime()),events=eventsByDate[key]||[];
+    const done=events.filter(record=>record.status==='done').length;
+    const pending=events.filter(record=>record.status==='pending').length;
+    const skipped=events.filter(record=>record.status==='skipped').length;
+    const title=events.map(record=>fmtTime(new Date(record.datetimeISO).getTime())+' · '+(STATUS_LABEL[record.status]||record.status)).join('\n');
+    cells+='<div class="course-calendar-day'+(events.length?' has-events':'')+'" title="'+esc(title)+'"><span>'+day+'</span>'+
+      (events.length?'<small>'+events.length+' · '+done+'✓ '+pending+'◷ '+skipped+'×</small>':'')+'</div>';
+  }
+  container.dataset.offset=String(offset);
+  container.innerHTML='<div class="course-calendar-nav"><button type="button" class="btn" data-month="-1">‹</button><b>'+month.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})+'</b><button type="button" class="btn" data-month="1">›</button></div>'+
+    '<div class="course-calendar-grid">'+headings+cells+'</div>';
+}
 function renderCourses(){
-  const el = $('#courseList'); if (!el) return; el.innerHTML = '';
-  courses = courses.filter(c => injections.some(i => i.courseId === c.id));
-  courses.forEach(c => {
-    const mine = injections.filter(i => i.courseId === c.id);
-    const done = mine.filter(i => i.status === 'done').length, pend = mine.filter(i => i.status === 'pending').length;
-    const keys = Array.from(new Set(mine.map(i => dayKey(new Date(i.datetimeISO).getTime())))).sort();
-    const day = Math.min(keys.length, keys.filter(k => k <= dayKey(Date.now())).length);
-    const div = document.createElement('div'); div.className = 'card';
-    div.innerHTML =
-      '<div class="row"><div class="grow"><b>📅 ' + esc(c.name) + '</b><div class="muted small">' +
-      (pend ? (day ? 'День ' + day + ' из ' + keys.length : 'Ещё не начался') : 'Курс завершён') + ' · сделано ' + done + ' из ' + mine.length + '</div></div></div>' +
-      '<div class="bar"><i style="width:' + Math.round(done / mine.length * 100) + '%"></i></div>' +
-      '<div class="btn-row">' + (pend ? '<button class="btn" data-a="shift">Сдвинуть на +1 день</button>' : '') + '<button class="btn btn-danger" data-a="del">' + (pend ? 'Удалить курс' : 'Убрать') + '</button></div>';
-    const sh = div.querySelector('[data-a="shift"]');
-    if (sh) sh.onclick = () => {
-      mine.filter(i => i.status === 'pending').forEach(i => { const t = new Date(i.datetimeISO); t.setDate(t.getDate() + 1); i.datetimeISO = localDTInput(t.getTime()) + ':00'; });
-      saveAll(); renderAll(); toast('Курс сдвинут на день');
+  const el=$('#courseList');if(!el)return;el.innerHTML='';
+  courses=courses.filter(course=>injections.some(record=>record.courseId===course.id));
+  courses.forEach(course=>{
+    const mine=injections.filter(record=>String(record.courseId)===String(course.id));
+    const done=mine.filter(record=>record.status==='done').length;
+    const pending=mine.filter(record=>record.status==='pending').length;
+    const paused=!!course.paused;
+    const keys=Array.from(new Set(mine.map(record=>dayKey(new Date(record.datetimeISO).getTime())))).sort();
+    const day=Math.min(keys.length,keys.filter(key=>key<=dayKey(Date.now())).length);
+    const status=paused?'Расписание приостановлено':pending?(day?'День '+day+' из '+keys.length:'Ещё не началось'):'Курс завершён';
+    const div=document.createElement('div');div.className='card';
+    div.innerHTML='<div class="row"><div class="grow"><b>📅 '+esc(course.name)+'</b><div class="muted small">'+status+' · сделано '+done+' из '+mine.length+'</div></div></div>'+
+      '<div class="bar"><i style="width:'+Math.round(done/mine.length*100)+'%"></i></div>'+
+      '<div class="btn-row"><button type="button" class="btn" data-a="edit">Изменить</button>'+
+      (pending?'<button type="button" class="btn" data-a="pause">'+(paused?'Возобновить':'Пауза')+'</button>':'')+
+      '<button type="button" class="btn" data-a="calendar">Календарь</button>'+
+      (pending&&!paused?'<button type="button" class="btn" data-a="shift">Сдвинуть на +1 день</button>':'')+
+      '<button type="button" class="btn btn-danger" data-a="del">'+(pending?'Удалить курс':'Убрать')+'</button></div>'+
+      '<div class="course-calendar" hidden></div>';
+    div.querySelector('[data-a="edit"]').addEventListener('click',event=>{
+      event.preventDefault();event.stopPropagation();openScheduleEditor(course.id);
+    });
+    const pause=div.querySelector('[data-a="pause"]');
+    if(pause)pause.onclick=()=>{course.paused=!course.paused;saveAll();renderAll();toast(course.paused?'Расписание приостановлено':'Расписание возобновлено');};
+    const calendar=div.querySelector('.course-calendar');
+    calendar.addEventListener('click',event=>{
+      const button=event.target.closest('[data-month]');if(!button)return;
+      renderCourseCalendar(calendar,mine,Number(calendar.dataset.offset||0)+Number(button.dataset.month));
+    });
+    div.querySelector('[data-a="calendar"]').onclick=()=>{
+      calendar.hidden=!calendar.hidden;
+      if(!calendar.hidden){
+        const now=new Date();
+        const nextEvent=mine.filter(record=>record.status==='pending'&&new Date(record.datetimeISO).getTime()>=now.getTime())
+          .sort((left,right)=>new Date(left.datetimeISO)-new Date(right.datetimeISO))[0];
+        const firstDate=nextEvent?new Date(nextEvent.datetimeISO):now;
+        const initialOffset=Math.max(0,(firstDate.getFullYear()-now.getFullYear())*12+firstDate.getMonth()-now.getMonth());
+        renderCourseCalendar(calendar,mine,initialOffset);
+      }
     };
-    div.querySelector('[data-a="del"]').onclick = () => askConfirm('Удалить курс?', 'Невыполненные инъекции курса будут удалены, выполненные останутся в истории.', () => {
-      injections = injections.filter(i => i.courseId !== c.id || i.status !== 'pending');
-      injections.forEach(i => { if (i.courseId === c.id) delete i.courseId; });
-      saveAll(); renderAll(); toast('Курс удалён');
+     const shift=div.querySelector('[data-a="shift"]');
+     if(shift)shift.onclick=()=>{
+       const moving=mine.filter(record=>record.status==='pending');
+       const movingIds=new Set(moving.map(record=>record.id));
+       const reserved=new Set(injections.filter(record=>!movingIds.has(record.id))
+         .map(record=>String(record.peptideId)+'|'+String(record.datetimeISO||'').slice(0,16)));
+       const nextRecords=moving.map(record=>{
+         const source=new Date(record.datetimeISO);
+         const target=new Date(source.getFullYear(),source.getMonth(),source.getDate()+1,
+           source.getHours(),source.getMinutes(),source.getSeconds(),0);
+         const preservesLocalTime=target.getHours()===source.getHours()&&target.getMinutes()===source.getMinutes();
+         return {record,datetimeISO:localDTInput(target.getTime())+':00',preservesLocalTime};
+       });
+       if(nextRecords.some(item=>!item.preservesLocalTime)){
+         toast('Сдвиг отменён: на следующей дате выбранное местное время не существует из-за перехода на летнее время.');
+         return;
+       }
+       const nextKeys=new Set();
+       const duplicate=nextRecords.some(({record,datetimeISO})=>{
+         const key=String(record.peptideId)+'|'+datetimeISO.slice(0,16);
+         if(reserved.has(key)||nextKeys.has(key))return true;
+         nextKeys.add(key);return false;
+       });
+       if(duplicate){toast('Сдвиг отменён: на новой дате уже есть запись с таким временем.');return;}
+       nextRecords.forEach(({record,datetimeISO})=>{record.datetimeISO=datetimeISO;});
+       if(course.schedule){
+         const addDay=value=>{const date=new Date(String(value)+'T00:00');date.setDate(date.getDate()+1);return dayKey(date.getTime());};
+         if(course.schedule.pattern==='dates'&&Array.isArray(course.schedule.dates))course.schedule.dates=course.schedule.dates.map(addDay);
+         else if(course.schedule.startDate)course.schedule.startDate=addDay(course.schedule.startDate);
+       }
+       saveAll();renderAll();toast('Курс сдвинут на день');
+     };
+     div.querySelector('[data-a="del"]').onclick=()=>askConfirm('Удалить курс?','Невыполненные события курса будут удалены, выполненные останутся в истории.',()=>{
+      injections=injections.filter(record=>record.courseId!==course.id||record.status!=='pending');
+      injections.forEach(record=>{if(record.courseId===course.id)delete record.courseId;});
+      courses=courses.filter(item=>item.id!==course.id);
+      saveAll();renderAll();toast('Курс удалён');
     });
     el.appendChild(div);
   });
@@ -2553,7 +2754,7 @@ function renderTpl(){
     div.innerHTML = '<b>' + esc(t.name) + '</b><div class="muted small">' + t.items.map(item => esc(pepName(item.peptideId)) + ' ' + recordedDoseLabel(item)).join(', ') + '</div>' +
       '<div class="btn-row"><button class="btn" data-a="add" ' + (addable.length?'':'disabled') + '>' +
       (addable.length?'Добавить на сейчас':'Нет доступных для расписания записей') +
-      '</button><button class="btn btn-danger" data-a="del">Удалить</button></div>';
+      '</button><button type="button" class="btn btn-danger" data-a="del">Удалить</button></div>';
     div.querySelector('[data-a="add"]').onclick = () => {
       if (!addable.length) return;
       const now = Date.now(); addable.forEach(it => injections.push(mkInj(it, now)));
@@ -2686,7 +2887,7 @@ $('#btnStats').onclick = () => {
 
 /* ================= Календарь (.ics) ================= */
 function exportICS(){
-  const pend = injections.filter(i => i.status === 'pending' && new Date(i.datetimeISO).getTime() > Date.now());
+  const pend = injections.filter(i => i.status === 'pending' && !isCoursePaused(i) && new Date(i.datetimeISO).getTime() > Date.now());
   if (!pend.length){ toast('Нет будущих инъекций'); return; }
   const f = iso => iso.replace(/[-:]/g, '').slice(0, 15), esc2 = t => String(t).replace(/([,;\\])/g, '\\$1');
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
@@ -3617,7 +3818,7 @@ function checkReminders(){
   const now = Date.now();
   let changed = false;
   injections.forEach(inj => {
-    if (inj.status !== 'pending' || inj.remindedAt) return;
+    if (inj.status !== 'pending' || inj.remindedAt || isCoursePaused(inj)) return;
     const ts = new Date(inj.datetimeISO).getTime();
     if (now >= ts - (settings.reminderMinutesBefore || 0) * MIN){
       inj.remindedAt = now; changed = true;
