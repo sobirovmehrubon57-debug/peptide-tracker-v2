@@ -214,7 +214,7 @@ test("picker separates personal tracking, compound class and focus area",()=>{
   assert.ok(html.includes('id="f-picker-type"'));
   assert.ok(html.includes('id="f-picker-focus"'));
   assert.ok(html.includes("Класс вещества"));
-  assert.ok(html.includes(">Область<"));
+  assert.ok(html.includes("<label>Область"));
   assert.ok(app.includes("entry.p.catalogVisible!==false||entry.p.id===includeId"));
   assert.equal(app.includes("entry.p.trackable !== false"),false);
   assert.ok(app.includes("entry.p.focusAreas.includes(focus)"));
