@@ -10,6 +10,27 @@ Static Telegram Mini App frontend for personal medication records and a source-l
 
 Publishing this repository updates the website. It does not change the Mini App URL configured in Telegram.
 
+### Telegram bot welcome message
+
+The Cloudflare Worker also handles Telegram's `/start` webhook at:
+
+`https://peptide-tracker-api.sobirovmehrubon57.workers.dev/telegram/webhook`
+
+Configure these Worker secrets (never commit or share their values):
+
+- `TELEGRAM_BOT_TOKEN` — the existing bot token, also used to validate Mini App initData.
+- `TELEGRAM_WEBHOOK_SECRET` — a separate random secret (1–256 characters; use letters, digits, underscores or hyphens).
+
+After deploying the Worker, register the webhook with Telegram's Bot API. Run this locally in a terminal after setting the two environment variables; do not paste the token into chat or commit it:
+
+```sh
+curl -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
+  --data-urlencode "url=https://peptide-tracker-api.sobirovmehrubon57.workers.dev/telegram/webhook" \
+  --data-urlencode "secret_token=${TELEGRAM_WEBHOOK_SECRET}"
+```
+
+Telegram will then send updates to the Worker. A `/start` message receives a welcome message and an inline Web App button pointing to the existing GitHub Pages Mini App. The webhook validates Telegram's `X-Telegram-Bot-Api-Secret-Token` header; it does not read or modify D1 user records. To check registration, call Telegram's `getWebhookInfo` method locally using the same token. Re-register with `setWebhook` if the Worker URL or secret changes.
+
 ## Architecture
 - index.html — screen structure and application shell
 - css/app.css — responsive styling and Telegram/iOS safe-area layout
