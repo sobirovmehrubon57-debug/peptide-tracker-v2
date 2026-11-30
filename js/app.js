@@ -602,6 +602,8 @@ function renderHistoryPreview() {
   if (!panel) return;
   const count = historyPreviewEntries.length;
   $('#f-history-count').textContent = count ? 'Выбрано: ' + count + (historyExcludedDates.length ? ' · исключено: ' + historyExcludedDates.length : '') : 'Пока ничего не выбрано';
+  const restoreExcluded = $('#f-history-reset-exclusions');
+  if (restoreExcluded) restoreExcluded.hidden = historyMode === 'dates' || !historyExcludedDates.length;
   if (!count) {
     panel.innerHTML = '<div class="muted small">Выберите дни в календаре или сформируйте даты по правилу повторения.</div>';
   } else {
@@ -852,6 +854,11 @@ function bindHistoryEntryBuilder() {
     renderHistoryCalendar();
   });
   $('#f-history-generate').addEventListener('click', historyGeneratePreview);
+  $('#f-history-reset-exclusions').addEventListener('click', () => {
+    historyExcludedDates = [];
+    historyGeneratePreview();
+    saveHistoryDraft();
+  });
   $('#f-history-preview').addEventListener('input', event => {
     const field = event.target.closest('[data-history-field]');
     const row = event.target.closest('[data-history-row]');
