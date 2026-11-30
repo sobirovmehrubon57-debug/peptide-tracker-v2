@@ -456,6 +456,7 @@ test('schedule wizard creates interval events, shows a calendar, pauses and edit
     const state = await page.evaluate(() => ({
       toast: document.querySelector('#toast')?.textContent || '',
       debug: window.__editClickDebug,
+      handler: window.__scheduleEditDebug || null,
       courseCards: Array.from(document.querySelectorAll('#courseList .card')).map(card => ({
         text: card.innerText.slice(0, 180),
         editButtons: card.querySelectorAll('[data-a="edit"]').length
