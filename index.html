@@ -513,6 +513,7 @@
     <div class="card" id="scheduleEditorCompound" style="margin-bottom:12px"></div>
     <label for="c-repeat">Как повторять</label>
     <select id="c-repeat">
+      <option value="" selected disabled>Выберите повторение</option>
       <option value="daily">Каждый день</option>
       <option value="weekdays">По выбранным дням недели</option>
       <option value="interval">Через интервал</option>
@@ -520,7 +521,7 @@
     </select>
     <div class="row" id="c-period-fields">
       <div class="grow"><label for="c-start">Начать с</label><input type="date" id="c-start"></div>
-      <div class="grow"><label for="c-days">Период, дней</label><input type="number" id="c-days" min="1" max="365" value="14" inputmode="numeric"></div>
+      <div class="grow"><label for="c-days">Период, дней</label><input type="number" id="c-days" min="1" max="365" inputmode="numeric"></div>
     </div>
     <div id="c-weekday-fields" hidden>
       <label>Дни недели</label>
@@ -536,14 +537,15 @@
     </div>
     <div id="c-interval-fields" hidden>
       <label for="c-interval">Каждые N дней</label>
-      <input type="number" id="c-interval" min="1" max="365" value="2" inputmode="numeric">
+      <input type="number" id="c-interval" min="1" max="365" inputmode="numeric">
     </div>
     <div id="c-date-fields" hidden>
       <label for="c-dates">Конкретные даты (одна на строку)</label>
       <textarea id="c-dates" rows="4" placeholder="2026-12-01"></textarea>
     </div>
     <label for="c-times">Время (ЧЧ:ММ через запятую)</label>
-    <input id="c-times" value="09:00, 21:00" autocomplete="off">
+    <input id="c-times" autocomplete="off" placeholder="Введите время, например 09:00">
+    <p class="muted small" id="c-timezone-note">Время рассчитывается по часовому поясу устройства. Все параметры расписания задаются пользователем.</p>
     <div class="muted small" id="c-preview" style="margin-top:8px"></div>
     <div class="err" id="c-err"></div>
     <p class="muted small">Напоминание появится, пока Mini App открыто. Фоновые push-уведомления ботом не настроены.</p>
