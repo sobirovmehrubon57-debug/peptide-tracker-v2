@@ -694,7 +694,9 @@ function historySetBulkActive(active) {
   historyBulkActive = !!active;
   $('#f-bulk-fields').hidden = !historyBulkActive;
   $('#f-single-datetime-fields').hidden = historyBulkActive;
-  $('#f-history-toggle').hidden = historyBulkActive || !!readHistoryDraft();
+  const hasDraft = !!readHistoryDraft();
+  $('#f-history-toggle').hidden = !!editingId || (hasDraft && !historyBulkActive);
+  $('#f-history-draft-notice').hidden = !hasDraft || historyBulkActive || !!editingId;
   $('#f-history-toggle').setAttribute('aria-expanded', historyBulkActive ? 'true' : 'false');
   $('#f-history-toggle').textContent = historyBulkActive ? 'Скрыть ввод прошлых записей' : '＋ Внести прошлые записи за несколько дат';
   if (historyBulkActive) {
@@ -822,7 +824,6 @@ function bindHistoryEntryBuilder() {
       historySetMode(historyMode);
       renderHistoryCalendar();
       renderHistoryTemplateOptions();
-      saveHistoryDraft();
     }
   });
   $('#f-history-modes').addEventListener('click', event => {
