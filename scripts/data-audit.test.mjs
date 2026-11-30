@@ -174,3 +174,20 @@ test("audit summary separates reachability from scientific match review",()=>{
   assert.equal(counts.requires_review,3);
   assert.equal(counts.skipped,1);
 });
+
+ 
+test("FDA abuse-detection redirect is blocked/unverified, not a confirmed broken source",async()=>{
+  const finalUrl="https://www.accessdata.fda.gov/apology_objects/abuse-detection-apology.html";
+  const fetchImpl=async(_url,options)=>({
+    status:404,
+    url:finalUrl,
+    redirected:true,
+    body:{cancel:async()=>{}}
+  });
+  const result=await probeUrl("https://www.accessdata.fda.gov/drugsatfda_docs/label/example.pdf",{fetchImpl});
+  assert.equal(result.classification,"blocked");
+  assert.equal(result.status,404);
+  assert.equal(result.redirected,true);
+  assert.match(result.detail,/abuse-detection interstitial/);
+  assert.match(result.detail,/not a confirmed 404/);
+});
