@@ -3242,9 +3242,8 @@ function renderTpl(){
       el.appendChild(div);
       return;
     }
-    const items = Array.isArray(t.items) ? t.items : [];
-    const addable = items.filter(item => canScheduleCompound(byId(peptides,item.peptideId)));
-    div.innerHTML = '<b>' + esc(t.name) + '</b><div class="muted small">' + items.map(item => esc(pepName(item.peptideId)) + ' ' + recordedDoseLabel(item)).join(', ') + '</div>' +
+    const addable = t.items.filter(item => canScheduleCompound(byId(peptides,item.peptideId)));
+    div.innerHTML = '<b>' + esc(t.name) + '</b><div class="muted small">' + t.items.map(item => esc(pepName(item.peptideId)) + ' ' + recordedDoseLabel(item)).join(', ') + '</div>' +
       '<div class="btn-row"><button class="btn" data-a="add" ' + (addable.length?'':'disabled') + '>' +
       (addable.length?'Добавить на сейчас':'Нет доступных для расписания записей') +
       '</button><button type="button" class="btn btn-danger" data-a="del">Удалить</button></div>';
