@@ -284,7 +284,7 @@ function markdownTable(results, skipped) {
     const status = result.status == null ? "—" : String(result.status);
     const records = result.records && result.records.length ? result.records.join(", ") : "—";
     const finalUrl = result.finalUrl && result.finalUrl !== result.url ? result.finalUrl : "—";
-    const safe = value => String(value || "—").replace(/\\|/g, "%7C").replace(/\\)/g, "%29");
+    const safe = value => String(value || "—").replaceAll("|", "%7C").replaceAll(")", "%29").replaceAll("\n", " ");
     rows.push("| " + result.classification + " | " + status + " | " + (result.redirected ? "yes" : "no") +
       " | [" + safe(result.url) + "](" + safe(result.url) + ")" +
       " | " + safe(finalUrl) + " | " + safe(records) + " | " + safe((result.fields || []).join(", ")) +
