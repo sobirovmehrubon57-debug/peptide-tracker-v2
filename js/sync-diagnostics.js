@@ -60,28 +60,28 @@
       queueDetail = 'Откройте приложение заново через Telegram. Локальные данные не удаляются.';
     }
 
-    let summary = 'Локальный режим. Данные хранятся на устройстве.';
+    let summary = 'Вне Telegram данные доступны только на этом устройстве.';
     let summaryTone = 'neutral';
     if (!online) {
-      summary = 'Нет подключения к сети. Данные остаются на устройстве.';
+      summary = 'Нет подключения. Новые изменения пока остаются на устройстве.';
       summaryTone = 'warning';
     } else if (snapshot.pauseReason === 'conflict') {
-      summary = 'Обнаружен конфликт версий. Требуется выбрать актуальную копию.';
+      summary = 'Найдены разные версии данных. Откройте подробности, чтобы продолжить.';
       summaryTone = 'warning';
     } else if (snapshot.pauseReason === 'auth') {
-      summary = 'Telegram не подтвердил вход. Откройте Mini App заново из бота.';
+      summary = 'Не удалось подтвердить вход. Закройте приложение и откройте его снова из бота.';
       summaryTone = 'error';
     } else if (snapshot.serverSyncState === 'error' || snapshot.healthState === 'error') {
-      summary = 'Синхронизация не завершена. Локальная копия сохранена.';
+      summary = 'Не удалось подтвердить сохранение. Локальная копия сохранена.';
       summaryTone = 'warning';
     } else if (waiting) {
-      summary = 'Есть изменения, ожидающие отправки.';
+      summary = 'Сохраняем последние изменения…';
       summaryTone = 'warning';
     } else if (snapshot.serverSyncState === 'checking' || snapshot.healthState === 'checking') {
-      summary = 'Проверяем состояние синхронизации…';
+      summary = 'Проверяем сохранение…';
       summaryTone = 'neutral';
     } else if (snapshot.serverSyncState === 'synced') {
-      summary = 'Последняя синхронизация подтверждена сервером.';
+      summary = 'Все изменения сохранены.';
       summaryTone = 'success';
     }
 
