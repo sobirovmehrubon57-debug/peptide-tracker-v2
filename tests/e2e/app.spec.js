@@ -436,7 +436,8 @@ test('sync diagnostics show technical state only and disable retry while offline
   });
   const panel = page.locator('#syncDiagnostics');
   await expect(panel).toBeVisible();
-  await expect(panel).toContainText('Нет подключения к сети');
+  await panel.locator('.sync-diagnostics-details > summary').click();
+  await expect(panel).toContainText('Нет подключения');
   await expect(page.locator('#btnSyncRetry')).toBeDisabled();
   await expect(panel).not.toContainText('do-not-render-this-private-note');
   await expect(panel).not.toContainText('initData');
