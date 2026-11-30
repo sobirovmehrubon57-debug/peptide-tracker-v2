@@ -468,3 +468,25 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .historical-bulk-fields textarea{width:100%;min-height:88px;resize:vertical;font:inherit;line-height:1.45}
 .historical-bulk-fields p{margin:7px 0 0;line-height:1.4}
 #f-bulk-fields[hidden]{display:none!important}
+
+
+/* Private, non-content sync diagnostics shown only in Settings. */
+.sync-diagnostics-head{align-items:flex-start;gap:10px}
+.sync-diagnostics-head .grow{min-width:0}
+#syncDiagnosticsSummary{margin-top:5px;line-height:1.4}
+#syncDiagnosticsSummary[data-tone="success"]{color:var(--good)}
+#syncDiagnosticsSummary[data-tone="warning"]{color:var(--warn)}
+#syncDiagnosticsSummary[data-tone="error"]{color:var(--bad)}
+#btnSyncRetry{flex:0 0 auto;min-height:42px;width:auto;padding:8px 11px;font-size:12px}
+#btnSyncRetry:disabled{opacity:.55;cursor:not-allowed}
+.sync-diagnostics-rows{display:grid;gap:8px;margin-top:12px}
+.sync-diagnostic-row{min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.sync-diagnostic-row>div:first-child{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.sync-diagnostic-row b{font-size:12px;line-height:1.35}
+.sync-diagnostic-row strong{font-size:11px;text-align:right;line-height:1.35}
+.sync-diagnostic-row[data-tone="success"] strong{color:var(--good)}
+.sync-diagnostic-row[data-tone="warning"] strong{color:var(--warn)}
+.sync-diagnostic-row[data-tone="error"] strong{color:var(--bad)}
+.sync-diagnostic-row p{margin:5px 0 0;color:var(--muted);font-size:11px;line-height:1.4}
+.sync-diagnostics-note{margin:9px 0 0;line-height:1.4}
+@media(max-width:360px){.sync-diagnostics-head{flex-wrap:wrap}.sync-diagnostics-head #btnSyncRetry{width:100%}.sync-diagnostic-row>div:first-child{gap:5px}.sync-diagnostic-row b,.sync-diagnostic-row strong{font-size:10px}}
