@@ -321,9 +321,9 @@
     <div class="card">
       <div class="row">
         <div class="grow"><b>Напоминания</b><div class="muted small">Работают, пока Mini App открыт</div></div>
-        <input type="checkbox" id="setReminders" style="width:48px; height:28px; accent-color:var(--accent); padding:0">
+        <input type="checkbox" id="setReminders" aria-label="Включить напоминания" style="width:48px; height:28px; accent-color:var(--accent); padding:0">
       </div>
-      <label>Напоминать за N минут</label>
+      <label for="setMinutes">Напоминать за N минут</label>
       <input type="number" id="setMinutes" min="0" max="120" step="1">
     </div>
     <div class="card">
