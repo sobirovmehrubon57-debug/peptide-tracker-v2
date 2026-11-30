@@ -86,6 +86,7 @@ async function expectActiveScreenHeading(page, screen) {
 }
 
 test('primary screens expose named navigation, headings and labelled controls', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('https://telegram.org/**', route => route.abort());
   await page.goto('/');
   await installAxe(page);
@@ -130,6 +131,7 @@ test('primary screens expose named navigation, headings and labelled controls', 
 });
 
 test('entry, own-catalogue and stock dialogs expose labelled controls', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('https://telegram.org/**', route => route.abort());
   await page.goto('/');
   await installAxe(page);
