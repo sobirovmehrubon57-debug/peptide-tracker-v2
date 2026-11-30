@@ -2685,7 +2685,14 @@ function renderCourses(){
     });
     div.querySelector('[data-a="calendar"]').onclick=()=>{
       calendar.hidden=!calendar.hidden;
-      if(!calendar.hidden)renderCourseCalendar(calendar,mine,0);
+      if(!calendar.hidden){
+        const now=new Date();
+        const nextEvent=mine.filter(record=>record.status==='pending'&&new Date(record.datetimeISO).getTime()>=now.getTime())
+          .sort((left,right)=>new Date(left.datetimeISO)-new Date(right.datetimeISO))[0];
+        const firstDate=nextEvent?new Date(nextEvent.datetimeISO):now;
+        const initialOffset=Math.max(0,(firstDate.getFullYear()-now.getFullYear())*12+firstDate.getMonth()-now.getMonth());
+        renderCourseCalendar(calendar,mine,initialOffset);
+      }
     };
      const shift=div.querySelector('[data-a="shift"]');
      if(shift)shift.onclick=()=>{
