@@ -407,12 +407,18 @@ test('top-level dose entered after selecting historical dates syncs untouched ro
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('');
 
-  console.log('[test-step] fill top dose 0.25');\n  await dialog.locator('#f-dose').fill('0.25');
+  console.log('[test-step] fill top dose 0.25');
+  await dialog.locator('#f-dose').fill('0.25');
   rows = dialog.locator('#f-history-preview .history-preview-row');
   await expect(rows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('0.25');
   await expect(rows.nth(1).locator('[data-history-field="dose"]')).toHaveValue('0.25');
 
-  console.log('[test-step] manually fill row 0 dose 0.4');\n  await rows.nth(0).locator('[data-history-field="dose"]').fill('0.4');\n  await expect(rows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('0.4');\n  console.log('[test-step] intermediate assertion after 0.4 passed');\n  console.log('[test-step] change top dose to 0.3');\n  await dialog.locator('#f-dose').fill('0.3');
+  console.log('[test-step] manually fill row 0 dose 0.4');
+  await rows.nth(0).locator('[data-history-field="dose"]').fill('0.4');
+  await expect(rows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('0.4');
+  console.log('[test-step] intermediate assertion after 0.4 passed');
+  console.log('[test-step] change top dose to 0.3');
+  await dialog.locator('#f-dose').fill('0.3');
   rows = dialog.locator('#f-history-preview .history-preview-row');
   await expect(rows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('0.4');
   await expect(rows.nth(1).locator('[data-history-field="dose"]')).toHaveValue('0.3');
