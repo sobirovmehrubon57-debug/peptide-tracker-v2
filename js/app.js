@@ -577,7 +577,9 @@ function historyPopulatePreview(dates) {
       date, sourceDate: date,
       time: weekdayDefault && weekdayDefault.time || time,
       dose: weekdayDefault && weekdayDefault.dose != null ? weekdayDefault.dose : dose,
-      unit: weekdayDefault && weekdayDefault.unit || unit
+      unit: weekdayDefault && weekdayDefault.unit || unit,
+      doseSource: weekdayDefault ? 'weekday-template' : 'top',
+      doseEdited: false
     };
   }).sort((left, right) => (left.date + 'T' + left.time).localeCompare(right.date + 'T' + right.time));
   renderHistoryPreview();
@@ -903,6 +905,26 @@ function bindHistoryEntryBuilder() {
     historyGeneratePreview();
     saveHistoryDraft();
   });
+  function syncHistoryTopDose() {
+    if (!historyBulkActive || !historyPreviewEntries.length) return;
+    const dose = historyDefaultDose();
+    const unit = $('#f-unit').value || 'мг';
+    let changed = false;
+    historyPreviewEntries.forEach(entry => {
+      if (entry.doseEdited || entry.doseSource === 'weekday-template') return;
+      entry.dose = dose;
+      entry.unit = unit;
+      entry.doseSource = 'top';
+      changed = true;
+    });
+    if (changed) {
+      renderHistoryPreview();
+      saveHistoryDraft();
+    }
+  }
+  $('#f-dose').addEventListener('input', syncHistoryTopDose);
+  $('#f-dose').addEventListener('change', syncHistoryTopDose);
+  $('#f-unit').addEventListener('change', syncHistoryTopDose);
   $('#f-history-preview').addEventListener('input', event => {
     const field = event.target.closest('[data-history-field]');
     const row = event.target.closest('[data-history-row]');
@@ -910,6 +932,10 @@ function bindHistoryEntryBuilder() {
     const entry = historyPreviewEntries[Number(row.dataset.historyRow)];
     if (!entry) return;
     entry[field.dataset.historyField] = field.value;
+    if (field.dataset.historyField === 'dose' || field.dataset.historyField === 'unit') {
+      entry.doseEdited = true;
+      entry.doseSource = 'manual';
+    }
     saveHistoryDraft();
   });
   $('#f-history-preview').addEventListener('change', event => {
@@ -917,7 +943,12 @@ function bindHistoryEntryBuilder() {
     if (!field || field.dataset.historyField !== 'unit') return;
     const row = event.target.closest('[data-history-row]');
     const entry = row && historyPreviewEntries[Number(row.dataset.historyRow)];
-    if (entry) { entry.unit = field.value; saveHistoryDraft(); }
+    if (entry) {
+      entry.unit = field.value;
+      entry.doseEdited = true;
+      entry.doseSource = 'manual';
+      saveHistoryDraft();
+    }
   });
   $('#f-history-preview').addEventListener('click', event => {
     const button = event.target.closest('[data-history-remove]');
