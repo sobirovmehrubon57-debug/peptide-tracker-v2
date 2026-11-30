@@ -274,6 +274,45 @@ async function handleSync(request, env, origin, allowedOrigin) {
 }
 
 
+async function handleTelegramSetup(request, env) {
+  if (request.method !== "POST") {
+    return new Response("Method Not Allowed", { status: 405, headers: { "Allow": "POST" } });
+  }
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET) {
+    return new Response("Telegram setup is not configured", { status: 503 });
+  }
+  const suppliedSecret = request.headers.get("X-Telegram-Setup-Secret");
+  if (!suppliedSecret || suppliedSecret !== env.TELEGRAM_WEBHOOK_SECRET) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+
+  const webhookUrl = new URL("/telegram/webhook", request.url).toString();
+  const telegramResponse = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/setWebhook", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      url: webhookUrl,
+      secret_token: env.TELEGRAM_WEBHOOK_SECRET,
+      allowed_updates: ["message"]
+    })
+  });
+
+  let result;
+  try {
+    result = await telegramResponse.json();
+  } catch {
+    return new Response("Invalid Telegram API response", { status: 502 });
+  }
+  if (!telegramResponse.ok || !result || result.ok !== true) {
+    console.error("Telegram setWebhook failed:", telegramResponse.status);
+    return new Response("Telegram webhook registration failed", { status: 502 });
+  }
+  return new Response(JSON.stringify({ ok: true, webhook: webhookUrl }), {
+    status: 200,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+  });
+}
+
 async function handleTelegramWebhook(request, env) {
   if (request.method !== "POST") {
     return new Response("Method Not Allowed", { status: 405, headers: { "Allow": "POST" } });
@@ -330,6 +369,15 @@ export default {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
     const allowedOrigin = env.APP_ORIGIN || "https://sobirovmehrubon57-debug.github.io";
+
+    if (url.pathname === "/telegram/setup") {
+      try {
+        return await handleTelegramSetup(request, env);
+      } catch (error) {
+        console.error("Telegram setup failed:", error);
+        return new Response("Internal Server Error", { status: 500 });
+      }
+    }
 
     if (url.pathname === "/telegram/webhook") {
       try {
