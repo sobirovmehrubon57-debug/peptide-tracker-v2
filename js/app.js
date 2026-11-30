@@ -1660,19 +1660,47 @@ async function exportBackup(){
   try {
     data.manifest = await BackupValidation.createManifest(data);
   } catch(error) {
-    toast('Не удалось создать контрольную сумму бэкапа. Экспорт не выполнен.');
+    toast('Не удалось подготовить резервную копию. Экспорт не выполнен.');
     return;
   }
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
+
   const d = new Date(), pad = n => String(n).padStart(2, '0');
+  const filename = 'peptide-tracker-backup-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.json';
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const isAppleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  // iOS WebViews may ignore the download attribute and display JSON as a page.
+  // Prefer the native file share sheet so the user can choose "Save to Files".
+  if (isAppleMobile && typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function') {
+    try {
+      const file = new File([blob], filename, { type: 'application/json' });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: 'Резервная копия Peptide Tracker',
+          text: 'Выберите «Сохранить в Файлы», чтобы сохранить резервную копию.'
+        });
+        toast('Файл передан в выбранное приложение.');
+        return;
+      }
+    } catch(error) {
+      if (error && error.name === 'AbortError') return;
+      // Continue with the standard download fallback if native sharing fails.
+    }
+  }
+
+  const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'peptide-tracker-backup-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.json';
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  toast('Бэкап v5 с проверкой SHA-256 скачан');
+  toast(isAppleMobile
+    ? 'Если файл открылся для просмотра, нажмите «Поделиться» и выберите «Сохранить в Файлы».'
+    : 'Резервная копия скачана. Храните файл в безопасном месте.');
 }
 
 function validPeptides(v){
@@ -2251,7 +2279,7 @@ async function retrySyncNow(){
   }
   await checkServerHealth();
   if (!isTG || !TG.initData) {
-    toast('Проверка Worker / D1 завершена. Синхронизация аккаунта доступна при открытии Mini App через Telegram.');
+    toast('Проверка завершена. Синхронизация аккаунта доступна при открытии Mini App через Telegram.');
     return;
   }
   if (syncServerFailureType === 'auth') {
