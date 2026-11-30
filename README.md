@@ -98,9 +98,9 @@ The catalogue/reference-data licensing status is separate. This repository does 
 This is a project licensing notice, not legal advice. Dual licensing or a separate commercial license requires control of all relevant copyright and database rights, including rights in any external contributions.
 
 ## Scheduled source-link audit
-The read-only workflow `.github/workflows/data-audit.yml` runs weekly and can also be started manually. It deduplicates HTTPS URLs in the built-in catalogue, checks them with HEAD requests and a small ranged GET fallback, and writes a GitHub Actions summary with healthy, broken (confirmed 404/410), blocked/rate-limited and temporary results. Only confirmed 404/410 responses are treated as broken; access restrictions and server errors are reported separately.
+The read-only workflow `.github/workflows/data-audit.yml` runs weekly and can also be started manually. It inventories HTTPS URL fields in both the built-in catalogue and the education registry, deduplicates them, checks reachability with HEAD and a small ranged GET fallback, and writes a GitHub Actions summary. The report separates direct valid links, redirects, confirmed 404/410 links, blocked/rate-limited responses, temporary errors, records without HTTPS sources and records that still require scientific match review.
 
-This is a reachability check, not a scientific literature review or a verification of regulatory status, clinical claims, source freshness or PK accuracy. It never edits catalogue data, half-life values or confidence grades. A failed link should trigger manual source review and a pull request rather than an automatic data replacement.
+Reachability is not scientific validation: a successful response does not prove that the linked document supports the exact molecule, salt/formulation, route, population or PK parameter. Scientific mismatches are not inferred by the network probe; they remain explicitly marked for manual review. Confirmed 404/410 results are reported but do not fail the scheduled workflow, because a moved document or provider-side response must be triaged rather than treated as a flaky CI gate. The audit never edits catalogue data, half-life values or confidence grades. A source correction requires a verified authoritative replacement and a pull request.
 
 ## Historical journal entries
 

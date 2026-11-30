@@ -6,9 +6,11 @@ import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import {
   collectSources,
+  collectSkippedSources,
   classifyStatus,
   probeUrl,
-  auditSources
+  auditSources,
+  summarizeAudit
 } from "./audit-sources.mjs";
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
@@ -120,4 +122,55 @@ test("batch audit preserves source metadata while probing with bounded workers",
   assert.ok(maxActive<=2);
   assert.ok(results.every(item=>item.classification==="healthy"));
   assert.equal(results[3].records[0],"P3");
+});
+
+
+test("collector includes education references and keeps scientific matching separate",()=>{
+  const catalog={DEFAULT_PEPTIDES:[],DEFAULT_COMPOUNDS:[]};
+  const education={entries:{
+    p1:{sources:[{label:"FDA",url:"https://example.org/fda"}]},
+    p2:{sources:[{label:"Search",url:"http://example.org/search"}]}
+  }};
+  const sources=collectSources(catalog,education);
+  assert.deepEqual(sources.map(item=>item.url),["https://example.org/fda"]);
+  const skipped=collectSkippedSources(catalog,education);
+  assert.ok(skipped.some(item=>item.record==="p2"&&item.reason==="URL field is not a valid HTTPS URL"));
+});
+
+test("collector marks records without HTTPS sources for manual review",()=>{
+  const skipped=collectSkippedSources({
+    DEFAULT_PEPTIDES:[{id:"no-source",name:"No source"}],
+    DEFAULT_COMPOUNDS:[]
+  },{entries:{}});
+  assert.deepEqual(skipped,[{
+    record:"No source",field:"source",value:"",
+    reason:"No HTTPS source URL is attached to this record"
+  }]);
+});
+
+test("redirects are counted separately from direct valid links",async()=>{
+  const result=await probeUrl("https://example.org/old",{fetchImpl:async(url)=>({
+    status:200,url:"https://example.org/current",redirected:true,body:{cancel:async()=>{}}
+  })});
+  assert.equal(result.classification,"healthy");
+  assert.equal(result.redirected,true);
+  assert.deepEqual(summarizeAudit([result]),{
+    checked:1,valid:0,redirected:1,broken:0,blocked:0,temporary:0,
+    mismatched:0,requires_review:1,skipped:0
+  });
+});
+
+test("audit summary separates reachability from scientific match review",()=>{
+  const counts=summarizeAudit([
+    {classification:"healthy",redirected:false},
+    {classification:"broken",redirected:false},
+    {classification:"blocked",redirected:false}
+  ],[{record:"Missing",reason:"No HTTPS source URL"}]);
+  assert.equal(counts.checked,3);
+  assert.equal(counts.valid,1);
+  assert.equal(counts.broken,1);
+  assert.equal(counts.blocked,1);
+  assert.equal(counts.mismatched,0);
+  assert.equal(counts.requires_review,3);
+  assert.equal(counts.skipped,1);
 });
