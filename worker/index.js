@@ -289,18 +289,8 @@ async function handleTelegramSetup(request, env) {
   }
   const suppliedSecret = request.headers.get("X-Telegram-Setup-Secret");
   if (!suppliedSecret || suppliedSecret !== env.TELEGRAM_WEBHOOK_SECRET) {
-    console.warn("Telegram webhook secret mismatch:", {
-      suppliedLength: suppliedSecret ? suppliedSecret.length : 0,
-      configuredLength: env.TELEGRAM_WEBHOOK_SECRET.length,
-      suppliedFingerprint: suppliedSecret ? await secretFingerprint(suppliedSecret) : null,
-      configuredFingerprint: await secretFingerprint(env.TELEGRAM_WEBHOOK_SECRET)
-    });
     return new Response("Unauthorized", { status: 401 });
   }
-  console.info("Telegram webhook secret accepted:", {
-    suppliedLength: suppliedSecret.length,
-    fingerprint: await secretFingerprint(suppliedSecret)
-  });
 
   console.info("Telegram webhook setup secret fingerprint:", {
     configuredLength: env.TELEGRAM_WEBHOOK_SECRET.length,
@@ -344,8 +334,18 @@ async function handleTelegramWebhook(request, env) {
 
   const suppliedSecret = request.headers.get("X-Telegram-Bot-Api-Secret-Token");
   if (!suppliedSecret || suppliedSecret !== env.TELEGRAM_WEBHOOK_SECRET) {
+    console.warn("Telegram webhook secret mismatch:", {
+      suppliedLength: suppliedSecret ? suppliedSecret.length : 0,
+      configuredLength: env.TELEGRAM_WEBHOOK_SECRET.length,
+      suppliedFingerprint: suppliedSecret ? await secretFingerprint(suppliedSecret) : null,
+      configuredFingerprint: await secretFingerprint(env.TELEGRAM_WEBHOOK_SECRET)
+    });
     return new Response("Unauthorized", { status: 401 });
   }
+  console.info("Telegram webhook secret accepted:", {
+    suppliedLength: suppliedSecret.length,
+    fingerprint: await secretFingerprint(suppliedSecret)
+  });
 
   let update;
   try {
