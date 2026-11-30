@@ -521,7 +521,7 @@ $('#f-status').onclick = e => {
 
 const HISTORY_DRAFT_KEY = 'pt_historical_entry_draft';
 let historyMode = 'dates', historySelectedDates = [], historyExcludedDates = [], historyPreviewEntries = [];
-let historyCalendarCursor = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
+let historyCalendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let historyBulkActive = false;
 
 function historyDateString(year, month, day) {
@@ -744,7 +744,7 @@ function applyHistoryTemplate(templateId) {
   });
   historyCalendarCursor = historySelectedDates.length
     ? new Date(Number(historySelectedDates[0].slice(0, 4)), Number(historySelectedDates[0].slice(5, 7)) - 1, 1)
-    : new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
+    : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   historySetBulkActive(true);
   if (historyMode === 'dates') historyPopulatePreview(historySelectedDates);
   else historyGeneratePreview();
@@ -810,7 +810,7 @@ function restoreHistoryDraft() {
   historyPreviewEntries = draft.entries.map(entry => Object.assign({}, entry, { sourceDate: entry.sourceDate || entry.date }));
   historyCalendarCursor = historySelectedDates.length
     ? new Date(Number(historySelectedDates[0].slice(0, 4)), Number(historySelectedDates[0].slice(5, 7)) - 1, 1)
-    : new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
+    : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   $('#f-history-draft-notice').hidden = true;
   historySetBulkActive(true);
   renderHistoryCalendar();
@@ -912,7 +912,7 @@ function openInjection(id){
   historySelectedDates = [];
   historyExcludedDates = [];
   historyPreviewEntries = [];
-  historyCalendarCursor = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
+  historyCalendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   $('#f-bulk-fields').hidden = true;
   $('#f-single-datetime-fields').hidden = false;
   $('#f-history-toggle').hidden = !!editingId;
