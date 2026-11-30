@@ -2,7 +2,7 @@
 
 ## Outcome
 
-The supplied JSON and CSV were compared against the current `main` catalogue after PR #52. All 70 JSON record IDs are unique, all 70 CSV IDs are unique, the JSON/CSV ID sets are identical, and all 70 evidence-level labels agree. All 70 external records map to an existing app card (IDs `d1`–`d72`, with intentional gaps in the app sequence). No card was added or updated from these files.
+The supplied JSON and CSV were compared against the current `main` catalogue after PR #52. All 70 JSON record IDs are unique, all 70 CSV IDs are unique, the JSON/CSV ID sets are identical, and all 70 evidence-level labels agree. All 70 external records map to an existing app card (IDs `d1`–`d72`, with gaps in the app sequence). No card was added or updated from these files.
 
 | Disposition | Count | Meaning |
 |---|---:|---|
@@ -14,7 +14,7 @@ The supplied JSON and CSV were compared against the current `main` catalogue aft
 | Not eligible for an absolute mg/L graph | 42 | 20 relative/incomplete, 22 no-human/no-chart records |
 | Requires source search | 5 | `not_found` records with no usable human PK source |
 
-The last three categories are PK/model dispositions and overlap with the fact that the catalogue cards already exist. The 17 `A_absolute_mgL` rows have 17 supplied source URLs, but the file does not provide complete parameter-level provenance for each t½, Tmax, V/F, CL/F and F value. A URL being present or reachable is not proof that it supports every field.
+The last three categories are PK/model dispositions and overlap with the fact that the catalogue cards already exist. The 17 `A_absolute_mgL` rows have 17 supplied source URLs, but the file does not provide complete parameter-level provenance for each t½, Tmax, V/F, CL/F and F value. The reachability and page contents of these 17 external PK URLs were not independently revalidated in this pass. A URL being present or reachable is not proof that it supports every field.
 
 ## JSON versus CSV
 
