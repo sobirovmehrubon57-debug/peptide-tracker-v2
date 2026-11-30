@@ -27,3 +27,16 @@ This batch updates the cited regulatory source for three existing catalogue reco
 - Automated catalogue tests assert the new exact source URLs.
 - Automated tests assert that the existing half-life and route-specific information remain unchanged.
 - This batch changes citations only; it does not claim that generic PK models for these molecules are fully validated for individual prediction.
+
+
+## 4. Bremelanotide (d10)
+
+- Source refreshed from the DailyMed mirror to the FDA VYLEESI prescribing information revised October 2026: https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/210557s005lbl.pdf
+- Section 12.3 confirms after SC VYLEESI: median Tmax about 1.0 h (range 0.5–1.0 h), absolute bioavailability about 100%, volume of distribution 25.0 ± 5.8 L, protein binding 21%, terminal half-life 2.7 h (range 1.9–4.0 h), and CL/F 6.5 ± 1.0 L/h.
+- The VYLEESI label's indication and population are product-specific. Do not copy these values to unapproved PT-141 products or other melanocortin peptides; the concentration profile is less than dose proportional over the reported dose range.
+
+## 5. Abaloparatide (d62)
+
+- Source refreshed to the current DailyMed TYMLOS label, updated 2026-08-11: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=712143d9-e21e-4013-bb3b-3426a21060a8
+- Section 12.3 confirms after SC administration: median Tmax 0.51 h (range 0.25–0.52 h), absolute bioavailability 36% (healthy women, 80 mcg), volume of distribution about 50 L, protein binding about 70%, and mean half-life about 1 h.
+- The label provides Cmax/AUC cohorts and reports exposure increases in severe renal impairment, but does not provide CL/F in the PK section. Retain the descriptive/relative profile and do not infer an absolute mg/L curve from t½ and V alone.
