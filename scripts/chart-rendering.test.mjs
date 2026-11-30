@@ -208,16 +208,21 @@ test("PK chart does not claim an uncertainty band when only one nominal profile 
 });
 
 
-test("injection picker includes visible history-only catalogue entries and filters by dosage route, type and focus",()=>{
+test("picker separates personal tracking, compound class and focus area",()=>{
   const html=readFileSync(resolve(root,"index.html"),"utf8");
   assert.ok(html.includes('id="f-picker-form"'));
   assert.ok(html.includes('id="f-picker-type"'));
   assert.ok(html.includes('id="f-picker-focus"'));
+  assert.ok(html.includes("Класс вещества"));
+  assert.ok(html.includes(">Область<"));
   assert.ok(app.includes("entry.p.catalogVisible!==false||entry.p.id===includeId"));
   assert.equal(app.includes("entry.p.trackable !== false"),false);
   assert.ok(app.includes("entry.p.focusAreas.includes(focus)"));
-  assert.ok(app.includes("Только история"));
-  assert.ok(app.includes("canScheduleCompound"));
+  assert.ok(app.includes("return !!item;"));
+  assert.ok(app.includes("Личный учёт"));
+  assert.ok(app.includes("Область не указана"));
+  assert.ok(app.includes("catalogDevelopmentLabel"));
+  assert.equal(app.includes("item.actionClassLabel||'Направление не указано'"),false);
 });
 
 test("oral tablet and capsule entries store quantity, per-unit strength and total active amount",()=>{
@@ -229,16 +234,18 @@ test("oral tablet and capsule entries store quantity, per-unit strength and tota
     "dose:quantity*strength",
     "dosageForm:doseDetails.dosageForm",
     "recordedDoseLabel(i)",
-    "Для этой карточки доступна только личная история"
+    "Личный учёт и планирование доступны"
   ]) assert.ok(app.includes(fragment), "missing oral/catalogue fragment: "+fragment);
 });
 
 
-test("history-only catalogue entries cannot re-enter future schedules through status or templates",()=>{
-  for(const fragment of [
-    "if (status==='pending'&&!canScheduleCompound",
-    "const addable = t.items.filter(item => canScheduleCompound",
-    "canScheduleCompound(byId(peptides,i.peptideId))",
-    "Нет доступных для расписания записей"
-  ]) assert.ok(app.includes(fragment), "missing history-only schedule guard: "+fragment);
+test("all visible catalogue entries can return to pending and be reused in schedules and templates",()=>{
+  assert.ok(app.includes("function canScheduleCompound(item)"));
+  assert.ok(app.includes("return !!item;"));
+  assert.ok(app.includes("const addable = t.items.filter(item => canScheduleCompound"));
+  assert.ok(app.includes("canScheduleCompound(byId(peptides,i.peptideId))"));
+  assert.ok(app.includes("Нет доступных для расписания записей"));
+  assert.equal(app.includes("if (status==='pending'&&!canScheduleCompound"),false);
+  assert.equal(app.includes("Для этой карточки доступна только личная история"),false);
+  assert.equal(app.includes("Только история"),false);
 });
