@@ -477,9 +477,9 @@ function createAnalyticsDb() {
         },
         async run() {
           if (sql.includes("INSERT INTO analytics_users")) {
-            const [user_hash, first_seen, last_seen] = values;
+            const [user_hash, first_seen] = values;
             const existing = users.get(user_hash);
-            users.set(user_hash, existing ? { ...existing, last_seen } : { user_hash, first_seen, last_seen });
+            users.set(user_hash, existing ? { ...existing, last_seen: first_seen } : { user_hash, first_seen, last_seen: first_seen });
             return { meta: { changes: 1 } };
           }
           if (sql.includes("INSERT INTO analytics_events")) {
