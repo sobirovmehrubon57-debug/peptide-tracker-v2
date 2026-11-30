@@ -126,3 +126,17 @@ test("Hexarelin curation keeps human PK unknown and animal PK separately sourced
   assert.equal(item.pkDetails.nonclinical[1].species, "Rat");
   assert.equal(item.pkDetails.nonclinical[1].sourceLabel, "Hexarelin rat disposition study, PMID 10611139");
 });
+
+
+test("curated bremelanotide uses the 2026 FDA VYLEESI label after curation is applied",()=>{
+  const item=records.find(record=>record.id==="d10");
+  assert.ok(item);
+  assert.equal(item.sourceUrl,"https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/210557s005lbl.pdf");
+  assert.equal(item.pkDetails.human.sourceUrl,"https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/210557s005lbl.pdf");
+  assert.equal(item.pkDetails.human.sourceLabel,"FDA VYLEESI label, revised 2026-10, section 12.3");
+  assert.equal(item.halfLifeHours,2.7);
+  assert.deepEqual([...item.halfLifeRangeHours],[1.9,4.0]);
+  assert.match(item.pkDetails.human.clearance,/6.5/);
+  assert.match(item.pkDetails.human.tmax,/1 ч/);
+  assert.match(item.pkDetails.human.note,/не переносить/);
+});
