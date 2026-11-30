@@ -717,6 +717,9 @@ function historySetBulkActive(active) {
       button.classList.toggle('on', button.dataset.v === 'done');
     });
     renderHistoryPreview();
+  } else {
+    $('#f-save').disabled = false;
+    $('#f-save').textContent = 'Сохранить';
   }
 }
 function renderHistoryTemplateOptions() {
