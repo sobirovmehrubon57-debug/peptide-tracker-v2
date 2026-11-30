@@ -525,6 +525,25 @@ let historyPreviousStatus = 'pending', historyTemplateWeekdayDefaults = {};
 // Keep per-date manual overrides outside the rendered rows so a top-dose
 // refresh cannot overwrite them during a preview re-render.
 let historyManualDoseOverrides = new Map();
+
+function historyDoseTrace(event, entry, extra) {
+  try {
+    console.log('[history-dose-trace]', JSON.stringify({
+      at: performance.now(),
+      event,
+      date: entry ? String(entry.sourceDate || entry.date) : null,
+      dose: entry ? entry.dose : null,
+      unit: entry ? entry.unit : null,
+      doseSource: entry ? entry.doseSource : null,
+      doseEdited: entry ? Boolean(entry.doseEdited) : null,
+      doseTopValue: entry ? entry.doseTopValue : null,
+      mapSize: historyManualDoseOverrides.size,
+      map: Array.from(historyManualDoseOverrides.entries()),
+      extra: extra || null,
+      stack: String(new Error().stack || '').split('\n').slice(1, 4)
+    }));
+  } catch (error) {}
+}
 let historyCalendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let historyBulkActive = false;
 
@@ -610,7 +629,7 @@ function renderHistoryCalendar() {
   }
   panel.innerHTML = html.join('');
 }
-function renderHistoryPreview() {
+function renderHistoryPreview() {\n  historyDoseTrace('render:start', null, { entries: historyPreviewEntries.map(entry => ({ date: entry.sourceDate || entry.date, dose: entry.dose, source: entry.doseSource, edited: entry.doseEdited })) });
   const panel = $('#f-history-preview');
   if (!panel) return;
   const count = historyPreviewEntries.length;
@@ -641,10 +660,12 @@ function renderHistoryPreview() {
       const row = field.closest('[data-history-row]');
       const entry = row && historyPreviewEntries[Number(row.dataset.historyRow)];
       if (!entry) return;
+      historyDoseTrace('manual:before', entry, { field: field.dataset.historyField, value: field.value, rowIndex: row.dataset.historyRow });
       entry[field.dataset.historyField] = field.value;
       entry.doseEdited = true;
       entry.doseSource = 'manual';
       historyManualDoseOverrides.set(String(entry.sourceDate || entry.date), { dose: entry.dose, unit: entry.unit });
+      historyDoseTrace('manual:after', entry, { field: field.dataset.historyField, value: field.value, rowIndex: row.dataset.historyRow });
       saveHistoryDraft();
     };
     field.addEventListener('input', markManualOverride);
@@ -931,13 +952,16 @@ function bindHistoryEntryBuilder() {
     saveHistoryDraft();
   });
   function syncHistoryTopDose() {
+    historyDoseTrace('sync:start', null, { topDose: $('#f-dose').value, bulkActive: historyBulkActive });
     if (!historyBulkActive || !historyPreviewEntries.length) return;
     const dose = historyDefaultDose();
     const unit = $('#f-unit').value || 'мг';
     let changed = false;
     historyPreviewEntries.forEach((entry, index) => {
+      historyDoseTrace('sync:row:before', entry, { index, topDose: dose, rowValue: ($('#f-history-preview').querySelector('[data-history-row="' + index + '"] [data-history-field="dose"]') || {}).value });
       if (entry.doseSource === 'weekday-template') return;
       const manualOverride = historyManualDoseOverrides.get(String(entry.sourceDate || entry.date));
+      historyDoseTrace('sync:row:override', entry, { index, hasOverride: Boolean(manualOverride), manualOverride: manualOverride || null });
       if (manualOverride) {
         entry.dose = manualOverride.dose;
         entry.unit = manualOverride.unit;
@@ -972,6 +996,7 @@ function bindHistoryEntryBuilder() {
       entry.doseTopValue = dose;
       changed = true;
     });
+    historyDoseTrace('sync:end', null, { changed, entries: historyPreviewEntries.map(entry => ({ date: entry.sourceDate || entry.date, dose: entry.dose, source: entry.doseSource, edited: entry.doseEdited })) });
     if (changed) {
       renderHistoryPreview();
       saveHistoryDraft();
@@ -990,6 +1015,7 @@ function bindHistoryEntryBuilder() {
     if (field.dataset.historyField === 'dose' || field.dataset.historyField === 'unit') {
       entry.doseEdited = true;
       entry.doseSource = 'manual';
+      historyDoseTrace('delegated:input', entry, { field: field.dataset.historyField, value: field.value, rowIndex: row.dataset.historyRow });
     }
     saveHistoryDraft();
   });
