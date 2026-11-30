@@ -521,7 +521,7 @@ $('#f-status').onclick = e => {
 
 const HISTORY_DRAFT_KEY = 'pt_historical_entry_draft';
 let historyMode = 'dates', historySelectedDates = [], historyExcludedDates = [], historyPreviewEntries = [];
-let historyPreviousStatus = 'pending';
+let historyPreviousStatus = 'pending', historyTemplateWeekdayDefaults = {};
 let historyCalendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let historyBulkActive = false;
 
@@ -570,8 +570,14 @@ function historyPopulatePreview(dates) {
   const unit = $('#f-unit').value || 'мг';
   historyPreviewEntries = dates.map(date => {
     const old = previous.get(date);
+    const parts = date.split('-').map(Number);
+    const weekday = new Date(parts[0], parts[1] - 1, parts[2]).getDay();
+    const weekdayDefault = historyTemplateWeekdayDefaults[weekday] || null;
     return old ? Object.assign({}, old, { date, sourceDate: date }) : {
-      date, sourceDate: date, time, dose, unit
+      date, sourceDate: date,
+      time: weekdayDefault && weekdayDefault.time || time,
+      dose: weekdayDefault && weekdayDefault.dose != null ? weekdayDefault.dose : dose,
+      unit: weekdayDefault && weekdayDefault.unit || unit
     };
   }).sort((left, right) => (left.date + 'T' + left.time).localeCompare(right.date + 'T' + right.time));
   renderHistoryPreview();
@@ -666,6 +672,7 @@ function historyDraftData() {
     endDate: $('#f-history-end').value,
     intervalDays: $('#f-history-interval').value,
     weekdays: Array.from(document.querySelectorAll('#f-history-weekdays input')).filter(input => input.checked).map(input => Number(input.value)),
+    weekdayDefaults: historyTemplateWeekdayDefaults,
     entries: historyPreviewEntries.map(entry => ({
       date: entry.date, sourceDate: entry.sourceDate || entry.date, time: entry.time,
       dose: entry.dose, unit: entry.unit
@@ -737,6 +744,8 @@ function applyHistoryTemplate(templateId) {
     return;
   }
   const config = template.historyConfig;
+  historyTemplateWeekdayDefaults = config.weekdayDefaults && typeof config.weekdayDefaults === 'object'
+    ? Object.assign({}, config.weekdayDefaults) : {};
   historyPreviewEntries = Array.isArray(config.entries) ? config.entries.map(entry => Object.assign({}, entry, {
     sourceDate: entry.sourceDate || entry.date
   })) : [];
@@ -783,6 +792,19 @@ function saveHistoryTemplate() {
     if (!generated.ok) { toast(generated.error); return; }
   }
   const dose = historyDefaultDose();
+  const weekdayDefaults = {};
+  if (historyMode === 'weekdays') {
+    const grouped = new Map();
+    historyPreviewEntries.forEach(entry => {
+      const parts = String(entry.date).split('-').map(Number);
+      const weekday = new Date(parts[0], parts[1] - 1, parts[2]).getDay();
+      const value = { time: entry.time, dose: entry.dose, unit: entry.unit };
+      const signature = JSON.stringify(value);
+      if (!grouped.has(weekday)) grouped.set(weekday, { value, signature });
+      else if (grouped.get(weekday) && grouped.get(weekday).signature !== signature) grouped.set(weekday, null);
+    });
+    grouped.forEach((entry, weekday) => { if (entry) weekdayDefaults[weekday] = entry.value; });
+  }
   const template = {
     id: uid(), name, items: [],
     historyConfig: {
@@ -790,6 +812,7 @@ function saveHistoryTemplate() {
       excludedDates: historyExcludedDates.slice(), startDate: config.startDate,
       endDate: config.endDate, intervalDays: config.intervalDays, weekdays: config.weekdays,
       time: $('#f-history-time').value,
+      weekdayDefaults,
       entries: historyPreviewEntries.map(entry => ({
         date: entry.date, sourceDate: entry.sourceDate || entry.date,
         time: entry.time, dose: entry.dose, unit: entry.unit
@@ -826,6 +849,8 @@ function restoreHistoryDraft() {
   document.querySelectorAll('#f-history-weekdays input').forEach(input => {
     input.checked = (draft.weekdays || []).map(Number).includes(Number(input.value));
   });
+  historyTemplateWeekdayDefaults = draft.weekdayDefaults && typeof draft.weekdayDefaults === 'object'
+    ? Object.assign({}, draft.weekdayDefaults) : {};
   historyPreviewEntries = draft.entries.map(entry => Object.assign({}, entry, { sourceDate: entry.sourceDate || entry.date }));
   historyCalendarCursor = historySelectedDates.length
     ? new Date(Number(historySelectedDates[0].slice(0, 4)), Number(historySelectedDates[0].slice(5, 7)) - 1, 1)
@@ -932,6 +957,7 @@ function openInjection(id){
   historySelectedDates = [];
   historyExcludedDates = [];
   historyPreviewEntries = [];
+  historyTemplateWeekdayDefaults = {};
   historyCalendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   $('#f-bulk-fields').hidden = true;
   $('#f-single-datetime-fields').hidden = false;
