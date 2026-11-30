@@ -101,7 +101,7 @@
         : snapshot.telegramAvailable ? 'Повторить синхронизацию' : 'Проверить сохранение',
       rows: [
         { label: 'Локальное хранилище', status: localStatus, detail: 'Личные записи и настройки не показываются на этой панели.', tone: snapshot.localAvailable ? 'success' : 'error' },
-        { label: 'Telegram CloudStorage', status: cloudStatus, detail: cloudDetail, tone: snapshot.telegramState === 'error' ? 'warning' : 'neutral' },
+        { label: 'Облако Telegram', status: cloudStatus, detail: cloudDetail, tone: snapshot.telegramState === 'error' ? 'warning' : 'neutral' },
         { label: 'Доступность облака', status: healthStatus, detail: 'Проверка доступности сервера не читает пользовательские записи.', tone: snapshot.healthState === 'connected' ? 'success' : snapshot.healthState === 'error' ? 'warning' : 'neutral' },
         { label: 'Сохранение в облаке', status: serverStatus, detail: serverDetail, tone: snapshot.pauseReason ? 'warning' : snapshot.serverSyncState === 'error' ? 'warning' : snapshot.serverSyncState === 'synced' ? 'success' : 'neutral' },
         { label: 'Ожидающие изменения', status: queueStatus, detail: queueDetail, tone: snapshot.pauseReason ? 'warning' : waiting ? 'warning' : 'neutral' }
