@@ -393,7 +393,6 @@
     ] },
     curationNote: 'Человеческий показатель ~55 мин относится к GH-ответу (PD), 120 мин — к собакам, 75.9 ± 9.3 мин — к крысам. Ни один из этих показателей не является человеческим плазменным t½ Hexarelin.'
   });
-  });
   curateRecord('d17', {
     name: 'Mod GRF 1-29 (CJC-1295 without DAC)', catalogStatus: 'research',
     target: 'GHRHR', mechanism: 'Короткий GHRH-аналог без DAC; не эквивалентен CJC-1295 с DAC.',
