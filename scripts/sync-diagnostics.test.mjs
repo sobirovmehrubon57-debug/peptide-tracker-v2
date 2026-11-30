@@ -58,5 +58,5 @@ test("expired Telegram authorization is not retried blindly", () => {
     pauseReason: "auth", authRequired: true
   });
   assert.equal(view.retryEnabled, false);
-  assert.match(view.summary, /заново/);
+  assert.match(view.summary, /снова из бота/);
 });
