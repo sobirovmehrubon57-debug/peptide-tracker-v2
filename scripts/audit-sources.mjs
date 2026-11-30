@@ -122,6 +122,16 @@ export function collectSkippedSources(catalog, education) {
   });
 }
 
+function isFdaAbuseInterstitial(value) {
+  try {
+    const url = new URL(value);
+    return url.hostname.toLowerCase() === "www.accessdata.fda.gov" &&
+      url.pathname.toLowerCase() === "/apology_objects/abuse-detection-apology.html";
+  } catch {
+    return false;
+  }
+}
+
 export function classifyStatus(status, error) {
   if (error) return "temporary";
   if (Number.isInteger(status) && status >= 200 && status < 400) return "healthy";
@@ -203,6 +213,12 @@ export async function probeUrl(url, options = {}) {
 
   try {
     const get = await request(url, "GET", fetchImpl, timeoutMs);
+    if (isFdaAbuseInterstitial(get.finalUrl)) {
+      return {
+        url, ...get, classification: "blocked",
+        detail: "FDA redirected the automated request to its abuse-detection interstitial; source reachability is unverified, not a confirmed 404"
+      };
+    }
     const classification = classifyStatus(get.status);
     return {
       url, ...get, classification,
