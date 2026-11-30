@@ -75,25 +75,6 @@ function configureAdministrationForm(item){
   $('#btnCourse').style.display = !editingId && !!item ? 'flex' : 'none';
   refreshOralDosageUI();
 }
-function configureAdministrationForm(item){
-  const kind=pickerFormKind(item), oral=kind==='oral', injectable=kind==='injectable';
-  const historyOnly=!!item&&!canScheduleCompound(item);
-  $('#injTitle').textContent = editingId ? 'Редактировать запись' :
-    (oral ? 'Добавить приём препарата' : injectable ? 'Добавить инъекцию' : 'Добавить запись');
-  $('#f-date-label').textContent = oral ? 'Дата и время приёма' : injectable ? 'Дата и время введения' : 'Дата и время события';
-  $('#f-site-fields').style.display = injectable ? 'block' : 'none';
-  $('#f-stock-fields').style.display = injectable ? 'block' : 'none';
-  $('#f-oral-fields').hidden = !oral;
-  $('#f-dose-label').textContent = oral ? 'Доза по упаковке / назначению' : 'Доза';
-  $('#btnCourse').textContent = oral ? '📅 Создать напоминания по введённой схеме' : '📅 Создать расписание по введённой схеме';
-  $('#btnCourse').style.display = !editingId && canScheduleCompound(item) ? 'flex' : 'none';
-  if (historyOnly && $('#f-pep-status')) $('#f-pep-status').textContent =
-    'Выбрано: '+item.name+'. Доступна запись факта в личную историю; создание расписания отключено.';
-  document.querySelectorAll('#f-status button').forEach(button => {
-    button.disabled=historyOnly && button.dataset.v==='pending';
-  });
-  refreshOralDosageUI();
-}
 function refreshOralDosageUI(){
   const item=byId(peptides,$('#f-pep').value);
   const oral=pickerFormKind(item)==='oral';
@@ -607,7 +588,6 @@ $('#c-gen').onclick = () => {
   const days = parseInt($('#c-days').value, 10), start = $('#c-start').value;
   let err = '';
   if (!item) err = 'Найдите и выберите соединение из списка.';
-  else if (!canScheduleCompound(item)) err = 'Для этой карточки доступна только личная история; расписание отключено.';
   else if (doseDetails.error) err = doseDetails.error;
   else if (!times.length || !times.every(t => /^([01]?\d|2[0-3]):[0-5]\d$/.test(t))) err = 'Время укажите как ЧЧ:ММ через запятую, например 09:00, 21:00.';
   else if (!(days >= 1 && days <= 365)) err = 'Количество дней: от 1 до 365.';
