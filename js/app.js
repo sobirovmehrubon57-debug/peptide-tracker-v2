@@ -1405,8 +1405,14 @@ function pkDetailsMarkup(item){
    'Человеческие PK-данные не установлены или не проверены'
  );
  const confidenceRow=kv('Уровень доказательности',confidence);
- const animals=(details.nonclinical||[]).map(x=>'<div class="pk-animal"><b>'+esc(x.species||'Доклинические данные')+'</b><span>'+
- esc([x.route,x.halfLifeText?'t½ '+x.halfLifeText:''].filter(Boolean).join(' · '))+'</span></div>').join('');
+ const animals=(details.nonclinical||[]).map(x=>{
+  const species=x.species||'Доклинические данные';
+  const source=x.sourceUrl&&/^https:\/\//.test(x.sourceUrl)
+   ? '<a class="pk-field-source" href="'+esc(x.sourceUrl)+'" target="_blank" rel="noopener noreferrer" aria-label="Источник доклинических данных: '+esc(species)+'">'+esc(x.sourceLabel||'Источник доклинических данных')+' ↗</a>'
+   : '';
+  return '<div class="pk-animal"><b>'+esc(species)+'</b><span>'+
+   esc([x.route,x.halfLifeText?'t½ '+x.halfLifeText:''].filter(Boolean).join(' · '))+'</span>'+source+'</div>';
+ }).join('');
  const unknown=human.status==='not_established'?'<div class="pk-unknown">Человеческий PK-профиль не установлен. Значения животных, клеточных моделей и длительность эффекта не подменяют человеческий t½.</div>':'';
  return '<section class="pk-panel"><b>Фармакокинетика</b><div class="pk-confidence">'+confidenceRow+'</div><div class="pk-grid">'+rows.join('')+'</div>'+unknown+
  (animals?'<div class="pk-subtitle">Доклинические данные — не для человеческого графика</div>'+animals:'')+

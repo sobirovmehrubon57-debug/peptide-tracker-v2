@@ -110,3 +110,19 @@ test("catalogue detail renderer displays effects, evidence labels and HTTPS refe
   assert.ok(css.includes(".catalog-effect-row"));
   assert.ok(readme.includes("two individually evidence-labelled effects"));
 });
+
+
+test("Hexarelin curation keeps human PK unknown and animal PK separately sourced", () => {
+  const item = records.find(record => record.id === "d16");
+  assert.ok(item);
+  assert.equal(item.pkEvidence, "preclinical");
+  assert.equal(item.halfLifeHours, null);
+  assert.equal(item.pkDetails.human.status, "not_established");
+  assert.equal(item.pkDetails.human.graphEligible, false);
+  assert.match(item.pkDetails.human.note, /спад GH-ответа/);
+  assert.equal(item.pkDetails.nonclinical.length, 2);
+  assert.equal(item.pkDetails.nonclinical[0].species, "Dog");
+  assert.equal(item.pkDetails.nonclinical[0].sourceLabel, "Hexarelin dog PK study, PMID 8545255");
+  assert.equal(item.pkDetails.nonclinical[1].species, "Rat");
+  assert.equal(item.pkDetails.nonclinical[1].sourceLabel, "Hexarelin rat disposition study, PMID 10611139");
+});

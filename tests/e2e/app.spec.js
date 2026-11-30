@@ -474,3 +474,22 @@ test('new schedules contain no preselected pattern, duration or times', async ({
   await expect(schedule.locator('#c-gen')).toBeDisabled();
   await expect(schedule.locator('#c-timezone-note')).toContainText('часовому поясу устройства');
 });
+
+ 
+test('nonclinical PK rows expose their own source links in the peptide detail card', async ({ page }) => {
+  await page.locator('#catalogSearch').fill('Hexarelin');
+  const opener = page.locator('.catalog-open-btn[aria-label="Открыть карточку Hexarelin"]');
+  await expect(opener).toBeVisible();
+  await opener.click();
+
+  const dialog = page.locator('#mPepCard');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('#pepCardBody h2')).toHaveText('Hexarelin');
+  const animals = dialog.locator('.pk-panel .pk-animal');
+  await expect(animals).toHaveCount(2);
+  const links = animals.locator('.pk-field-source');
+  await expect(links).toHaveCount(2);
+  await expect(links.nth(0)).toHaveAttribute('href', 'https://pubmed.ncbi.nlm.nih.gov/8545255/');
+  await expect(links.nth(1)).toHaveAttribute('href', 'https://pubmed.ncbi.nlm.nih.gov/10611139/');
+  await expect(links.nth(0)).toHaveAttribute('rel', 'noopener noreferrer');
+});
