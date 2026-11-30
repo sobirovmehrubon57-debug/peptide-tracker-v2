@@ -1802,6 +1802,8 @@ let syncHealthState = 'unknown';
 let syncDiagnosticsDirty = false;
 let serverSyncQueued = false;
 let serverSyncReady = false;
+let serverSyncInitializing = false;
+let serverSyncRetryRequested = false;
 let serverSyncPaused = false;
 let serverSyncApplying = false;
 let serverSyncInFlight = false;
@@ -2062,6 +2064,23 @@ function chooseServerCopy(remote, title){
   );
 }
 async function initializeServerSync(){
+  if (serverSyncInitializing) {
+    serverSyncRetryRequested = true;
+    return;
+  }
+  serverSyncInitializing = true;
+  try {
+    await initializeServerSyncFlow();
+  } finally {
+    serverSyncInitializing = false;
+    const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+    const retry = serverSyncRetryRequested && online && !serverSyncReady &&
+      !serverSyncPaused && syncServerFailureType === 'network';
+    serverSyncRetryRequested = false;
+    if (retry) void initializeServerSync();
+  }
+}
+async function initializeServerSyncFlow(){
   if (!isTG || !TG.initData || typeof fetch !== 'function' || !crypto || !crypto.subtle) { setSyncStatus("local"); return; }
   setSyncStatus("checking");
   let remote;
@@ -2282,8 +2301,17 @@ function cloudRestore(auto){
   });
 }
 window.addEventListener('online', () => {
-  setSyncStatus("syncing");
-  scheduleServerSync();
+  if (serverSyncPaused) {
+    renderSyncDiagnostics();
+    checkServerHealth();
+    return;
+  }
+  if (serverSyncReady) {
+    setSyncStatus("syncing");
+    scheduleServerSync();
+  } else {
+    void initializeServerSync();
+  }
   checkServerHealth();
 });
 window.addEventListener('offline', () => { renderSyncDiagnostics(); });
