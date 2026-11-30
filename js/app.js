@@ -522,6 +522,9 @@ $('#f-status').onclick = e => {
 const HISTORY_DRAFT_KEY = 'pt_historical_entry_draft';
 let historyMode = 'dates', historySelectedDates = [], historyExcludedDates = [], historyPreviewEntries = [];
 let historyPreviousStatus = 'pending', historyTemplateWeekdayDefaults = {};
+// Keep per-date manual overrides outside the rendered rows so a top-dose
+// refresh cannot overwrite them during a preview re-render.
+let historyManualDoseOverrides = new Map();
 let historyCalendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let historyBulkActive = false;
 
@@ -641,6 +644,7 @@ function renderHistoryPreview() {
       entry[field.dataset.historyField] = field.value;
       entry.doseEdited = true;
       entry.doseSource = 'manual';
+      historyManualDoseOverrides.set(String(entry.sourceDate || entry.date), { dose: entry.dose, unit: entry.unit });
       saveHistoryDraft();
     };
     field.addEventListener('input', markManualOverride);
@@ -872,6 +876,9 @@ function restoreHistoryDraft() {
   historyTemplateWeekdayDefaults = draft.weekdayDefaults && typeof draft.weekdayDefaults === 'object'
     ? Object.assign({}, draft.weekdayDefaults) : {};
   historyPreviewEntries = draft.entries.map(entry => Object.assign({}, entry, { sourceDate: entry.sourceDate || entry.date }));
+  historyManualDoseOverrides = new Map(historyPreviewEntries
+    .filter(entry => entry.doseEdited || entry.doseSource === 'manual')
+    .map(entry => [String(entry.sourceDate || entry.date), { dose: entry.dose, unit: entry.unit }]));
   historyCalendarCursor = historySelectedDates.length
     ? new Date(Number(historySelectedDates[0].slice(0, 4)), Number(historySelectedDates[0].slice(5, 7)) - 1, 1)
     : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
@@ -930,6 +937,14 @@ function bindHistoryEntryBuilder() {
     let changed = false;
     historyPreviewEntries.forEach((entry, index) => {
       if (entry.doseSource === 'weekday-template') return;
+      const manualOverride = historyManualDoseOverrides.get(String(entry.sourceDate || entry.date));
+      if (manualOverride) {
+        entry.dose = manualOverride.dose;
+        entry.unit = manualOverride.unit;
+        entry.doseEdited = true;
+        entry.doseSource = 'manual';
+        return;
+      }
       // Read the live preview controls before syncing. This is a final safeguard
       // for WebViews where an input event may not reach the row's listener.
       const row = $('#f-history-preview').querySelector('[data-history-row="' + index + '"]');
@@ -1028,6 +1043,7 @@ function openInjection(id){
   historySelectedDates = [];
   historyExcludedDates = [];
   historyPreviewEntries = [];
+  historyManualDoseOverrides = new Map();
   historyTemplateWeekdayDefaults = {};
   historyCalendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   $('#f-bulk-fields').hidden = true;
