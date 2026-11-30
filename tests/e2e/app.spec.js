@@ -437,24 +437,50 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
 
   const sheet = dialog.locator('.sheet');
   const doseField = dialog.locator('#f-history-preview [data-history-field="dose"]').first();
+  const initialScroll = await sheet.evaluate(el => ({
+    scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight,
+    scrollTop: el.scrollTop,
+    pageScrollTop: document.scrollingElement.scrollTop
+  }));
+  expect(initialScroll.scrollHeight).toBeGreaterThan(initialScroll.clientHeight);
+
+  // Scroll with a real pointer-wheel gesture over the dialog, not by assigning scrollTop.
+  const sheetBox = await sheet.boundingBox();
+  expect(sheetBox).not.toBeNull();
+  await page.mouse.move(sheetBox.x + sheetBox.width / 2, sheetBox.y + sheetBox.height / 2);
+  await page.mouse.wheel(0, Math.min(420, sheetBox.height));
+  await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBeGreaterThan(initialScroll.scrollTop);
+  expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(initialScroll.pageScrollTop);
+
   await doseField.scrollIntoViewIfNeeded();
   await expect(doseField).toBeInViewport();
+  await doseField.click();
   await doseField.fill('0.45');
   await expect(doseField).toHaveValue('0.45');
 
-  const scrollState = await sheet.evaluate(el => ({
-    scrollable: el.scrollHeight > el.clientHeight,
-    scrollTop: el.scrollTop,
-    clientHeight: el.clientHeight,
-    scrollHeight: el.scrollHeight
-  }));
-  expect(scrollState.scrollable).toBeTruthy();
-  expect(scrollState.scrollTop).toBeGreaterThan(0);
+  // The dialog itself must return to the top when the user scrolls it back.
+  const afterDownScroll = await sheet.evaluate(el => el.scrollTop);
+  await page.mouse.wheel(0, -Math.min(420, sheetBox.height));
+  await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBeLessThan(afterDownScroll);
 
-  await sheet.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  // Scroll to the bottom using the same user gesture and verify both actions are reachable.
+  await page.mouse.wheel(0, 1200);
+  await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  const assertInsideViewport = async locator => {
+    const box = await locator.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+    expect(box.y + box.height).toBeLessThanOrEqual(568);
+  };
   await expect(dialog.locator('#f-save')).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Отмена' })).toBeInViewport();
+  await assertInsideViewport(dialog.locator('#f-save'));
+  await assertInsideViewport(dialog.getByRole('button', { name: 'Отмена' }));
+  await expect(dialog.getByRole('button', { name: 'Отмена' })).toBeEnabled();
   await dialog.getByRole('button', { name: 'Отмена' }).click();
+  await expect(dialog).toBeHidden();
 });
 
 test('historical calendar supports multi-date entry with individual dose edits', async ({ page }) => {
