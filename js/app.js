@@ -1136,24 +1136,18 @@ function saveInjection(){
   const dtVal = $('#f-dt').value;
   const ts = dtVal ? new Date(dtVal).getTime() : NaN;
   let err = '';
-  const bulkDatesRaw = $('#f-bulk-dates').value.trim();
-  if (bulkDatesRaw) {
-    if (editingId) err = 'Массовое добавление доступно только для новых записей.';
+  if (historyBulkActive) {
+    if (editingId) err = 'Восстановление истории доступно только для новых записей.';
     else if (!item) err = 'Выберите соединение.';
-    else if (doseDetails.error) err = doseDetails.error;
-    else if (!Number.isFinite(ts)) err = 'Укажите время в поле «Дата и время».';
-    const now = Date.now();
-    const parsed = err ? null : HistoricalEntry.parseDates(bulkDatesRaw, dtVal, now, 365);
+    else if (!historyPreviewEntries.length) err = 'Выберите или сформируйте хотя бы одну дату.';
+    const parsed = err ? null : HistoricalEntry.parseEntries(historyPreviewEntries, Date.now(), 365);
     if (!err && parsed && !parsed.ok) err = parsed.error;
-    if (!err && parsed) {
-      const duplicate = parsed.entries.find(entry => injections.some(record =>
-        record.peptideId === pepId && String(record.datetimeISO || '').slice(0, 16) === entry.datetimeLocal));
-      if (duplicate) err = 'Запись за ' + duplicate.date + ' с этим временем уже существует. Проверьте журнал.';
-    }
+    const duplicate = !err && parsed ? HistoricalEntry.findDuplicates(parsed.entries, injections, pepId) : null;
+    if (duplicate) err = 'Запись за ' + duplicate.date + ' в ' + duplicate.time + ' уже есть в журнале. Уберите её или проверьте существующую запись.';
     if (err) { const e = $('#f-err'); e.textContent = err; e.classList.add('show'); return; }
     const kind = pickerFormKind(item), injectable = kind === 'injectable';
     const made = parsed.entries.map(entry => ({
-      id: uid(), peptideId: pepId, dose, unit: doseDetails.unit,
+      id: uid(), peptideId: pepId, dose: entry.dose, unit: entry.unit,
       dosageForm: doseDetails.dosageForm, quantity: doseDetails.quantity,
       strength: doseDetails.strength, strengthUnit: doseDetails.strengthUnit,
       datetimeISO: entry.datetimeLocal + ':00',
@@ -1162,8 +1156,14 @@ function saveInjection(){
       stockId: '', vialId: '', consumables: []
     }));
     injections = injections.concat(made);
+    clearHistoryDraft();
+    historyBulkActive = false;
+    $('#f-bulk-fields').hidden = true;
+    $('#f-single-datetime-fields').hidden = false;
+    $('#f-save').textContent = 'Сохранить';
+    $('#f-save').disabled = false;
     haptic('medium'); saveAll(); closeModal(modalInj); renderAll();
-    toast('Добавлено записей: ' + made.length + ' · остатки запасов не изменены');
+    toast('Добавлено записей: ' + made.length + ' · остатки запасов и будущие расписания не изменены');
     return;
   }
   if (!item) err = 'Выберите соединение.';
