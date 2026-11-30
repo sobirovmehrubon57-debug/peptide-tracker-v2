@@ -609,7 +609,7 @@ function renderHistoryPreview() {
     panel.innerHTML = '<div class="muted small">Выберите дни в календаре или сформируйте даты по правилу повторения.</div>';
   } else {
     panel.innerHTML = historyPreviewEntries.map((entry, index) =>
-      '<div class="history-preview-row" data-history-row="' + index + '">' +
+      '<div class="history-preview-row" data-history-row="' + index + '" data-history-date-row="' + esc(entry.date) + '">' +
         '<div class="history-preview-row-head"><b>' + esc(historyDateLabel(entry.date)) + '</b>' +
         '<button type="button" class="btn btn-danger" data-history-remove="' + index + '" aria-label="Убрать ' + esc(historyDateLabel(entry.date)) + '">Убрать</button></div>' +
         '<div class="history-preview-row-fields">' +
