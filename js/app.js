@@ -48,13 +48,22 @@ function pickerFormLabel(item){
   return kind==='oral'?'Приём внутрь':kind==='injectable'?'Инъекция':'Другой путь';
 }
 function canScheduleCompound(item){
-  return !!item && item.trackable !== false && !item.mixture &&
-    item.recordOrigin !== 'user_submitted' &&
-    !['preclinical','complex'].includes(String(item.catalogStatus||'').toLowerCase());
+  // Tracking eligibility is independent from scientific or regulatory status.
+  return !!item;
+}
+function catalogDevelopmentLabel(item){
+  const status=String(item&&item.catalogStatus||'').toLowerCase();
+  const labels={
+    approved:'одобрен для отдельных показаний',
+    clinical:'клиническая стадия разработки',
+    preclinical:'доклиническая стадия',
+    research:'исследовательский статус',
+    complex:'смесь / комплекс'
+  };
+  return labels[status]||'статус разработки не указан';
 }
 function configureAdministrationForm(item){
   const kind=pickerFormKind(item), oral=kind==='oral', injectable=kind==='injectable';
-  const historyOnly=!!item&&!canScheduleCompound(item);
   $('#injTitle').textContent = editingId ? 'Редактировать запись' :
     (oral ? 'Добавить приём препарата' : injectable ? 'Добавить инъекцию' : 'Добавить запись');
   $('#f-date-label').textContent = oral ? 'Дата и время приёма' : injectable ? 'Дата и время введения' : 'Дата и время события';
@@ -63,12 +72,7 @@ function configureAdministrationForm(item){
   $('#f-oral-fields').hidden = !oral;
   $('#f-dose-label').textContent = oral ? 'Доза по упаковке / назначению' : 'Доза';
   $('#btnCourse').textContent = oral ? '📅 Создать напоминания по введённой схеме' : '📅 Создать расписание по введённой схеме';
-  $('#btnCourse').style.display = !editingId && canScheduleCompound(item) ? 'flex' : 'none';
-  if (historyOnly && $('#f-pep-status')) $('#f-pep-status').textContent =
-    'Выбрано: '+item.name+'. Доступна запись факта в личную историю; создание расписания отключено.';
-  document.querySelectorAll('#f-status button').forEach(button => {
-    button.disabled=historyOnly && button.dataset.v==='pending';
-  });
+  $('#btnCourse').style.display = !editingId && !!item ? 'flex' : 'none';
   refreshOralDosageUI();
 }
 function refreshOralDosageUI(){
@@ -384,7 +388,8 @@ function renderSelectedPeptideStatus(matchCount, filter){
   if(!status)return;
   const selected=byId(peptides,$('#f-pep').value);
   if(selected)status.textContent='Выбрано: '+selected.name+
-    (canScheduleCompound(selected)?'.':'. Доступна запись факта в историю; расписание отключено.');
+    '. Личный учёт и планирование доступны. Статус каталога: '+catalogDevelopmentLabel(selected)+
+    '. Приложение не подбирает дозу или схему курса.';
   else if(filter&&matchCount===0)status.textContent='Совпадений не найдено. Проверьте написание или измените фильтры.';
   else if(filter)status.textContent='Найдено: '+matchCount+'. Выберите строку ниже.';
   else status.textContent='Показано '+matchCount+' соединений каталога. Используйте поиск и фильтры, чтобы быстрее найти нужное.';
@@ -396,9 +401,12 @@ function refreshInjectionPeptideSearch(){
   if(!byId(peptides,$('#f-pep').value))updateSelectedPeptide();
 }
 function pickerResultMeta(item){
-  const type=(window.PT_CATALOG.CATALOG_TYPE_LABELS||{})[item.catalogType]||item.catalogType||'Тип не указан';
-  const direction=(item.focusAreas||[]).map(key=>FOCUS_AREA_LABELS[key]).filter(Boolean).slice(0,2).join(' · ');
-  return [type,pickerFormLabel(item),direction||item.actionClassLabel||'Направление не указано'].join(' · ');
+  const type=(window.PT_CATALOG.CATALOG_TYPE_LABELS||{})[item.catalogType]||item.catalogType||'Класс не указан';
+  return [type,pickerFormLabel(item)].join(' · ');
+}
+function pickerContextMeta(item){
+  const areas=(item.focusAreas||[]).map(key=>FOCUS_AREA_LABELS[key]).filter(Boolean).slice(0,2);
+  return (areas.length?areas.join(' · '):'Область не указана')+' · '+catalogDevelopmentLabel(item);
 }
 function renderPepOptions(filter, includeId, selectedId){
   const sel=$('#f-pep'),results=$('#f-pep-results');
@@ -424,9 +432,10 @@ function renderPepOptions(filter, includeId, selectedId){
     const copy=document.createElement('span');copy.className='pep-search-result-copy';
     const name=document.createElement('strong');name.textContent=p.name;
     const meta=document.createElement('small');meta.textContent=pickerResultMeta(p);
-    copy.appendChild(name);copy.appendChild(meta);
-    const badge=document.createElement('span');badge.className='pep-search-result-badge'+(canScheduleCompound(p)?'':' history-only');
-    badge.textContent=canScheduleCompound(p)?'Учёт':'Только история';
+    const context=document.createElement('small');context.className='muted small';context.textContent=pickerContextMeta(p);
+    copy.appendChild(name);copy.appendChild(meta);copy.appendChild(context);
+    const badge=document.createElement('span');badge.className='pep-search-result-badge';
+    badge.textContent='Личный учёт';
     row.htmlFor=radio.id;row.appendChild(radio);row.appendChild(copy);row.appendChild(badge);results.appendChild(row);
   });
   if(!matches.length){
@@ -541,7 +550,7 @@ function openInjection(id){
   $('#courseBox').style.display = 'none';
   $('#c-start').value = localDTInput(Date.now()).slice(0, 10);
   document.querySelectorAll('#f-status button').forEach(x => {
-    x.disabled=!!selectedItem&&!canScheduleCompound(selectedItem)&&x.dataset.v==='pending';
+    x.disabled=false;
     x.classList.toggle('on', x.dataset.v === injStatus);
   });
   $('#f-err').classList.remove('show');
@@ -579,7 +588,6 @@ $('#c-gen').onclick = () => {
   const days = parseInt($('#c-days').value, 10), start = $('#c-start').value;
   let err = '';
   if (!item) err = 'Найдите и выберите соединение из списка.';
-  else if (!canScheduleCompound(item)) err = 'Для этой карточки доступна только личная история; расписание отключено.';
   else if (doseDetails.error) err = doseDetails.error;
   else if (!times.length || !times.every(t => /^([01]?\d|2[0-3]):[0-5]\d$/.test(t))) err = 'Время укажите как ЧЧ:ММ через запятую, например 09:00, 21:00.';
   else if (!(days >= 1 && days <= 365)) err = 'Количество дней: от 1 до 365.';
@@ -644,7 +652,6 @@ function saveInjection(){
   }
   if (!item) err = 'Выберите соединение.';
   else if (doseDetails.error) err = doseDetails.error;
-  else if (!canScheduleCompound(item)&&injStatus==='pending') err = 'Эта карточка доступна только для истории. Отметьте «Сделано» или «Пропущено».';
   else if (isNaN(ts)) err = 'Укажите дату и время.';
   if (err){ const e = $('#f-err'); e.textContent = err; e.classList.add('show'); return; }
   const old = editingId ? byId(injections, editingId) : null;
@@ -718,10 +725,6 @@ function renderToday(){
 // Смена статуса инъекции
 function setStatus(id, status, silent){
   const inj = byId(injections, id); if (!inj) return;
-  if (status==='pending'&&!canScheduleCompound(byId(peptides,inj.peptideId))){
-    toast('Для этой карточки доступна только личная история; будущее расписание отключено.');
-    return;
-  }
   const prev = inj.status;
   const proposed = Object.assign({}, inj, { status });
   const stockErr = inventoryGuard(proposed, inj);
