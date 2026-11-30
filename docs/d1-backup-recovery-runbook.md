@@ -15,7 +15,7 @@
 
 - There is no D1 export workflow, R2 bucket binding, Cloudflare Workflow, retention job or scheduled SQL export in this repository.
 - The GitHub Actions workflows cover Pages, browser E2E, source-link audit and Worker deployment; none performs a D1 export.
-- This automation has no Cloudflare account connector or verified API credentials/permissions. It did not attempt a remote export, enumerate production bookmarks, inspect production row counts, or restore production D1.
+- The inspection run did not have authorized Cloudflare account access or verified export permissions. It did not attempt a remote export, enumerate production bookmarks, inspect production row counts, or restore production D1.
 - The actual D1 backend version (`production` versus legacy `alpha`) and the account's Workers Free/Paid plan are not visible in `wrangler.toml`. A binding ID does not prove either.
 - No separate test D1 database was provisioned during this run. Mock Worker tests are not a physical SQLite/D1 restore drill.
 
