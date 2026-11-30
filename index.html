@@ -32,7 +32,7 @@
 <main>
   <!-- ====== ЭКРАН «Сегодня» ====== -->
   <section id="screen-today" class="screen active">
-    <div class="screen-title" id="todayTitle">Сегодня</div>
+    <div class="screen-title" role="heading" aria-level="2" id="todayTitle">Сегодня</div>
     <div id="todayList"></div>
     <div id="courseList"></div>
     <button class="btn btn-primary" id="btnAddToday" style="margin-top:6px">+ Добавить приём или инъекцию</button>
@@ -41,7 +41,7 @@
 
   <!-- ====== ЭКРАН «Мои инъекции» ====== -->
   <section id="screen-history" class="screen">
-    <div class="screen-title">Мой журнал</div>
+    <div class="screen-title" role="heading" aria-level="2">Мой журнал</div>
     <div class="seg my-injection-tabs" id="myInjectionTabs">
       <button type="button" data-my-view="history" class="on">Мои записи</button>
       <button type="button" data-my-view="chart">График</button>
@@ -61,7 +61,7 @@
 
   <!-- ====== ЭКРАН «Пептиды» ====== -->
   <section id="screen-peptides" class="screen">
-    <div class="screen-title">Общий каталог</div>
+    <div class="screen-title" role="heading" aria-level="2">Общий каталог</div>
     <label style="margin-top:0" for="catalogSearch">Поиск по общему справочнику: название, синоним, код, мишень или механизм</label>
     <input id="catalogSearch" type="search" placeholder="Например: KK8398, BPC-157, FGFR3, GLP-1" autocomplete="off">
     <label for="catalogFocusArea">Направление / цель поиска</label>
@@ -196,7 +196,7 @@
 
   <!-- ====== ЛИЧНЫЙ ГРАФИК ИНЪЕКЦИЙ ====== -->
   <section id="screen-chart" class="screen">
-    <div class="screen-title">График моих инъекций</div>
+    <div class="screen-title" role="heading" aria-level="2">График моих инъекций</div>
     <div class="seg my-injection-tabs" id="myInjectionTabsChart">
       <button type="button" data-my-view="history">Мои записи</button>
       <button type="button" data-my-view="chart" class="on">График</button>
@@ -233,7 +233,7 @@
     <details class="card advanced-pk" id="advancedPk" open>
       <summary><b>Научная PK-модель</b><span class="muted small">Расчёт доступен не для каждого соединения: нужны совместимые человеческие данные</span></summary>
       <p class="muted small">Этот график пытается оценить модельное количество только там, где для конкретной формы и пути опубликованы совместимые человеческие t½, Tmax и apparent V/F или CL/F. Для остальных соединений остаётся доступной хронология записей выше — научные параметры не подменяются догадками.</p>
-      <div class="screen-title" id="chartTitle">Расчётное количество в модельном компартменте · мг-экв.</div>
+      <div class="screen-title" role="heading" aria-level="2" id="chartTitle">Расчётное количество в модельном компартменте · мг-экв.</div>
       <div class="card pk-reference-card" id="pkReferencePanel">
         <b>Фармакокинетика: пик, накопление и выведение</b>
         <p class="muted small" id="pkReferenceText">Выберите соединение: будут показаны только доступные для этой формы/пути человеческие PK-данные.</p>
@@ -284,23 +284,23 @@
 
   <!-- ====== ЭКРАН «Флаконы» ====== -->
   <section id="screen-vials" class="screen">
-    <div class="screen-title">Препараты и расходники</div>
+    <div class="screen-title" role="heading" aria-level="2">Препараты и расходники</div>
     <div id="vialList"></div>
     <button class="btn btn-primary" id="btnAddVial" style="margin-top:6px">+ Добавить запас</button>
   </section>
 
   <!-- ====== ЭКРАН «Статистика» ====== -->
   <section id="screen-stats" class="screen">
-    <div class="screen-title">Статистика и отчёт</div>
+    <div class="screen-title" role="heading" aria-level="2">Статистика и отчёт</div>
     <button class="btn" id="btnPrintReport" style="margin-bottom:12px">🖨 Печать / сохранить отчёт в PDF</button>
     <div class="row" style="gap:8px">
       <div class="card grow"><div class="muted small">Выполнено за 30 дней</div><b id="stPct" style="font-size:22px">—</b></div>
       <div class="card grow"><div class="muted small">Серия без пропусков</div><b id="stStreak" style="font-size:22px">—</b></div>
     </div>
     <div class="card"><div class="muted small" style="margin-bottom:8px">Последние 12 недель: зелёный — сделано, красный — пропуск</div><div class="heat" id="heat"></div></div>
-    <div class="screen-title">Побочки</div>
+    <div class="screen-title" role="heading" aria-level="2">Побочки</div>
     <div id="fxStats"></div>
-    <div class="screen-title">Дневник самочувствия</div>
+    <div class="screen-title" role="heading" aria-level="2">Дневник самочувствия</div>
     <div class="card">
       <div class="row">
         <div class="grow"><label style="margin-top:0">Вес, кг</label><input type="number" id="d-w" step="any" inputmode="decimal"></div>
@@ -317,7 +317,7 @@
 
   <!-- ====== ЭКРАН «Настройки» ====== -->
   <section id="screen-settings" class="screen">
-    <div class="screen-title">Настройки</div>
+    <div class="screen-title" role="heading" aria-level="2">Настройки</div>
     <div class="card">
       <div class="row">
         <div class="grow"><b>Напоминания</b><div class="muted small">Работают, пока Mini App открыт</div></div>
@@ -359,7 +359,7 @@
 </main>
 
 <!-- ====== Нижнее меню ====== -->
-<nav id="nav">
+<nav id="nav" aria-label="Основная навигация">
   <button data-screen="today" class="active"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="m9 15 2 2 4-4"/></svg>Сегодня</button>
   <button data-screen="history"><svg viewBox="0 0 24 24"><path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>Мои</button>
   <button data-screen="peptides"><svg viewBox="0 0 24 24"><path d="M10 3h4M11 3v6l-5.5 8.2A2.6 2.6 0 0 0 7.7 21h8.6a2.6 2.6 0 0 0 2.2-3.8L13 9V3"/><path d="M8.5 15h7"/></svg>Каталог</button>
