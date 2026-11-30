@@ -476,22 +476,22 @@
   <div class="backdrop" data-close></div>
   <div class="sheet">
     <div class="grab"></div><h2>Новое соединение для личного учёта</h2>
-    <label>Название</label><input id="p-name">
+    <label for="p-name">Название</label><input id="p-name">
     <div class="row">
-      <div class="grow"><label>Тип</label><select id="p-kind"><option value="peptide">Пептид / белок</option><option value="small_molecule">Малая молекула</option><option value="hormone">Гормон / другое</option></select></div>
-      <div class="grow"><label>Путь</label><select id="p-route"><option value="subcutaneous">Подкожно</option><option value="intramuscular">Внутримышечно</option><option value="intranasal">Интраназально</option><option value="oral">Перорально</option><option value="other">Другой / не указан</option></select></div>
+      <div class="grow"><label for="p-kind">Тип</label><select id="p-kind"><option value="peptide">Пептид / белок</option><option value="small_molecule">Малая молекула</option><option value="hormone">Гормон / другое</option></select></div>
+      <div class="grow"><label for="p-route">Путь</label><select id="p-route"><option value="subcutaneous">Подкожно</option><option value="intramuscular">Внутримышечно</option><option value="intranasal">Интраназально</option><option value="oral">Перорально</option><option value="other">Другой / не указан</option></select></div>
     </div>
-    <label>Синонимы и кодовые названия (через запятую)</label><input id="p-aliases" placeholder="Например: исследовательский код, торговое название">
-    <label>Мишень / путь</label><input id="p-target" placeholder="Например: FGFR3, GLP-1R">
-    <label>Механизм действия (если подтверждён)</label><textarea id="p-mechanism"></textarea>
-    <label>Статус и источник сведений</label><input id="p-regulatory" placeholder="Например: исследуется; URL источника — в заметках">
+    <label for="p-aliases">Синонимы и кодовые названия (через запятую)</label><input id="p-aliases" placeholder="Например: исследовательский код, торговое название">
+    <label for="p-target">Мишень / путь</label><input id="p-target" placeholder="Например: FGFR3, GLP-1R">
+    <label for="p-mechanism">Механизм действия (если подтверждён)</label><textarea id="p-mechanism"></textarea>
+    <label for="p-regulatory">Статус и источник сведений</label><input id="p-regulatory" placeholder="Например: исследуется; URL источника — в заметках">
     <div class="row">
-      <div class="grow"><label>Период полувыведения, ч (если известен)</label><input type="number" id="p-hl" min="0.05" step="any"></div>
-      <div class="grow"><label>Личная отметка дозы (необязательно)</label><input type="number" id="p-dose" min="0" step="any"></div>
-      <div style="width:110px"><label>Единица</label><select id="p-unit"><option>мкг</option><option>мг</option><option>МЕ</option></select></div>
+      <div class="grow"><label for="p-hl">Период полувыведения, ч (если известен)</label><input type="number" id="p-hl" min="0.05" step="any"></div>
+      <div class="grow"><label for="p-dose">Личная отметка дозы (необязательно)</label><input type="number" id="p-dose" min="0" step="any"></div>
+      <div style="width:110px"><label for="p-unit">Единица</label><select id="p-unit"><option>мкг</option><option>мг</option><option>МЕ</option></select></div>
     </div>
     <div class="muted small">Приложение не предлагает дозировки или схемы. Параметр PK можно вводить только при наличии источника; без него график не будет строиться.</div>
-    <label>Личная заметка</label><textarea id="p-notes"></textarea>
+    <label for="p-notes">Личная заметка</label><textarea id="p-notes"></textarea>
     <div style="display:none">
       <input id="p-freq"><textarea id="p-pros"></textarea><textarea id="p-cons"></textarea>
       <input id="p-stor"><input id="p-recon"><input id="p-cycle"><input id="p-stack">
