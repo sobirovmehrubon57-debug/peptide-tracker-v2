@@ -139,7 +139,8 @@ test('injection picker searches the full visible catalogue and filters by form a
   const results=dialog.locator('#f-pep-results');
   const value=dialog.locator('#f-pep');
   const total=await value.locator('option:not([value=""])').count();
-  expect(total).toBeGreaterThan(90);
+  // 70 built-in records plus the curated user-submitted catalogue; guard against regressions to a short picker list.
+  expect(total).toBeGreaterThan(110);
   await expect(dialog.locator('#f-picker-type option')).toHaveCount(6);
   await expect(dialog.locator('#f-picker-focus option').nth(1)).toBeAttached();
 
@@ -161,6 +162,28 @@ test('injection picker searches the full visible catalogue and filters by form a
   await dialog.locator('#f-save').click();
   await expect(page.locator('#todayList')).toContainText('2 табл. × 3 мг');
   await expect(page.locator('#todayList')).toContainText('итого 6 мг');
+});
+
+test('injection picker can find and select a curated user-submitted catalogue record', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog = page.locator('#mInj');
+  const search = dialog.locator('#f-search');
+  const results = dialog.locator('#f-pep-results');
+  const value = dialog.locator('#f-pep');
+
+  await dialog.locator('#f-picker-type').selectOption('small_molecule');
+  await search.fill('AICAR');
+  const row = results.locator('label.pep-search-result').filter({ hasText: 'AICAR' }).first();
+  await expect(row).toBeVisible();
+  await row.click();
+
+  await expect(value).toHaveValue('user_aicar');
+  await expect(row.locator('input[type="radio"]')).toBeChecked();
+  await expect(dialog.locator('#f-pep-status')).toContainText('Выбрано: AICAR');
+  await expect(dialog.locator('#f-site-fields')).toBeVisible();
+  await expect(dialog.locator('#f-oral-fields')).toBeHidden();
+  await dialog.getByRole('button', { name: 'Отмена' }).click();
 });
 
 test('preclinical catalogue compounds can be scheduled for personal tracking', async ({ page }) => {
