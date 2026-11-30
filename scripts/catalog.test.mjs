@@ -238,7 +238,7 @@ test("Hexarelin dog/rat PK and human GH-response PD never become a human peptide
   assert.equal(p.pkDetails.human.status,"not_established");
   assert.equal(p.pkDetails.human.graphEligible,undefined);
   assert.match(p.pkDetails.human.halfLifeText,/не установлен/);
-  assert.match(p.pkDetails.human.note,/спада плазменного гормона роста/);
+  assert.match(p.pkDetails.human.note,/спад плазменного гормона роста/);
   assert.equal(p.pkDetails.nonclinical.length,2);
   assert.match(p.pkDetails.nonclinical[0].species,/Dog/);
   assert.match(p.pkDetails.nonclinical[0].halfLifeText,/120 мин/);
