@@ -411,8 +411,11 @@ test("orforglipron derives apparent CL/F without substituting IV Vss as oral V/F
 test("sermorelin legacy half-life without route-specific provenance stays outside validated human PK", () => {
   const item = catalogItems.find(entry => entry.id === "d15");
   assert.ok(item);
-  assert.equal(item.halfLifeHours, 0.25);
-  assert.equal(PK.resolveParameters(item).eligible, false);
+  assert.ok(Math.abs(item.halfLifeHours - 11.5 / 60) < 1e-12);
+  const parameters = PK.resolveParameters(item);
+  assert.equal(parameters.eligible, true, "the current review-backed half-life remains visible");
+  assert.equal(parameters.concentrationEligible, false,
+    "half-life-only evidence does not establish absolute concentration PK");
 });
 
 test("lixisenatide label-backed half-life alone does not enable an absolute concentration model", () => {
@@ -421,8 +424,9 @@ test("lixisenatide label-backed half-life alone does not enable an absolute conc
   const parameters = PK.resolveParameters(item);
   assert.equal(item.halfLifeHours, 3);
   assert.equal(parameters.eligible, true);
-  assert.equal(parameters.tmaxHours, null);
-  assert.equal(parameters.concentrationEligible, false);
+  assert.deepEqual(Array.from(parameters.tmaxHours), [1, 3.5]);
+  assert.equal(parameters.concentrationEligible, false,
+    "textual Tmax without parameter-level Vz/F or CL/F provenance does not enable an absolute model");
 });
 
 test("elamipretide remains normalized-only without a weight-specific absolute PK model", () => {
