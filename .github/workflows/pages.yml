@@ -22,17 +22,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
+          package-manager-cache: false
       - name: Validate HTML and local assets
         run: node scripts/validate.mjs
       - name: Run synthetic local D1 migration/export/restore drill
         run: python3 scripts/d1-sqlite-restore-drill.py
       - name: Test internal navigation and local anchors
         run: node --test scripts/navigation-audit.test.mjs
+      - name: Test GitHub Actions workflow safety and Pages artifact contents
+        run: node --test scripts/github-actions.test.mjs
       - name: Test catalogue schema, brand search, comparison, PK evidence, device inventory, catalogue UX, chart rendering and cache busting
         run: node --test scripts/catalog.test.mjs scripts/catalog-schema.test.mjs scripts/catalog-education.test.mjs scripts/catalog-compare.test.mjs scripts/device-inventory.test.mjs scripts/catalog-enhancements.test.mjs scripts/chart-rendering.test.mjs scripts/pk-model.test.mjs scripts/data-audit.test.mjs scripts/report-export.test.mjs scripts/cache-bust.test.mjs scripts/worker.test.mjs scripts/journal-timeline.test.mjs scripts/backup-validation.test.mjs scripts/historical-entry.test.mjs scripts/remote-erasure.test.mjs scripts/sync-diagnostics.test.mjs scripts/schedule-builder.test.mjs tests/pk-math.test.mjs
       - name: Run ESLint
@@ -52,9 +55,9 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
       - name: Prepare static site
         run: |
           mkdir -p _site
@@ -63,12 +66,14 @@ jobs:
           node scripts/cache-bust.mjs _site/index.html "$GITHUB_SHA"
           touch _site/.nojekyll
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: _site
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          # Keep _site/.nojekyll; _site contains only the public static site files.
+          include-hidden-files: true
       - name: Deploy Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         with:
           artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
