@@ -2487,12 +2487,32 @@ function renderCourses(){
       calendar.hidden=!calendar.hidden;
       if(!calendar.hidden)renderCourseCalendar(calendar,mine,0);
     };
-    const shift=div.querySelector('[data-a="shift"]');
-    if(shift)shift.onclick=()=>{
-      mine.filter(record=>record.status==='pending').forEach(record=>{const date=new Date(record.datetimeISO);date.setDate(date.getDate()+1);record.datetimeISO=localDTInput(date.getTime())+':00';});
-      saveAll();renderAll();toast('Курс сдвинут на день');
-    };
-    div.querySelector('[data-a="del"]').onclick=()=>askConfirm('Удалить курс?','Невыполненные события курса будут удалены, выполненные останутся в истории.',()=>{
+     const shift=div.querySelector('[data-a="shift"]');
+     if(shift)shift.onclick=()=>{
+       const moving=mine.filter(record=>record.status==='pending');
+       const movingIds=new Set(moving.map(record=>record.id));
+       const reserved=new Set(injections.filter(record=>!movingIds.has(record.id))
+         .map(record=>String(record.peptideId)+'|'+String(record.datetimeISO||'').slice(0,16)));
+       const nextRecords=moving.map(record=>{
+         const date=new Date(record.datetimeISO);date.setDate(date.getDate()+1);
+         return {record,datetimeISO:localDTInput(date.getTime())+':00'};
+       });
+       const nextKeys=new Set();
+       const duplicate=nextRecords.some(({record,datetimeISO})=>{
+         const key=String(record.peptideId)+'|'+datetimeISO.slice(0,16);
+         if(reserved.has(key)||nextKeys.has(key))return true;
+         nextKeys.add(key);return false;
+       });
+       if(duplicate){toast('Сдвиг отменён: на новой дате уже есть запись с таким временем.');return;}
+       nextRecords.forEach(({record,datetimeISO})=>{record.datetimeISO=datetimeISO;});
+       if(course.schedule){
+         const addDay=value=>{const date=new Date(String(value)+'T00:00');date.setDate(date.getDate()+1);return dayKey(date.getTime());};
+         if(course.schedule.pattern==='dates'&&Array.isArray(course.schedule.dates))course.schedule.dates=course.schedule.dates.map(addDay);
+         else if(course.schedule.startDate)course.schedule.startDate=addDay(course.schedule.startDate);
+       }
+       saveAll();renderAll();toast('Курс сдвинут на день');
+     };
+     div.querySelector('[data-a="del"]').onclick=()=>askConfirm('Удалить курс?','Невыполненные события курса будут удалены, выполненные останутся в истории.',()=>{
       injections=injections.filter(record=>record.courseId!==course.id||record.status!=='pending');
       injections.forEach(record=>{if(record.courseId===course.id)delete record.courseId;});
       courses=courses.filter(item=>item.id!==course.id);
