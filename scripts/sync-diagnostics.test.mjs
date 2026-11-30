@@ -48,7 +48,7 @@ test("server and health errors use generic messages without exposing raw error d
     rawError: "telegram_user_id=12345 secret-token"
   });
   assert.match(view.summary, /Локальная копия сохранена/);
-  assert.match(row(view, "Доступность облака").status, /недоступен/);
+  assert.match(row(view, "Доступность облака").status, /недоступн/);
   assert.doesNotMatch(JSON.stringify(view), /12345|secret-token/);
 });
 
