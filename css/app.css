@@ -509,3 +509,31 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .course-calendar-day>span{font-size:12px;font-weight:600}
 .course-calendar-day small{font-size:8px;color:var(--muted);white-space:nowrap}
 @media(max-width:380px){.schedule-weekdays{grid-template-columns:repeat(3,minmax(0,1fr))}.course-calendar-day small{font-size:7px}}
+
+
+/* Compact user-facing data status; detailed diagnostics stay collapsed until requested. */
+.sync-diagnostics{padding:12px}
+.sync-diagnostics-head{align-items:flex-start;gap:8px;margin:0}
+.sync-diagnostics-head .grow{min-width:0}
+#syncDiagnosticsTitle{display:block;font-size:14px;line-height:1.35}
+#syncDiagnosticsSummary{margin-top:4px;line-height:1.45}
+#syncDiagnosticsSummary[data-tone="success"]{color:var(--good)}
+#syncDiagnosticsSummary[data-tone="warning"]{color:var(--warn)}
+#syncDiagnosticsSummary[data-tone="error"]{color:var(--bad)}
+.sync-diagnostics-details{margin-top:10px;padding-top:9px;border-top:1px solid var(--line)}
+.sync-diagnostics-details>summary{display:flex;align-items:center;min-height:36px;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;list-style-position:inside}
+.sync-diagnostics-details[open]>summary{margin-bottom:8px;color:var(--text)}
+.sync-diagnostics-tools{align-items:center;gap:8px;margin:0 0 8px}
+.sync-diagnostics-tools p{flex:1;min-width:0;margin:0;line-height:1.4}
+.sync-diagnostics-tools #btnSyncRetry{flex:0 0 auto;width:auto;min-height:40px;padding:7px 10px;font-size:11px}
+.sync-diagnostics-rows{display:grid;gap:8px;margin-top:8px}
+.sync-diagnostic-row{min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.sync-diagnostic-row>div:first-child{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.sync-diagnostic-row b{font-size:12px;line-height:1.35}
+.sync-diagnostic-row strong{font-size:11px;text-align:right;line-height:1.35}
+.sync-diagnostic-row[data-tone="success"] strong{color:var(--good)}
+.sync-diagnostic-row[data-tone="warning"] strong{color:var(--warn)}
+.sync-diagnostic-row[data-tone="error"] strong{color:var(--bad)}
+.sync-diagnostic-row p{margin:5px 0 0;color:var(--muted);font-size:11px;line-height:1.4}
+.sync-diagnostics-note{margin:9px 0 0;line-height:1.4}
+@media(max-width:360px){.sync-diagnostics-tools{align-items:stretch;flex-direction:column}.sync-diagnostics-tools #btnSyncRetry{width:100%}.sync-diagnostic-row>div:first-child{gap:5px}.sync-diagnostic-row b,.sync-diagnostic-row strong{font-size:10px}}
