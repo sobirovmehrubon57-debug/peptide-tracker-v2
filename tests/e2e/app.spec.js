@@ -435,36 +435,7 @@ test('schedule wizard creates interval events, shows a calendar, pauses and edit
   course = page.locator('#courseList .card').filter({ hasText: 'Exenatide' }).first();
   await expect(course).not.toContainText('Расписание приостановлено');
 
-  await page.evaluate(() => {
-    window.__editClickDebug = { captured: false };
-    document.addEventListener('click', event => {
-      const button = event.target.closest('[data-a="edit"]');
-      if (!button) return;
-      const rect = button.getBoundingClientRect();
-      const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-      window.__editClickDebug = {
-        captured: true, disabled: button.disabled, type: button.type,
-        hasListener: typeof button.onclick === 'function',
-        hitTag: hit?.tagName || '', hitAction: hit?.getAttribute('data-a') || '',
-        hitText: hit?.textContent?.trim().slice(0, 40) || '',
-        inCourseCard: Boolean(button.closest('#courseList .card'))
-      };
-    }, true);
-  });
   await course.locator('[data-a="edit"]').click();
-  if (!(await schedule.isVisible())) {
-    const state = await page.evaluate(() => ({
-      toast: document.querySelector('#toast')?.textContent || '',
-      debug: window.__editClickDebug,
-      handler: window.__scheduleEditDebug || null,
-      courseCards: Array.from(document.querySelectorAll('#courseList .card')).map(card => ({
-        text: card.innerText.slice(0, 180),
-        editButtons: card.querySelectorAll('[data-a="edit"]').length
-      })),
-      editorClass: document.querySelector('#mSchedule')?.className || ''
-    }));
-    throw new Error('Schedule editor did not open: ' + JSON.stringify(state));
-  }
   await expect(schedule).toBeVisible();
   await schedule.locator('#c-interval').fill('2');
   await expect(schedule.locator('#c-preview')).toContainText('Будет создано 4 событий');
