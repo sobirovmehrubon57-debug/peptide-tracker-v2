@@ -413,9 +413,20 @@ test('top-level dose entered after selecting historical dates syncs untouched ro
   await expect(rows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('0.25');
   await expect(rows.nth(1).locator('[data-history-field="dose"]')).toHaveValue('0.25');
 
-  console.log('[test-step] manually fill row 0 dose 0.4');
-  await rows.nth(0).locator('[data-history-field="dose"]').fill('0.4');
-  await expect(rows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('0.4');
+  console.log('[test-step] scroll row 0 dose into view and inspect target');
+  const manualDose = rows.nth(0).locator('[data-history-field="dose"]');
+  await manualDose.scrollIntoViewIfNeeded();
+  console.log('[test-step] target before click', JSON.stringify(await manualDose.evaluate(el => ({
+    value: el.value,
+    active: document.activeElement === el,
+    rect: (() => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })(),
+    topDose: document.querySelector('#f-dose').value,
+    sheetScrollTop: el.closest('.sheet') && el.closest('.sheet').scrollTop
+  }))));
+  await manualDose.click();
+  console.log('[test-step] active after click', await manualDose.evaluate(el => document.activeElement === el));
+  await manualDose.fill('0.4');
+  await expect(manualDose).toHaveValue('0.4');
   console.log('[test-step] intermediate assertion after 0.4 passed');
   console.log('[test-step] change top dose to 0.3');
   await dialog.locator('#f-dose').fill('0.3');
