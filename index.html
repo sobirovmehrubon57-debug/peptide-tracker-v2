@@ -54,7 +54,7 @@
     </div>
     <button class="btn btn-danger" id="btnOverdueReset" style="display:none; margin-bottom:12px">Показаны только просроченные · показать все</button>
     <button class="btn" id="btnOverdueAll" style="display:none; margin-bottom:12px">Отметить все просроченные как сделано</button>
-    <label style="margin-top:0">Фильтр по пептиду</label>
+    <label style="margin-top:0" for="histFilter">Фильтр по пептиду</label>
     <select id="histFilter"><option value="">Все пептиды</option></select>
     <div id="histList" style="margin-top:12px"></div>
   </section>
@@ -424,7 +424,7 @@
       <label>Расходники для этой инъекции (необязательно)</label>
       <div id="f-supply-list" class="card" style="padding:8px 12px"><span class="muted small">Добавьте шприцы, иглы и другие расходники на экране «Запасы».</span></div>
     </div>
-    <label id="f-date-label">Дата и время</label>
+    <label id="f-date-label" for="f-dt">Дата и время</label>
     <input type="datetime-local" id="f-dt">
     <div class="historical-bulk-fields" id="f-bulk-fields">
       <label for="f-bulk-dates">Добавить эту запись на несколько прошлых дат (необязательно)</label>
@@ -436,7 +436,7 @@
       <select id="f-site"><option>Живот</option><option>Бедро</option><option>Плечо</option><option>Ягодица</option></select>
       <div class="muted small" id="f-sitehint" style="margin-top:6px"></div>
     </div>
-    <label>Заметка</label>
+    <label for="f-note">Заметка</label>
     <textarea id="f-note" placeholder="Необязательно"></textarea>
     <label>Ощущения / Побочки</label>
     <div class="tags" id="f-fx">
@@ -447,7 +447,7 @@
       <button type="button" class="tag" data-t="Тошнота">Тошнота</button>
       <button type="button" class="tag" data-t="Отёк">Отёк</button>
     </div>
-    <input id="f-fx-other" placeholder="Другое (необязательно)" autocomplete="off">
+    <input id="f-fx-other" aria-label="Другая побочная реакция (необязательно)" placeholder="Другое (необязательно)" autocomplete="off">
     <label>Статус</label>
     <div class="seg" id="f-status">
       <button data-v="pending" class="on">Ожидает</button>
