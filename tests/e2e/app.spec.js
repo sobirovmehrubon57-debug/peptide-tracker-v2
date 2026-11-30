@@ -481,8 +481,9 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
       // WebKit's keyboard page-scroll advances by roughly one viewport per keypress.
       // Scale the number of presses to the requested distance so a large delta can
       // actually reach the bottom instead of issuing a single PageDown.
-      const pageSteps = await sheet.evaluate(el =>
-        Math.max(1, Math.ceil(Math.abs(delta) / Math.max(el.clientHeight * 0.8, 1)))
+      const pageSteps = await sheet.evaluate((el, distance) =>
+        Math.max(1, Math.ceil(distance / Math.max(el.clientHeight * 0.8, 1))),
+        Math.abs(delta)
       );
       await sheet.evaluate(el => el.focus());
       for (let step = 0; step < pageSteps; step++) {
