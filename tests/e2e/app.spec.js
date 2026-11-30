@@ -436,6 +436,17 @@ test('schedule wizard creates interval events, shows a calendar, pauses and edit
   await expect(course).not.toContainText('Расписание приостановлено');
 
   await course.locator('[data-a="edit"]').click();
+  if (!(await schedule.isVisible())) {
+    const state = await page.evaluate(() => ({
+      toast: document.querySelector('#toast')?.textContent || '',
+      courseCards: Array.from(document.querySelectorAll('#courseList .card')).map(card => ({
+        text: card.innerText.slice(0, 180),
+        editButtons: card.querySelectorAll('[data-a="edit"]').length
+      })),
+      editorClass: document.querySelector('#mSchedule')?.className || ''
+    }));
+    throw new Error('Schedule editor did not open: ' + JSON.stringify(state));
+  }
   await expect(schedule).toBeVisible();
   await schedule.locator('#c-interval').fill('2');
   await expect(schedule.locator('#c-preview')).toContainText('Будет создано 4 событий');
