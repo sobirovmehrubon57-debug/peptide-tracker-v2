@@ -267,3 +267,88 @@ test("a fresh PUT reactivates a tombstoned user state only at the tombstone revi
   assert.equal(db.row.deleted_at, null);
   assert.equal(JSON.parse(db.row.payload_json).v, 4);
 });
+
+
+test("Telegram webhook rejects requests without the configured secret", async () => {
+  const response = await Worker.fetch(
+    new Request("https://example.workers.dev/telegram/webhook", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: { text: "/start", chat: { id: 123 } } })
+    }),
+    { TELEGRAM_BOT_TOKEN: BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET: "test-webhook-secret" }
+  );
+  assert.equal(response.status, 401);
+});
+
+test("Telegram webhook replies to /start with the existing Mini App URL", async () => {
+  const originalFetch = globalThis.fetch;
+  let telegramRequest;
+  globalThis.fetch = async (url, options) => {
+    telegramRequest = { url: String(url), options };
+    return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
+  };
+
+  try {
+    const response = await Worker.fetch(
+      new Request("https://example.workers.dev/telegram/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret"
+        },
+        body: JSON.stringify({
+          update_id: 1,
+          message: { text: "/start@my_peptide_tracker_bot", chat: { id: 123456 } }
+        })
+      }),
+      {
+        TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+        TELEGRAM_WEBHOOK_SECRET: "test-webhook-secret"
+      }
+    );
+
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), "OK");
+    assert.equal(telegramRequest.url, "https://api.telegram.org/bot" + BOT_TOKEN + "/sendMessage");
+    const payload = JSON.parse(telegramRequest.options.body);
+    assert.equal(payload.chat_id, 123456);
+    assert.match(payload.text, /Добро пожаловать в Peptide Tracker/);
+    assert.equal(
+      payload.reply_markup.inline_keyboard[0][0].web_app.url,
+      "https://sobirovmehrubon57-debug.github.io/peptide-tracker-v2/"
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Telegram webhook acknowledges unrelated updates without sending a message", async () => {
+  const originalFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => {
+    called = true;
+    return new Response("{}", { status: 200 });
+  };
+
+  try {
+    const response = await Worker.fetch(
+      new Request("https://example.workers.dev/telegram/webhook", {
+        method: "POST",
+        headers: { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret" },
+        body: JSON.stringify({ message: { text: "hello", chat: { id: 123456 } } })
+      }),
+      {
+        TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+        TELEGRAM_WEBHOOK_SECRET: "test-webhook-secret"
+      }
+    );
+    assert.equal(response.status, 200);
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
