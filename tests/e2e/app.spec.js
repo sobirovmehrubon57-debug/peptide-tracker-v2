@@ -478,14 +478,16 @@ test('new schedules contain no preselected pattern, duration or times', async ({
  
 test('nonclinical PK rows expose their own source links in the peptide detail card', async ({ page }) => {
   await page.locator('#catalogSearch').fill('Hexarelin');
-  const card = page.locator('.catalog-card').filter({ hasText: 'Hexarelin' }).first();
-  await expect(card).toBeVisible();
-  await card.locator('.catalog-open-btn').click();
+  const opener = page.locator('.catalog-open-btn[aria-label="Открыть карточку Hexarelin"]');
+  await expect(opener).toBeVisible();
+  await opener.click();
 
   const dialog = page.locator('#mPepCard');
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator('.pk-panel .pk-subtitle')).toContainText('Доклинические данные');
-  const links = dialog.locator('.pk-animal .pk-field-source');
+  await expect(dialog.locator('#pepCardBody h2')).toHaveText('Hexarelin');
+  const animals = dialog.locator('.pk-panel .pk-animal');
+  await expect(animals).toHaveCount(2);
+  const links = animals.locator('.pk-field-source');
   await expect(links).toHaveCount(2);
   await expect(links.nth(0)).toHaveAttribute('href', 'https://pubmed.ncbi.nlm.nih.gov/8545255/');
   await expect(links.nth(1)).toHaveAttribute('href', 'https://pubmed.ncbi.nlm.nih.gov/10611139/');
