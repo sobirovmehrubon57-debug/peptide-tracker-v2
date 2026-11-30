@@ -478,8 +478,16 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
       }
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     } else if (browserName === 'webkit') {
+      // WebKit's keyboard page-scroll advances by roughly one viewport per keypress.
+      // Scale the number of presses to the requested distance so a large delta can
+      // actually reach the bottom instead of issuing a single PageDown.
+      const pageSteps = await sheet.evaluate(el =>
+        Math.max(1, Math.ceil(Math.abs(delta) / Math.max(el.clientHeight * 0.8, 1)))
+      );
       await sheet.evaluate(el => el.focus());
-      await page.keyboard.press(delta > 0 ? 'PageDown' : 'PageUp');
+      for (let step = 0; step < pageSteps; step++) {
+        await page.keyboard.press(delta > 0 ? 'PageDown' : 'PageUp');
+      }
     } else {
       const box = await sheet.boundingBox();
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
