@@ -32,7 +32,7 @@ jobs:
       - name: Test internal navigation and local anchors
         run: node --test scripts/navigation-audit.test.mjs
       - name: Test catalogue schema, brand search, comparison, PK evidence, device inventory, catalogue UX, chart rendering and cache busting
-        run: node --test scripts/catalog.test.mjs scripts/catalog-schema.test.mjs scripts/catalog-education.test.mjs scripts/catalog-compare.test.mjs scripts/device-inventory.test.mjs scripts/catalog-enhancements.test.mjs scripts/chart-rendering.test.mjs scripts/pk-model.test.mjs scripts/data-audit.test.mjs scripts/report-export.test.mjs scripts/cache-bust.test.mjs scripts/worker.test.mjs scripts/journal-timeline.test.mjs scripts/backup-validation.test.mjs scripts/historical-entry.test.mjs scripts/remote-erasure.test.mjs tests/pk-math.test.mjs
+        run: node --test scripts/catalog.test.mjs scripts/catalog-schema.test.mjs scripts/catalog-education.test.mjs scripts/catalog-compare.test.mjs scripts/device-inventory.test.mjs scripts/catalog-enhancements.test.mjs scripts/chart-rendering.test.mjs scripts/pk-model.test.mjs scripts/data-audit.test.mjs scripts/report-export.test.mjs scripts/cache-bust.test.mjs scripts/worker.test.mjs scripts/journal-timeline.test.mjs scripts/backup-validation.test.mjs scripts/historical-entry.test.mjs scripts/remote-erasure.test.mjs scripts/sync-diagnostics.test.mjs tests/pk-math.test.mjs
       - name: Run ESLint
         run: npx --yes eslint@10.16.0 --config eslint.config.mjs "js/**/*.js" "scripts/**/*.mjs"
 
