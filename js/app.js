@@ -734,6 +734,10 @@ function applyHistoryTemplate(templateId) {
     return;
   }
   const config = template.historyConfig;
+  historyPreviewEntries = Array.isArray(config.entries) ? config.entries.map(entry => Object.assign({}, entry, {
+    sourceDate: entry.sourceDate || entry.date
+  })) : [];
+  if (config.time) $('#f-history-time').value = config.time;
   if (template.historyItem && byId(peptides, template.historyItem.peptideId)) {
     $('#f-pep').value = template.historyItem.peptideId;
     updateSelectedPeptide(false);
@@ -781,7 +785,12 @@ function saveHistoryTemplate() {
     historyConfig: {
       pattern: historyMode, dates: historySelectedDates.slice(),
       excludedDates: historyExcludedDates.slice(), startDate: config.startDate,
-      endDate: config.endDate, intervalDays: config.intervalDays, weekdays: config.weekdays
+      endDate: config.endDate, intervalDays: config.intervalDays, weekdays: config.weekdays,
+      time: $('#f-history-time').value,
+      entries: historyPreviewEntries.map(entry => ({
+        date: entry.date, sourceDate: entry.sourceDate || entry.date,
+        time: entry.time, dose: entry.dose, unit: entry.unit
+      }))
     },
     historyItem: { peptideId: $('#f-pep').value, dose, unit: $('#f-unit').value }
   };
