@@ -12,7 +12,7 @@ function jsonResponse(body, status, origin, allowedOrigin) {
 
   if (origin && origin === allowedOrigin) {
     headers.set("Access-Control-Allow-Origin", allowedOrigin);
-    headers.set("Access-Control-Allow-Methods", "GET, PUT, DELETE, OPTIONS");
+    headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
     headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
     headers.set("Access-Control-Max-Age", "86400");
     headers.set("Vary", "Origin");
@@ -384,6 +384,93 @@ async function handleTelegramWebhook(request, env) {
   return new Response("OK", { status: 200 });
 }
 
+
+const ANALYTICS_EVENTS = new Set([
+  "app_open", "screen_today", "screen_history", "screen_catalog",
+  "screen_chart", "screen_inventory", "screen_schedule", "screen_diary",
+  "screen_stats", "screen_settings"
+]);
+
+async function analyticsUserHash(userId, secret) {
+  if (typeof secret !== "string" || secret.length < 32) return null;
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    TEXT_ENCODER.encode(secret + ":" + userId)
+  );
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function authenticatedTelegramUser(request, env, maxAgeSeconds = 300) {
+  const authorization = request.headers.get("Authorization") || "";
+  const match = authorization.match(/^tma (.+)$/);
+  if (!match || !env.TELEGRAM_BOT_TOKEN) return null;
+  return verifyTelegramInitData(match[1], env.TELEGRAM_BOT_TOKEN, undefined, maxAgeSeconds);
+}
+
+async function handleAnalyticsEvent(request, env, origin, allowedOrigin) {
+  if (request.method !== "POST") {
+    return jsonResponse({ error: "method_not_allowed" }, 405, origin, allowedOrigin);
+  }
+  const identity = await authenticatedTelegramUser(request, env, 24 * 60 * 60);
+  if (!identity) return jsonResponse({ error: "invalid_or_expired_telegram_init_data" }, 401, origin, allowedOrigin);
+  if (!env.DB) return jsonResponse({ error: "database_binding_missing" }, 503, origin, allowedOrigin);
+  const userHash = await analyticsUserHash(identity.userId, env.ANALYTICS_HASH_SECRET);
+  if (!userHash) return jsonResponse({ error: "analytics_not_configured" }, 503, origin, allowedOrigin);
+  let input;
+  try { input = await request.json(); } catch {
+    return jsonResponse({ error: "invalid_json" }, 400, origin, allowedOrigin);
+  }
+  const event = input && input.event;
+  if (typeof event !== "string" || !ANALYTICS_EVENTS.has(event)) {
+    return jsonResponse({ error: "unsupported_analytics_event" }, 400, origin, allowedOrigin);
+  }
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO analytics_users (user_hash, first_seen, last_seen) VALUES (?1, ?2, ?2) ON CONFLICT(user_hash) DO UPDATE SET last_seen = excluded.last_seen"
+    ).bind(userHash, now),
+    env.DB.prepare(
+      "INSERT INTO analytics_events (user_hash, event_name, created_at) VALUES (?1, ?2, ?3)"
+    ).bind(userHash, event, now)
+  ]);
+  return jsonResponse({ ok: true }, 202, origin, allowedOrigin);
+}
+
+async function handleAdminOverview(request, env, origin, allowedOrigin) {
+  if (request.method !== "GET") {
+    return jsonResponse({ error: "method_not_allowed" }, 405, origin, allowedOrigin);
+  }
+  const identity = await authenticatedTelegramUser(request, env, 300);
+  if (!identity) return jsonResponse({ error: "invalid_or_expired_telegram_init_data" }, 401, origin, allowedOrigin);
+  const admins = String(env.ADMIN_TELEGRAM_IDS || "").split(",").map(value => value.trim()).filter(Boolean);
+  if (!admins.includes(identity.userId)) {
+    return jsonResponse({ error: "admin_access_required" }, 403, origin, allowedOrigin);
+  }
+  if (!env.DB || !env.ANALYTICS_HASH_SECRET || env.ANALYTICS_HASH_SECRET.length < 32) {
+    return jsonResponse({ error: "admin_analytics_not_configured" }, 503, origin, allowedOrigin);
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const [total, day, week, month, newUsers, events] = await Promise.all([
+    env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users").first(),
+    env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users WHERE last_seen >= ?1").bind(now - 86400).first(),
+    env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users WHERE last_seen >= ?1").bind(now - 7 * 86400).first(),
+    env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users WHERE last_seen >= ?1").bind(now - 30 * 86400).first(),
+    env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users WHERE first_seen >= ?1").bind(now - 30 * 86400).first(),
+    env.DB.prepare("SELECT event_name, COUNT(*) AS count FROM analytics_events WHERE created_at >= ?1 GROUP BY event_name ORDER BY count DESC LIMIT 10").bind(now - 30 * 86400).all()
+  ]);
+  return jsonResponse({
+    users: {
+      total: Number(total && total.count) || 0,
+      activeDay: Number(day && day.count) || 0,
+      activeWeek: Number(week && week.count) || 0,
+      activeMonth: Number(month && month.count) || 0,
+      newLast30Days: Number(newUsers && newUsers.count) || 0
+    },
+    topEvents: events && Array.isArray(events.results) ? events.results : [],
+    generatedAt: now
+  }, 200, origin, allowedOrigin);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -417,7 +504,7 @@ export default {
         status: 204,
         headers: {
           "Access-Control-Allow-Origin": origin === allowedOrigin ? allowedOrigin : "null",
-          "Access-Control-Allow-Methods": "GET, PUT, DELETE, OPTIONS",
+          "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
           "Access-Control-Allow-Headers": "Authorization, Content-Type",
           "Access-Control-Max-Age": "86400",
           "Vary": "Origin"
@@ -431,6 +518,22 @@ export default {
         return jsonResponse({ ok: true, service: "peptide-tracker-api", database: "connected" }, 200, origin, allowedOrigin);
       } catch {
         return jsonResponse({ ok: false, error: "database_unavailable" }, 503, origin, allowedOrigin);
+      }
+    }
+
+    if (url.pathname === "/api/v1/analytics/event") {
+      try { return await handleAnalyticsEvent(request, env, origin, allowedOrigin); }
+      catch (error) {
+        console.error("Analytics event failed:", error);
+        return jsonResponse({ error: "internal_error" }, 500, origin, allowedOrigin);
+      }
+    }
+
+    if (url.pathname === "/api/v1/admin/overview") {
+      try { return await handleAdminOverview(request, env, origin, allowedOrigin); }
+      catch (error) {
+        console.error("Admin overview failed:", error);
+        return jsonResponse({ error: "internal_error" }, 500, origin, allowedOrigin);
       }
     }
 
