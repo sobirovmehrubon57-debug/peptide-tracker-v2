@@ -406,3 +406,174 @@ test("Telegram setup registers the webhook using the configured Telegram secret"
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("admin overview denies a valid Telegram user who is not in the server allowlist", async () => {
+  const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
+  const response = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/admin/overview", {
+      headers: { Authorization: "tma " + initData }
+    }),
+    {
+      DB: createMemoryDb(),
+      TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+      ADMIN_TELEGRAM_IDS: "111111111",
+      ANALYTICS_HASH_SECRET: "x".repeat(48),
+      APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io"
+    }
+  );
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: "admin_access_required" });
+});
+
+test("admin overview rejects requests without valid Telegram initData", async () => {
+  const response = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/admin/overview"),
+    {
+      TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+      ADMIN_TELEGRAM_IDS: "987654321",
+      ANALYTICS_HASH_SECRET: "x".repeat(48),
+      APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io"
+    }
+  );
+  assert.equal(response.status, 401);
+});
+
+
+function createAnalyticsDb() {
+  const users = new Map();
+  const events = [];
+  return {
+    users,
+    events,
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) { values = args; return this; },
+        async first() {
+          if (sql.includes("COUNT(*) AS count FROM analytics_users")) {
+            if (sql.includes("WHERE last_seen")) {
+              const cutoff = values[0];
+              return { count: [...users.values()].filter(user => user.last_seen >= cutoff).length };
+            }
+            if (sql.includes("WHERE first_seen")) {
+              const cutoff = values[0];
+              return { count: [...users.values()].filter(user => user.first_seen >= cutoff).length };
+            }
+            return { count: users.size };
+          }
+          throw new Error("Unexpected analytics first() query: " + sql);
+        },
+        async all() {
+          if (sql.includes("FROM analytics_events")) {
+            const cutoff = values[0];
+            const counts = new Map();
+            for (const event of events) {
+              if (event.created_at >= cutoff) counts.set(event.event_name, (counts.get(event.event_name) || 0) + 1);
+            }
+            return { results: [...counts].map(([event_name, count]) => ({ event_name, count })).sort((a, b) => b.count - a.count).slice(0, 10) };
+          }
+          throw new Error("Unexpected analytics all() query: " + sql);
+        },
+        async run() {
+          if (sql.includes("INSERT INTO analytics_users")) {
+            const [user_hash, first_seen] = values;
+            const existing = users.get(user_hash);
+            users.set(user_hash, existing ? { ...existing, last_seen: first_seen } : { user_hash, first_seen, last_seen: first_seen });
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes("INSERT INTO analytics_events")) {
+            const [user_hash, event_name, created_at] = values;
+            events.push({ user_hash, event_name, created_at });
+            return { meta: { changes: 1 } };
+          }
+          throw new Error("Unexpected analytics run() query: " + sql);
+        }
+      };
+    },
+    async batch(statements) {
+      for (const statement of statements) await statement.run();
+      return [];
+    }
+  };
+}
+
+test("analytics event stores only an allowlisted event and a pseudonymous user key", async () => {
+  const db = createAnalyticsDb();
+  const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
+  const response = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/analytics/event", {
+      method: "POST",
+      headers: { Authorization: "tma " + initData, "Content-Type": "application/json" },
+      body: JSON.stringify({ event: "screen_history", privateNote: "must not be stored" })
+    }),
+    {
+      DB: db,
+      TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+      ANALYTICS_HASH_SECRET: "x".repeat(48),
+      APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io"
+    }
+  );
+  assert.equal(response.status, 202);
+  assert.equal(db.users.size, 1);
+  assert.equal(db.events.length, 1);
+  assert.equal(db.events[0].event_name, "screen_history");
+  assert.equal(db.events[0].user_hash.length, 64);
+  assert.equal(JSON.stringify([...db.users.values(), ...db.events]).includes("987654321"), false);
+  assert.equal(JSON.stringify([...db.users.values(), ...db.events]).includes("must not be stored"), false);
+});
+
+test("analytics event rejects arbitrary event names", async () => {
+  const db = createAnalyticsDb();
+  const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
+  const response = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/analytics/event", {
+      method: "POST",
+      headers: { Authorization: "tma " + initData, "Content-Type": "application/json" },
+      body: JSON.stringify({ event: "injection_dose_recorded" })
+    }),
+    {
+      DB: db,
+      TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+      ANALYTICS_HASH_SECRET: "x".repeat(48),
+      APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io"
+    }
+  );
+  assert.equal(response.status, 400);
+  assert.equal(db.users.size, 0);
+  assert.equal(db.events.length, 0);
+});
+
+test("admin overview returns aggregate metrics only to the allowlisted Telegram ID", async () => {
+  const db = createAnalyticsDb();
+  const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
+  const headers = { Authorization: "tma " + initData };
+  const env = {
+    DB: db,
+    TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+    ADMIN_TELEGRAM_IDS: "111111111, 987654321",
+    ANALYTICS_HASH_SECRET: "x".repeat(48),
+    APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io"
+  };
+  const eventResponse = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/analytics/event", {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ event: "app_open" })
+    }),
+    env
+  );
+  assert.equal(eventResponse.status, 202);
+
+  const response = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/admin/overview", { headers }),
+    env
+  );
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.users.total, 1);
+  assert.equal(result.users.activeDay, 1);
+  assert.equal(result.topEvents[0].event_name, "app_open");
+  assert.equal(JSON.stringify(result).includes("987654321"), false);
+  assert.equal(JSON.stringify(result).includes("user_hash"), false);
+});
