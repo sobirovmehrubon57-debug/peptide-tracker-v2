@@ -138,9 +138,12 @@ test('injection picker searches the full visible catalogue and filters by form a
   const search=dialog.locator('#f-search');
   const results=dialog.locator('#f-pep-results');
   const value=dialog.locator('#f-pep');
+  await dialog.locator('#f-picker-type').selectOption('all');
+  await dialog.locator('#f-picker-form').selectOption('all');
+  await dialog.locator('#f-picker-focus').selectOption('all');
   const total=await value.locator('option:not([value=""])').count();
-  // 70 built-in records plus the curated user-submitted catalogue; guard against regressions to a short picker list.
-  expect(total).toBeGreaterThan(110);
+  // 70 built-in records plus at least 45 curated user-submitted records.
+  expect(total).toBeGreaterThanOrEqual(115);
   await expect(dialog.locator('#f-picker-type option')).toHaveCount(6);
   await expect(dialog.locator('#f-picker-focus option').nth(1)).toBeAttached();
 
