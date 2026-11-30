@@ -2701,9 +2701,16 @@ function renderCourses(){
        const reserved=new Set(injections.filter(record=>!movingIds.has(record.id))
          .map(record=>String(record.peptideId)+'|'+String(record.datetimeISO||'').slice(0,16)));
        const nextRecords=moving.map(record=>{
-         const date=new Date(record.datetimeISO);date.setDate(date.getDate()+1);
-         return {record,datetimeISO:localDTInput(date.getTime())+':00'};
+         const source=new Date(record.datetimeISO);
+         const target=new Date(source.getFullYear(),source.getMonth(),source.getDate()+1,
+           source.getHours(),source.getMinutes(),source.getSeconds(),0);
+         const preservesLocalTime=target.getHours()===source.getHours()&&target.getMinutes()===source.getMinutes();
+         return {record,datetimeISO:localDTInput(target.getTime())+':00',preservesLocalTime};
        });
+       if(nextRecords.some(item=>!item.preservesLocalTime)){
+         toast('Сдвиг отменён: на следующей дате выбранное местное время не существует из-за перехода на летнее время.');
+         return;
+       }
        const nextKeys=new Set();
        const duplicate=nextRecords.some(({record,datetimeISO})=>{
          const key=String(record.peptideId)+'|'+datetimeISO.slice(0,16);
