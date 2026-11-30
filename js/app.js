@@ -594,9 +594,10 @@ function legacyScheduleFromRecords(){
   return {pattern:'',startDate:'',days:'',intervalDays:'',weekdays:[],dates:[],times:[]};
 }
 function openScheduleEditor(courseId){
-  let config;
+  let config,course=null;
   if(courseId){
-    const course=courses.find(item=>String(item.id)===String(courseId)),mine=injections.filter(record=>String(record.courseId)===String(courseId));
+    course=courses.find(item=>String(item.id)===String(courseId));
+    const mine=injections.filter(record=>String(record.courseId)===String(courseId));
     if(!course||!mine.length){toast('Не удалось найти записи расписания.');return;}
     const first=mine.slice().sort((a,b)=>new Date(a.datetimeISO)-new Date(b.datetimeISO))[0];
     const item=byId(peptides,first.peptideId);
