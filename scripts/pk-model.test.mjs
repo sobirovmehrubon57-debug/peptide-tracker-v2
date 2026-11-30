@@ -406,3 +406,50 @@ test("orforglipron derives apparent CL/F without substituting IV Vss as oral V/F
   assert.equal(human.parameterEvidence.apparentVolume, undefined);
   assert.equal(PK.resolveParameters(item).concentrationEligible, true);
 });
+
+
+test("sermorelin legacy half-life without route-specific provenance stays outside validated human PK", () => {
+  const item = catalogItems.find(entry => entry.id === "d15");
+  assert.ok(item);
+  assert.equal(item.halfLifeHours, 0.25);
+  assert.equal(PK.resolveParameters(item).eligible, false);
+});
+
+test("lixisenatide label-backed half-life alone does not enable an absolute concentration model", () => {
+  const item = catalogItems.find(entry => entry.id === "d25");
+  assert.ok(item);
+  const parameters = PK.resolveParameters(item);
+  assert.equal(item.halfLifeHours, 3);
+  assert.equal(parameters.eligible, true);
+  assert.equal(parameters.tmaxHours, null);
+  assert.equal(parameters.concentrationEligible, false);
+});
+
+test("elamipretide remains normalized-only without a weight-specific absolute PK model", () => {
+  const item = catalogItems.find(entry => entry.id === "d48");
+  assert.ok(item);
+  const parameters = PK.resolveParameters(item);
+  assert.equal(parameters.eligible, true);
+  assert.equal(parameters.halfLifeHours[0], 2.8);
+  assert.deepEqual(Array.from(parameters.tmaxHours), [0.5, 1]);
+  assert.equal(parameters.concentrationEligible, false);
+});
+
+test("CJC-1295 DAC half-life range does not imply an absolute concentration model", () => {
+  const item = catalogItems.find(entry => entry.id === "d49");
+  assert.ok(item);
+  const parameters = PK.resolveParameters(item);
+  assert.equal(parameters.eligible, true);
+  assert.deepEqual(Array.from(parameters.halfLifeHours), [139.2, 194.4]);
+  assert.deepEqual(Array.from(parameters.tmaxHours), [1, 1.5]);
+  assert.equal(parameters.concentrationEligible, false);
+});
+
+test("lanreotide Autogel catalog record preserves depot-release semantics", () => {
+  const item = catalogItems.find(entry => entry.id === "d58");
+  assert.ok(item);
+  assert.equal(item.pkDetails.human.halfLifeType, "depot_release");
+  const parameters = PK.resolveParameters(item);
+  assert.equal(parameters.eligible, false,
+    "depot-release-limited PK must not enter the ordinary terminal profile");
+});
