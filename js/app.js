@@ -1108,7 +1108,7 @@ function applyAccessibleTextPreference(){
   const enabled=CatalogUX.getLargeText(catalogStorage());
   document.body.classList.toggle('large-text',enabled);
   const button=$('#btnTextSize');
-  if(button){button.setAttribute('aria-pressed',enabled?'true':'false');button.textContent=enabled?'A−':'A+';button.setAttribute('aria-label',enabled?'Отключить крупный текст':'Увеличить размер текста');}
+  if(button){const visibleLabel=enabled?'A−':'A+';button.setAttribute('aria-pressed',enabled?'true':'false');button.textContent=visibleLabel;button.setAttribute('aria-label',enabled?'A− Отключить крупный текст':'A+ Увеличить размер текста');}
 }
 $('#btnTextSize').onclick=()=>{
   const enabled=!document.body.classList.contains('large-text');
