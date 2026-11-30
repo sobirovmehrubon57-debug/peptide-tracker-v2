@@ -63,7 +63,7 @@ const DEFAULT_PEPTIDES = [
   pros:['Мягкая стимуляция ГР','Улучшает сон и восстановление','Длительная история клинического применения'],
   cons:['Реакция в месте укола','Головная боль, приливы','Слабее прямого введения ГР'],
   notes:'На ночь, за 2–3 часа до последнего приёма пищи.'},
- {id:'d16', name:'Hexarelin', halfLifeHours:0.5, unit:'мкг', isCustom:false,
+ {id:'d16', name:'Hexarelin', halfLifeHours:null, unit:'мкг', isCustom:false,
   pros:['Один из сильнейших секретагогов','Заметный эффект от малых доз'],
   cons:['Быстро вызывает десенситизацию рецепторов','Повышает кортизол и пролактин','Учащённое сердцебиение'],
   notes:'Из-за десенситизации не подходит для постоянного применения.'},
@@ -210,8 +210,13 @@ const PK_UPDATES = {
  d13:{halfLifeHours:2,pkEvidence:"human_study",sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/10027483/",sourceLabel:"Human PK crossover study, PubMed",pkDetails:{human:{status:"reported",halfLifeText:"Около 2 ч; первичное исследование указывает <3 ч",route:"SC; три лекарственные формы",population:"Здоровые добровольцы",tmax:"1–2 ч",volumeDistribution:"VZ/F 30–40 л",accumulation:"Накопление после повторного введения не отмечено",sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/10027483/",sourceLabel:"Human PK crossover study; review estimate ~2 h",graphEligible:true,note:"Это приближённая оценка около 2 ч из клинического обзора; первичное сравнение форм сообщает терминальный t½ менее 3 ч. Не переносить на модифицированные/PEG-формы."},nonclinical:[]}},
  d14:{halfLifeHours:11/60,pkEvidence:"label",absorptionLagHours:0.15,sourceUrl:"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=839334d3-8c1d-4c26-9036-2ab524a6ea75",sourceLabel:"DailyMed EGRIFTA WR label",pkDetails:{human:{status:"reported",halfLifeText:"11 мин (0.183 ч)",route:"SC; EGRIFTA WR, formulation 11.6 мг/флакон",population:"Здоровые взрослые после однократного введения",tmax:"0.15 ч",bioavailability:"<4% для исходной EGRIFTA 1 мг/флакон",volumeDistribution:"4.8 ± 1.9 л/кг для EGRIFTA WR",sourceUrl:"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=839334d3-8c1d-4c26-9036-2ab524a6ea75",graphEligible:true,note:"Разные формуляции EGRIFTA и EGRIFTA WR описываются отдельно."},nonclinical:[]}},
  d15:{halfLifeHours:11.5/60,pkEvidence:"human_study",sourceUrl:"https://onlinelibrary.wiley.com/doi/10.1002/rco2.9",sourceLabel:"Review of human PK studies",pkDetails:{human:{status:"reported",halfLifeText:"11–12 мин после SC (в модели используется середина 11.5 мин)",route:"SC",sourceUrl:"https://onlinelibrary.wiley.com/doi/10.1002/rco2.9",graphEligible:true,note:"Диапазон из обзора человеческих исследований; не путать с периодом полувыведения гормона роста."},nonclinical:[]}},
- d16:{halfLifeHours:null,pkEvidence:"unverified",sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/7957536/",sourceLabel:"Hexarelin human pharmacology study, PubMed",
-  pkDetails:{human:{status:"not_established",halfLifeText:"Плазменный t½ самого Hexarelin не установлен в доступных PK-данных.",sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/7957536/",note:"Часто цитируемые ~55 мин относятся к спаду GH-ответа после Hexarelin, а не к исчезновению самого пептида из плазмы."},nonclinical:[]}},
+ d16:{halfLifeHours:null,pkEvidence:"preclinical",sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/7957536/",sourceLabel:"Human GH-response study (PD, not PK), PMID 7957536",
+  pkDetails:{human:{status:"not_established",halfLifeText:"Человеческий плазменный t½ самого Hexarelin не установлен по доступным концентрационно-временным данным.",sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/7957536/",sourceLabel:"Human GH-response study, PMID 7957536",note:"Около 55 мин в этой работе — спад плазменного гормона роста после IV Hexarelin, а не период полувыведения самого пептида. Не включать в человеческий PK-график."},
+  nonclinical:[
+   {species:"Dog",route:"IV bolus",halfLifeText:"Terminal t½ 120 мин; clearance 4.28 мл/мин/кг; Vss 387.7 мл/кг",sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/8545255/",sourceLabel:"Hexarelin dog PK study, PMID 8545255"},
+   {species:"Rat",route:"IV bolus; SC dose cohorts",halfLifeText:"IV t½ 75.9 ± 9.3 мин; SC F 64%; CL/F 12–15 мл/мин/кг; Vz/F 1.208–1.222 л/кг",sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/10611139/",sourceLabel:"Hexarelin rat disposition study, PMID 10611139"}
+  ],
+  evidenceNote:"Человеческое PK не установлено. Числа 120 мин (собаки) и 75.9 ± 9.3 мин (крысы) — доклинические и не должны отображаться в человеческом графике."}},
  d17:{halfLifeHours:null,pkEvidence:"unverified",pkDetails:{human:{status:"not_established",halfLifeText:"Не установлен для отдельного Mod GRF 1-29 / no-DAC варианта."},nonclinical:[]}},
  d18:{halfLifeHours:null,halfLifeRangeHours:[120,144],pkEvidence:"label",route:"subcutaneous",sourceUrl:PK_SOURCE.tirzepatide.url,sourceLabel:"FDA ZEPBOUND label (2025)",
   pkDetails:{human:{status:"reported_range",halfLifeText:"5–6 суток (120–144 ч)",route:"SC; tirzepatide",population:"Здоровые участники и пациенты с ожирением/избыточной массой тела",tmax:"Медиана 24 ч; диапазон 8–72 ч",tmaxRangeHours:[8,72],bioavailability:"~80%",volumeDistribution:"Apparent steady-state V/F 9.7–11.8 л по популяционным группам",clearance:"Apparent CL/F ~0.06 л/ч",sourceUrl:PK_SOURCE.tirzepatide.url,sourceLabel:"FDA ZEPBOUND label, section 12.3",parameterEvidence:{halfLife:pkParameter(PK_SOURCE.tirzepatide,132,"h",{range:[120,144]}),tmax:pkParameter(PK_SOURCE.tirzepatide,24,"h",{range:[8,72]}),apparentClearance:pkParameter(PK_SOURCE.tirzepatide,0.06,"L/h"),apparentVolume:pkParameter(PK_SOURCE.tirzepatide,10.75,"L",{range:[9.7,11.8]})},concentrationModel:{type:"one_compartment_first_order_absorption",apparentVolumeL:[9.7,11.8],volumeBasis:"V/F",doseRangeMg:[2.5,15],note:"FDA reports apparent steady-state V/F and CL/F. The volume range preserves the two population estimates."},graphEligible:true,halfLifeType:"terminal",note:"Human PK for SC tirzepatide. Weekly steady state is reached after approximately 4 weeks."},nonclinical:[]}},
@@ -451,19 +456,7 @@ DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(item=>{
   human.confidenceLabel=human.confidence==="high"?"Высокий: официальный источник/инструкция":"Умеренный: опубликованные данные у людей";
  }
 });
-/* Human PK for hexarelin itself: direct plasma PK study, not the GH-response duration. */
-(function(){
- const item=builtinById("d16");
- item.halfLifeHours=2;
- item.pkEvidence="human_study";
- item.sourceUrl="https://pubmed.ncbi.nlm.nih.gov/8545255/";
- item.sourceLabel="Hexarelin human PK study, PMID 8545255";
- item.pkDetails.human={
-  status:"reported",halfLifeText:"~120 мин (2 ч; терминальный плазменный t½ самого hexarelin)",route:"IV bolus; SC PK was also studied",population:"Взрослые добровольцы; human pharmacokinetic assay study",
-  sourceUrl:"https://pubmed.ncbi.nlm.nih.gov/8545255/",sourceLabel:"Radioimmunoassay and pharmacokinetic studies of hexarelin, PMID 8545255",
-  graphEligible:true,note:"Не путать с ~55 мин — это сообщённый t½ гормона роста после hexarelin, а не t½ самого пептида."
- };
-})();
+/* Hexarelin animal PK remains in nonclinical evidence; no human concentration PK is established. */
 function addReference(id,reference){
  const item=builtinById(id); if(!item)throw new Error("Missing reference record "+id);
  item.pkDetails=item.pkDetails||{};
