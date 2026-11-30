@@ -325,6 +325,49 @@ test('half-life reference explains its purpose and stays collapsed until opened'
 });
 
 
+test('iPhone backup export opens the native share sheet with a valid JSON file', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'iphone-safari', 'The native file share flow is specific to iOS.');
+
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'canShare', {
+      configurable: true,
+      value: payload => Array.isArray(payload && payload.files) &&
+        payload.files.length === 1 && payload.files[0] instanceof File
+    });
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async payload => {
+        const file = payload.files[0];
+        window.__sharedBackup = {
+          name: file.name,
+          type: file.type,
+          content: await file.text()
+        };
+      }
+    });
+  });
+  await page.reload();
+  await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
+  await page.locator('#btnSettings').click();
+  await page.locator('#btnBackupToggle').click();
+  await page.locator('#btnBackupExport').click();
+
+  await expect.poll(() => page.evaluate(() => window.__sharedBackup && window.__sharedBackup.name))
+    .toMatch(/^peptide-tracker-backup-.*\\.json$/);
+  const backup = await page.evaluate(() => ({
+    name: window.__sharedBackup.name,
+    type: window.__sharedBackup.type,
+    data: JSON.parse(window.__sharedBackup.content)
+  }));
+  expect(backup.type).toBe('application/json');
+  expect(backup.data.app).toBe('peptide-tracker');
+  expect(backup.data.version).toBe(5);
+  for (const collection of ['peptides', 'injections', 'vials', 'courses', 'templates', 'diary']) {
+    expect(Array.isArray(backup.data[collection])).toBe(true);
+  }
+  await expect(page.locator('#toast')).toContainText('Файл передан в выбранное приложение');
+});
+
 test('backup import rejects an incomplete snapshot without changing saved records', async ({ page }) => {
   await page.locator('#btnSettings').click();
   await page.locator('#btnBackupToggle').click();
