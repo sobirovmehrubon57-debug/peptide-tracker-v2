@@ -20,7 +20,7 @@
     const cloudLabels = {
       queued: 'Ожидает отправки',
       syncing: 'Запись в облако…',
-      synced: 'Сохранено в Telegram CloudStorage',
+      synced: 'Сохранено в облаке Telegram',
       error: 'Ошибка записи в облако',
       checking: 'Проверка облака…'
     };
@@ -42,9 +42,9 @@
 
     let healthStatus;
     if (!online) healthStatus = 'Нет сети';
-    else if (snapshot.healthState === 'checking') healthStatus = 'Проверка Worker / D1…';
-    else if (snapshot.healthState === 'connected') healthStatus = 'Worker доступен, D1 отвечает';
-    else if (snapshot.healthState === 'error') healthStatus = 'Worker / D1 недоступен';
+    else if (snapshot.healthState === 'checking') healthStatus = 'Проверка сервера…';
+    else if (snapshot.healthState === 'connected') healthStatus = 'Облачное хранилище доступно';
+    else if (snapshot.healthState === 'error') healthStatus = 'Облачное хранилище недоступно';
     else healthStatus = 'Ещё не проверялись';
 
     const waiting = Boolean(snapshot.queued || snapshot.pending || snapshot.inFlight || snapshot.dirty);
@@ -98,13 +98,13 @@
       retryEnabled,
       retryLabel: snapshot.pauseReason === 'conflict'
         ? 'Проверить конфликт'
-        : snapshot.telegramAvailable ? 'Повторить синхронизацию' : 'Проверить Worker / D1',
+        : snapshot.telegramAvailable ? 'Повторить синхронизацию' : 'Проверить сохранение',
       rows: [
         { label: 'Локальное хранилище', status: localStatus, detail: 'Личные записи и настройки не показываются на этой панели.', tone: snapshot.localAvailable ? 'success' : 'error' },
-        { label: 'Telegram CloudStorage', status: cloudStatus, detail: cloudDetail, tone: snapshot.telegramState === 'error' ? 'warning' : 'neutral' },
-        { label: 'Worker / D1', status: healthStatus, detail: 'Проверка доступности сервера не читает пользовательские записи.', tone: snapshot.healthState === 'connected' ? 'success' : snapshot.healthState === 'error' ? 'warning' : 'neutral' },
-        { label: 'Серверная синхронизация', status: serverStatus, detail: serverDetail, tone: snapshot.pauseReason ? 'warning' : snapshot.serverSyncState === 'error' ? 'warning' : snapshot.serverSyncState === 'synced' ? 'success' : 'neutral' },
-        { label: 'Очередь синхронизации', status: queueStatus, detail: queueDetail, tone: snapshot.pauseReason ? 'warning' : waiting ? 'warning' : 'neutral' }
+        { label: 'Облако Telegram', status: cloudStatus, detail: cloudDetail, tone: snapshot.telegramState === 'error' ? 'warning' : 'neutral' },
+        { label: 'Доступность облака', status: healthStatus, detail: 'Проверка доступности сервера не читает пользовательские записи.', tone: snapshot.healthState === 'connected' ? 'success' : snapshot.healthState === 'error' ? 'warning' : 'neutral' },
+        { label: 'Сохранение в облаке', status: serverStatus, detail: serverDetail, tone: snapshot.pauseReason ? 'warning' : snapshot.serverSyncState === 'error' ? 'warning' : snapshot.serverSyncState === 'synced' ? 'success' : 'neutral' },
+        { label: 'Ожидающие изменения', status: queueStatus, detail: queueDetail, tone: snapshot.pauseReason ? 'warning' : waiting ? 'warning' : 'neutral' }
       ]
     };
   }

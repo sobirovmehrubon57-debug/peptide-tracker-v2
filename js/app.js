@@ -1608,7 +1608,7 @@ async function applyRemoteUserDeletion(remote){
   serverSyncPaused = false;
   await enableServerSync();
   toast(cloudCleanupFailed
-    ? 'Данные удалены из D1 и на этом устройстве. Очистка Telegram CloudStorage не подтверждена.'
+    ? 'Данные удалены с этого устройства. Не удалось подтвердить очистку облачной копии Telegram.'
     : 'Удалённые данные очищены на этом устройстве и синхронизируемых копиях.');
 }
 $('#wipe-ok').onclick = async () => {
@@ -1626,7 +1626,7 @@ $('#wipe-ok').onclick = async () => {
       serverSyncPaused = false;
       serverSyncReady = true;
       setSyncStatus('synced');
-      toast('Личные записи удалены из Telegram и активного хранилища D1. Архивные копии могут сохраняться по правилам провайдера.');
+      toast('Личные записи удалены из Telegram и активного облачного хранилища. Архивные копии могут сохраняться по правилам провайдера.');
     } else {
       toast('Локальные данные на этом устройстве очищены.');
     }
@@ -1635,7 +1635,7 @@ $('#wipe-ok').onclick = async () => {
       setSyncStatus('paused', 'Удаление не завершено. Текущие записи сохранены; откройте приложение заново и повторите.');
       toast('Не удалось подтвердить удаление облачных копий. Записи на этом устройстве сохранены; повторите после переподключения.');
     } else if (error && error.message === 'server_sync_not_ready') {
-      toast('Сначала дождитесь подтверждения синхронизации с D1, затем повторите удаление.');
+      toast('Сначала дождитесь подтверждения сохранения данных, затем повторите удаление.');
     } else if (error && error.message === 'server_sync_in_progress') {
       toast('Сейчас сохраняются изменения. Дождитесь завершения и повторите удаление.');
     } else {
@@ -1660,19 +1660,47 @@ async function exportBackup(){
   try {
     data.manifest = await BackupValidation.createManifest(data);
   } catch(error) {
-    toast('Не удалось создать контрольную сумму бэкапа. Экспорт не выполнен.');
+    toast('Не удалось подготовить резервную копию. Экспорт не выполнен.');
     return;
   }
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
+
   const d = new Date(), pad = n => String(n).padStart(2, '0');
+  const filename = 'peptide-tracker-backup-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.json';
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const isAppleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  // iOS WebViews may ignore the download attribute and display JSON as a page.
+  // Prefer the native file share sheet so the user can choose "Save to Files".
+  if (isAppleMobile && typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function') {
+    try {
+      const file = new File([blob], filename, { type: 'application/json' });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: 'Резервная копия Peptide Tracker',
+          text: 'Выберите «Сохранить в Файлы», чтобы сохранить резервную копию.'
+        });
+        toast('Файл передан в выбранное приложение.');
+        return;
+      }
+    } catch(error) {
+      if (error && error.name === 'AbortError') return;
+      // Continue with the standard download fallback if native sharing fails.
+    }
+  }
+
+  const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'peptide-tracker-backup-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.json';
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  toast('Бэкап v5 с проверкой SHA-256 скачан');
+  toast(isAppleMobile
+    ? 'Если файл открылся для просмотра, нажмите «Поделиться» и выберите «Сохранить в Файлы».'
+    : 'Резервная копия скачана. Храните файл в безопасном месте.');
 }
 
 function validPeptides(v){
@@ -1767,15 +1795,15 @@ $('#fileBackup').onchange = e => {
     try { integrity = await BackupValidation.verifyBackupIntegrity(data); }
     catch(error) { integrity = { valid: false, errors: ['backup_integrity_check_failed'] }; }
     if (!integrity.valid) {
-      toast('Проверка SHA-256 не пройдена. Текущие данные не изменены; файл не восстановлен.');
+      toast('Не удалось подтвердить целостность резервной копии. Текущие данные не изменены; файл не восстановлен.');
       return;
     }
-    const backupCounts = 'Предварительная проверка без изменений: препараты ' + data.peptides.length +
+    const backupCounts = 'Проверка файла: препараты ' + data.peptides.length +
       ' · записи ' + data.injections.length +
       ' · запасы ' + data.vials.length +
       ' · заметки дневника ' + data.diary.length +
-      (integrity.legacy ? ' · формат v4 без контрольной суммы; проверена только структура.' : ' · контрольная сумма SHA-256 совпала.');
-    askConfirm('Загрузить бэкап?', backupCounts + '\nЭто dry-run: до подтверждения ничего не изменено. После подтверждения текущие данные будут заменены. Перед восстановлением скачайте текущую копию, если она ещё нужна. Файл содержит личные записи — храните его в безопасном месте.', () => {
+      (integrity.legacy ? ' · копия старого формата; проверена структура файла.' : ' · целостность файла подтверждена.');
+    askConfirm('Восстановить резервную копию?', backupCounts + '\nПока мы только проверили файл — ваши данные не изменены. После подтверждения текущие записи будут заменены содержимым копии. Перед восстановлением скачайте текущую копию, если она ещё нужна. Файл содержит личные записи — храните его в безопасном месте.', () => {
       peptides = data.peptides;
       injections = data.injections;
       settings = Object.assign({}, data.settings, { pinHash: settings.pinHash });
@@ -2052,7 +2080,7 @@ async function enableServerSync(){
 function chooseServerCopy(remote, title){
   askConfirm(
     title || 'Выберите основную копию данных',
-    'На этом устройстве и на сервере есть разные записи. «Да» — загрузить серверную копию на это устройство. «Отмена» — сохранить текущие данные устройства на сервер. Перед выбором желательно скачать резервную копию в Настройках → Резервное копирование.',
+    'На этом устройстве и на сервере есть разные записи. «Да» — загрузить серверную копию на это устройство. «Отмена» — сохранить текущие данные устройства на сервер. Перед выбором желательно скачать резервную копию в Настройках → Резервные копии и экспорт.',
     async () => {
       try {
         await applyServerSnapshot(remote);
@@ -2251,7 +2279,7 @@ async function retrySyncNow(){
   }
   await checkServerHealth();
   if (!isTG || !TG.initData) {
-    toast('Проверка Worker / D1 завершена. Синхронизация аккаунта доступна при открытии Mini App через Telegram.');
+    toast('Проверка завершена. Синхронизация аккаунта доступна при открытии Mini App через Telegram.');
     return;
   }
   if (syncServerFailureType === 'auth') {
