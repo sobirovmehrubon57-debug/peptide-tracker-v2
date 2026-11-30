@@ -34,7 +34,7 @@
 
   function generate(config, now = Date.now(), maxEntries = 1000) {
     if (!config || typeof config !== 'object') return { ok: false, error: 'Не удалось прочитать параметры расписания.' };
-    const pattern = config.pattern || 'daily';
+    const pattern = config.pattern || '';
     if (!['daily', 'weekdays', 'interval', 'dates'].includes(pattern)) {
       return { ok: false, error: 'Выберите корректный тип повторения.' };
     }
@@ -102,8 +102,13 @@
       const parsed = parseDate(value);
       for (const time of times) {
         const [hour, minute] = time.split(':').map(Number);
-        const timestamp = new Date(parsed.year, parsed.month - 1, parsed.day, hour, minute, 0, 0).getTime();
+        const localDate = new Date(parsed.year, parsed.month - 1, parsed.day, hour, minute, 0, 0);
+        const timestamp = localDate.getTime();
         if (!Number.isFinite(timestamp)) return { ok: false, error: 'Не удалось прочитать дату ' + value + '.' };
+        if (localDate.getFullYear() !== parsed.year || localDate.getMonth() !== parsed.month - 1 ||
+            localDate.getDate() !== parsed.day || localDate.getHours() !== hour || localDate.getMinutes() !== minute) {
+          return { ok: false, error: 'Время ' + time + ' не существует в часовом поясе устройства из-за перехода на летнее время. Выберите другое время.' };
+        }
         if (timestamp <= nowTimestamp) {
           skippedPast += 1;
           continue;
