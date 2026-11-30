@@ -410,7 +410,11 @@ test('top-level dose entered after selecting historical dates syncs untouched ro
   await expect(rows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('0.25');
   await expect(rows.nth(1).locator('[data-history-field="dose"]')).toHaveValue('0.25');
 
-  await rows.nth(0).locator('[data-history-field="dose"]').fill('0.4');
+  const rowDoseField = rows.nth(0).locator('[data-history-field="dose"]');
+  await rowDoseField.scrollIntoViewIfNeeded();
+  await rowDoseField.click();
+  await rowDoseField.fill('0.4');
+  await expect(rowDoseField).toHaveValue('0.4');
   await dialog.locator('#f-dose').fill('0.3');
   rows = dialog.locator('#f-history-preview .history-preview-row');
   await expect(rows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('0.4');
