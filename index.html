@@ -584,29 +584,29 @@
     <div class="grab"></div><h2 id="v-title">Новый запас</h2>
     <div class="seg wrap" id="v-kind" style="margin-bottom:6px"><button data-k="vial" class="on">Флакон</button><button data-k="pen">Картридж</button><button data-k="supply">Расходник</button></div>
     <div id="v-drugbox">
-    <label>Пептид</label><select id="v-pep"></select>
+    <label for="v-pep">Пептид</label><select id="v-pep"></select>
     <div class="row">
-      <div class="grow"><label id="v-mgLbl">Количество вещества, мг</label><input type="number" id="v-mg" min="0" step="any" inputmode="decimal"></div>
-      <div class="grow"><label id="v-waterLbl">Добавлено воды, мл</label><input type="number" id="v-water" min="0" step="any" inputmode="decimal"></div>
+      <div class="grow"><label id="v-mgLbl" for="v-mg">Количество вещества, мг</label><input type="number" id="v-mg" min="0" step="any" inputmode="decimal"></div>
+      <div class="grow"><label id="v-waterLbl" for="v-water">Добавлено воды, мл</label><input type="number" id="v-water" min="0" step="any" inputmode="decimal"></div>
     </div>
     <div id="v-penbox" style="display:none">
-      <label>Модель ручки / картриджа (необязательно)</label><input id="v-model" maxlength="100" placeholder="Название модели по маркировке">
+      <label for="v-model">Модель ручки / картриджа (необязательно)</label><input id="v-model" maxlength="100" placeholder="Название модели по маркировке">
       <div class="row">
-        <div class="grow"><label>Общая вместимость по шкале дозатора, ед. (если указано)</label><input id="v-pen-capacity" type="number" min="0" step="any" inputmode="decimal" placeholder="Например, 240"></div>
-        <div class="grow"><label>Максимальное значение на окне за одну установку, ед. (по инструкции)</label><input id="v-pen-max" type="number" min="0" step="any" inputmode="decimal" placeholder="Например, 60"></div>
+        <div class="grow"><label for="v-pen-capacity">Общая вместимость по шкале дозатора, ед. (если указано)</label><input id="v-pen-capacity" type="number" min="0" step="any" inputmode="decimal" placeholder="Например, 240"></div>
+        <div class="grow"><label for="v-pen-max">Максимальное значение на окне за одну установку, ед. (по инструкции)</label><input id="v-pen-max" type="number" min="0" step="any" inputmode="decimal" placeholder="Например, 60"></div>
       </div>
       <div class="muted small" style="margin-top:6px">Это только паспортные характеристики конкретной ручки. Они не переводятся в мг, дозу или число щелчков. Выставляйте значение по окну дозатора и инструкции производителя; не определяйте дозу подсчётом щелчков.</div>
     </div>
-    <label id="v-dateLbl">Дата разведения</label><input type="date" id="v-date">
-    <label>Срок после вскрытия / разведения, дней (по инструкции; 0 — не задан)</label><input type="number" id="v-shelf" min="0" step="1" value="0">
-    <label>Срок годности на упаковке (необязательно)</label><input type="date" id="v-expiry">
+    <label id="v-dateLbl" for="v-date">Дата разведения</label><input type="date" id="v-date">
+    <label for="v-shelf">Срок после вскрытия / разведения, дней (по инструкции; 0 — не задан)</label><input type="number" id="v-shelf" min="0" step="1" value="0">
+    <label for="v-expiry">Срок годности на упаковке (необязательно)</label><input type="date" id="v-expiry">
     </div>
     <div id="v-supplybox" style="display:none">
-      <label>Категория расходника</label><select id="v-category"><option value="syringe">Обычный шприц</option><option value="needle">Игла</option><option value="wipe">Спиртовая салфетка</option><option value="swab">Тампон / марля</option><option value="other">Другое</option></select>
-      <label>Название / размер / описание</label><input id="v-name" maxlength="120" placeholder="Например: шприц 1 мл, игла 30G">
-      <div class="row"><div class="grow"><label>Количество в наличии</label><input type="number" id="v-qty" min="0" step="any" inputmode="decimal"></div><div class="grow"><label>Единица учёта</label><select id="v-supply-unit"><option value="шт.">Шт.</option><option value="упак.">Упаковка</option></select></div></div>
-      <label>Порог низкого остатка</label><input type="number" id="v-low" min="0" step="any" value="5">
-      <label>Срок годности на упаковке (необязательно)</label><input type="date" id="v-supply-expiry">
+      <label for="v-category">Категория расходника</label><select id="v-category"><option value="syringe">Обычный шприц</option><option value="needle">Игла</option><option value="wipe">Спиртовая салфетка</option><option value="swab">Тампон / марля</option><option value="other">Другое</option></select>
+      <label for="v-name">Название / размер / описание</label><input id="v-name" maxlength="120" placeholder="Например: шприц 1 мл, игла 30G">
+      <div class="row"><div class="grow"><label for="v-qty">Количество в наличии</label><input type="number" id="v-qty" min="0" step="any" inputmode="decimal"></div><div class="grow"><label for="v-supply-unit">Единица учёта</label><select id="v-supply-unit"><option value="шт.">Шт.</option><option value="упак.">Упаковка</option></select></div></div>
+      <label for="v-low">Порог низкого остатка</label><input type="number" id="v-low" min="0" step="any" value="5">
+      <label for="v-supply-expiry">Срок годности на упаковке (необязательно)</label><input type="date" id="v-supply-expiry">
       <div class="muted small">Количество списывается при переводе инъекции в статус «Сделано» и возвращается при отмене или удалении записи.</div>
     </div>
     <div class="err" id="v-err"></div>
