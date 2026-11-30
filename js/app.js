@@ -578,15 +578,8 @@ const consumablesLine = i => {
 
 
 /* ================= Мастер расписания ================= */
-function legacyScheduleFromRecords(records){
-  const sorted=records.slice().sort((a,b)=>new Date(a.datetimeISO)-new Date(b.datetimeISO));
-  const future=sorted.filter(record=>new Date(record.datetimeISO).getTime()>Date.now());
-  const first=future[0]||sorted[0],last=future[future.length-1]||first;
-  const startDate=future.length?dayKey(new Date(first.datetimeISO).getTime()):dayKey(Date.now());
-  const endDate=future.length?dayKey(new Date(last.datetimeISO).getTime()):startDate;
-  const days=Math.max(1,Math.min(365,Math.round((new Date(endDate+'T00:00').getTime()-new Date(startDate+'T00:00').getTime())/(24*HOUR))+1));
-  const times=Array.from(new Set(sorted.map(record=>{const date=new Date(record.datetimeISO);return pad(date.getHours())+':'+pad(date.getMinutes());}))).sort();
-  return {pattern:'daily',startDate,days,intervalDays:2,weekdays:[1,2,3,4,5,6,0],dates:[],times};
+function legacyScheduleFromRecords(){
+  return {pattern:'',startDate:'',days:'',intervalDays:'',weekdays:[],dates:[],times:[]};
 }
 function openScheduleEditor(courseId){
   let config;
@@ -602,13 +595,12 @@ function openScheduleEditor(courseId){
       route:first.route||'other',site:first.site||'',note:first.note||'',
       stockId:stockIdOf(first)||'',vialId:first.vialId||stockIdOf(first)||''
     };
-    config=Object.assign({},course.schedule||legacyScheduleFromRecords(mine));
-    const today=dayKey(Date.now());
+    config=course.schedule&&typeof course.schedule==='object'
+      ? Object.assign({},course.schedule)
+      : legacyScheduleFromRecords();
     if(config.pattern==='dates'){
-      config.dates=(Array.isArray(config.dates)?config.dates:String(config.dates||'').split(/\r?\n/)).filter(value=>String(value)>=today);
-      if(!config.dates.length){config.pattern='daily';config.startDate=today;config.days=14;config.dates=[];}
+      config.dates=(Array.isArray(config.dates)?config.dates:String(config.dates||'').split(/\r?\n/));
     }
-    if(!config.startDate||config.startDate<today)config.startDate=today;
     scheduleEditingId=courseId;
   } else {
     const pepId=$('#f-pep').value,item=byId(peptides,pepId),details=readDoseDetails();
@@ -621,18 +613,23 @@ function openScheduleEditor(courseId){
       route:item.route||'other',site:injectable?$('#f-site').value:'',note:$('#f-note').value.trim(),
       stockId:injectable?($('#f-vial').value||''):'',vialId:injectable?($('#f-vial').value||''):''
     };
-    config={pattern:'daily',startDate:dayKey(Date.now()),days:14,intervalDays:2,weekdays:[1,2,3,4,5,6,0],dates:[],times:['09:00','21:00']};
+    config={pattern:'',startDate:'',days:'',intervalDays:'',weekdays:[],dates:[],times:[]};
     scheduleEditingId=null;
     closeModal(modalInj);
   }
   $('#scheduleEditorTitle').textContent=scheduleEditingId?'Изменить расписание':'Мастер расписания';
   $('#scheduleEditorCompound').textContent=pepName(scheduleDraft.peptideId)+' · '+recordedDoseLabel(scheduleDraft);
-  $('#c-repeat').value=config.pattern||'daily';
-  $('#c-start').value=config.startDate||dayKey(Date.now());
-  $('#c-days').value=Number(config.days)||14;
-  $('#c-interval').value=Number(config.intervalDays)||2;
+  $('#c-repeat').value=config.pattern||'';
+  $('#c-start').value=config.startDate||'';
+  $('#c-days').value=config.days==null?'':config.days;
+  $('#c-interval').value=config.intervalDays==null?'':config.intervalDays;
   $('#c-dates').value=(Array.isArray(config.dates)?config.dates:String(config.dates||'').split(/\r?\n/)).join('\n');
-  $('#c-times').value=(Array.isArray(config.times)?config.times:[config.times||'09:00, 21:00']).join(', ');
+  $('#c-times').value=Array.isArray(config.times)?config.times.join(', '):String(config.times||'');
+  const currentTimeZone=Intl.DateTimeFormat().resolvedOptions().timeZone||'локальный часовой пояс';
+  let timeZoneNote='Время рассчитывается по часовому поясу устройства: '+currentTimeZone+'. Время, которого не существует при переходе на летнее время, будет отклонено; при повторяющемся часу осенью используется первое вхождение.';
+  if(courseId&&!course.schedule)timeZoneNote+=' У старого расписания не сохранены правила повтора — заполните их заново; существующие события не будут изменены до подтверждения.';
+  else if(config.timeZone&&config.timeZone!==currentTimeZone)timeZoneNote+=' Ранее расписание было создано в часовом поясе '+config.timeZone+'; проверьте дату и время перед сохранением.';
+  $('#c-timezone-note').textContent=timeZoneNote;
   const weekdays=Array.isArray(config.weekdays)?config.weekdays.map(Number):[];
   document.querySelectorAll('#c-weekday-fields input').forEach(input=>{input.checked=weekdays.includes(Number(input.value));});
   $('#c-gen').textContent=scheduleEditingId?'Сохранить изменения':'Создать расписание';
@@ -650,10 +647,11 @@ function renderSchedulePatternFields(){
 }
 function readScheduleConfig(){
   return {
-    pattern:$('#c-repeat').value,startDate:$('#c-start').value,days:Number($('#c-days').value),
-    intervalDays:Number($('#c-interval').value),
+    pattern:$('#c-repeat').value,startDate:$('#c-start').value,days:$('#c-days').value===''?'':Number($('#c-days').value),
+    intervalDays:$('#c-interval').value===''?'':Number($('#c-interval').value),
     weekdays:Array.from(document.querySelectorAll('#c-weekday-fields input:checked')).map(input=>Number(input.value)),
-    dates:$('#c-dates').value,times:$('#c-times').value
+    dates:$('#c-dates').value,times:$('#c-times').value,
+    timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||'local'
   };
 }
 function renderSchedulePreview(){
@@ -671,7 +669,7 @@ function normalizedScheduleConfig(config){
   return {
     pattern:config.pattern,startDate:config.startDate,days:config.days,intervalDays:config.intervalDays,
     weekdays:config.weekdays.slice(),dates:String(config.dates||'').split(/\r?\n/).map(value=>value.trim()).filter(Boolean),
-    times:String(config.times||'').split(/[,;\s]+/).filter(Boolean)
+    times:String(config.times||'').split(/[,;\s]+/).filter(Boolean),timeZone:config.timeZone||'local'
   };
 }
 function scheduleRepeatLabel(config){
