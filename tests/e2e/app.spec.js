@@ -157,29 +157,56 @@ test('injection picker searches the full visible catalogue and filters by form a
   await expect(page.locator('#todayList')).toContainText('итого 6 мг');
 });
 
-test('history-only catalogue entries can be recorded but cannot generate a schedule', async ({ page }) => {
+test('preclinical catalogue compounds can be scheduled for personal tracking', async ({ page }) => {
   await page.locator('#nav button[data-screen="today"]').click();
   await page.locator('#btnAddToday').click();
   const dialog=page.locator('#mInj');
-  const search=dialog.locator('#f-search');
-  const results=dialog.locator('#f-pep-results');
-  const select=dialog.locator('#f-pep');
-  await search.fill('ACE-031');
-  const row=results.locator('label.pep-search-result').filter({hasText:'ACE-031'}).first();
+  await dialog.locator('#f-search').fill('KNT-0919');
+  const row=dialog.locator('#f-pep-results label.pep-search-result').filter({hasText:'KNT-0919'}).first();
   await expect(row).toBeVisible();
-  await expect(row.locator('.pep-search-result-badge')).toContainText('Только история');
+  await expect(row.locator('.pep-search-result-badge')).toContainText('Личный учёт');
+  await expect(row).toContainText('Область не указана');
+  await expect(row).toContainText('доклиническая стадия');
   await row.click();
-  await expect(select).toHaveValue('user_ace_031');
-  await expect(dialog.locator('#f-pep-status')).toContainText('расписание отключено');
-  await expect(dialog.locator('#btnCourse')).toBeHidden();
-  await expect(dialog.locator('#f-status [data-v="pending"]')).toBeDisabled();
-  await expect(dialog.locator('#f-status [data-v="done"]')).toBeEnabled();
+  await expect(dialog.locator('#f-pep-status')).toContainText('Личный учёт и планирование доступны');
+  await expect(dialog.locator('#btnCourse')).toBeVisible();
+  await expect(dialog.locator('#f-status [data-v="pending"]')).toBeEnabled();
+  await expect(dialog.locator('#f-dose')).toHaveValue('');
+
   await dialog.locator('#f-dose').fill('1');
-  await dialog.locator('#f-status [data-v="done"]').click();
-  await dialog.locator('#f-save').click();
-  const entry=page.locator('#todayList .card').filter({hasText:'ACE-031'}).first();
-  await expect(entry).toBeVisible();
-  await expect(entry.locator('[data-act="pending"]')).toHaveCount(0);
+  await dialog.locator('#btnCourse').click();
+  await dialog.locator('#c-days').fill('1');
+  await dialog.locator('#c-times').fill('09:00');
+  const tomorrow=await page.evaluate(()=>{
+    const d=new Date();d.setDate(d.getDate()+1);
+    return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  });
+  await dialog.locator('#c-start').fill(tomorrow);
+  await dialog.locator('#c-gen').click();
+
+  const saved=await page.evaluate(()=>({
+    entries:JSON.parse(localStorage.getItem('pt_injections')||'[]'),
+    courses:JSON.parse(localStorage.getItem('pt_courses')||'[]')
+  }));
+  expect(saved.entries).toHaveLength(1);
+  expect(saved.entries[0].status).toBe('pending');
+  expect(saved.entries[0].peptideId).toBe('d35');
+  expect(saved.entries[0].courseId).toBeTruthy();
+  expect(saved.courses).toHaveLength(1);
+});
+
+test('user-submitted catalogue entries can also be added to personal schedules', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog=page.locator('#mInj');
+  await dialog.locator('#f-search').fill('ACE-031');
+  const row=dialog.locator('#f-pep-results label.pep-search-result').filter({hasText:'ACE-031'}).first();
+  await expect(row).toBeVisible();
+  await expect(row.locator('.pep-search-result-badge')).toContainText('Личный учёт');
+  await row.click();
+  await expect(dialog.locator('#btnCourse')).toBeVisible();
+  await expect(dialog.locator('#f-status [data-v="pending"]')).toBeEnabled();
+  await expect(dialog.locator('#f-dose')).toHaveValue('');
 });
 
 test('PK model panel is open and labels the apparent-compartment amount', async ({ page }) => {
