@@ -391,7 +391,7 @@ test('backup import rejects an incomplete snapshot without changing saved record
   expect(await page.evaluate(() => localStorage.getItem('pt_injections'))).toBe(before);
 });
 
-test('bulk historical journal entry creates completed records at each entered date', async ({ page }) => {
+test('historical calendar supports multi-date entry with individual dose edits', async ({ page }) => {
   await page.locator('#nav button[data-screen="today"]').click();
   await page.locator('#btnAddToday').click();
   const dialog = page.locator('#mInj');
@@ -401,10 +401,18 @@ test('bulk historical journal entry creates completed records at each entered da
   await row.click();
   await dialog.locator('#f-dose').fill('250');
   await dialog.locator('#f-unit').selectOption('мкг');
+  await dialog.locator('#f-history-toggle').click();
+  await expect(dialog.locator('#f-history-calendar')).toBeVisible();
+  await dialog.locator('#f-history-time').fill('09:00');
+
   const firstDate = dateDaysAgo(2);
   const secondDate = dateDaysAgo(4);
-  await dialog.locator('#f-dt').fill(firstDate + 'T09:00');
-  await dialog.locator('#f-bulk-dates').fill(firstDate + '\n' + secondDate);
+  await dialog.locator('[data-history-date="' + firstDate + '"]').click();
+  await dialog.locator('[data-history-date="' + secondDate + '"]').click();
+  const rows = dialog.locator('#f-history-preview .history-preview-row');
+  await expect(rows).toHaveCount(2);
+  await rows.nth(0).locator('[data-history-field="dose"]').fill('0.5');
+  await rows.nth(0).locator('[data-history-field="unit"]').selectOption('мг');
   await expect(dialog.locator('#f-status [data-v="done"]')).toHaveClass(/on/);
   await dialog.locator('#f-save').click();
 
@@ -412,6 +420,121 @@ test('bulk historical journal entry creates completed records at each entered da
   await expect(page.locator('#myInjectionSummary')).toContainText('Всего записей: 2');
   await expect(page.locator('#histList .card')).toHaveCount(2);
   await expect(page.locator('#histList')).toContainText('Сделано');
+  const storage = await page.evaluate(() => ({
+    courses: JSON.parse(localStorage.getItem('pt_courses') || '[]'),
+    draft: localStorage.getItem('pt_historical_entry_draft')
+  }));
+  expect(storage).toEqual({ courses: [], draft: null });
+});
+
+test('historical weekday repeat supports Tuesday and Saturday, exclusions and reusable templates', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog = page.locator('#mInj');
+  await dialog.locator('#f-search').fill('BPC157');
+  await dialog.locator('#f-pep-results label.pep-search-result').filter({ hasText: 'BPC-157' }).first().click();
+  await dialog.locator('#f-dose').fill('250');
+  await dialog.locator('#f-unit').selectOption('мкг');
+  await dialog.locator('#f-history-toggle').click();
+  await dialog.locator('#f-history-modes [data-history-mode="weekdays"]').click();
+  await dialog.locator('#f-history-time').fill('09:00');
+  await dialog.locator('#f-history-start').fill('2026-11-17');
+  await dialog.locator('#f-history-end').fill('2026-11-28');
+  await dialog.locator('#f-history-weekdays input[value="2"]').check();
+  await dialog.locator('#f-history-weekdays input[value="6"]').check();
+  await dialog.locator('#f-history-generate').click();
+
+  const rows = dialog.locator('#f-history-preview .history-preview-row');
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(0)).toHaveAttribute('data-history-date-row', '2026-11-17');
+  await rows.nth(1).locator('[data-history-remove]').click();
+  await expect(rows).toHaveCount(3);
+  await expect(dialog.locator('#f-history-reset-exclusions')).toBeVisible();
+  await rows.nth(0).locator('[data-history-field="dose"]').fill('0.3');
+  await rows.nth(0).locator('[data-history-field="unit"]').selectOption('мг');
+  await rows.nth(1).locator('[data-history-field="dose"]').fill('0.3');
+  await rows.nth(1).locator('[data-history-field="unit"]').selectOption('мг');
+
+  await dialog.locator('#f-history-template-name').fill('Вторник и суббота');
+  await dialog.locator('#f-history-template-save').click();
+  await expect(dialog.locator('#f-history-template')).toContainText('Вторник и суббота');
+  await dialog.locator('#f-save').click();
+
+  const stored = await page.evaluate(() => ({
+    records: JSON.parse(localStorage.getItem('pt_injections') || '[]'),
+    templates: JSON.parse(localStorage.getItem('pt_templates') || '[]'),
+    courses: JSON.parse(localStorage.getItem('pt_courses') || '[]')
+  }));
+  expect(stored.records).toHaveLength(3);
+  expect(stored.records.every(record => record.status === 'done' && !record.courseId)).toBe(true);
+  expect(stored.templates.some(template => template.name === 'Вторник и суббота' &&
+    template.historyConfig && template.historyConfig.pattern === 'weekdays' &&
+    template.historyConfig.excludedDates.includes('2026-11-21'))).toBe(true);
+  expect(stored.courses).toHaveLength(0);
+
+  await page.locator('#btnAddToday').click();
+  await dialog.locator('#f-history-toggle').click();
+  await dialog.locator('#f-history-template').selectOption({ label: 'Вторник и суббота' });
+  await dialog.locator('#f-history-template-apply').click();
+  const reappliedRows = dialog.locator('#f-history-preview .history-preview-row');
+  await expect(reappliedRows).toHaveCount(3);
+  await expect(reappliedRows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('0.3');
+  await expect(reappliedRows.nth(0).locator('[data-history-field="unit"]')).toHaveValue('мг');
+  await dialog.locator('#f-history-start').fill('2026-11-03');
+  await dialog.locator('#f-history-end').fill('2026-11-14');
+  await dialog.locator('#f-history-generate').click();
+  const nextPeriodRows = dialog.locator('#f-history-preview .history-preview-row');
+  await expect(nextPeriodRows).toHaveCount(4);
+  await expect(nextPeriodRows.nth(0)).toHaveAttribute('data-history-date-row', '2026-11-03');
+  await expect(nextPeriodRows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('0.3');
+  await expect(nextPeriodRows.nth(0).locator('[data-history-field="unit"]')).toHaveValue('мг');
+  await expect(nextPeriodRows.nth(1).locator('[data-history-field="dose"]')).toHaveValue('250');
+  await expect(nextPeriodRows.nth(1).locator('[data-history-field="unit"]')).toHaveValue('мкг');
+  await dialog.getByRole('button', { name: 'Отмена' }).click();
+});
+
+test('closing an empty history builder restores ordinary single-entry save controls', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog = page.locator('#mInj');
+  await dialog.locator('#f-search').fill('BPC157');
+  await dialog.locator('#f-pep-results label.pep-search-result').filter({ hasText: 'BPC-157' }).first().click();
+  await dialog.locator('#f-dose').fill('250');
+  await dialog.locator('#f-unit').selectOption('мкг');
+
+  const save = dialog.locator('#f-save');
+  await dialog.locator('#f-history-toggle').click();
+  await expect(save).toBeDisabled();
+  await dialog.locator('#f-history-toggle').click();
+  await expect(save).toBeEnabled();
+  await expect(save).toHaveText('Сохранить');
+  await expect(dialog.locator('#f-status [data-v="pending"]')).toHaveClass(/on/);
+  await dialog.getByRole('button', { name: 'Отмена' }).click();
+});
+
+test('historical entry draft survives closing and reopening the form', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog = page.locator('#mInj');
+  await dialog.locator('#f-search').fill('BPC157');
+  await dialog.locator('#f-pep-results label.pep-search-result').filter({ hasText: 'BPC-157' }).first().click();
+  await dialog.locator('#f-dose').fill('250');
+  await dialog.locator('#f-unit').selectOption('мкг');
+  await dialog.locator('#f-history-toggle').click();
+  await dialog.locator('#f-history-time').fill('09:00');
+  await dialog.locator('[data-history-date="' + dateDaysAgo(1) + '"]').click();
+  await dialog.getByRole('button', { name: 'Отмена' }).click();
+
+  await page.locator('#btnAddToday').click();
+  await expect(dialog.locator('#f-history-draft-notice')).toBeVisible();
+  await dialog.locator('#f-history-resume-draft').click();
+  await expect(dialog.locator('#f-history-preview .history-preview-row')).toHaveCount(1);
+  await expect(dialog.locator('#f-dose')).toHaveValue('250');
+  await dialog.locator('#f-save').click();
+
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('pt_historical_entry_draft'))).toBeNull();
+  await page.locator('#nav button[data-screen="history"]').click();
+  await expect(page.locator('#myInjectionSummary')).toContainText('Всего записей: 1');
 });
 
 test('journal records can be edited and deleted after backdating', async ({ page }) => {

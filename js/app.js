@@ -518,13 +518,456 @@ $('#f-status').onclick = e => {
   document.querySelectorAll('#f-status button').forEach(x => x.classList.toggle('on', x === b));
 };
 
+
+const HISTORY_DRAFT_KEY = 'pt_historical_entry_draft';
+let historyMode = 'dates', historySelectedDates = [], historyExcludedDates = [], historyPreviewEntries = [];
+let historyPreviousStatus = 'pending', historyTemplateWeekdayDefaults = {};
+let historyCalendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let historyBulkActive = false;
+
+function historyDateString(year, month, day) {
+  return String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+}
+function historyDateLabel(value) {
+  const parts = String(value || '').split('-').map(Number);
+  if (parts.length !== 3 || !parts.every(Number.isFinite)) return String(value || '');
+  return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString('ru-RU', {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+  });
+}
+function historyReadConfig() {
+  return {
+    pattern: historyMode,
+    dates: historySelectedDates.slice(),
+    excludedDates: historyExcludedDates.slice(),
+    startDate: $('#f-history-start').value,
+    endDate: $('#f-history-end').value,
+    intervalDays: $('#f-history-interval').value === '' ? '' : Number($('#f-history-interval').value),
+    weekdays: Array.from(document.querySelectorAll('#f-history-weekdays input:checked')).map(input => Number(input.value))
+  };
+}
+function historySetMode(mode) {
+  historyMode = ['dates', 'interval', 'weekdays'].includes(mode) ? mode : 'dates';
+  document.querySelectorAll('#f-history-modes [data-history-mode]').forEach(button => {
+    const active = button.dataset.historyMode === historyMode;
+    button.classList.toggle('on', active);
+    button.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+  $('#f-history-calendar-fields').hidden = historyMode !== 'dates';
+  $('#f-history-range-fields').hidden = historyMode === 'dates';
+  $('#f-history-interval-field').hidden = historyMode !== 'interval';
+  $('#f-history-weekday-field').hidden = historyMode !== 'weekdays';
+}
+function historyDefaultDose() {
+  const value = String($('#f-dose').value || '').trim().replace(',', '.');
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount > 0 ? amount : '';
+}
+function historyPopulatePreview(dates) {
+  const previous = new Map(historyPreviewEntries.map(entry => [String(entry.sourceDate || entry.date), entry]));
+  const time = $('#f-history-time').value || fmtTime(Date.now());
+  const dose = historyDefaultDose();
+  const unit = $('#f-unit').value || 'мг';
+  historyPreviewEntries = dates.map(date => {
+    const old = previous.get(date);
+    const parts = date.split('-').map(Number);
+    const weekday = new Date(parts[0], parts[1] - 1, parts[2]).getDay();
+    const weekdayDefault = historyTemplateWeekdayDefaults[weekday] || null;
+    return old ? Object.assign({}, old, { date, sourceDate: date }) : {
+      date, sourceDate: date,
+      time: weekdayDefault && weekdayDefault.time || time,
+      dose: weekdayDefault && weekdayDefault.dose != null ? weekdayDefault.dose : dose,
+      unit: weekdayDefault && weekdayDefault.unit || unit
+    };
+  }).sort((left, right) => (left.date + 'T' + left.time).localeCompare(right.date + 'T' + right.time));
+  renderHistoryPreview();
+  saveHistoryDraft();
+}
+function renderHistoryCalendar() {
+  const panel = $('#f-history-calendar');
+  if (!panel) return;
+  const year = historyCalendarCursor.getFullYear(), month = historyCalendarCursor.getMonth();
+  $('#f-history-month-label').textContent = new Date(year, month, 1).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+  const firstOffset = (new Date(year, month, 1).getDay() + 6) % 7;
+  const dayCount = new Date(year, month + 1, 0).getDate();
+  const today = dayKey(Date.now());
+  const selected = new Set(historySelectedDates);
+  const html = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(day =>
+    '<div class="history-calendar-weekday">' + day + '</div>');
+  for (let blank = 0; blank < firstOffset; blank += 1) html.push('<div class="history-calendar-empty" aria-hidden="true"></div>');
+  for (let day = 1; day <= dayCount; day += 1) {
+    const date = historyDateString(year, month + 1, day);
+    const chosen = selected.has(date);
+    html.push('<button type="button" class="history-calendar-day" data-history-date="' + date +
+      '" aria-pressed="' + (chosen ? 'true' : 'false') + '"' + (date > today ? ' disabled' : '') +
+      ' aria-label="' + esc(historyDateLabel(date)) + (chosen ? ', выбрано' : '') + '">' + day + '</button>');
+  }
+  panel.innerHTML = html.join('');
+}
+function renderHistoryPreview() {
+  const panel = $('#f-history-preview');
+  if (!panel) return;
+  const count = historyPreviewEntries.length;
+  $('#f-history-count').textContent = count ? 'Выбрано: ' + count + (historyExcludedDates.length ? ' · исключено: ' + historyExcludedDates.length : '') : 'Пока ничего не выбрано';
+  const restoreExcluded = $('#f-history-reset-exclusions');
+  if (restoreExcluded) restoreExcluded.hidden = historyMode === 'dates' || !historyExcludedDates.length;
+  if (!count) {
+    panel.innerHTML = '<div class="muted small">Выберите дни в календаре или сформируйте даты по правилу повторения.</div>';
+  } else {
+    panel.innerHTML = historyPreviewEntries.map((entry, index) =>
+      '<div class="history-preview-row" data-history-row="' + index + '" data-history-date-row="' + esc(entry.date) + '">' +
+        '<div class="history-preview-row-head"><b>' + esc(historyDateLabel(entry.date)) + '</b>' +
+        '<button type="button" class="btn btn-danger" data-history-remove="' + index + '" aria-label="Убрать ' + esc(historyDateLabel(entry.date)) + '">Убрать</button></div>' +
+        '<div class="history-preview-row-fields">' +
+          '<label>Время<input type="time" data-history-field="time" value="' + esc(entry.time || '') + '"></label>' +
+          '<label>Дозировка<input type="number" min="0" step="any" inputmode="decimal" data-history-field="dose" value="' + esc(entry.dose == null ? '' : entry.dose) + '"></label>' +
+          '<label>Единица<select data-history-field="unit">' +
+            ['мкг', 'мг', 'МЕ', 'мл'].map(unit => '<option value="' + unit + '"' + (entry.unit === unit ? ' selected' : '') + '>' + unit + '</option>').join('') +
+          '</select></label>' +
+        '</div>' +
+      '</div>'
+    ).join('');
+  }
+  const saveButton = $('#f-save');
+  if (saveButton && historyBulkActive) {
+    saveButton.textContent = count ? 'Сохранить записи (' + count + ')' : 'Сохранить историю';
+    saveButton.disabled = !count;
+  }
+}
+function historyGeneratePreview() {
+  const config = historyReadConfig();
+  const generated = HistoricalEntry.generateDates(config, 365);
+  const error = $('#f-err');
+  if (!generated.ok) {
+    error.textContent = generated.error;
+    error.classList.add('show');
+    return false;
+  }
+  const time = $('#f-history-time').value;
+  if (!time) {
+    error.textContent = 'Укажите время для прошлых записей.';
+    error.classList.add('show');
+    return false;
+  }
+  error.textContent = '';
+  error.classList.remove('show');
+  historyPopulatePreview(generated.dates);
+  renderHistoryCalendar();
+  return true;
+}
+function historyDraftData() {
+  return {
+    version: 1,
+    peptideId: $('#f-pep').value,
+    dose: $('#f-dose').value,
+    unit: $('#f-unit').value,
+    dateTime: $('#f-dt').value,
+    site: $('#f-site').value,
+    note: $('#f-note').value,
+    time: $('#f-history-time').value,
+    mode: historyMode,
+    selectedDates: historySelectedDates.slice(),
+    excludedDates: historyExcludedDates.slice(),
+    startDate: $('#f-history-start').value,
+    endDate: $('#f-history-end').value,
+    intervalDays: $('#f-history-interval').value,
+    weekdays: Array.from(document.querySelectorAll('#f-history-weekdays input')).filter(input => input.checked).map(input => Number(input.value)),
+    weekdayDefaults: historyTemplateWeekdayDefaults,
+    entries: historyPreviewEntries.map(entry => ({
+      date: entry.date, sourceDate: entry.sourceDate || entry.date, time: entry.time,
+      dose: entry.dose, unit: entry.unit
+    })),
+    updatedAt: new Date().toISOString()
+  };
+}
+function saveHistoryDraft() {
+  if (!historyBulkActive) return;
+  try { localStorage.setItem(HISTORY_DRAFT_KEY, JSON.stringify(historyDraftData())); } catch (error) {}
+}
+function readHistoryDraft() {
+  try {
+    const value = JSON.parse(localStorage.getItem(HISTORY_DRAFT_KEY) || 'null');
+    return value && value.version === 1 && Array.isArray(value.entries) ? value : null;
+  } catch (error) { return null; }
+}
+function clearHistoryDraft() {
+  try { localStorage.removeItem(HISTORY_DRAFT_KEY); } catch (error) {}
+  $('#f-history-draft-notice').hidden = true;
+  $('#f-history-toggle').hidden = false;
+}
+function updateHistoryDraftNotice() {
+  const hasDraft = !!readHistoryDraft();
+  $('#f-history-draft-notice').hidden = !hasDraft || !!editingId;
+  $('#f-history-toggle').hidden = hasDraft || !!editingId;
+}
+function historySetBulkActive(active) {
+  const nextActive = !!active;
+  if (nextActive && !historyBulkActive) historyPreviousStatus = injStatus || 'pending';
+  if (!nextActive && historyBulkActive) injStatus = historyPreviousStatus || 'pending';
+  historyBulkActive = nextActive;
+  $('#f-bulk-fields').hidden = !historyBulkActive;
+  $('#f-single-datetime-fields').hidden = historyBulkActive;
+  $('#f-stock-fields').hidden = historyBulkActive;
+  $('#btnCourse').hidden = historyBulkActive;
+  const hasDraft = !!readHistoryDraft();
+  $('#f-history-toggle').hidden = !!editingId || (hasDraft && !historyBulkActive);
+  $('#f-history-draft-notice').hidden = !hasDraft || historyBulkActive || !!editingId;
+  $('#f-history-toggle').setAttribute('aria-expanded', historyBulkActive ? 'true' : 'false');
+  $('#f-history-toggle').textContent = historyBulkActive ? 'Скрыть ввод прошлых записей' : '＋ Внести прошлые записи за несколько дат';
+  document.querySelectorAll('#f-status button').forEach(button => {
+    button.disabled = historyBulkActive;
+    button.classList.toggle('on', button.dataset.v === injStatus);
+  });
+  if (historyBulkActive) {
+    injStatus = 'done';
+    document.querySelectorAll('#f-status button').forEach(button => {
+      button.classList.toggle('on', button.dataset.v === 'done');
+    });
+    renderHistoryPreview();
+  } else {
+    $('#f-save').disabled = false;
+    $('#f-save').textContent = 'Сохранить';
+  }
+}
+function renderHistoryTemplateOptions() {
+  const select = $('#f-history-template');
+  if (!select) return;
+  const saved = templates.filter(template => template && template.historyConfig);
+  select.innerHTML = '<option value="">Не использовать</option>' + saved.map(template =>
+    '<option value="' + esc(template.id) + '">' + esc(template.name) + '</option>'
+  ).join('');
+}
+function applyHistoryTemplate(templateId) {
+  const template = templates.find(item => item && item.id === templateId && item.historyConfig);
+  if (!template) {
+    toast('Исторический шаблон не найден.');
+    return;
+  }
+  const config = template.historyConfig;
+  historyTemplateWeekdayDefaults = config.weekdayDefaults && typeof config.weekdayDefaults === 'object'
+    ? Object.assign({}, config.weekdayDefaults) : {};
+  historyPreviewEntries = Array.isArray(config.entries) ? config.entries.map(entry => Object.assign({}, entry, {
+    sourceDate: entry.sourceDate || entry.date
+  })) : [];
+  if (config.time) $('#f-history-time').value = config.time;
+  if (template.historyItem && byId(peptides, template.historyItem.peptideId)) {
+    $('#f-pep').value = template.historyItem.peptideId;
+    updateSelectedPeptide(false);
+    if (template.historyItem.dose != null) $('#f-dose').value = template.historyItem.dose;
+    if (template.historyItem.unit) setUnit(template.historyItem.unit);
+  }
+  historySetMode(config.pattern || 'dates');
+  historySelectedDates = Array.isArray(config.dates) ? config.dates.slice() : [];
+  historyExcludedDates = Array.isArray(config.excludedDates) ? config.excludedDates.slice() : [];
+  $('#f-history-start').value = config.startDate || '';
+  $('#f-history-end').value = config.endDate || '';
+  $('#f-history-interval').value = config.intervalDays || 7;
+  document.querySelectorAll('#f-history-weekdays input').forEach(input => {
+    input.checked = (config.weekdays || []).map(Number).includes(Number(input.value));
+  });
+  historyCalendarCursor = historySelectedDates.length
+    ? new Date(Number(historySelectedDates[0].slice(0, 4)), Number(historySelectedDates[0].slice(5, 7)) - 1, 1)
+    : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  historySetBulkActive(true);
+  if (historyMode === 'dates') historyPopulatePreview(historySelectedDates);
+  else historyGeneratePreview();
+  renderHistoryCalendar();
+  $('#f-history-template').value = templateId;
+  saveHistoryDraft();
+}
+function saveHistoryTemplate() {
+  const name = $('#f-history-template-name').value.trim();
+  if (!name) {
+    toast('Введите название шаблона.');
+    $('#f-history-template-name').focus();
+    return;
+  }
+  const config = historyReadConfig();
+  if (historyMode === 'dates' && !historySelectedDates.length) {
+    toast('Сначала выберите даты в календаре.');
+    return;
+  }
+  if (historyMode !== 'dates') {
+    const generated = HistoricalEntry.generateDates(config, 365);
+    if (!generated.ok) { toast(generated.error); return; }
+  }
+  const dose = historyDefaultDose();
+  const weekdayDefaults = {};
+  if (historyMode === 'weekdays') {
+    const grouped = new Map();
+    historyPreviewEntries.forEach(entry => {
+      const parts = String(entry.date).split('-').map(Number);
+      const weekday = new Date(parts[0], parts[1] - 1, parts[2]).getDay();
+      const value = { time: entry.time, dose: entry.dose, unit: entry.unit };
+      const signature = JSON.stringify(value);
+      if (!grouped.has(weekday)) grouped.set(weekday, { value, signature });
+      else if (grouped.get(weekday) && grouped.get(weekday).signature !== signature) grouped.set(weekday, null);
+    });
+    grouped.forEach((entry, weekday) => { if (entry) weekdayDefaults[weekday] = entry.value; });
+  }
+  const template = {
+    id: uid(), name, items: [],
+    historyConfig: {
+      pattern: historyMode, dates: historySelectedDates.slice(),
+      excludedDates: historyExcludedDates.slice(), startDate: config.startDate,
+      endDate: config.endDate, intervalDays: config.intervalDays, weekdays: config.weekdays,
+      time: $('#f-history-time').value,
+      weekdayDefaults,
+      entries: historyPreviewEntries.map(entry => ({
+        date: entry.date, sourceDate: entry.sourceDate || entry.date,
+        time: entry.time, dose: entry.dose, unit: entry.unit
+      }))
+    },
+    historyItem: { peptideId: $('#f-pep').value, dose, unit: $('#f-unit').value }
+  };
+  templates.push(template);
+  saveAll();
+  $('#f-history-template-name').value = '';
+  renderHistoryTemplateOptions();
+  $('#f-history-template').value = template.id;
+  toast('Шаблон сохранён');
+}
+function restoreHistoryDraft() {
+  const draft = readHistoryDraft();
+  if (!draft) return;
+  if (draft.peptideId && byId(peptides, draft.peptideId)) {
+    $('#f-pep').value = draft.peptideId;
+    updateSelectedPeptide(false);
+  }
+  if (draft.dose != null) $('#f-dose').value = draft.dose;
+  if (draft.unit) setUnit(draft.unit);
+  if (draft.dateTime) $('#f-dt').value = draft.dateTime;
+  if (draft.site) $('#f-site').value = draft.site;
+  if (draft.note != null) $('#f-note').value = draft.note;
+  $('#f-history-time').value = draft.time || '09:00';
+  historySetMode(draft.mode || 'dates');
+  historySelectedDates = Array.isArray(draft.selectedDates) ? draft.selectedDates.slice() : [];
+  historyExcludedDates = Array.isArray(draft.excludedDates) ? draft.excludedDates.slice() : [];
+  $('#f-history-start').value = draft.startDate || '';
+  $('#f-history-end').value = draft.endDate || '';
+  $('#f-history-interval').value = draft.intervalDays || 7;
+  document.querySelectorAll('#f-history-weekdays input').forEach(input => {
+    input.checked = (draft.weekdays || []).map(Number).includes(Number(input.value));
+  });
+  historyTemplateWeekdayDefaults = draft.weekdayDefaults && typeof draft.weekdayDefaults === 'object'
+    ? Object.assign({}, draft.weekdayDefaults) : {};
+  historyPreviewEntries = draft.entries.map(entry => Object.assign({}, entry, { sourceDate: entry.sourceDate || entry.date }));
+  historyCalendarCursor = historySelectedDates.length
+    ? new Date(Number(historySelectedDates[0].slice(0, 4)), Number(historySelectedDates[0].slice(5, 7)) - 1, 1)
+    : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  $('#f-history-draft-notice').hidden = true;
+  historySetBulkActive(true);
+  renderHistoryCalendar();
+  renderHistoryTemplateOptions();
+  renderHistoryPreview();
+  saveHistoryDraft();
+}
+function bindHistoryEntryBuilder() {
+  $('#f-history-toggle').addEventListener('click', () => {
+    if (readHistoryDraft()) return;
+    historySetBulkActive(!historyBulkActive);
+    if (historyBulkActive) {
+      historySetMode(historyMode);
+      renderHistoryCalendar();
+      renderHistoryTemplateOptions();
+    }
+  });
+  $('#f-history-modes').addEventListener('click', event => {
+    const button = event.target.closest('[data-history-mode]');
+    if (!button) return;
+    historySetMode(button.dataset.historyMode);
+    renderHistoryCalendar();
+    saveHistoryDraft();
+  });
+  $('#f-history-calendar').addEventListener('click', event => {
+    const button = event.target.closest('[data-history-date]');
+    if (!button || button.disabled) return;
+    const date = button.dataset.historyDate;
+    historySelectedDates = historySelectedDates.includes(date)
+      ? historySelectedDates.filter(value => value !== date)
+      : historySelectedDates.concat(date).sort();
+    historyPopulatePreview(historySelectedDates);
+    renderHistoryCalendar();
+  });
+  $('#f-history-month-prev').addEventListener('click', () => {
+    historyCalendarCursor = new Date(historyCalendarCursor.getFullYear(), historyCalendarCursor.getMonth() - 1, 1);
+    renderHistoryCalendar();
+  });
+  $('#f-history-month-next').addEventListener('click', () => {
+    historyCalendarCursor = new Date(historyCalendarCursor.getFullYear(), historyCalendarCursor.getMonth() + 1, 1);
+    renderHistoryCalendar();
+  });
+  $('#f-history-generate').addEventListener('click', historyGeneratePreview);
+  $('#f-history-reset-exclusions').addEventListener('click', () => {
+    historyExcludedDates = [];
+    historyGeneratePreview();
+    saveHistoryDraft();
+  });
+  $('#f-history-preview').addEventListener('input', event => {
+    const field = event.target.closest('[data-history-field]');
+    const row = event.target.closest('[data-history-row]');
+    if (!field || !row) return;
+    const entry = historyPreviewEntries[Number(row.dataset.historyRow)];
+    if (!entry) return;
+    entry[field.dataset.historyField] = field.value;
+    saveHistoryDraft();
+  });
+  $('#f-history-preview').addEventListener('change', event => {
+    const field = event.target.closest('[data-history-field]');
+    if (!field || field.dataset.historyField !== 'unit') return;
+    const row = event.target.closest('[data-history-row]');
+    const entry = row && historyPreviewEntries[Number(row.dataset.historyRow)];
+    if (entry) { entry.unit = field.value; saveHistoryDraft(); }
+  });
+  $('#f-history-preview').addEventListener('click', event => {
+    const button = event.target.closest('[data-history-remove]');
+    if (!button) return;
+    const index = Number(button.dataset.historyRemove);
+    const removed = historyPreviewEntries[index];
+    if (!removed) return;
+    historyPreviewEntries.splice(index, 1);
+    if (historyMode === 'dates') historySelectedDates = historySelectedDates.filter(date => date !== removed.date);
+    else if (!historyExcludedDates.includes(removed.sourceDate || removed.date)) historyExcludedDates.push(removed.sourceDate || removed.date);
+    renderHistoryPreview();
+    renderHistoryCalendar();
+    saveHistoryDraft();
+  });
+  ['#f-history-time', '#f-history-start', '#f-history-end', '#f-history-interval'].forEach(selector => {
+    $(selector).addEventListener('input', saveHistoryDraft);
+    $(selector).addEventListener('change', saveHistoryDraft);
+  });
+  $('#f-history-weekdays').addEventListener('change', saveHistoryDraft);
+  $('#f-history-template-apply').addEventListener('click', () => applyHistoryTemplate($('#f-history-template').value));
+  $('#f-history-template-save').addEventListener('click', saveHistoryTemplate);
+  $('#f-history-resume-draft').addEventListener('click', restoreHistoryDraft);
+  $('#f-history-discard-draft').addEventListener('click', () => {
+    clearHistoryDraft();
+    toast('Черновик удалён');
+  });
+}
+bindHistoryEntryBuilder();
+
 // Открыть форму: без id — новая инъекция, с id — редактирование
 function openInjection(id){
   editingId = id || null;
   const inj = editingId ? byId(injections, editingId) : null;
   lastPickerSelection='';
-  $('#f-bulk-dates').value = '';
-  $('#f-bulk-fields').hidden = !!editingId;
+  historyBulkActive = false;
+  historyMode = 'dates';
+  historySelectedDates = [];
+  historyExcludedDates = [];
+  historyPreviewEntries = [];
+  historyTemplateWeekdayDefaults = {};
+  historyCalendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  $('#f-bulk-fields').hidden = true;
+  $('#f-single-datetime-fields').hidden = false;
+  $('#f-stock-fields').hidden = false;
+  $('#btnCourse').hidden = false;
+  $('#f-history-toggle').hidden = !!editingId;
+  $('#f-history-toggle').setAttribute('aria-expanded', 'false');
+  $('#f-history-toggle').textContent = '＋ Внести прошлые записи за несколько дат';
+  $('#f-history-draft-notice').hidden = true;
+  renderHistoryTemplateOptions();
   $('#f-search').value = '';
   $('#f-picker-form').value='all';$('#f-picker-type').value='all';$('#f-picker-focus').value='all';
   renderPepOptions('', inj && inj.peptideId, inj ? inj.peptideId : '');
@@ -563,17 +1006,18 @@ function openInjection(id){
     x.classList.toggle('on', x.dataset.v === injStatus);
   });
   $('#f-err').classList.remove('show');
+  $('#f-history-time').value = fmtTime(Date.now());
+  historySetMode('dates');
+  renderHistoryCalendar();
+  renderHistoryPreview();
+  updateHistoryDraftNotice();
   openModal('mInj');
   // Кнопка «Сохранить» на MainButton в Telegram; в обычном браузере — кнопка в форме
   if (TG && TG.MainButton){ TG.MainButton.setText('Сохранить'); TG.MainButton.show(); TG.MainButton.onClick(saveInjection); }
   else $('#f-save').style.display = 'flex';
 }
 $('#f-save').onclick = saveInjection;
-$('#f-bulk-dates').addEventListener('input', () => {
-  if (!$('#f-bulk-dates').value.trim()) return;
-  injStatus = 'done';
-  document.querySelectorAll('#f-status button').forEach(button => button.classList.toggle('on', button.dataset.v === 'done'));
-});
+updateHistoryDraftNotice();
 
 // Теги побочек + свободный текст
 $('#f-fx').onclick = e => { const b = e.target.closest('.tag'); if (b) b.classList.toggle('on'); };
@@ -747,24 +1191,18 @@ function saveInjection(){
   const dtVal = $('#f-dt').value;
   const ts = dtVal ? new Date(dtVal).getTime() : NaN;
   let err = '';
-  const bulkDatesRaw = $('#f-bulk-dates').value.trim();
-  if (bulkDatesRaw) {
-    if (editingId) err = 'Массовое добавление доступно только для новых записей.';
+  if (historyBulkActive) {
+    if (editingId) err = 'Восстановление истории доступно только для новых записей.';
     else if (!item) err = 'Выберите соединение.';
-    else if (doseDetails.error) err = doseDetails.error;
-    else if (!Number.isFinite(ts)) err = 'Укажите время в поле «Дата и время».';
-    const now = Date.now();
-    const parsed = err ? null : HistoricalEntry.parseDates(bulkDatesRaw, dtVal, now, 365);
+    else if (!historyPreviewEntries.length) err = 'Выберите или сформируйте хотя бы одну дату.';
+    const parsed = err ? null : HistoricalEntry.parseEntries(historyPreviewEntries, Date.now(), 365);
     if (!err && parsed && !parsed.ok) err = parsed.error;
-    if (!err && parsed) {
-      const duplicate = parsed.entries.find(entry => injections.some(record =>
-        record.peptideId === pepId && String(record.datetimeISO || '').slice(0, 16) === entry.datetimeLocal));
-      if (duplicate) err = 'Запись за ' + duplicate.date + ' с этим временем уже существует. Проверьте журнал.';
-    }
+    const duplicate = !err && parsed ? HistoricalEntry.findDuplicates(parsed.entries, injections, pepId) : null;
+    if (duplicate) err = 'Запись за ' + duplicate.date + ' в ' + duplicate.time + ' уже есть в журнале. Уберите её или проверьте существующую запись.';
     if (err) { const e = $('#f-err'); e.textContent = err; e.classList.add('show'); return; }
     const kind = pickerFormKind(item), injectable = kind === 'injectable';
     const made = parsed.entries.map(entry => ({
-      id: uid(), peptideId: pepId, dose, unit: doseDetails.unit,
+      id: uid(), peptideId: pepId, dose: entry.dose, unit: entry.unit,
       dosageForm: doseDetails.dosageForm, quantity: doseDetails.quantity,
       strength: doseDetails.strength, strengthUnit: doseDetails.strengthUnit,
       datetimeISO: entry.datetimeLocal + ':00',
@@ -773,8 +1211,14 @@ function saveInjection(){
       stockId: '', vialId: '', consumables: []
     }));
     injections = injections.concat(made);
+    clearHistoryDraft();
+    historyBulkActive = false;
+    $('#f-bulk-fields').hidden = true;
+    $('#f-single-datetime-fields').hidden = false;
+    $('#f-save').textContent = 'Сохранить';
+    $('#f-save').disabled = false;
     haptic('medium'); saveAll(); closeModal(modalInj); renderAll();
-    toast('Добавлено записей: ' + made.length + ' · остатки запасов не изменены');
+    toast('Добавлено записей: ' + made.length + ' · остатки запасов и будущие расписания не изменены');
     return;
   }
   if (!item) err = 'Выберите соединение.';
@@ -2811,8 +3255,32 @@ function mkInj(it, ts){
 function renderTpl(){
   const el = $('#tplList'); el.innerHTML = '';
   templates.forEach(t => {
-    const addable = t.items.filter(item => canScheduleCompound(byId(peptides,item.peptideId)));
     const div = document.createElement('div'); div.className = 'card';
+    if (t.historyConfig) {
+      const config = t.historyConfig;
+      const modeLabel = config.pattern === 'weekdays' ? 'по дням недели' :
+        config.pattern === 'interval' ? 'каждые ' + config.intervalDays + ' дн.' : 'по выбранным датам';
+      const weekdays = Array.isArray(config.weekdays) ? config.weekdays : [];
+      const weekdayNames = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+      const daysLabel = config.pattern === 'weekdays' ? ' · ' + weekdays.map(day => weekdayNames[day]).join(', ') : '';
+      const compound = t.historyItem && t.historyItem.peptideId ? pepName(t.historyItem.peptideId) : 'Препарат не выбран';
+      div.innerHTML = '<b>' + esc(t.name) + '</b><div class="muted small">Шаблон истории · ' + esc(compound) + ' · ' +
+        esc(modeLabel + daysLabel) + '</div><div class="btn-row">' +
+        '<button type="button" class="btn" data-a="history">Применить для прошлых дат</button>' +
+        '<button type="button" class="btn btn-danger" data-a="del">Удалить</button></div>';
+      div.querySelector('[data-a="history"]').onclick = () => {
+        closeModal($('#mTpl'));
+        openInjection();
+        applyHistoryTemplate(t.id);
+      };
+      div.querySelector('[data-a="del"]').onclick = () => {
+        templates = templates.filter(x => x.id !== t.id);
+        saveAll(); renderTpl(); renderHistoryTemplateOptions();
+      };
+      el.appendChild(div);
+      return;
+    }
+    const addable = t.items.filter(item => canScheduleCompound(byId(peptides,item.peptideId)));
     div.innerHTML = '<b>' + esc(t.name) + '</b><div class="muted small">' + t.items.map(item => esc(pepName(item.peptideId)) + ' ' + recordedDoseLabel(item)).join(', ') + '</div>' +
       '<div class="btn-row"><button class="btn" data-a="add" ' + (addable.length?'':'disabled') + '>' +
       (addable.length?'Добавить на сейчас':'Нет доступных для расписания записей') +

@@ -8,7 +8,7 @@
 <title>Peptide Tracker</title>
 <!-- Официальный скрипт Telegram Mini Apps -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="./css/app.css?v=20261130-settings-streamline-v1">
+<link rel="stylesheet" href="./css/app.css?v=20261130-history-entry-v1">
 </head>
 <body>
 
@@ -430,12 +430,88 @@
       <label>Расходники для этой инъекции (необязательно)</label>
       <div id="f-supply-list" class="card" style="padding:8px 12px"><span class="muted small">Добавьте шприцы, иглы и другие расходники на экране «Запасы».</span></div>
     </div>
-    <label id="f-date-label" for="f-dt">Дата и время</label>
-    <input type="datetime-local" id="f-dt">
-    <div class="historical-bulk-fields" id="f-bulk-fields">
-      <label for="f-bulk-dates">Добавить эту запись на несколько прошлых дат (необязательно)</label>
-      <textarea id="f-bulk-dates" rows="4" placeholder="Например, 2026-11-20"></textarea>
-      <p class="muted small">Одна дата ГГГГ-ММ-ДД на строку. Время берётся из поля выше. Все записи будут отмечены как «Сделано». Можно добавить до 365 дат за раз; повторные и будущие даты не принимаются. Массовое добавление не меняет остатки флаконов и расходников.</p>
+    <div id="f-single-datetime-fields">
+      <label id="f-date-label" for="f-dt">Дата и время</label>
+      <input type="datetime-local" id="f-dt">
+    </div>
+      <div id="f-history-draft-notice" class="history-draft-notice" hidden>
+        <div class="muted small">Есть незавершённый черновик восстановления истории.</div>
+        <div class="btn-row">
+          <button type="button" class="btn" id="f-history-resume-draft">Продолжить</button>
+          <button type="button" class="btn btn-danger" id="f-history-discard-draft">Удалить черновик</button>
+        </div>
+      </div>
+    <button type="button" class="btn history-entry-toggle" id="f-history-toggle" aria-expanded="false">＋ Внести прошлые записи за несколько дат</button>
+    <div class="historical-bulk-fields" id="f-bulk-fields" hidden>
+      <div class="history-entry-heading">
+        <b>Как добавить прошлые записи?</b>
+        <span class="muted small">Выберите удобный способ</span>
+      </div>
+      <div class="seg wrap history-entry-modes" id="f-history-modes">
+        <button type="button" class="on" data-history-mode="dates" aria-pressed="true">Календарь</button>
+        <button type="button" data-history-mode="interval" aria-pressed="false">Через N дней</button>
+        <button type="button" data-history-mode="weekdays" aria-pressed="false">По дням недели</button>
+      </div>
+      <div class="row history-entry-time-row">
+        <div class="grow">
+          <label for="f-history-time">Время для записей</label>
+          <input type="time" id="f-history-time" value="09:00">
+        </div>
+        <div class="grow">
+          <label for="f-history-template">Сохранённый шаблон</label>
+          <select id="f-history-template"><option value="">Не использовать</option></select>
+        </div>
+      </div>
+      <button type="button" class="btn" id="f-history-template-apply">Применить шаблон</button>
+      <div id="f-history-calendar-fields">
+        <div class="history-calendar-nav">
+          <button type="button" class="btn" id="f-history-month-prev" aria-label="Предыдущий месяц">‹</button>
+          <b id="f-history-month-label">Месяц</b>
+          <button type="button" class="btn" id="f-history-month-next" aria-label="Следующий месяц">›</button>
+        </div>
+        <div id="f-history-calendar" class="history-calendar-grid" aria-label="Выбор дат прошлых записей"></div>
+        <p class="muted small">Нажимайте на дни, в которые запись действительно была. Выбранные даты появятся ниже.</p>
+      </div>
+      <div id="f-history-range-fields" hidden>
+        <div class="row">
+          <div class="grow"><label for="f-history-start">Начало периода</label><input type="date" id="f-history-start"></div>
+          <div class="grow"><label for="f-history-end">Конец периода</label><input type="date" id="f-history-end"></div>
+        </div>
+        <div id="f-history-interval-field">
+          <label for="f-history-interval">Повторять каждые N дней</label>
+          <input type="number" id="f-history-interval" min="1" max="365" step="1" value="7" inputmode="numeric">
+        </div>
+        <div id="f-history-weekday-field" hidden>
+          <label>Дни недели</label>
+          <div class="schedule-weekdays" id="f-history-weekdays">
+            <label><input type="checkbox" value="1"> Пн</label>
+            <label><input type="checkbox" value="2"> Вт</label>
+            <label><input type="checkbox" value="3"> Ср</label>
+            <label><input type="checkbox" value="4"> Чт</label>
+            <label><input type="checkbox" value="5"> Пт</label>
+            <label><input type="checkbox" value="6"> Сб</label>
+            <label><input type="checkbox" value="0"> Вс</label>
+          </div>
+          <p class="muted small">Можно выбрать несколько дней, например вторник и субботу.</p>
+        </div>
+        <button type="button" class="btn" id="f-history-generate">Сформировать даты</button>
+        <button type="button" class="btn" id="f-history-reset-exclusions" hidden>Вернуть убранные даты</button>
+      </div>
+      <div class="history-preview">
+        <div class="history-preview-heading">
+          <b>Проверьте записи перед сохранением</b>
+          <span id="f-history-count" class="muted small" role="status" aria-live="polite">Пока ничего не выбрано</span>
+        </div>
+        <div id="f-history-preview"></div>
+      </div>
+      <div class="history-template-save">
+        <label for="f-history-template-name">Сохранить повторение как шаблон</label>
+        <div class="row">
+          <div class="grow"><input id="f-history-template-name" placeholder="Например, вторник и суббота" maxlength="60"></div>
+          <button type="button" class="btn" id="f-history-template-save">Сохранить</button>
+        </div>
+      </div>
+      <p class="muted small">Прошлые записи будут отмечены как «Сделано». Пропущенный день можно убрать из списка. Дозировку и время можно изменить отдельно для каждой записи. Максимум — 365 записей за раз. Исторический ввод не меняет будущие расписания и остатки запасов.</p>
     </div>
     <div id="f-site-fields">
       <label>Место инъекции</label>
@@ -642,12 +718,12 @@
 <script src="./js/compare.js?v=20261129-half-life-reference-v1"></script>
 <script src="./js/pk-model.js?v=20261129-absolute-pk-v2"></script>
 <script src="./js/journal-timeline.js?v=20261129-my-injections-v2"></script>
-<script src="./js/historical-entry.js?v=20261129-historical-entry-v1"></script>
+<script src="./js/historical-entry.js?v=20261130-history-entry-v2"></script>
 <script src="./js/schedule-builder.js?v=20261129-schedule-builder-v1"></script>
 <script src="./js/backup-validation.js?v=20261130-backup-guards-v1"></script>
 <script src="./js/remote-erasure.js?v=20261130-data-erasure-v2"></script>
 <script src="./js/sync-diagnostics.js?v=20261130-save-status-language-v2"></script>
-<script src="./js/app.js?v=20261130-ios-backup-share-v2"></script>
+<script src="./js/app.js?v=20261130-history-entry-v2"></script>
 <script src="./js/report-export.js?v=20261129-pdf-report-v1"></script>
 </body>
 </html>
