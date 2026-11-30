@@ -481,6 +481,25 @@ test('historical weekday repeat supports Tuesday and Saturday, exclusions and re
   await dialog.getByRole('button', { name: 'Отмена' }).click();
 });
 
+test('closing an empty history builder restores ordinary single-entry save controls', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog = page.locator('#mInj');
+  await dialog.locator('#f-search').fill('BPC157');
+  await dialog.locator('#f-pep-results label.pep-search-result').filter({ hasText: 'BPC-157' }).first().click();
+  await dialog.locator('#f-dose').fill('250');
+  await dialog.locator('#f-unit').selectOption('мкг');
+
+  const save = dialog.locator('#f-save');
+  await dialog.locator('#f-history-toggle').click();
+  await expect(save).toBeDisabled();
+  await dialog.locator('#f-history-toggle').click();
+  await expect(save).toBeEnabled();
+  await expect(save).toHaveText('Сохранить');
+  await expect(dialog.locator('#f-status [data-v="pending"]')).toHaveClass(/on/);
+  await dialog.getByRole('button', { name: 'Отмена' }).click();
+});
+
 test('historical entry draft survives closing and reopening the form', async ({ page }) => {
   await page.locator('#nav button[data-screen="today"]').click();
   await page.locator('#btnAddToday').click();
