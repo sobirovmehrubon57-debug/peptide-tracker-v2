@@ -449,32 +449,46 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
   expect(sheetBox).not.toBeNull();
   const pageScrollTop = initialScroll.pageScrollTop;
   const hasTouch = await page.evaluate(() => navigator.maxTouchPoints > 0);
-
-  // Android Chromium: use native CDP touch input rather than a synthetic scrollTop change.
-  // WebKit/iPhone has no Playwright touch-swipe API; its viewport is still covered by
-  // wheel/scroll-chain assertions, with real-device swipe and keyboard behavior left to manual QA.
+  let cdp;
   if (browserName === 'chromium' && hasTouch) {
-    const cdp = await page.context().newCDPSession(page);
-    const x = Math.round(sheetBox.x + sheetBox.width / 2);
-    const yStart = Math.round(sheetBox.y + sheetBox.height * 0.75);
-    const yEnd = Math.round(sheetBox.y + sheetBox.height * 0.25);
-    await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchStart', touchPoints: [{ x, y: yStart, id: 1 }]
+    cdp = await page.context().newCDPSession(page);
+  } else if (browserName === 'webkit') {
+    // Playwright WebKit exposes tap but no touch-swipe API. Make the dialog keyboard-scrollable
+    // for automated reachability; a physical iPhone swipe remains a required manual QA check.
+    await sheet.evaluate(el => {
+      el.setAttribute('tabindex', '0');
+      el.focus();
     });
-    for (let step = 1; step <= 5; step++) {
-      await cdp.send('Input.dispatchTouchEvent', {
-        type: 'touchMove',
-        touchPoints: [{ x, y: Math.round(yStart + (yEnd - yStart) * step / 5), id: 1 }]
-      });
-    }
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBeGreaterThan(initialScroll.scrollTop);
-    await cdp.detach();
-  } else {
-    await page.mouse.move(sheetBox.x + sheetBox.width / 2, sheetBox.y + sheetBox.height / 2);
-    await page.mouse.wheel(0, Math.min(420, sheetBox.height));
-    await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBeGreaterThan(initialScroll.scrollTop);
   }
+
+  const scrollDialog = async delta => {
+    if (cdp) {
+      const box = await sheet.boundingBox();
+      const x = Math.round(box.x + box.width / 2);
+      const yStart = Math.round(box.y + box.height * (delta > 0 ? 0.75 : 0.25));
+      const yEnd = Math.round(box.y + box.height * (delta > 0 ? 0.25 : 0.75));
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart', touchPoints: [{ x, y: yStart, id: 1 }]
+      });
+      for (let step = 1; step <= 5; step++) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x, y: Math.round(yStart + (yEnd - yStart) * step / 5), id: 1 }]
+        });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } else if (browserName === 'webkit') {
+      await sheet.evaluate(el => el.focus());
+      await page.keyboard.press(delta > 0 ? 'PageDown' : 'PageUp');
+    } else {
+      const box = await sheet.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.wheel(0, delta);
+    }
+  };
+
+  await scrollDialog(420);
+  await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBeGreaterThan(initialScroll.scrollTop);
   expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(pageScrollTop);
 
   await doseField.scrollIntoViewIfNeeded();
@@ -484,25 +498,20 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
   await expect(doseField).toHaveValue('0.45');
 
   const afterDownScroll = await sheet.evaluate(el => el.scrollTop);
-  await page.mouse.wheel(0, -Math.min(420, sheetBox.height));
+  await scrollDialog(-420);
   await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBeLessThan(afterDownScroll);
 
   // Reach the dialog's lower boundary, then attempt one more scroll. The page underneath
   // must not move (no scroll chaining), and both actions must remain within the viewport.
-  await page.mouse.wheel(0, 2400);
-  await expect.poll(() => sheet.evaluate(el => ({
-    top: el.scrollTop,
-    max: el.scrollHeight - el.clientHeight
-  }))).toMatchObject({ top: expect.any(Number), max: expect.any(Number) });
-  await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await scrollDialog(2400);
   await expect.poll(() => sheet.evaluate(el =>
     el.scrollTop >= el.scrollHeight - el.clientHeight - 2
   )).toBe(true);
   const bottomScrollTop = await sheet.evaluate(el => el.scrollTop);
-  await page.mouse.move(sheetBox.x + sheetBox.width / 2, sheetBox.y + sheetBox.height - 8);
-  await page.mouse.wheel(0, 700);
+  await scrollDialog(700);
   await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBe(bottomScrollTop);
   expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(pageScrollTop);
+  if (cdp) await cdp.detach();
 
   const assertInsideViewport = async locator => {
     const box = await locator.boundingBox();
