@@ -398,3 +398,27 @@ test('clearing local data requires the confirmation word and empties every user 
   }));
   expect(stored).toEqual({ injections: [], vials: [], courses: [], templates: [], diary: [] });
 });
+
+
+test('new schedules contain no preselected pattern, duration or times', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog = page.locator('#mInj');
+  await dialog.locator('#f-search').fill('Exenatide');
+  const row = dialog.locator('#f-pep-results label.pep-search-result').filter({ hasText: 'Exenatide' }).first();
+  await expect(row).toBeVisible();
+  await row.click();
+  await dialog.locator('#f-dose').fill('250');
+  await dialog.locator('#f-unit').selectOption('мкг');
+  await dialog.locator('#btnCourse').click();
+
+  const schedule = page.locator('#mSchedule');
+  await expect(schedule).toBeVisible();
+  await expect(schedule.locator('#c-repeat')).toHaveValue('');
+  await expect(schedule.locator('#c-start')).toHaveValue('');
+  await expect(schedule.locator('#c-days')).toHaveValue('');
+  await expect(schedule.locator('#c-interval')).toHaveValue('');
+  await expect(schedule.locator('#c-times')).toHaveValue('');
+  await expect(schedule.locator('#c-gen')).toBeDisabled();
+  await expect(schedule.locator('#c-timezone-note')).toContainText('часовому поясу устройства');
+});
