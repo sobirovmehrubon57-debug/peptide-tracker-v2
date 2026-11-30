@@ -1,4 +1,29 @@
 import { test, expect } from '@playwright/test';
+async function installAxe(page) {
+  await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
+}
+
+async function auditWcag(page, surface) {
+  const violations = await page.evaluate(async () => {
+    const results = await window.axe.run(document, {
+      runOnly: {
+        type: 'tag',
+        values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+      }
+    });
+    return results.violations.map(violation => ({
+      id: violation.id,
+      impact: violation.impact,
+      help: violation.help,
+      nodes: violation.nodes.map(node => ({
+        target: node.target,
+        failureSummary: node.failureSummary
+      }))
+    }));
+  });
+  expect(violations, 'axe-core WCAG A/AA violations on ' + surface).toEqual([]);
+}
+
 
 async function auditVisibleControls(page, surface) {
   const issues = await page.evaluate(() => {
@@ -61,19 +86,23 @@ async function expectActiveScreenHeading(page, screen) {
 }
 
 test('primary screens expose named navigation, headings and labelled controls', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('https://telegram.org/**', route => route.abort());
   await page.goto('/');
+  await installAxe(page);
   await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
 
   await expect(page.getByRole('main')).toHaveCount(1);
   await expect(page.getByRole('navigation', { name: 'Основная навигация' })).toHaveCount(1);
   await auditVisibleControls(page, 'initial screen');
+  await auditWcag(page, 'initial screen');
 
   for (const screen of ['today', 'history', 'peptides', 'vials']) {
     await page.locator('#nav button[data-screen="' + screen + '"]').click();
     await expect(page.locator('#screen-' + screen)).toHaveClass(/active/);
     await expectActiveScreenHeading(page, screen);
     await auditVisibleControls(page, screen);
+    await auditWcag(page, screen);
   }
 
   await page.locator('#nav button[data-screen="history"]').click();
@@ -83,42 +112,52 @@ test('primary screens expose named navigation, headings and labelled controls', 
   await expect(page.locator('#chartTitle')).toHaveAttribute('role', 'heading');
   await expect(page.locator('#chartTitle')).toHaveAttribute('aria-level', '3');
   await auditVisibleControls(page, 'personal chart');
+  await auditWcag(page, 'personal chart');
 
   await page.locator('#btnStats').click();
   await expect(page.locator('#screen-stats')).toHaveClass(/active/);
   await expectActiveScreenHeading(page, 'stats');
   await auditVisibleControls(page, 'statistics');
+  await auditWcag(page, 'statistics');
 
   await page.locator('#btnSettings').click();
   await expect(page.locator('#screen-settings')).toHaveClass(/active/);
   await expectActiveScreenHeading(page, 'settings');
   await auditVisibleControls(page, 'settings');
+  await auditWcag(page, 'settings');
   await page.locator('#btnBackupToggle').click();
   await auditVisibleControls(page, 'expanded backup settings');
+  await auditWcag(page, 'expanded backup settings');
 });
 
 test('entry, own-catalogue and stock dialogs expose labelled controls', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('https://telegram.org/**', route => route.abort());
   await page.goto('/');
+  await installAxe(page);
   await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
 
   await page.locator('#nav button[data-screen="today"]').click();
   await page.locator('#btnAddToday').click();
   await expect(page.locator('#mInj')).toBeVisible();
   await auditVisibleControls(page, 'new journal entry dialog');
+  await auditWcag(page, 'new journal entry dialog');
   await page.keyboard.press('Escape');
 
   await page.locator('#nav button[data-screen="peptides"]').click();
   await page.locator('#btnAddPeptide').click();
   await expect(page.locator('#mPepForm')).toBeVisible();
   await auditVisibleControls(page, 'own catalogue entry dialog');
+  await auditWcag(page, 'own catalogue entry dialog');
   await page.keyboard.press('Escape');
 
   await page.locator('#nav button[data-screen="vials"]').click();
   await page.locator('#btnAddVial').click();
   await expect(page.locator('#mVial')).toBeVisible();
   await auditVisibleControls(page, 'vial stock dialog');
+  await auditWcag(page, 'vial stock dialog');
   await page.locator('#v-kind [data-k="supply"]').click();
   await expect(page.locator('#v-supplybox')).toBeVisible();
   await auditVisibleControls(page, 'consumable stock dialog');
+  await auditWcag(page, 'consumable stock dialog');
 });
