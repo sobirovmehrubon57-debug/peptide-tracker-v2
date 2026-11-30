@@ -360,3 +360,14 @@ test("single-dose evidence records do not authorize concentration extrapolation 
     assert.deepEqual(Array.from(range),[dose,dose]);
   }
 });
+
+
+test("pasireotide SC keeps the label-derived effective half-life distinct from terminal t½", () => {
+  const item = catalogItems.find(entry => entry.id === "d59");
+  assert.ok(item, "pasireotide SC catalogue record exists");
+  const parameters = PK.resolveParameters(item);
+  assert.equal(parameters.eligible, true, "label-backed human half-life remains visible");
+  assert.equal(parameters.halfLifeType, "effective", "10–13 h is effective, not terminal");
+  assert.equal(parameters.concentrationEligible, false,
+    "effective half-life alone does not establish an absolute concentration model");
+});
