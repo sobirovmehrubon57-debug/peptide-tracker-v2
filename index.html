@@ -191,17 +191,6 @@
     </details>    <div class="muted small" id="catalogCount" aria-live="polite" style="margin:8px 2px"></div>
     <div id="pepList" aria-live="polite"></div>
     <button class="btn" id="btnAddPeptide" style="margin-top:6px">Добавить свой пептид</button>
-    <div class="card sync-diagnostics" id="syncDiagnostics" aria-labelledby="syncDiagnosticsTitle">
-      <div class="row sync-diagnostics-head">
-        <div class="grow">
-          <b id="syncDiagnosticsTitle">Состояние данных и синхронизации</b>
-          <div class="muted small" id="syncDiagnosticsSummary" role="status" aria-live="polite">Проверяем состояние…</div>
-        </div>
-        <button class="btn" id="btnSyncRetry" type="button" aria-label="Проверить состояние и повторить безопасную синхронизацию">Проверить</button>
-      </div>
-      <div id="syncDiagnosticsRows" class="sync-diagnostics-rows"></div>
-      <p class="muted small sync-diagnostics-note">Панель показывает только техническое состояние. Состав записей, заметки, Telegram ID и ключи доступа здесь не отображаются.</p>
-    </div>
     <p class="disclaimer">Приложение не является медицинским советом. Дозы и схемы согласовывайте с врачом. Информация носит справочный характер.</p>
   </section>
 
@@ -353,6 +342,17 @@
       <div class="btn-row"><button class="btn" id="btnIcs">📆 Напоминания в календарь (.ics)</button></div>
       <div class="btn-row"><button class="btn" id="btnCloudRestore">☁️ Восстановить из облака Telegram</button></div>
       <input type="file" id="fileBackup" accept=".json,application/json" hidden>
+    </div>
+    <div class="card sync-diagnostics" id="syncDiagnostics" aria-labelledby="syncDiagnosticsTitle">
+      <div class="row sync-diagnostics-head">
+        <div class="grow">
+          <b id="syncDiagnosticsTitle">Состояние данных и синхронизации</b>
+          <div class="muted small" id="syncDiagnosticsSummary" role="status" aria-live="polite">Проверяем состояние…</div>
+        </div>
+        <button class="btn" id="btnSyncRetry" type="button" aria-label="Проверить состояние и повторить безопасную синхронизацию">Проверить</button>
+      </div>
+      <div id="syncDiagnosticsRows" class="sync-diagnostics-rows"></div>
+      <p class="muted small sync-diagnostics-note">Панель показывает только техническое состояние. Состав записей, заметки, Telegram ID и ключи доступа здесь не отображаются.</p>
     </div>
     <p class="disclaimer">Приложение не является медицинским советом. Дозы и схемы согласовывайте с врачом. Информация носит справочный характер.</p>
   </section>
