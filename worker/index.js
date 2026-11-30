@@ -297,8 +297,8 @@ async function handleTelegramWebhook(request, env) {
 
   const message = update && update.message;
   const text = message && typeof message.text === "string" ? message.text.trim() : "";
-  const command = text.split(/\\s+/, 1)[0];
-  if (!message || !message.chat || !message.chat.id || !/^\\/start(?:@[^\\s]+)?$/.test(command)) {
+  const command = text.split(/\s+/, 1)[0];
+  if (!message || !message.chat || !message.chat.id || !/^\/start(?:@[^\s]+)?$/.test(command)) {
     return new Response("OK", { status: 200 });
   }
 
@@ -308,7 +308,7 @@ async function handleTelegramWebhook(request, env) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       chat_id: message.chat.id,
-      text: "Добро пожаловать в Peptide Tracker!\\n\\nВ приложении можно вести журнал инъекций, планировать расписание и отслеживать записи. Нажми кнопку ниже, чтобы открыть приложение.",
+      text: "Добро пожаловать в Peptide Tracker!\n\nВ приложении можно вести журнал инъекций, планировать расписание и отслеживать записи. Нажми кнопку ниже, чтобы открыть приложение.",
       reply_markup: {
         inline_keyboard: [[
           { text: "Открыть Peptide Tracker", web_app: { url: appUrl } }
@@ -324,7 +324,6 @@ async function handleTelegramWebhook(request, env) {
 
   return new Response("OK", { status: 200 });
 }
-
 
 export default {
   async fetch(request, env) {
