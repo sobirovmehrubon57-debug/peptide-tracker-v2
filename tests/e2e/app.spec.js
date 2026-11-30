@@ -446,7 +446,7 @@ test('historical weekday repeat supports Tuesday and Saturday, exclusions and re
 
   const rows = dialog.locator('#f-history-preview .history-preview-row');
   await expect(rows).toHaveCount(4);
-  await expect(rows.nth(0)).toContainText('17 нояб.');
+  await expect(rows.nth(0)).toHaveAttribute('data-history-date-row', '2026-11-17');
   await rows.nth(1).locator('[data-history-remove]').click();
   await expect(rows).toHaveCount(3);
   await expect(dialog.locator('#f-history-reset-exclusions')).toBeVisible();
