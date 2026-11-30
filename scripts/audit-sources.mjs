@@ -256,21 +256,6 @@ function readCatalogue() {
   };
 }
 
-function markdownTable(results) {
-  const rows = [
-    "| Result | HTTP | Method | URL | Catalogue records |",
-    "|---|---:|---|---|---|"
-  ];
-  for (const result of results) {
-    const status = result.status == null ? "—" : String(result.status);
-    const records = result.records && result.records.length ? result.records.join(", ") : "—";
-    rows.push("| " + result.classification + " | " + status + " | " + (result.method || "—") +
-      " | [" + result.url.replace(/\|/g, "%7C") + "](" + result.url.replace(/\)/g, "%29") + ")" +
-      " | " + records.replace(/\|/g, "\\|") + " |");
-  }
-  return rows.join("\n");
-}
-
 export function summarizeAudit(results, skipped = []) {
   const counts = results.reduce((summary, result) => {
     summary[result.classification] = (summary[result.classification] || 0) + 1;
