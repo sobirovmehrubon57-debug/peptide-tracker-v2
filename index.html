@@ -303,12 +303,12 @@
     <div class="screen-title" role="heading" aria-level="2">Дневник самочувствия</div>
     <div class="card">
       <div class="row">
-        <div class="grow"><label style="margin-top:0">Вес, кг</label><input type="number" id="d-w" step="any" inputmode="decimal"></div>
-        <div class="grow"><label style="margin-top:0">Сон, ч</label><input type="number" id="d-s" step="any" inputmode="decimal"></div>
-        <div class="grow"><label style="margin-top:0">Настроение</label><select id="d-m"><option value="">—</option><option value="1">😖</option><option value="2">😕</option><option value="3">😐</option><option value="4">🙂</option><option value="5">😄</option></select></div>
+        <div class="grow"><label style="margin-top:0" for="d-w">Вес, кг</label><input type="number" id="d-w" step="any" inputmode="decimal"></div>
+        <div class="grow"><label style="margin-top:0" for="d-s">Сон, ч</label><input type="number" id="d-s" step="any" inputmode="decimal"></div>
+        <div class="grow"><label style="margin-top:0" for="d-m">Настроение</label><select id="d-m"><option value="">—</option><option value="1">😖</option><option value="2">😕</option><option value="3">😐</option><option value="4">🙂</option><option value="5">😄</option></select></div>
       </div>
-      <label>Симптомы / самочувствие (необязательно)</label><textarea id="d-symptom" placeholder="Что заметили, когда началось, сколько продолжалось"></textarea>
-      <label>Выраженность симптома</label><select id="d-severity"><option value="">Не указана</option><option value="0">0 — нет</option><option value="1">1 — минимальная</option><option value="2">2 — лёгкая</option><option value="3">3 — умеренная</option><option value="4">4 — сильная</option><option value="5">5 — очень сильная</option></select>
+      <label for="d-symptom">Симптомы / самочувствие (необязательно)</label><textarea id="d-symptom" placeholder="Что заметили, когда началось, сколько продолжалось"></textarea>
+      <label for="d-severity">Выраженность симптома</label><select id="d-severity"><option value="">Не указана</option><option value="0">0 — нет</option><option value="1">1 — минимальная</option><option value="2">2 — лёгкая</option><option value="3">3 — умеренная</option><option value="4">4 — сильная</option><option value="5">5 — очень сильная</option></select>
       <button class="btn btn-primary" id="d-save" style="margin-top:12px">Сохранить за сегодня</button>
     </div>
     <div class="card"><div class="muted small" style="margin-bottom:6px">Вес; линии — дни с инъекциями</div><canvas id="weightCanvas" style="width:100%; height:160px; display:block"></canvas></div>
