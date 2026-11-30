@@ -2669,13 +2669,13 @@ function renderCourses(){
     const div=document.createElement('div');div.className='card';
     div.innerHTML='<div class="row"><div class="grow"><b>📅 '+esc(course.name)+'</b><div class="muted small">'+status+' · сделано '+done+' из '+mine.length+'</div></div></div>'+
       '<div class="bar"><i style="width:'+Math.round(done/mine.length*100)+'%"></i></div>'+
-      '<div class="btn-row"><button class="btn" data-a="edit">Изменить</button>'+
-      (pending?'<button class="btn" data-a="pause">'+(paused?'Возобновить':'Пауза')+'</button>':'')+
-      '<button class="btn" data-a="calendar">Календарь</button>'+
-      (pending&&!paused?'<button class="btn" data-a="shift">Сдвинуть на +1 день</button>':'')+
-      '<button class="btn btn-danger" data-a="del">'+(pending?'Удалить курс':'Убрать')+'</button></div>'+
+      '<div class="btn-row"><button type="button" class="btn" data-a="edit">Изменить</button>'+
+      (pending?'<button type="button" class="btn" data-a="pause">'+(paused?'Возобновить':'Пауза')+'</button>':'')+
+      '<button type="button" class="btn" data-a="calendar">Календарь</button>'+
+      (pending&&!paused?'<button type="button" class="btn" data-a="shift">Сдвинуть на +1 день</button>':'')+
+      '<button type="button" class="btn btn-danger" data-a="del">'+(pending?'Удалить курс':'Убрать')+'</button></div>'+
       '<div class="course-calendar" hidden></div>';
-    div.querySelector('[data-a="edit"]').onclick=()=>openScheduleEditor(course.id);
+    div.querySelector('[data-a="edit"]').addEventListener('click',event=>{event.preventDefault();event.stopPropagation();openScheduleEditor(course.id);});
     const pause=div.querySelector('[data-a="pause"]');
     if(pause)pause.onclick=()=>{course.paused=!course.paused;saveAll();renderAll();toast(course.paused?'Расписание приостановлено':'Расписание возобновлено');};
     const calendar=div.querySelector('.course-calendar');
@@ -2751,7 +2751,7 @@ function renderTpl(){
     div.innerHTML = '<b>' + esc(t.name) + '</b><div class="muted small">' + t.items.map(item => esc(pepName(item.peptideId)) + ' ' + recordedDoseLabel(item)).join(', ') + '</div>' +
       '<div class="btn-row"><button class="btn" data-a="add" ' + (addable.length?'':'disabled') + '>' +
       (addable.length?'Добавить на сейчас':'Нет доступных для расписания записей') +
-      '</button><button class="btn btn-danger" data-a="del">Удалить</button></div>';
+      '</button><button type="button" class="btn btn-danger" data-a="del">Удалить</button></div>';
     div.querySelector('[data-a="add"]').onclick = () => {
       if (!addable.length) return;
       const now = Date.now(); addable.forEach(it => injections.push(mkInj(it, now)));
