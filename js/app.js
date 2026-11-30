@@ -3200,9 +3200,34 @@ function mkInj(it, ts){
 function renderTpl(){
   const el = $('#tplList'); el.innerHTML = '';
   templates.forEach(t => {
-    const addable = t.items.filter(item => canScheduleCompound(byId(peptides,item.peptideId)));
     const div = document.createElement('div'); div.className = 'card';
-    div.innerHTML = '<b>' + esc(t.name) + '</b><div class="muted small">' + t.items.map(item => esc(pepName(item.peptideId)) + ' ' + recordedDoseLabel(item)).join(', ') + '</div>' +
+    if (t.historyConfig) {
+      const config = t.historyConfig;
+      const modeLabel = config.pattern === 'weekdays' ? 'по дням недели' :
+        config.pattern === 'interval' ? 'каждые ' + config.intervalDays + ' дн.' : 'по выбранным датам';
+      const weekdays = Array.isArray(config.weekdays) ? config.weekdays : [];
+      const weekdayNames = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+      const daysLabel = config.pattern === 'weekdays' ? ' · ' + weekdays.map(day => weekdayNames[day]).join(', ') : '';
+      const compound = t.historyItem && t.historyItem.peptideId ? pepName(t.historyItem.peptideId) : 'Препарат не выбран';
+      div.innerHTML = '<b>' + esc(t.name) + '</b><div class="muted small">Шаблон истории · ' + esc(compound) + ' · ' +
+        esc(modeLabel + daysLabel) + '</div><div class="btn-row">' +
+        '<button type="button" class="btn" data-a="history">Применить для прошлых дат</button>' +
+        '<button type="button" class="btn btn-danger" data-a="del">Удалить</button></div>';
+      div.querySelector('[data-a="history"]').onclick = () => {
+        closeModal($('#mTpl'));
+        openInjection();
+        applyHistoryTemplate(t.id);
+      };
+      div.querySelector('[data-a="del"]').onclick = () => {
+        templates = templates.filter(x => x.id !== t.id);
+        saveAll(); renderTpl(); renderHistoryTemplateOptions();
+      };
+      el.appendChild(div);
+      return;
+    }
+    const items = Array.isArray(t.items) ? t.items : [];
+    const addable = items.filter(item => canScheduleCompound(byId(peptides,item.peptideId)));
+    div.innerHTML = '<b>' + esc(t.name) + '</b><div class="muted small">' + items.map(item => esc(pepName(item.peptideId)) + ' ' + recordedDoseLabel(item)).join(', ') + '</div>' +
       '<div class="btn-row"><button class="btn" data-a="add" ' + (addable.length?'':'disabled') + '>' +
       (addable.length?'Добавить на сейчас':'Нет доступных для расписания записей') +
       '</button><button type="button" class="btn btn-danger" data-a="del">Удалить</button></div>';
