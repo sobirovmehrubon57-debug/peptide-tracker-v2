@@ -521,6 +521,7 @@ $('#f-status').onclick = e => {
 
 const HISTORY_DRAFT_KEY = 'pt_historical_entry_draft';
 let historyMode = 'dates', historySelectedDates = [], historyExcludedDates = [], historyPreviewEntries = [];
+let historyPreviousStatus = 'pending';
 let historyCalendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let historyBulkActive = false;
 
@@ -693,23 +694,29 @@ function updateHistoryDraftNotice() {
   $('#f-history-toggle').hidden = hasDraft || !!editingId;
 }
 function historySetBulkActive(active) {
-  historyBulkActive = !!active;
+  const nextActive = !!active;
+  if (nextActive && !historyBulkActive) historyPreviousStatus = injStatus || 'pending';
+  if (!nextActive && historyBulkActive) injStatus = historyPreviousStatus || 'pending';
+  historyBulkActive = nextActive;
   $('#f-bulk-fields').hidden = !historyBulkActive;
   $('#f-single-datetime-fields').hidden = historyBulkActive;
+  $('#f-stock-fields').hidden = historyBulkActive;
+  $('#btnCourse').hidden = historyBulkActive;
   const hasDraft = !!readHistoryDraft();
   $('#f-history-toggle').hidden = !!editingId || (hasDraft && !historyBulkActive);
   $('#f-history-draft-notice').hidden = !hasDraft || historyBulkActive || !!editingId;
   $('#f-history-toggle').setAttribute('aria-expanded', historyBulkActive ? 'true' : 'false');
   $('#f-history-toggle').textContent = historyBulkActive ? 'Скрыть ввод прошлых записей' : '＋ Внести прошлые записи за несколько дат';
+  document.querySelectorAll('#f-status button').forEach(button => {
+    button.disabled = historyBulkActive;
+    button.classList.toggle('on', button.dataset.v === injStatus);
+  });
   if (historyBulkActive) {
     injStatus = 'done';
     document.querySelectorAll('#f-status button').forEach(button => {
-      button.disabled = true;
       button.classList.toggle('on', button.dataset.v === 'done');
     });
     renderHistoryPreview();
-  } else {
-    document.querySelectorAll('#f-status button').forEach(button => { button.disabled = false; });
   }
 }
 function renderHistoryTemplateOptions() {
@@ -889,6 +896,7 @@ function bindHistoryEntryBuilder() {
     saveHistoryDraft();
   });
   ['#f-history-time', '#f-history-start', '#f-history-end', '#f-history-interval'].forEach(selector => {
+    $(selector).addEventListener('input', saveHistoryDraft);
     $(selector).addEventListener('change', saveHistoryDraft);
   });
   $('#f-history-weekdays').addEventListener('change', saveHistoryDraft);
@@ -915,6 +923,8 @@ function openInjection(id){
   historyCalendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   $('#f-bulk-fields').hidden = true;
   $('#f-single-datetime-fields').hidden = false;
+  $('#f-stock-fields').hidden = false;
+  $('#btnCourse').hidden = false;
   $('#f-history-toggle').hidden = !!editingId;
   $('#f-history-toggle').setAttribute('aria-expanded', 'false');
   $('#f-history-toggle').textContent = '＋ Внести прошлые записи за несколько дат';
