@@ -247,3 +247,26 @@ test("Hexarelin dog/rat PK and human GH-response PD never become a human peptide
   assert.match(p.pkDetails.nonclinical[1].halfLifeText,/75.9 ± 9.3 мин/);
   assert.equal(p.pkDetails.nonclinical[1].sourceUrl,"https://pubmed.ncbi.nlm.nih.gov/10611139/");
 });
+
+
+test("bremelanotide and abaloparatide cite current official labels with label-supported PK fields",()=>{
+  const bremelanotide=get("d10");
+  assert.equal(bremelanotide.sourceUrl,"https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/210557s005lbl.pdf");
+  assert.equal(bremelanotide.pkDetails.human.sourceUrl,"https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/210557s005lbl.pdf");
+  assert.equal(bremelanotide.pkDetails.human.sourceLabel,"FDA VYLEESI label, revised 2026-10, section 12.3");
+  assert.equal(bremelanotide.halfLifeHours,2.7);
+  assert.match(bremelanotide.pkDetails.human.tmax,/1 ч/);
+  assert.match(bremelanotide.pkDetails.human.bioavailability,/100%/);
+  assert.match(bremelanotide.pkDetails.human.note,/менее чем пропорционально дозе/);
+
+  const abaloparatide=get("d62");
+  assert.equal(abaloparatide.sourceUrl,"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=712143d9-e21e-4013-bb3b-3426a21060a8");
+  assert.equal(abaloparatide.pkDetails.human.sourceUrl,"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=712143d9-e21e-4013-bb3b-3426a21060a8");
+  assert.equal(abaloparatide.pkDetails.human.sourceLabel,"DailyMed TYMLOS label, updated 2026-08-11, section 12.3");
+  assert.equal(abaloparatide.halfLifeHours,1);
+  assert.match(abaloparatide.pkDetails.human.tmax,/0.51 ч/);
+  assert.match(abaloparatide.pkDetails.human.bioavailability,/36%/);
+  assert.match(abaloparatide.pkDetails.human.volumeDistribution,/50 л/);
+  assert.match(abaloparatide.pkDetails.human.proteinBinding,/70%/);
+  assert.match(abaloparatide.pkDetails.human.note,/нет CL\/F/);
+});
