@@ -372,3 +372,20 @@ test('clearing local data requires the confirmation word and empties every user 
   }));
   expect(stored).toEqual({ injections: [], vials: [], courses: [], templates: [], diary: [] });
 });
+
+
+test('sync diagnostics show technical state only and disable retry while offline', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('sync-diagnostics-private-fixture', 'do-not-render-this-private-note'));
+  await page.locator('#btnSettings').click();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    window.dispatchEvent(new Event('offline'));
+  });
+  const panel = page.locator('#syncDiagnostics');
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText('Нет подключения к сети');
+  await expect(page.locator('#btnSyncRetry')).toBeDisabled();
+  await expect(panel).not.toContainText('do-not-render-this-private-note');
+  await expect(panel).not.toContainText('initData');
+  await expect(panel).not.toContainText('telegram_user_id');
+});
