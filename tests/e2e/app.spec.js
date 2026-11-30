@@ -138,8 +138,11 @@ test('injection picker searches the full visible catalogue and filters by form a
   const search=dialog.locator('#f-search');
   const results=dialog.locator('#f-pep-results');
   const value=dialog.locator('#f-pep');
+  await dialog.locator('#f-picker-type').selectOption('all');
+  await dialog.locator('#f-picker-form').selectOption('all');
+  await dialog.locator('#f-picker-focus').selectOption('all');
   const total=await value.locator('option:not([value=""])').count();
-  expect(total).toBeGreaterThan(90);
+  expect(total).toBeGreaterThanOrEqual(115);
   await expect(dialog.locator('#f-picker-type option')).toHaveCount(6);
   await expect(dialog.locator('#f-picker-focus option').nth(1)).toBeAttached();
 
@@ -492,4 +495,27 @@ test('nonclinical PK rows expose their own source links in the peptide detail ca
   await expect(links.nth(0)).toHaveAttribute('href', 'https://pubmed.ncbi.nlm.nih.gov/8545255/');
   await expect(links.nth(1)).toHaveAttribute('href', 'https://pubmed.ncbi.nlm.nih.gov/10611139/');
   await expect(links.nth(0)).toHaveAttribute('rel', 'noopener noreferrer');
+});
+
+ 
+test('injection picker includes curated user-submitted records and allows native radio selection', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog=page.locator('#mInj');
+  const search=dialog.locator('#f-search');
+  const results=dialog.locator('#f-pep-results');
+  const select=dialog.locator('#f-pep');
+  const status=dialog.locator('#f-pep-status');
+
+  await dialog.locator('#f-picker-form').selectOption('all');
+  await dialog.locator('#f-picker-type').selectOption('all');
+  await dialog.locator('#f-picker-focus').selectOption('all');
+  await search.fill('AICAR');
+  const row=results.locator('label.pep-search-result').filter({hasText:'AICAR'}).first();
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(row.locator('input[type="radio"]')).toBeChecked();
+  await expect(select).toHaveValue('user_aicar');
+  await expect(status).toContainText('Выбрано:');
+  await dialog.getByRole('button', { name: 'Отмена' }).click();
 });
