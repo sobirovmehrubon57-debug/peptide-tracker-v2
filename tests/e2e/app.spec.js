@@ -6,6 +6,12 @@ function dateDaysAgo(days) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 }
 
+function dateDaysFromNow(days) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+}
+
 test.beforeEach(async ({ page }) => {
   await page.route('https://telegram.org/**', route => route.abort());
   await page.goto('/');
@@ -388,4 +394,101 @@ test('sync diagnostics show technical state only and disable retry while offline
   await expect(panel).not.toContainText('do-not-render-this-private-note');
   await expect(panel).not.toContainText('initData');
   await expect(panel).not.toContainText('telegram_user_id');
+});
+
+test('schedule wizard creates interval events, shows a calendar, pauses and edits future plans', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog = page.locator('#mInj');
+  await dialog.locator('#f-search').fill('Exenatide');
+  const row = dialog.locator('#f-pep-results label.pep-search-result').filter({ hasText: 'Exenatide' }).first();
+  await expect(row).toBeVisible();
+  await row.click();
+  await dialog.locator('#f-dose').fill('250');
+  await dialog.locator('#f-unit').selectOption('мкг');
+  await dialog.locator('#btnCourse').click();
+
+  const schedule = page.locator('#mSchedule');
+  await expect(schedule).toBeVisible();
+  await schedule.locator('#c-repeat').selectOption('interval');
+  await schedule.locator('#c-start').fill(dateDaysFromNow(1));
+  await schedule.locator('#c-days').fill('8');
+  await schedule.locator('#c-interval').fill('3');
+  await schedule.locator('#c-times').fill('09:00');
+  await expect(schedule.locator('#c-preview')).toContainText('Будет создано 3 событий');
+  await schedule.locator('#c-gen').click();
+  await expect(schedule).toBeHidden();
+
+  let course = page.locator('#courseList .card').filter({ hasText: 'Exenatide' }).first();
+  await expect(course).toBeVisible();
+  await course.locator('[data-a="calendar"]').click();
+  await expect(course.locator('.course-calendar')).toBeVisible();
+  await expect(course.locator('.course-calendar-day.has-events')).toHaveCount(3);
+
+  await course.locator('[data-a="pause"]').click();
+  course = page.locator('#courseList .card').filter({ hasText: 'Exenatide' }).first();
+  await expect(course).toContainText('Расписание приостановлено');
+  await course.locator('[data-a="pause"]').click();
+  course = page.locator('#courseList .card').filter({ hasText: 'Exenatide' }).first();
+  await expect(course).not.toContainText('Расписание приостановлено');
+
+  await course.locator('[data-a="edit"]').click();
+  await expect(schedule).toBeVisible();
+  await schedule.locator('#c-interval').fill('2');
+  await expect(schedule.locator('#c-preview')).toContainText('Будет создано 4 событий');
+  page.once('dialog', confirmation => confirmation.accept());
+  await schedule.locator('#c-gen').click();
+  await expect(schedule).toBeHidden();
+  course = page.locator('#courseList .card').filter({ hasText: 'Exenatide' }).first();
+  await expect(course).toContainText('4 событий');
+});
+
+
+test('clearing local data requires the confirmation word and empties every user collection', async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('pt_injections', JSON.stringify([{ id: 'test-injection' }]));
+    localStorage.setItem('pt_vials', JSON.stringify([{ id: 'test-stock' }]));
+    localStorage.setItem('pt_courses', JSON.stringify([{ id: 'test-course' }]));
+    localStorage.setItem('pt_templates', JSON.stringify([{ id: 'test-template' }]));
+    localStorage.setItem('pt_diary', JSON.stringify([{ id: 'test-diary', date: '2026-11-29' }]));
+  });
+  await page.reload();
+  await page.locator('#btnSettings').click();
+  await page.locator('#btnWipe').click();
+  await expect(page.locator('#wipe-ok')).toBeDisabled();
+  await page.locator('#wipe-input').fill('УДАЛИТЬ');
+  await page.locator('#wipe-ok').click();
+  await expect(page.locator('#toast')).toContainText('Локальные данные на этом устройстве очищены');
+  const stored = await page.evaluate(() => ({
+    injections: JSON.parse(localStorage.getItem('pt_injections')),
+    vials: JSON.parse(localStorage.getItem('pt_vials')),
+    courses: JSON.parse(localStorage.getItem('pt_courses')),
+    templates: JSON.parse(localStorage.getItem('pt_templates')),
+    diary: JSON.parse(localStorage.getItem('pt_diary'))
+  }));
+  expect(stored).toEqual({ injections: [], vials: [], courses: [], templates: [], diary: [] });
+});
+
+
+test('new schedules contain no preselected pattern, duration or times', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog = page.locator('#mInj');
+  await dialog.locator('#f-search').fill('Exenatide');
+  const row = dialog.locator('#f-pep-results label.pep-search-result').filter({ hasText: 'Exenatide' }).first();
+  await expect(row).toBeVisible();
+  await row.click();
+  await dialog.locator('#f-dose').fill('250');
+  await dialog.locator('#f-unit').selectOption('мкг');
+  await dialog.locator('#btnCourse').click();
+
+  const schedule = page.locator('#mSchedule');
+  await expect(schedule).toBeVisible();
+  await expect(schedule.locator('#c-repeat')).toHaveValue('');
+  await expect(schedule.locator('#c-start')).toHaveValue('');
+  await expect(schedule.locator('#c-days')).toHaveValue('');
+  await expect(schedule.locator('#c-interval')).toHaveValue('');
+  await expect(schedule.locator('#c-times')).toHaveValue('');
+  await expect(schedule.locator('#c-gen')).toBeDisabled();
+  await expect(schedule.locator('#c-timezone-note')).toContainText('часовому поясу устройства');
 });
