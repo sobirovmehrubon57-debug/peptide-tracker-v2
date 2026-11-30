@@ -579,7 +579,8 @@ function historyPopulatePreview(dates) {
       dose: weekdayDefault && weekdayDefault.dose != null ? weekdayDefault.dose : dose,
       unit: weekdayDefault && weekdayDefault.unit || unit,
       doseSource: weekdayDefault ? 'weekday-template' : 'top',
-      doseEdited: false
+      doseEdited: false,
+      doseTopValue: weekdayDefault ? null : dose
     };
   }).sort((left, right) => (left.date + 'T' + left.time).localeCompare(right.date + 'T' + right.time));
   renderHistoryPreview();
@@ -678,7 +679,8 @@ function historyDraftData() {
     entries: historyPreviewEntries.map(entry => ({
       date: entry.date, sourceDate: entry.sourceDate || entry.date, time: entry.time,
       dose: entry.dose, unit: entry.unit,
-      doseSource: entry.doseSource || 'top', doseEdited: Boolean(entry.doseEdited)
+      doseSource: entry.doseSource || 'top', doseEdited: Boolean(entry.doseEdited),
+      doseTopValue: entry.doseTopValue == null ? null : entry.doseTopValue
     })),
     updatedAt: new Date().toISOString()
   };
@@ -912,10 +914,17 @@ function bindHistoryEntryBuilder() {
     const unit = $('#f-unit').value || 'мг';
     let changed = false;
     historyPreviewEntries.forEach(entry => {
-      if (entry.doseEdited || entry.doseSource === 'weekday-template') return;
+      if (entry.doseSource === 'weekday-template') return;
+      const previousTopDose = entry.doseTopValue == null ? entry.dose : entry.doseTopValue;
+      if (entry.doseEdited || String(entry.dose == null ? '' : entry.dose) !== String(previousTopDose == null ? '' : previousTopDose)) {
+        entry.doseEdited = true;
+        entry.doseSource = 'manual';
+        return;
+      }
       entry.dose = dose;
       entry.unit = unit;
       entry.doseSource = 'top';
+      entry.doseTopValue = dose;
       changed = true;
     });
     if (changed) {
