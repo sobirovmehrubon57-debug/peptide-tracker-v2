@@ -38,7 +38,7 @@ test("loading state is described without claiming a successful sync", () => {
   });
   assert.match(view.summary, /Проверяем/);
   assert.match(row(view, "Worker / D1").status, /Проверка/);
-  assert.notMatch(view.summary, /подтверждена/);
+  assert.doesNotMatch(view.summary, /подтверждена/);
 });
 
 test("server and health errors use generic messages without exposing raw error details", () => {
