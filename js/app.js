@@ -1795,7 +1795,7 @@ $('#fileBackup').onchange = e => {
     try { integrity = await BackupValidation.verifyBackupIntegrity(data); }
     catch(error) { integrity = { valid: false, errors: ['backup_integrity_check_failed'] }; }
     if (!integrity.valid) {
-      toast('Проверка SHA-256 не пройдена. Текущие данные не изменены; файл не восстановлен.');
+      toast('Не удалось подтвердить целостность резервной копии. Текущие данные не изменены; файл не восстановлен.');
       return;
     }
     const backupCounts = 'Проверка файла: препараты ' + data.peptides.length +
