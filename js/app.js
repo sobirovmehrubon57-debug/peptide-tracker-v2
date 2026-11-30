@@ -2995,7 +2995,7 @@ let pkTimelineInteraction=null;
 let pkTimelineDragging=false;
 function pkTimeLabel(ts){
  const d=new Date(ts);
- return d.toLocaleString('ru-RU',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})+' UTC';
+ return d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 }
 function formatUserReportedHours(hours){
  if(!Number.isFinite(Number(hours))||Number(hours)<0)return '—';
@@ -3260,7 +3260,7 @@ function renderHalfLifeReference(){
  const pending=related.filter(record=>record.status==='pending'&&Number.isFinite(new Date(record.datetimeISO).getTime())&&new Date(record.datetimeISO).getTime()>now);
  const skippedCount=related.filter(record=>record.status==='skipped').length;
  if($('#pkIntervalModeHint'))$('#pkIntervalModeHint').textContent=
-  'Используются только завершённые записи: реальные дата/время (UTC), фактическая доза и единицы. Включено '+logged.length+
+  'Используются только завершённые записи: фактические дата/время, доза и единицы. Время отображается по часовому поясу устройства. Включено '+logged.length+
   ' записей; исключено из-за пути '+routeExcluded.length+', неподдерживаемых единиц '+unitExcluded.length+
   ', выхода за исследованный диапазон доз '+doseExcluded.length+
   '. Будущие планы ('+pending.length+') и пропущенные записи ('+skippedCount+') не входят в кривую.';
@@ -3325,7 +3325,7 @@ function renderHalfLifeReference(){
  const selectedSlider=Math.round((elapsed-xStart)/domain*1000);
  if(slider){slider.disabled=false;slider.min='0';slider.max='1000';slider.step='1';slider.value=String(Math.max(0,Math.min(1000,selectedSlider)));}
  const selectedTime=baseTime+elapsed*HOUR;
- if(sliderLabel)sliderLabel.textContent='Двигайте ползунок или курсор по графику, чтобы выбрать дату и время (UTC)';
+ if(sliderLabel)sliderLabel.textContent='Двигайте ползунок или курсор по графику, чтобы выбрать дату и время (местное время устройства)';
  const atSelection=scenarios.map(s=>PKModel.sumApparentAmountMg(elapsed,s,events));
  const currentValues=scenarios.map(s=>PKModel.sumApparentAmountMg(nowElapsed,s,events));
  const currentAverage=currentValues.reduce((sum,v)=>sum+v,0)/currentValues.length;
@@ -3349,10 +3349,10 @@ function renderHalfLifeReference(){
  for(let n=0;n<=2;n++){
   const time=xStart+domain*n/2;
   const tickDate=new Date(baseTime+time*HOUR);
-  const date=tickDate.toLocaleDateString('ru-RU',{timeZone:'UTC',day:'2-digit',month:'2-digit'});
-  const clock=tickDate.toLocaleTimeString('ru-RU',{timeZone:'UTC',hour:'2-digit',minute:'2-digit'});
+  const date=tickDate.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'});
+  const clock=tickDate.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
   ctx.fillText(date,x(time),H-23);
-  ctx.fillText(clock+' UTC',x(time),H-8);
+  ctx.fillText(clock,x(time),H-8);
  }
  const center=times.map((time,index)=>({
   time,

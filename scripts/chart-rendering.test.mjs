@@ -130,11 +130,14 @@ test("human and user-entered half-life values are displayed in separate registry
   ]) assert.ok(app.includes(fragment), "missing registry fragment: " + fragment);
 });
 
-test("PK timeline uses UTC and excludes dose records outside the human evidence dose range",()=>{
-  assert.match(app,/timeZone:'UTC'/);
+test("PK timeline uses device-local time and excludes dose records outside the human evidence dose range",()=>{
+  assert.match(app,/function pkTimeLabel\(ts\)[\s\S]*?toLocaleString\('ru-RU',\{day:/);
+  assert.match(app,/toLocaleDateString\('ru-RU',\{day:/);
+  assert.match(app,/toLocaleTimeString\('ru-RU',\{hour:/);
+  assert.doesNotMatch(app,/timeZone:'UTC'/);
   assert.match(app,/doseRangeMg/);
   assert.match(app,/doseExcluded/);
-  assert.match(app,/реальные дата\/время \(UTC\)/);
+  assert.match(app,/Время отображается по часовому поясу устройства/);
   assert.ok(app.includes("pkTimeLabel(selectedTime)"));
 });
 
