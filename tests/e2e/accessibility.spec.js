@@ -54,7 +54,7 @@ async function auditVisibleControls(page, surface) {
 }
 
 async function expectActiveScreenHeading(page, screen) {
-  const heading = page.locator('#screen-' + screen + ' .screen-title');
+  const heading = page.locator('#screen-' + screen + ' .screen-title').first();
   await expect(heading).toBeVisible();
   await expect(heading).toHaveAttribute('role', 'heading');
   await expect(heading).toHaveAttribute('aria-level', '2');
@@ -80,6 +80,8 @@ test('primary screens expose named navigation, headings and labelled controls', 
   await page.locator('#myInjectionTabs [data-my-view="chart"]').click();
   await expect(page.locator('#screen-chart')).toHaveClass(/active/);
   await expectActiveScreenHeading(page, 'chart');
+  await expect(page.locator('#chartTitle')).toHaveAttribute('role', 'heading');
+  await expect(page.locator('#chartTitle')).toHaveAttribute('aria-level', '3');
   await auditVisibleControls(page, 'personal chart');
 
   await page.locator('#btnStats').click();
