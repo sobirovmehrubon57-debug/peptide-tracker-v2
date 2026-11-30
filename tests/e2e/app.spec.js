@@ -422,6 +422,41 @@ test('top-level dose entered after selecting historical dates syncs untouched ro
   await dialog.getByRole('button', { name: 'Отмена' }).click();
 });
 
+test('historical entry modal remains scrollable on a narrow phone viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog = page.locator('#mInj');
+  await dialog.locator('#f-search').fill('BPC157');
+  await dialog.locator('#f-pep-results label.pep-search-result')
+    .filter({ hasText: 'BPC-157' }).first().click();
+
+  await dialog.locator('#f-history-toggle').click();
+  await dialog.locator('#f-history-calendar [data-history-date="2026-11-03"]').click();
+  await dialog.locator('#f-history-calendar [data-history-date="2026-11-07"]').click();
+
+  const sheet = dialog.locator('.sheet');
+  const doseField = dialog.locator('#f-history-preview [data-history-field="dose"]').first();
+  await doseField.scrollIntoViewIfNeeded();
+  await expect(doseField).toBeInViewport();
+  await doseField.fill('0.45');
+  await expect(doseField).toHaveValue('0.45');
+
+  const scrollState = await sheet.evaluate(el => ({
+    scrollable: el.scrollHeight > el.clientHeight,
+    scrollTop: el.scrollTop,
+    clientHeight: el.clientHeight,
+    scrollHeight: el.scrollHeight
+  }));
+  expect(scrollState.scrollable).toBeTruthy();
+  expect(scrollState.scrollTop).toBeGreaterThan(0);
+
+  await sheet.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(dialog.locator('#f-save')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Отмена' })).toBeInViewport();
+  await dialog.getByRole('button', { name: 'Отмена' }).click();
+});
+
 test('historical calendar supports multi-date entry with individual dose edits', async ({ page }) => {
   await page.locator('#nav button[data-screen="today"]').click();
   await page.locator('#btnAddToday').click();
