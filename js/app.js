@@ -677,7 +677,8 @@ function historyDraftData() {
     weekdayDefaults: historyTemplateWeekdayDefaults,
     entries: historyPreviewEntries.map(entry => ({
       date: entry.date, sourceDate: entry.sourceDate || entry.date, time: entry.time,
-      dose: entry.dose, unit: entry.unit
+      dose: entry.dose, unit: entry.unit,
+      doseSource: entry.doseSource || 'top', doseEdited: Boolean(entry.doseEdited)
     })),
     updatedAt: new Date().toISOString()
   };
