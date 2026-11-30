@@ -274,6 +274,12 @@ async function handleSync(request, env, origin, allowedOrigin) {
 }
 
 
+async function secretFingerprint(value) {
+  if (typeof value !== "string") return null;
+  const digest = await crypto.subtle.digest("SHA-256", TEXT_ENCODER.encode(value));
+  return [...new Uint8Array(digest)].slice(0, 8).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 async function handleTelegramSetup(request, env) {
   if (request.method !== "POST") {
     return new Response("Method Not Allowed", { status: 405, headers: { "Allow": "POST" } });
@@ -286,6 +292,10 @@ async function handleTelegramSetup(request, env) {
     return new Response("Unauthorized", { status: 401 });
   }
 
+  console.info("Telegram webhook setup secret fingerprint:", {
+    configuredLength: env.TELEGRAM_WEBHOOK_SECRET.length,
+    configuredFingerprint: await secretFingerprint(env.TELEGRAM_WEBHOOK_SECRET)
+  });
   const webhookUrl = new URL("/telegram/webhook", request.url).toString();
   const telegramResponse = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/setWebhook", {
     method: "POST",
@@ -324,8 +334,18 @@ async function handleTelegramWebhook(request, env) {
 
   const suppliedSecret = request.headers.get("X-Telegram-Bot-Api-Secret-Token");
   if (!suppliedSecret || suppliedSecret !== env.TELEGRAM_WEBHOOK_SECRET) {
+    console.warn("Telegram webhook secret mismatch:", {
+      suppliedLength: suppliedSecret ? suppliedSecret.length : 0,
+      configuredLength: env.TELEGRAM_WEBHOOK_SECRET.length,
+      suppliedFingerprint: suppliedSecret ? await secretFingerprint(suppliedSecret) : null,
+      configuredFingerprint: await secretFingerprint(env.TELEGRAM_WEBHOOK_SECRET)
+    });
     return new Response("Unauthorized", { status: 401 });
   }
+  console.info("Telegram webhook secret accepted:", {
+    suppliedLength: suppliedSecret.length,
+    fingerprint: await secretFingerprint(suppliedSecret)
+  });
 
   let update;
   try {
