@@ -26,7 +26,7 @@ test("revision conflict requires an explicit copy check and never looks synced",
     telegramAvailable: true, serverSyncState: "paused", pauseReason: "conflict",
     queued: true, serverRevision: 7
   });
-  assert.match(view.summary, /конфликт версий/);
+  assert.match(view.summary, /разные версии данных/);
   assert.match(row(view, "Очередь синхронизации").status, /конфликт/);
   assert.equal(view.retryLabel, "Проверить конфликт");
   assert.equal(view.retryEnabled, true);
