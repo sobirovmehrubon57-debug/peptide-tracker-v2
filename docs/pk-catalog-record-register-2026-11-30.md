@@ -43,7 +43,7 @@ The count of 15 already present means a current app PK implementation, not merel
 | `thymosin_alpha1` — Thymosin alpha-1 | `d13` | `A_verify` | SC | t½, Tmax, V/F | 0 | Requires source/parameter verification | V/F сверить с первоисточником | Rost 1999, PMID 10027483, n=9, 900 мкг/м² |
 | `ipamorelin` — Ipamorelin | `d4` | `B_relative_percent` | SC | t½ | 0 | Requires source/parameter verification | — | Vss 0.22 л/кг, CL 0.078 л/ч/кг (в/в) |
 | `ghrp6` — GHRP-6 | `d6` | `B_relative_percent` | SC | t½ | 0 | Requires source/parameter verification | — | в/в, n=9 |
-| `hexarelin` — Hexarelin | `d16` | `B_relative_percent` | SC | t½ | 0 | Requires source/parameter verification | — | t½ 76±9 мин (в/в) |
+| `hexarelin` — Hexarelin | `d16` | `C_D_no_chart` | — | — | 0 | Not eligible for human absolute-PK chart | — | Human: only GH-response PD (~55 мин), not peptide PK; dog t½ 120 мин IV and rat t½ 75.9 ± 9.3 мин IV are nonclinical only |
 | `pramlintide` — Pramlintide | `d26` | `B_relative_percent` | SC | t½, Tmax | 0 | Requires source/parameter verification | — | F 30–40%, V не найден |
 | `cagrilintide` — Cagrilintide | `d54` | `B_relative_percent` | SC weekly | t½, Tmax | 0 | Requires source/parameter verification | первоисточник Lau 2021 | источник неофициальный |
 | `abaloparatide` — Abaloparatide | `d62` | `B_relative_percent` | SC | t½ | 0 | Requires source/parameter verification | Tmax и V/F из инструкции FDA | t½ неофициально |
@@ -116,3 +116,7 @@ Before a candidate can be imported, independently verify each parameter against 
 - No dose, frequency or course guidance is included.
 
 Generated from the supplied JSON/CSV inventory and checked-in app catalogue on 2026-11-30. This document intentionally preserves unresolved issues instead of inventing source URLs or parameter values.
+ 
+## Hexarelin classification correction (2026-11-30)
+
+The detailed source review found that the prior app override assigned the 120-minute terminal half-life from PMID 8545255 to humans. The PubMed abstract states that the in vivo PK experiments were performed in dogs. The rat disposition study (PMID 10611139) reports 75.9 ± 9.3 minutes after IV dosing and SC bioavailability 64%. The human study PMID 7957536 measured the decline of plasma growth-hormone response, not hexarelin plasma concentrations. The record is therefore reclassified as **not eligible for a human PK graph**: human t½ remains unknown and animal values are shown only as nonclinical evidence.
