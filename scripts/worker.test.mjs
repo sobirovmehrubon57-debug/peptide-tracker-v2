@@ -352,3 +352,57 @@ test("Telegram webhook acknowledges unrelated updates without sending a message"
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("Telegram setup endpoint requires the setup secret", async () => {
+  const response = await Worker.fetch(
+    new Request("https://peptide-tracker-api.example.workers.dev/telegram/setup", {
+      method: "POST"
+    }),
+    {
+      TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+      TELEGRAM_WEBHOOK_SECRET: "test-webhook-secret"
+    }
+  );
+  assert.equal(response.status, 401);
+});
+
+test("Telegram setup registers the webhook using the configured Telegram secret", async () => {
+  const originalFetch = globalThis.fetch;
+  let telegramRequest;
+  globalThis.fetch = async (url, options) => {
+    telegramRequest = { url: String(url), options };
+    return new Response(JSON.stringify({ ok: true, result: true }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
+  };
+
+  try {
+    const response = await Worker.fetch(
+      new Request("https://peptide-tracker-api.example.workers.dev/telegram/setup", {
+        method: "POST",
+        headers: { "X-Telegram-Setup-Secret": "test-webhook-secret" }
+      }),
+      {
+        TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+        TELEGRAM_WEBHOOK_SECRET: "test-webhook-secret"
+      }
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      ok: true,
+      webhook: "https://peptide-tracker-api.example.workers.dev/telegram/webhook"
+    });
+    assert.equal(
+      telegramRequest.url,
+      "https://api.telegram.org/bot" + BOT_TOKEN + "/setWebhook"
+    );
+    const payload = JSON.parse(telegramRequest.options.body);
+    assert.equal(payload.url, "https://peptide-tracker-api.example.workers.dev/telegram/webhook");
+    assert.equal(payload.secret_token, "test-webhook-secret");
+    assert.deepEqual(payload.allowed_updates, ["message"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
