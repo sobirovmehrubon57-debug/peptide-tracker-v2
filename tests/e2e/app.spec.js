@@ -474,7 +474,10 @@ test('historical weekday repeat supports Tuesday and Saturday, exclusions and re
   await dialog.locator('#f-history-toggle').click();
   await dialog.locator('#f-history-template').selectOption({ label: 'Вторник и суббота' });
   await dialog.locator('#f-history-template-apply').click();
-  await expect(dialog.locator('#f-history-preview .history-preview-row')).toHaveCount(3);
+  const reappliedRows = dialog.locator('#f-history-preview .history-preview-row');
+  await expect(reappliedRows).toHaveCount(3);
+  await expect(reappliedRows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('0.3');
+  await expect(reappliedRows.nth(0).locator('[data-history-field="unit"]')).toHaveValue('мг');
   await dialog.getByRole('button', { name: 'Отмена' }).click();
 });
 
