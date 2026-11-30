@@ -391,6 +391,37 @@ test('backup import rejects an incomplete snapshot without changing saved record
   expect(await page.evaluate(() => localStorage.getItem('pt_injections'))).toBe(before);
 });
 
+test('top-level dose entered after selecting historical dates syncs untouched rows', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog = page.locator('#mInj');
+  await dialog.locator('#f-search').fill('BPC157');
+  await dialog.locator('#f-pep-results label.pep-search-result').filter({ hasText: 'BPC-157' }).first().click();
+
+  await dialog.locator('#f-history-toggle').click();
+  await dialog.locator('#f-history-calendar [data-history-date="2026-11-03"]').click();
+  await dialog.locator('#f-history-calendar [data-history-date="2026-11-07"]').click();
+  let rows = dialog.locator('#f-history-preview .history-preview-row');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('');
+
+  await dialog.locator('#f-dose').fill('0.25');
+  rows = dialog.locator('#f-history-preview .history-preview-row');
+  await expect(rows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('0.25');
+  await expect(rows.nth(1).locator('[data-history-field="dose"]')).toHaveValue('0.25');
+
+  const rowDoseField = rows.nth(0).locator('[data-history-field="dose"]');
+  await rowDoseField.scrollIntoViewIfNeeded();
+  await rowDoseField.click();
+  await rowDoseField.fill('0.4');
+  await expect(rowDoseField).toHaveValue('0.4');
+  await dialog.locator('#f-dose').fill('0.3');
+  rows = dialog.locator('#f-history-preview .history-preview-row');
+  await expect(rows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('0.4');
+  await expect(rows.nth(1).locator('[data-history-field="dose"]')).toHaveValue('0.3');
+  await dialog.getByRole('button', { name: 'Отмена' }).click();
+});
+
 test('historical calendar supports multi-date entry with individual dose edits', async ({ page }) => {
   await page.locator('#nav button[data-screen="today"]').click();
   await page.locator('#btnAddToday').click();

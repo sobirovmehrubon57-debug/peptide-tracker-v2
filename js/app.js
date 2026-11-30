@@ -522,6 +522,9 @@ $('#f-status').onclick = e => {
 const HISTORY_DRAFT_KEY = 'pt_historical_entry_draft';
 let historyMode = 'dates', historySelectedDates = [], historyExcludedDates = [], historyPreviewEntries = [];
 let historyPreviousStatus = 'pending', historyTemplateWeekdayDefaults = {};
+// Keep per-date manual overrides outside the rendered rows so a top-dose
+// refresh cannot overwrite them during a preview re-render.
+let historyManualDoseOverrides = new Map();
 let historyCalendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let historyBulkActive = false;
 
@@ -577,7 +580,10 @@ function historyPopulatePreview(dates) {
       date, sourceDate: date,
       time: weekdayDefault && weekdayDefault.time || time,
       dose: weekdayDefault && weekdayDefault.dose != null ? weekdayDefault.dose : dose,
-      unit: weekdayDefault && weekdayDefault.unit || unit
+      unit: weekdayDefault && weekdayDefault.unit || unit,
+      doseSource: weekdayDefault ? 'weekday-template' : 'top',
+      doseEdited: false,
+      doseTopValue: weekdayDefault ? null : dose
     };
   }).sort((left, right) => (left.date + 'T' + left.time).localeCompare(right.date + 'T' + right.time));
   renderHistoryPreview();
@@ -628,6 +634,22 @@ function renderHistoryPreview() {
       '</div>'
     ).join('');
   }
+  // Bind manual-dose markers directly to the rendered controls. This makes the
+  // override reliable even when a WebView delays or alters delegated change events.
+  panel.querySelectorAll('[data-history-field="dose"], [data-history-field="unit"]').forEach(field => {
+    const markManualOverride = () => {
+      const row = field.closest('[data-history-row]');
+      const entry = row && historyPreviewEntries[Number(row.dataset.historyRow)];
+      if (!entry) return;
+      entry[field.dataset.historyField] = field.value;
+      entry.doseEdited = true;
+      entry.doseSource = 'manual';
+      historyManualDoseOverrides.set(String(entry.sourceDate || entry.date), { dose: entry.dose, unit: entry.unit });
+      saveHistoryDraft();
+    };
+    field.addEventListener('input', markManualOverride);
+    field.addEventListener('change', markManualOverride);
+  });
   const saveButton = $('#f-save');
   if (saveButton && historyBulkActive) {
     saveButton.textContent = count ? 'Сохранить записи (' + count + ')' : 'Сохранить историю';
@@ -675,7 +697,9 @@ function historyDraftData() {
     weekdayDefaults: historyTemplateWeekdayDefaults,
     entries: historyPreviewEntries.map(entry => ({
       date: entry.date, sourceDate: entry.sourceDate || entry.date, time: entry.time,
-      dose: entry.dose, unit: entry.unit
+      dose: entry.dose, unit: entry.unit,
+      doseSource: entry.doseSource || 'top', doseEdited: Boolean(entry.doseEdited),
+      doseTopValue: entry.doseTopValue == null ? null : entry.doseTopValue
     })),
     updatedAt: new Date().toISOString()
   };
@@ -852,6 +876,9 @@ function restoreHistoryDraft() {
   historyTemplateWeekdayDefaults = draft.weekdayDefaults && typeof draft.weekdayDefaults === 'object'
     ? Object.assign({}, draft.weekdayDefaults) : {};
   historyPreviewEntries = draft.entries.map(entry => Object.assign({}, entry, { sourceDate: entry.sourceDate || entry.date }));
+  historyManualDoseOverrides = new Map(historyPreviewEntries
+    .filter(entry => entry.doseEdited || entry.doseSource === 'manual')
+    .map(entry => [String(entry.sourceDate || entry.date), { dose: entry.dose, unit: entry.unit }]));
   historyCalendarCursor = historySelectedDates.length
     ? new Date(Number(historySelectedDates[0].slice(0, 4)), Number(historySelectedDates[0].slice(5, 7)) - 1, 1)
     : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
@@ -903,6 +930,56 @@ function bindHistoryEntryBuilder() {
     historyGeneratePreview();
     saveHistoryDraft();
   });
+  function syncHistoryTopDose() {
+    if (!historyBulkActive || !historyPreviewEntries.length) return;
+    const dose = historyDefaultDose();
+    const unit = $('#f-unit').value || 'мг';
+    let changed = false;
+    historyPreviewEntries.forEach((entry, index) => {
+      if (entry.doseSource === 'weekday-template') return;
+      const manualOverride = historyManualDoseOverrides.get(String(entry.sourceDate || entry.date));
+      if (manualOverride) {
+        entry.dose = manualOverride.dose;
+        entry.unit = manualOverride.unit;
+        entry.doseEdited = true;
+        entry.doseSource = 'manual';
+        return;
+      }
+      // Read the live preview controls before syncing. This is a final safeguard
+      // for WebViews where an input event may not reach the row's listener.
+      const row = $('#f-history-preview').querySelector('[data-history-row="' + index + '"]');
+      const doseField = row && row.querySelector('[data-history-field="dose"]');
+      const unitField = row && row.querySelector('[data-history-field="unit"]');
+      if (doseField && String(doseField.value) !== String(entry.dose == null ? '' : entry.dose)) {
+        entry.dose = doseField.value;
+        entry.doseEdited = true;
+        entry.doseSource = 'manual';
+      }
+      if (unitField && String(unitField.value) !== String(entry.unit == null ? '' : entry.unit)) {
+        entry.unit = unitField.value;
+        entry.doseEdited = true;
+        entry.doseSource = 'manual';
+      }
+      const previousTopDose = entry.doseTopValue == null ? entry.dose : entry.doseTopValue;
+      if (entry.doseEdited || entry.doseSource === 'manual' || String(entry.dose == null ? '' : entry.dose) !== String(previousTopDose == null ? '' : previousTopDose)) {
+        entry.doseEdited = true;
+        entry.doseSource = 'manual';
+        return;
+      }
+      entry.dose = dose;
+      entry.unit = unit;
+      entry.doseSource = 'top';
+      entry.doseTopValue = dose;
+      changed = true;
+    });
+    if (changed) {
+      renderHistoryPreview();
+      saveHistoryDraft();
+    }
+  }
+  $('#f-dose').addEventListener('input', syncHistoryTopDose);
+  $('#f-dose').addEventListener('change', syncHistoryTopDose);
+  $('#f-unit').addEventListener('change', syncHistoryTopDose);
   $('#f-history-preview').addEventListener('input', event => {
     const field = event.target.closest('[data-history-field]');
     const row = event.target.closest('[data-history-row]');
@@ -910,14 +987,23 @@ function bindHistoryEntryBuilder() {
     const entry = historyPreviewEntries[Number(row.dataset.historyRow)];
     if (!entry) return;
     entry[field.dataset.historyField] = field.value;
+    if (field.dataset.historyField === 'dose' || field.dataset.historyField === 'unit') {
+      entry.doseEdited = true;
+      entry.doseSource = 'manual';
+    }
     saveHistoryDraft();
   });
   $('#f-history-preview').addEventListener('change', event => {
     const field = event.target.closest('[data-history-field]');
-    if (!field || field.dataset.historyField !== 'unit') return;
+    if (!field || !['dose', 'unit'].includes(field.dataset.historyField)) return;
     const row = event.target.closest('[data-history-row]');
     const entry = row && historyPreviewEntries[Number(row.dataset.historyRow)];
-    if (entry) { entry.unit = field.value; saveHistoryDraft(); }
+    if (entry) {
+      entry[field.dataset.historyField] = field.value;
+      entry.doseEdited = true;
+      entry.doseSource = 'manual';
+      saveHistoryDraft();
+    }
   });
   $('#f-history-preview').addEventListener('click', event => {
     const button = event.target.closest('[data-history-remove]');
@@ -957,6 +1043,7 @@ function openInjection(id){
   historySelectedDates = [];
   historyExcludedDates = [];
   historyPreviewEntries = [];
+  historyManualDoseOverrides = new Map();
   historyTemplateWeekdayDefaults = {};
   historyCalendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   $('#f-bulk-fields').hidden = true;
