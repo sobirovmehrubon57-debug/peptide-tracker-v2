@@ -11,7 +11,7 @@ async function auditVisibleControls(page, surface) {
       }
       return true;
     };
-    const text = value => String(value || '').replace(/\\s+/g, ' ').trim();
+    const text = value => String(value || '').replace(/\s+/g, ' ').trim();
     const referencedText = element => {
       const ids = text(element.getAttribute('aria-labelledby')).split(' ').filter(Boolean);
       return ids.map(id => document.getElementById(id)?.textContent || '').join(' ');
