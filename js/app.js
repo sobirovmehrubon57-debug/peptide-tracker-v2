@@ -916,7 +916,7 @@ function bindHistoryEntryBuilder() {
     historyPreviewEntries.forEach(entry => {
       if (entry.doseSource === 'weekday-template') return;
       const previousTopDose = entry.doseTopValue == null ? entry.dose : entry.doseTopValue;
-      if (entry.doseEdited || String(entry.dose == null ? '' : entry.dose) !== String(previousTopDose == null ? '' : previousTopDose)) {
+      if (entry.doseEdited || entry.doseSource === 'manual' || String(entry.dose == null ? '' : entry.dose) !== String(previousTopDose == null ? '' : previousTopDose)) {
         entry.doseEdited = true;
         entry.doseSource = 'manual';
         return;
@@ -950,11 +950,11 @@ function bindHistoryEntryBuilder() {
   });
   $('#f-history-preview').addEventListener('change', event => {
     const field = event.target.closest('[data-history-field]');
-    if (!field || field.dataset.historyField !== 'unit') return;
+    if (!field || !['dose', 'unit'].includes(field.dataset.historyField)) return;
     const row = event.target.closest('[data-history-row]');
     const entry = row && historyPreviewEntries[Number(row.dataset.historyRow)];
     if (entry) {
-      entry.unit = field.value;
+      entry[field.dataset.historyField] = field.value;
       entry.doseEdited = true;
       entry.doseSource = 'manual';
       saveHistoryDraft();
