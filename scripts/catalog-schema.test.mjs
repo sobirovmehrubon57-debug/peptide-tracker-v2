@@ -340,8 +340,13 @@ test("curated PK values are route/formulation-specific and unknowns stay null", 
   assert.equal(ghrp6.pkDetails.human.route, "IV bolus");
   assert.deepEqual(pt141.halfLifeRangeHours, [1.9, 4.0]);
   assert.ok(Math.abs(tesamorelin.halfLifeHours - 11 / 60) < 1e-8);
-  assert.equal(hexarelin.halfLifeHours, 2);
-  assert.equal(hexarelin.pkDetails.human.confidence, "moderate");
+  assert.equal(hexarelin.halfLifeHours, null);
+  assert.equal(hexarelin.pkEvidence, "preclinical");
+  assert.equal(hexarelin.pkDetails.human.status, "not_established");
+  assert.equal(hexarelin.pkDetails.human.graphEligible, false);
+  assert.equal(hexarelin.pkDetails.nonclinical.length, 2);
+  assert.equal(hexarelin.pkDetails.nonclinical[0].species, "Dog");
+  assert.equal(hexarelin.pkDetails.nonclinical[1].species, "Rat");
   assert.equal(ss31.halfLifeHours, 2.8);
   assert.equal(ss31.pkEvidence, "human_study");
   assert.equal(survodutide.halfLifeHours, null);
