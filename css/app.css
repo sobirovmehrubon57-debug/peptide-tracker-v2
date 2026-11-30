@@ -469,24 +469,21 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .historical-bulk-fields p{margin:7px 0 0;line-height:1.4}
 #f-bulk-fields[hidden]{display:none!important}
 
-
-/* Private, non-content sync diagnostics shown only in Settings. */
-.sync-diagnostics-head{align-items:flex-start;gap:10px}
-.sync-diagnostics-head .grow{min-width:0}
-#syncDiagnosticsSummary{margin-top:5px;line-height:1.4}
-#syncDiagnosticsSummary[data-tone="success"]{color:var(--good)}
-#syncDiagnosticsSummary[data-tone="warning"]{color:var(--warn)}
-#syncDiagnosticsSummary[data-tone="error"]{color:var(--bad)}
-#btnSyncRetry{flex:0 0 auto;min-height:42px;width:auto;padding:8px 11px;font-size:12px}
-#btnSyncRetry:disabled{opacity:.55;cursor:not-allowed}
-.sync-diagnostics-rows{display:grid;gap:8px;margin-top:12px}
-.sync-diagnostic-row{min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
-.sync-diagnostic-row>div:first-child{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-.sync-diagnostic-row b{font-size:12px;line-height:1.35}
-.sync-diagnostic-row strong{font-size:11px;text-align:right;line-height:1.35}
-.sync-diagnostic-row[data-tone="success"] strong{color:var(--good)}
-.sync-diagnostic-row[data-tone="warning"] strong{color:var(--warn)}
-.sync-diagnostic-row[data-tone="error"] strong{color:var(--bad)}
-.sync-diagnostic-row p{margin:5px 0 0;color:var(--muted);font-size:11px;line-height:1.4}
-.sync-diagnostics-note{margin:9px 0 0;line-height:1.4}
-@media(max-width:360px){.sync-diagnostics-head{flex-wrap:wrap}.sync-diagnostics-head #btnSyncRetry{width:100%}.sync-diagnostic-row>div:first-child{gap:5px}.sync-diagnostic-row b,.sync-diagnostic-row strong{font-size:10px}}
+.schedule-weekdays{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:8px 0}
+.schedule-weekdays label{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;padding:8px 5px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text);font-size:12px}
+.schedule-weekdays input{width:auto;min-width:16px;margin:0;padding:0;accent-color:var(--accent)}
+#c-preview{padding:8px 10px;border-radius:10px;background:var(--panel2);line-height:1.4}
+#mSchedule .sheet{max-height:90vh;overflow-y:auto}
+.course-calendar{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.course-calendar[hidden]{display:none!important}
+.course-calendar-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.course-calendar-nav b{font-size:13px;text-transform:capitalize}
+.course-calendar-nav .btn{min-width:36px;padding:6px 10px}
+.course-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.course-calendar-weekday{text-align:center;color:var(--muted);font-size:10px;padding:4px 0}
+.course-calendar-empty{min-height:44px}
+.course-calendar-day{min-height:44px;padding:4px 2px;border-radius:8px;background:var(--panel);border:1px solid transparent;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;overflow:hidden}
+.course-calendar-day.has-events{border-color:var(--accent);background:rgba(77,163,255,.08)}
+.course-calendar-day>span{font-size:12px;font-weight:600}
+.course-calendar-day small{font-size:8px;color:var(--muted);white-space:nowrap}
+@media(max-width:380px){.schedule-weekdays{grid-template-columns:repeat(3,minmax(0,1fr))}.course-calendar-day small{font-size:7px}}
