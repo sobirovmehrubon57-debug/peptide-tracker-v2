@@ -30,6 +30,24 @@ test('all primary navigation screens open', async ({ page }) => {
   }
 });
 
+test('settings show a compact save status and keep technical diagnostics collapsed', async ({ page }) => {
+  await page.locator('#btnSettings').click();
+  const settings = page.locator('#screen-settings');
+  await expect(settings).toHaveClass(/active/);
+
+  const status = settings.locator('#syncDiagnostics');
+  await expect(status.locator('#syncDiagnosticsTitle')).toHaveText('Сохранение данных');
+  await expect(status.locator('#syncDiagnosticsSummary')).toBeVisible();
+
+  const details = status.locator('details.sync-diagnostics-details');
+  await expect(details).not.toHaveAttribute('open', '');
+  await expect(details.locator('#syncDiagnosticsRows')).toBeHidden();
+
+  await details.locator('summary').click();
+  await expect(details.locator('#syncDiagnosticsRows')).toBeVisible();
+  await expect(details.locator('#btnSyncRetry')).toBeVisible();
+});
+
 
 
 
