@@ -928,8 +928,23 @@ function bindHistoryEntryBuilder() {
     const dose = historyDefaultDose();
     const unit = $('#f-unit').value || 'мг';
     let changed = false;
-    historyPreviewEntries.forEach(entry => {
+    historyPreviewEntries.forEach((entry, index) => {
       if (entry.doseSource === 'weekday-template') return;
+      // Read the live preview controls before syncing. This is a final safeguard
+      // for WebViews where an input event may not reach the row's listener.
+      const row = $('#f-history-preview').querySelector('[data-history-row="' + index + '"]');
+      const doseField = row && row.querySelector('[data-history-field="dose"]');
+      const unitField = row && row.querySelector('[data-history-field="unit"]');
+      if (doseField && String(doseField.value) !== String(entry.dose == null ? '' : entry.dose)) {
+        entry.dose = doseField.value;
+        entry.doseEdited = true;
+        entry.doseSource = 'manual';
+      }
+      if (unitField && String(unitField.value) !== String(entry.unit == null ? '' : entry.unit)) {
+        entry.unit = unitField.value;
+        entry.doseEdited = true;
+        entry.doseSource = 'manual';
+      }
       const previousTopDose = entry.doseTopValue == null ? entry.dose : entry.doseTopValue;
       if (entry.doseEdited || entry.doseSource === 'manual' || String(entry.dose == null ? '' : entry.dose) !== String(previousTopDose == null ? '' : previousTopDose)) {
         entry.doseEdited = true;
