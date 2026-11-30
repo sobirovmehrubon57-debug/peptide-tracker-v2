@@ -78,3 +78,19 @@ If retention beyond Time Travel is required, design a separate D1-to-R2 export u
 ## Evidence and limits
 
 This runbook documents the repository configuration and official Cloudflare product behavior checked on 2026-11-30. It does **not** prove the actual database uses the production storage backend, does not identify the account plan, does not prove a remote export permission, and does not claim that any production restore has been performed.
+
+
+## Local synthetic migration/export/restore smoke drill
+
+The repository validation workflow now runs `python3 scripts/d1-sqlite-restore-drill.py`. The script uses Python's standard-library SQLite engine in a temporary directory and synthetic fixture rows only. It:
+
+1. applies both checked-in SQL migrations in order;
+2. checks the resulting `user_state` columns and JSON validity constraint;
+3. inserts one synthetic active row and one synthetic deletion tombstone;
+4. writes a temporary SQL dump and computes its SHA-256 digest;
+5. restores the dump into a second, isolated SQLite database;
+6. compares the rows, payload JSON, revision and tombstone timestamp, and runs SQLite `PRAGMA integrity_check`.
+
+This is a useful regression test for the repository's migration SQL and an ordinary SQLite dump/restore path. **It is not a Cloudflare D1 export or D1 restore drill.** It does not authenticate to Cloudflare, prove the production D1 backend version, verify the Workers plan or Time Travel retention, inspect production data, or validate Wrangler export/import permissions. The synthetic rows are discarded with the temporary directory and no SQL export is retained in CI artifacts.
+
+The actual remote D1 backup/recovery blocker therefore remains open: an authorized operator still needs to verify the actual database and provision a separate test D1 (or approved isolated test target), then perform and record a test-only remote export/import. No production restore is part of this test.

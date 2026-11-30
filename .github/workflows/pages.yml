@@ -29,6 +29,8 @@ jobs:
           node-version: 22
       - name: Validate HTML and local assets
         run: node scripts/validate.mjs
+      - name: Run synthetic local D1 migration/export/restore drill
+        run: python3 scripts/d1-sqlite-restore-drill.py
       - name: Test internal navigation and local anchors
         run: node --test scripts/navigation-audit.test.mjs
       - name: Test catalogue schema, brand search, comparison, PK evidence, device inventory, catalogue UX, chart rendering and cache busting
