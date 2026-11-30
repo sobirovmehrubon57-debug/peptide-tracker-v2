@@ -2675,7 +2675,22 @@ function renderCourses(){
       (pending&&!paused?'<button type="button" class="btn" data-a="shift">Сдвинуть на +1 день</button>':'')+
       '<button type="button" class="btn btn-danger" data-a="del">'+(pending?'Удалить курс':'Убрать')+'</button></div>'+
       '<div class="course-calendar" hidden></div>';
-    div.querySelector('[data-a="edit"]').addEventListener('click',event=>{event.preventDefault();event.stopPropagation();openScheduleEditor(course.id);});
+    div.querySelector('[data-a="edit"]').addEventListener('click',event=>{
+      event.preventDefault();event.stopPropagation();
+      const matchedCourse=courses.find(item=>String(item.id)===String(course.id));
+      const matchedRecords=injections.filter(record=>String(record.courseId)===String(course.id));
+      const candidate=matchedRecords.slice().sort((left,right)=>new Date(left.datetimeISO)-new Date(right.datetimeISO))[0];
+      const candidateCompound=candidate?byId(peptides,candidate.peptideId):null;
+      window.__scheduleEditDebug={
+        clicked:true,courseId:String(course.id),courseFound:!!matchedCourse,records:matchedRecords.length,
+        firstRecordId:candidate&&candidate.id||null,peptideId:candidate&&candidate.peptideId||null,
+        compoundFound:!!candidateCompound,canSchedule:!!candidateCompound&&canScheduleCompound(candidateCompound),
+        modalBefore:document.getElementById('mSchedule')?.className||''
+      };
+      openScheduleEditor(course.id);
+      window.__scheduleEditDebug.modalAfter=document.getElementById('mSchedule')?.className||'';
+      window.__scheduleEditDebug.toast=document.getElementById('toast')?.textContent||'';
+    });
     const pause=div.querySelector('[data-a="pause"]');
     if(pause)pause.onclick=()=>{course.paused=!course.paused;saveAll();renderAll();toast(course.paused?'Расписание приостановлено':'Расписание возобновлено');};
     const calendar=div.querySelector('.course-calendar');
