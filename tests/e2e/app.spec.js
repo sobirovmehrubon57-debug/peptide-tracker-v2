@@ -452,6 +452,8 @@ test('historical weekday repeat supports Tuesday and Saturday, exclusions and re
   await expect(dialog.locator('#f-history-reset-exclusions')).toBeVisible();
   await rows.nth(0).locator('[data-history-field="dose"]').fill('0.3');
   await rows.nth(0).locator('[data-history-field="unit"]').selectOption('мг');
+  await rows.nth(1).locator('[data-history-field="dose"]').fill('0.3');
+  await rows.nth(1).locator('[data-history-field="unit"]').selectOption('мг');
 
   await dialog.locator('#f-history-template-name').fill('Вторник и суббота');
   await dialog.locator('#f-history-template-save').click();
@@ -478,6 +480,16 @@ test('historical weekday repeat supports Tuesday and Saturday, exclusions and re
   await expect(reappliedRows).toHaveCount(3);
   await expect(reappliedRows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('0.3');
   await expect(reappliedRows.nth(0).locator('[data-history-field="unit"]')).toHaveValue('мг');
+  await dialog.locator('#f-history-start').fill('2026-11-03');
+  await dialog.locator('#f-history-end').fill('2026-11-14');
+  await dialog.locator('#f-history-generate').click();
+  const nextPeriodRows = dialog.locator('#f-history-preview .history-preview-row');
+  await expect(nextPeriodRows).toHaveCount(4);
+  await expect(nextPeriodRows.nth(0)).toHaveAttribute('data-history-date-row', '2026-11-03');
+  await expect(nextPeriodRows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('0.3');
+  await expect(nextPeriodRows.nth(0).locator('[data-history-field="unit"]')).toHaveValue('мг');
+  await expect(nextPeriodRows.nth(1).locator('[data-history-field="dose"]')).toHaveValue('250');
+  await expect(nextPeriodRows.nth(1).locator('[data-history-field="unit"]')).toHaveValue('мкг');
   await dialog.getByRole('button', { name: 'Отмена' }).click();
 });
 
