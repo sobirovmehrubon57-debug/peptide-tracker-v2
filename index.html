@@ -32,7 +32,7 @@
 <main>
   <!-- ====== ЭКРАН «Сегодня» ====== -->
   <section id="screen-today" class="screen active">
-    <div class="screen-title" id="todayTitle">Сегодня</div>
+    <div class="screen-title" role="heading" aria-level="2" id="todayTitle">Сегодня</div>
     <div id="todayList"></div>
     <div id="courseList"></div>
     <button class="btn btn-primary" id="btnAddToday" style="margin-top:6px">+ Добавить приём или инъекцию</button>
@@ -41,7 +41,7 @@
 
   <!-- ====== ЭКРАН «Мои инъекции» ====== -->
   <section id="screen-history" class="screen">
-    <div class="screen-title">Мой журнал</div>
+    <div class="screen-title" role="heading" aria-level="2">Мой журнал</div>
     <div class="seg my-injection-tabs" id="myInjectionTabs">
       <button type="button" data-my-view="history" class="on">Мои записи</button>
       <button type="button" data-my-view="chart">График</button>
@@ -54,14 +54,14 @@
     </div>
     <button class="btn btn-danger" id="btnOverdueReset" style="display:none; margin-bottom:12px">Показаны только просроченные · показать все</button>
     <button class="btn" id="btnOverdueAll" style="display:none; margin-bottom:12px">Отметить все просроченные как сделано</button>
-    <label style="margin-top:0">Фильтр по пептиду</label>
+    <label style="margin-top:0" for="histFilter">Фильтр по пептиду</label>
     <select id="histFilter"><option value="">Все пептиды</option></select>
     <div id="histList" style="margin-top:12px"></div>
   </section>
 
   <!-- ====== ЭКРАН «Пептиды» ====== -->
   <section id="screen-peptides" class="screen">
-    <div class="screen-title">Общий каталог</div>
+    <div class="screen-title" role="heading" aria-level="2">Общий каталог</div>
     <label style="margin-top:0" for="catalogSearch">Поиск по общему справочнику: название, синоним, код, мишень или механизм</label>
     <input id="catalogSearch" type="search" placeholder="Например: KK8398, BPC-157, FGFR3, GLP-1" autocomplete="off">
     <label for="catalogFocusArea">Направление / цель поиска</label>
@@ -196,7 +196,7 @@
 
   <!-- ====== ЛИЧНЫЙ ГРАФИК ИНЪЕКЦИЙ ====== -->
   <section id="screen-chart" class="screen">
-    <div class="screen-title">График моих инъекций</div>
+    <div class="screen-title" role="heading" aria-level="2">График моих инъекций</div>
     <div class="seg my-injection-tabs" id="myInjectionTabsChart">
       <button type="button" data-my-view="history">Мои записи</button>
       <button type="button" data-my-view="chart" class="on">График</button>
@@ -233,7 +233,7 @@
     <details class="card advanced-pk" id="advancedPk" open>
       <summary><b>Научная PK-модель</b><span class="muted small">Расчёт доступен не для каждого соединения: нужны совместимые человеческие данные</span></summary>
       <p class="muted small">Этот график пытается оценить модельное количество только там, где для конкретной формы и пути опубликованы совместимые человеческие t½, Tmax и apparent V/F или CL/F. Для остальных соединений остаётся доступной хронология записей выше — научные параметры не подменяются догадками.</p>
-      <div class="screen-title" id="chartTitle">Расчётное количество в модельном компартменте · мг-экв.</div>
+      <div class="screen-title" role="heading" aria-level="3" id="chartTitle">Расчётное количество в модельном компартменте · мг-экв.</div>
       <div class="card pk-reference-card" id="pkReferencePanel">
         <b>Фармакокинетика: пик, накопление и выведение</b>
         <p class="muted small" id="pkReferenceText">Выберите соединение: будут показаны только доступные для этой формы/пути человеческие PK-данные.</p>
@@ -284,31 +284,31 @@
 
   <!-- ====== ЭКРАН «Флаконы» ====== -->
   <section id="screen-vials" class="screen">
-    <div class="screen-title">Препараты и расходники</div>
+    <div class="screen-title" role="heading" aria-level="2">Препараты и расходники</div>
     <div id="vialList"></div>
     <button class="btn btn-primary" id="btnAddVial" style="margin-top:6px">+ Добавить запас</button>
   </section>
 
   <!-- ====== ЭКРАН «Статистика» ====== -->
   <section id="screen-stats" class="screen">
-    <div class="screen-title">Статистика и отчёт</div>
+    <div class="screen-title" role="heading" aria-level="2">Статистика и отчёт</div>
     <button class="btn" id="btnPrintReport" style="margin-bottom:12px">🖨 Печать / сохранить отчёт в PDF</button>
     <div class="row" style="gap:8px">
       <div class="card grow"><div class="muted small">Выполнено за 30 дней</div><b id="stPct" style="font-size:22px">—</b></div>
       <div class="card grow"><div class="muted small">Серия без пропусков</div><b id="stStreak" style="font-size:22px">—</b></div>
     </div>
     <div class="card"><div class="muted small" style="margin-bottom:8px">Последние 12 недель: зелёный — сделано, красный — пропуск</div><div class="heat" id="heat"></div></div>
-    <div class="screen-title">Побочки</div>
+    <div class="screen-title" role="heading" aria-level="2">Побочки</div>
     <div id="fxStats"></div>
-    <div class="screen-title">Дневник самочувствия</div>
+    <div class="screen-title" role="heading" aria-level="2">Дневник самочувствия</div>
     <div class="card">
       <div class="row">
-        <div class="grow"><label style="margin-top:0">Вес, кг</label><input type="number" id="d-w" step="any" inputmode="decimal"></div>
-        <div class="grow"><label style="margin-top:0">Сон, ч</label><input type="number" id="d-s" step="any" inputmode="decimal"></div>
-        <div class="grow"><label style="margin-top:0">Настроение</label><select id="d-m"><option value="">—</option><option value="1">😖</option><option value="2">😕</option><option value="3">😐</option><option value="4">🙂</option><option value="5">😄</option></select></div>
+        <div class="grow"><label style="margin-top:0" for="d-w">Вес, кг</label><input type="number" id="d-w" step="any" inputmode="decimal"></div>
+        <div class="grow"><label style="margin-top:0" for="d-s">Сон, ч</label><input type="number" id="d-s" step="any" inputmode="decimal"></div>
+        <div class="grow"><label style="margin-top:0" for="d-m">Настроение</label><select id="d-m"><option value="">—</option><option value="1">😖</option><option value="2">😕</option><option value="3">😐</option><option value="4">🙂</option><option value="5">😄</option></select></div>
       </div>
-      <label>Симптомы / самочувствие (необязательно)</label><textarea id="d-symptom" placeholder="Что заметили, когда началось, сколько продолжалось"></textarea>
-      <label>Выраженность симптома</label><select id="d-severity"><option value="">Не указана</option><option value="0">0 — нет</option><option value="1">1 — минимальная</option><option value="2">2 — лёгкая</option><option value="3">3 — умеренная</option><option value="4">4 — сильная</option><option value="5">5 — очень сильная</option></select>
+      <label for="d-symptom">Симптомы / самочувствие (необязательно)</label><textarea id="d-symptom" placeholder="Что заметили, когда началось, сколько продолжалось"></textarea>
+      <label for="d-severity">Выраженность симптома</label><select id="d-severity"><option value="">Не указана</option><option value="0">0 — нет</option><option value="1">1 — минимальная</option><option value="2">2 — лёгкая</option><option value="3">3 — умеренная</option><option value="4">4 — сильная</option><option value="5">5 — очень сильная</option></select>
       <button class="btn btn-primary" id="d-save" style="margin-top:12px">Сохранить за сегодня</button>
     </div>
     <div class="card"><div class="muted small" style="margin-bottom:6px">Вес; линии — дни с инъекциями</div><canvas id="weightCanvas" style="width:100%; height:160px; display:block"></canvas></div>
@@ -317,13 +317,13 @@
 
   <!-- ====== ЭКРАН «Настройки» ====== -->
   <section id="screen-settings" class="screen">
-    <div class="screen-title">Настройки</div>
+    <div class="screen-title" role="heading" aria-level="2">Настройки</div>
     <div class="card">
       <div class="row">
         <div class="grow"><b>Напоминания</b><div class="muted small">Работают, пока Mini App открыт</div></div>
-        <input type="checkbox" id="setReminders" style="width:48px; height:28px; accent-color:var(--accent); padding:0">
+        <input type="checkbox" id="setReminders" aria-label="Включить напоминания" style="width:48px; height:28px; accent-color:var(--accent); padding:0">
       </div>
-      <label>Напоминать за N минут</label>
+      <label for="setMinutes">Напоминать за N минут</label>
       <input type="number" id="setMinutes" min="0" max="120" step="1">
     </div>
     <div class="card">
@@ -359,7 +359,7 @@
 </main>
 
 <!-- ====== Нижнее меню ====== -->
-<nav id="nav">
+<nav id="nav" aria-label="Основная навигация">
   <button data-screen="today" class="active"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="m9 15 2 2 4-4"/></svg>Сегодня</button>
   <button data-screen="history"><svg viewBox="0 0 24 24"><path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>Мои</button>
   <button data-screen="peptides"><svg viewBox="0 0 24 24"><path d="M10 3h4M11 3v6l-5.5 8.2A2.6 2.6 0 0 0 7.7 21h8.6a2.6 2.6 0 0 0 2.2-3.8L13 9V3"/><path d="M8.5 15h7"/></svg>Каталог</button>
@@ -424,7 +424,7 @@
       <label>Расходники для этой инъекции (необязательно)</label>
       <div id="f-supply-list" class="card" style="padding:8px 12px"><span class="muted small">Добавьте шприцы, иглы и другие расходники на экране «Запасы».</span></div>
     </div>
-    <label id="f-date-label">Дата и время</label>
+    <label id="f-date-label" for="f-dt">Дата и время</label>
     <input type="datetime-local" id="f-dt">
     <div class="historical-bulk-fields" id="f-bulk-fields">
       <label for="f-bulk-dates">Добавить эту запись на несколько прошлых дат (необязательно)</label>
@@ -436,7 +436,7 @@
       <select id="f-site"><option>Живот</option><option>Бедро</option><option>Плечо</option><option>Ягодица</option></select>
       <div class="muted small" id="f-sitehint" style="margin-top:6px"></div>
     </div>
-    <label>Заметка</label>
+    <label for="f-note">Заметка</label>
     <textarea id="f-note" placeholder="Необязательно"></textarea>
     <label>Ощущения / Побочки</label>
     <div class="tags" id="f-fx">
@@ -447,7 +447,7 @@
       <button type="button" class="tag" data-t="Тошнота">Тошнота</button>
       <button type="button" class="tag" data-t="Отёк">Отёк</button>
     </div>
-    <input id="f-fx-other" placeholder="Другое (необязательно)" autocomplete="off">
+    <input id="f-fx-other" aria-label="Другая побочная реакция (необязательно)" placeholder="Другое (необязательно)" autocomplete="off">
     <label>Статус</label>
     <div class="seg" id="f-status">
       <button data-v="pending" class="on">Ожидает</button>
@@ -476,22 +476,22 @@
   <div class="backdrop" data-close></div>
   <div class="sheet">
     <div class="grab"></div><h2>Новое соединение для личного учёта</h2>
-    <label>Название</label><input id="p-name">
+    <label for="p-name">Название</label><input id="p-name">
     <div class="row">
-      <div class="grow"><label>Тип</label><select id="p-kind"><option value="peptide">Пептид / белок</option><option value="small_molecule">Малая молекула</option><option value="hormone">Гормон / другое</option></select></div>
-      <div class="grow"><label>Путь</label><select id="p-route"><option value="subcutaneous">Подкожно</option><option value="intramuscular">Внутримышечно</option><option value="intranasal">Интраназально</option><option value="oral">Перорально</option><option value="other">Другой / не указан</option></select></div>
+      <div class="grow"><label for="p-kind">Тип</label><select id="p-kind"><option value="peptide">Пептид / белок</option><option value="small_molecule">Малая молекула</option><option value="hormone">Гормон / другое</option></select></div>
+      <div class="grow"><label for="p-route">Путь</label><select id="p-route"><option value="subcutaneous">Подкожно</option><option value="intramuscular">Внутримышечно</option><option value="intranasal">Интраназально</option><option value="oral">Перорально</option><option value="other">Другой / не указан</option></select></div>
     </div>
-    <label>Синонимы и кодовые названия (через запятую)</label><input id="p-aliases" placeholder="Например: исследовательский код, торговое название">
-    <label>Мишень / путь</label><input id="p-target" placeholder="Например: FGFR3, GLP-1R">
-    <label>Механизм действия (если подтверждён)</label><textarea id="p-mechanism"></textarea>
-    <label>Статус и источник сведений</label><input id="p-regulatory" placeholder="Например: исследуется; URL источника — в заметках">
+    <label for="p-aliases">Синонимы и кодовые названия (через запятую)</label><input id="p-aliases" placeholder="Например: исследовательский код, торговое название">
+    <label for="p-target">Мишень / путь</label><input id="p-target" placeholder="Например: FGFR3, GLP-1R">
+    <label for="p-mechanism">Механизм действия (если подтверждён)</label><textarea id="p-mechanism"></textarea>
+    <label for="p-regulatory">Статус и источник сведений</label><input id="p-regulatory" placeholder="Например: исследуется; URL источника — в заметках">
     <div class="row">
-      <div class="grow"><label>Период полувыведения, ч (если известен)</label><input type="number" id="p-hl" min="0.05" step="any"></div>
-      <div class="grow"><label>Личная отметка дозы (необязательно)</label><input type="number" id="p-dose" min="0" step="any"></div>
-      <div style="width:110px"><label>Единица</label><select id="p-unit"><option>мкг</option><option>мг</option><option>МЕ</option></select></div>
+      <div class="grow"><label for="p-hl">Период полувыведения, ч (если известен)</label><input type="number" id="p-hl" min="0.05" step="any"></div>
+      <div class="grow"><label for="p-dose">Личная отметка дозы (необязательно)</label><input type="number" id="p-dose" min="0" step="any"></div>
+      <div style="width:110px"><label for="p-unit">Единица</label><select id="p-unit"><option>мкг</option><option>мг</option><option>МЕ</option></select></div>
     </div>
     <div class="muted small">Приложение не предлагает дозировки или схемы. Параметр PK можно вводить только при наличии источника; без него график не будет строиться.</div>
-    <label>Личная заметка</label><textarea id="p-notes"></textarea>
+    <label for="p-notes">Личная заметка</label><textarea id="p-notes"></textarea>
     <div style="display:none">
       <input id="p-freq"><textarea id="p-pros"></textarea><textarea id="p-cons"></textarea>
       <input id="p-stor"><input id="p-recon"><input id="p-cycle"><input id="p-stack">
@@ -584,29 +584,29 @@
     <div class="grab"></div><h2 id="v-title">Новый запас</h2>
     <div class="seg wrap" id="v-kind" style="margin-bottom:6px"><button data-k="vial" class="on">Флакон</button><button data-k="pen">Картридж</button><button data-k="supply">Расходник</button></div>
     <div id="v-drugbox">
-    <label>Пептид</label><select id="v-pep"></select>
+    <label for="v-pep">Пептид</label><select id="v-pep"></select>
     <div class="row">
-      <div class="grow"><label id="v-mgLbl">Количество вещества, мг</label><input type="number" id="v-mg" min="0" step="any" inputmode="decimal"></div>
-      <div class="grow"><label id="v-waterLbl">Добавлено воды, мл</label><input type="number" id="v-water" min="0" step="any" inputmode="decimal"></div>
+      <div class="grow"><label id="v-mgLbl" for="v-mg">Количество вещества, мг</label><input type="number" id="v-mg" min="0" step="any" inputmode="decimal"></div>
+      <div class="grow"><label id="v-waterLbl" for="v-water">Добавлено воды, мл</label><input type="number" id="v-water" min="0" step="any" inputmode="decimal"></div>
     </div>
     <div id="v-penbox" style="display:none">
-      <label>Модель ручки / картриджа (необязательно)</label><input id="v-model" maxlength="100" placeholder="Название модели по маркировке">
+      <label for="v-model">Модель ручки / картриджа (необязательно)</label><input id="v-model" maxlength="100" placeholder="Название модели по маркировке">
       <div class="row">
-        <div class="grow"><label>Общая вместимость по шкале дозатора, ед. (если указано)</label><input id="v-pen-capacity" type="number" min="0" step="any" inputmode="decimal" placeholder="Например, 240"></div>
-        <div class="grow"><label>Максимальное значение на окне за одну установку, ед. (по инструкции)</label><input id="v-pen-max" type="number" min="0" step="any" inputmode="decimal" placeholder="Например, 60"></div>
+        <div class="grow"><label for="v-pen-capacity">Общая вместимость по шкале дозатора, ед. (если указано)</label><input id="v-pen-capacity" type="number" min="0" step="any" inputmode="decimal" placeholder="Например, 240"></div>
+        <div class="grow"><label for="v-pen-max">Максимальное значение на окне за одну установку, ед. (по инструкции)</label><input id="v-pen-max" type="number" min="0" step="any" inputmode="decimal" placeholder="Например, 60"></div>
       </div>
       <div class="muted small" style="margin-top:6px">Это только паспортные характеристики конкретной ручки. Они не переводятся в мг, дозу или число щелчков. Выставляйте значение по окну дозатора и инструкции производителя; не определяйте дозу подсчётом щелчков.</div>
     </div>
-    <label id="v-dateLbl">Дата разведения</label><input type="date" id="v-date">
-    <label>Срок после вскрытия / разведения, дней (по инструкции; 0 — не задан)</label><input type="number" id="v-shelf" min="0" step="1" value="0">
-    <label>Срок годности на упаковке (необязательно)</label><input type="date" id="v-expiry">
+    <label id="v-dateLbl" for="v-date">Дата разведения</label><input type="date" id="v-date">
+    <label for="v-shelf">Срок после вскрытия / разведения, дней (по инструкции; 0 — не задан)</label><input type="number" id="v-shelf" min="0" step="1" value="0">
+    <label for="v-expiry">Срок годности на упаковке (необязательно)</label><input type="date" id="v-expiry">
     </div>
     <div id="v-supplybox" style="display:none">
-      <label>Категория расходника</label><select id="v-category"><option value="syringe">Обычный шприц</option><option value="needle">Игла</option><option value="wipe">Спиртовая салфетка</option><option value="swab">Тампон / марля</option><option value="other">Другое</option></select>
-      <label>Название / размер / описание</label><input id="v-name" maxlength="120" placeholder="Например: шприц 1 мл, игла 30G">
-      <div class="row"><div class="grow"><label>Количество в наличии</label><input type="number" id="v-qty" min="0" step="any" inputmode="decimal"></div><div class="grow"><label>Единица учёта</label><select id="v-supply-unit"><option value="шт.">Шт.</option><option value="упак.">Упаковка</option></select></div></div>
-      <label>Порог низкого остатка</label><input type="number" id="v-low" min="0" step="any" value="5">
-      <label>Срок годности на упаковке (необязательно)</label><input type="date" id="v-supply-expiry">
+      <label for="v-category">Категория расходника</label><select id="v-category"><option value="syringe">Обычный шприц</option><option value="needle">Игла</option><option value="wipe">Спиртовая салфетка</option><option value="swab">Тампон / марля</option><option value="other">Другое</option></select>
+      <label for="v-name">Название / размер / описание</label><input id="v-name" maxlength="120" placeholder="Например: шприц 1 мл, игла 30G">
+      <div class="row"><div class="grow"><label for="v-qty">Количество в наличии</label><input type="number" id="v-qty" min="0" step="any" inputmode="decimal"></div><div class="grow"><label for="v-supply-unit">Единица учёта</label><select id="v-supply-unit"><option value="шт.">Шт.</option><option value="упак.">Упаковка</option></select></div></div>
+      <label for="v-low">Порог низкого остатка</label><input type="number" id="v-low" min="0" step="any" value="5">
+      <label for="v-supply-expiry">Срок годности на упаковке (необязательно)</label><input type="date" id="v-supply-expiry">
       <div class="muted small">Количество списывается при переводе инъекции в статус «Сделано» и возвращается при отмене или удалении записи.</div>
     </div>
     <div class="err" id="v-err"></div>

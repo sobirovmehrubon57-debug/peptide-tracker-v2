@@ -1,0 +1,124 @@
+import { test, expect } from '@playwright/test';
+
+async function auditVisibleControls(page, surface) {
+  const issues = await page.evaluate(() => {
+    const selector = 'button, a[href], input, select, textarea, [role="button"], [role="link"]';
+    const visible = element => {
+      if (!element.getClientRects().length) return false;
+      for (let node = element; node && node !== document.documentElement; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden' || node.getAttribute('aria-hidden') === 'true') return false;
+      }
+      return true;
+    };
+    const text = value => String(value || '').replace(/\s+/g, ' ').trim();
+    const referencedText = element => {
+      const ids = text(element.getAttribute('aria-labelledby')).split(' ').filter(Boolean);
+      return ids.map(id => document.getElementById(id)?.textContent || '').join(' ');
+    };
+    const nameFor = element => {
+      const aria = text(element.getAttribute('aria-label'));
+      if (aria) return aria;
+      const labelledBy = text(referencedText(element));
+      if (labelledBy) return labelledBy;
+      const labels = element.labels ? [...element.labels].map(label => label.textContent).join(' ') : '';
+      if (text(labels)) return labels;
+      const wrappingLabel = element.closest('label')?.textContent || '';
+      if (text(wrappingLabel)) return wrappingLabel;
+      const title = text(element.getAttribute('title'));
+      if (title) return title;
+      if (element.matches('button, a[href], [role="button"], [role="link"]')) {
+        const content = text(element.innerText || element.textContent);
+        if (content) return content;
+        const imageAlt = [...element.querySelectorAll('img[alt]')].map(img => img.alt).join(' ');
+        if (text(imageAlt)) return imageAlt;
+        const svgTitle = [...element.querySelectorAll('svg title')].map(node => node.textContent).join(' ');
+        if (text(svgTitle)) return svgTitle;
+      }
+      if (element instanceof HTMLInputElement && ['button', 'submit', 'reset', 'image'].includes(element.type)) {
+        return text(element.value || element.alt);
+      }
+      return '';
+    };
+    return [...document.querySelectorAll(selector)]
+      .filter(visible)
+      .filter(element => !nameFor(element))
+      .map(element => ({
+        tag: element.tagName.toLowerCase(),
+        id: element.id || null,
+        type: element.getAttribute('type') || null,
+        role: element.getAttribute('role') || null
+      }));
+  });
+  expect(issues, 'Visible controls without an accessible name on ' + surface).toEqual([]);
+}
+
+async function expectActiveScreenHeading(page, screen) {
+  const heading = page.locator('#screen-' + screen + ' .screen-title').first();
+  await expect(heading).toBeVisible();
+  await expect(heading).toHaveAttribute('role', 'heading');
+  await expect(heading).toHaveAttribute('aria-level', '2');
+}
+
+test('primary screens expose named navigation, headings and labelled controls', async ({ page }) => {
+  await page.route('https://telegram.org/**', route => route.abort());
+  await page.goto('/');
+  await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
+
+  await expect(page.getByRole('main')).toHaveCount(1);
+  await expect(page.getByRole('navigation', { name: 'Основная навигация' })).toHaveCount(1);
+  await auditVisibleControls(page, 'initial screen');
+
+  for (const screen of ['today', 'history', 'peptides', 'vials']) {
+    await page.locator('#nav button[data-screen="' + screen + '"]').click();
+    await expect(page.locator('#screen-' + screen)).toHaveClass(/active/);
+    await expectActiveScreenHeading(page, screen);
+    await auditVisibleControls(page, screen);
+  }
+
+  await page.locator('#nav button[data-screen="history"]').click();
+  await page.locator('#myInjectionTabs [data-my-view="chart"]').click();
+  await expect(page.locator('#screen-chart')).toHaveClass(/active/);
+  await expectActiveScreenHeading(page, 'chart');
+  await expect(page.locator('#chartTitle')).toHaveAttribute('role', 'heading');
+  await expect(page.locator('#chartTitle')).toHaveAttribute('aria-level', '3');
+  await auditVisibleControls(page, 'personal chart');
+
+  await page.locator('#btnStats').click();
+  await expect(page.locator('#screen-stats')).toHaveClass(/active/);
+  await expectActiveScreenHeading(page, 'stats');
+  await auditVisibleControls(page, 'statistics');
+
+  await page.locator('#btnSettings').click();
+  await expect(page.locator('#screen-settings')).toHaveClass(/active/);
+  await expectActiveScreenHeading(page, 'settings');
+  await auditVisibleControls(page, 'settings');
+  await page.locator('#btnBackupToggle').click();
+  await auditVisibleControls(page, 'expanded backup settings');
+});
+
+test('entry, own-catalogue and stock dialogs expose labelled controls', async ({ page }) => {
+  await page.route('https://telegram.org/**', route => route.abort());
+  await page.goto('/');
+  await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
+
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  await expect(page.locator('#mInj')).toBeVisible();
+  await auditVisibleControls(page, 'new journal entry dialog');
+  await page.keyboard.press('Escape');
+
+  await page.locator('#nav button[data-screen="peptides"]').click();
+  await page.locator('#btnAddPeptide').click();
+  await expect(page.locator('#mPepForm')).toBeVisible();
+  await auditVisibleControls(page, 'own catalogue entry dialog');
+  await page.keyboard.press('Escape');
+
+  await page.locator('#nav button[data-screen="vials"]').click();
+  await page.locator('#btnAddVial').click();
+  await expect(page.locator('#mVial')).toBeVisible();
+  await auditVisibleControls(page, 'vial stock dialog');
+  await page.locator('#v-kind [data-k="supply"]').click();
+  await expect(page.locator('#v-supplybox')).toBeVisible();
+  await auditVisibleControls(page, 'consumable stock dialog');
+});

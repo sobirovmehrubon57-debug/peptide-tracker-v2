@@ -414,7 +414,12 @@ test('schedule wizard creates interval events, shows a calendar, pauses and edit
   const schedule = page.locator('#mSchedule');
   await expect(schedule).toBeVisible();
   await schedule.locator('#c-repeat').selectOption('interval');
-  await schedule.locator('#c-start').fill(dateDaysFromNow(1));
+  const tomorrow = await page.evaluate(() => {
+    const date = new Date();
+    date.setDate(date.getDate() + 1);
+    return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  });
+  await schedule.locator('#c-start').fill(tomorrow);
   await schedule.locator('#c-days').fill('8');
   await schedule.locator('#c-interval').fill('3');
   await schedule.locator('#c-times').fill('09:00');
