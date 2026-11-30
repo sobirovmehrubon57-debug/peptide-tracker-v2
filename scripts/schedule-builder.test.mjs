@@ -66,3 +66,41 @@ test("schedule validation requires weekday selection and bounds generated events
     pattern: "daily", startDate: "2026-11-29", days: 365, times: "00:00, 06:00, 12:00, 18:00"
   }, now, 100).error, /Максимум 100/);
 });
+
+
+test("schedule requires an explicitly selected repeat pattern", () => {
+  const result = ScheduleBuilder.generate({
+    startDate: "2026-11-29", days: 14, intervalDays: 2, times: "09:00"
+  }, now);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /тип повторения/);
+});
+
+test("spring-forward nonexistent local time is rejected and fall-back repeated time uses first occurrence", () => {
+  const originalTimezone = process.env.TZ;
+  try {
+    process.env.TZ = "Europe/Stockholm";
+    const beforeSpringForward = new Date(2026, 2, 28, 12, 0).getTime();
+    const springGap = ScheduleBuilder.generate({
+      pattern: "dates", dates: ["2026-03-29"], times: "02:30"
+    }, beforeSpringForward);
+    assert.equal(springGap.ok, false);
+    assert.match(springGap.error, /не существует.*летнее время/);
+
+    const beforeFallBack = new Date(2026, 9, 24, 12, 0).getTime();
+    const fallBack = ScheduleBuilder.generate({
+      pattern: "dates", dates: ["2026-10-25"], times: "02:30"
+    }, beforeFallBack);
+    assert.equal(fallBack.ok, true);
+    const firstOccurrence = new Date(fallBack.events[0].timestamp);
+    const secondOccurrence = new Date(fallBack.events[0].timestamp + 60 * 60 * 1000);
+    assert.equal(firstOccurrence.getHours(), 2);
+    assert.equal(firstOccurrence.getMinutes(), 30);
+    assert.equal(firstOccurrence.getTimezoneOffset(), -120);
+    assert.equal(secondOccurrence.getHours(), 2);
+    assert.notEqual(firstOccurrence.getTimezoneOffset(), secondOccurrence.getTimezoneOffset());
+  } finally {
+    if (originalTimezone === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTimezone;
+  }
+});
