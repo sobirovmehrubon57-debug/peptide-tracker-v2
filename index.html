@@ -8,7 +8,7 @@
 <title>Peptide Tracker</title>
 <!-- Официальный скрипт Telegram Mini Apps -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="./css/app.css?v=20261129-full-picker-v1">
+<link rel="stylesheet" href="./css/app.css?v=20261130-settings-streamline-v1">
 </head>
 <body>
 
@@ -346,13 +346,19 @@
     <div class="card sync-diagnostics" id="syncDiagnostics" aria-labelledby="syncDiagnosticsTitle">
       <div class="row sync-diagnostics-head">
         <div class="grow">
-          <b id="syncDiagnosticsTitle">Состояние данных и синхронизации</b>
-          <div class="muted small" id="syncDiagnosticsSummary" role="status" aria-live="polite">Проверяем состояние…</div>
+          <b id="syncDiagnosticsTitle">Сохранение данных</b>
+          <div class="muted small" id="syncDiagnosticsSummary" role="status" aria-live="polite">Проверяем сохранение…</div>
         </div>
-        <button class="btn" id="btnSyncRetry" type="button">Проверить</button>
       </div>
-      <div id="syncDiagnosticsRows" class="sync-diagnostics-rows"></div>
-      <p class="muted small sync-diagnostics-note">Панель показывает только техническое состояние. Состав записей, заметки, Telegram ID и ключи доступа здесь не отображаются.</p>
+      <details class="sync-diagnostics-details">
+        <summary>Подробности и помощь</summary>
+        <div class="row sync-diagnostics-tools">
+          <p class="muted small">Эти сведения нужны только для диагностики проблем с сохранением.</p>
+          <button class="btn" id="btnSyncRetry" type="button">Повторить проверку</button>
+        </div>
+        <div id="syncDiagnosticsRows" class="sync-diagnostics-rows"></div>
+        <p class="muted small sync-diagnostics-note">Техническая информация не содержит текст записей, заметки, Telegram ID или ключи доступа.</p>
+      </details>
     </div>
     <p class="disclaimer">Приложение не является медицинским советом. Дозы и схемы согласовывайте с врачом. Информация носит справочный характер.</p>
   </section>
