@@ -406,3 +406,35 @@ test("Telegram setup registers the webhook using the configured Telegram secret"
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("admin overview denies a valid Telegram user who is not in the server allowlist", async () => {
+  const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
+  const response = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/admin/overview", {
+      headers: { Authorization: "tma " + initData }
+    }),
+    {
+      DB: createMemoryDb(),
+      TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+      ADMIN_TELEGRAM_IDS: "111111111",
+      ANALYTICS_HASH_SECRET: "x".repeat(48),
+      APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io"
+    }
+  );
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: "admin_access_required" });
+});
+
+test("admin overview rejects requests without valid Telegram initData", async () => {
+  const response = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/admin/overview"),
+    {
+      TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+      ADMIN_TELEGRAM_IDS: "987654321",
+      ANALYTICS_HASH_SECRET: "x".repeat(48),
+      APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io"
+    }
+  );
+  assert.equal(response.status, 401);
+});
