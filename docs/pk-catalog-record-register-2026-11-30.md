@@ -7,10 +7,10 @@ Reviewed the supplied `pk_catalog.json` as the primary review file and `pk_catal
 | Disposition | Records | Meaning |
 |---|---:|---|
 | Already present in app human-PK model/graph | 15 | 11 matched existing human-PK catalogue entries, the separately curated retatrutide model, and 3 entries already classified `in_app`; do not overwrite existing models. |
-| Requires source/parameter verification | 28 | 5 `A_absolute_mgL` candidates not yet matched to an existing graph, 3 `A_verify`, and 20 `B_relative_percent`; do not import until field-level evidence is reconciled. |
-| Not eligible for human absolute-PK chart | 27 | 22 `C_D_no_chart` and 5 `not_found`; no supported human absolute concentration model in this source bundle. |
+| Requires source/parameter verification | 27 | 5 `A_absolute_mgL` candidates not yet matched to an existing graph, 3 `A_verify`, and 19 `B_relative_percent`; do not import until field-level evidence is reconciled. |
+| Not eligible for human absolute-PK chart | 28 | 23 `C_D_no_chart` and 5 `not_found`; no supported human absolute concentration model in this source bundle. |
 | Added | 0 | No molecule card or PK values added. |
-| Updated | 0 | No existing model or user-facing scientific data changed. |
+| Updated | 4 | Three official source citations refreshed without changing PK values; one human/animal evidence classification corrected (Hexarelin). |
 
 The count of 15 already present means a current app PK implementation, not merely a catalogue card. The 70/70 catalogue-card matches are recorded separately above. A record is not promoted just because its input label says `A_absolute_mgL`: the app model still requires compatible route/formulation/population, dose context, human t½/Tmax, apparent V/F or CL/F (unless an explicitly supported alternative), and parameter-level provenance.
 
