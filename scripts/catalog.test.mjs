@@ -79,8 +79,8 @@ test("legacy popular compounds are visible and unsupported human values stay unk
   }
   assert.equal(get("d41").halfLifeHours,null);
   assert.equal(get("d42").halfLifeHours,null);
-  assert.equal(get("d16").halfLifeHours,2);
-  assert.equal(get("d16").pkEvidence,"human_study");
+  assert.equal(get("d16").halfLifeHours,null);
+  assert.equal(get("d16").pkEvidence,"preclinical");
 });
 
 test("pen calculator is integrated with prescription input, label confirmation and non-splitting warnings",()=>{
@@ -118,7 +118,7 @@ test("new human and preclinical half-life entries keep route and species boundar
 });
 
 test("animal and in-vitro PK values never become human half-life values",()=>{
-  for(const id of ["d1","d36","d41","d50"]){
+  for(const id of ["d1","d16","d36","d41","d50"]){
     const p=get(id);
     assert.equal(p.halfLifeHours,null,p.name);
     assert.equal(ctx.snapshot.eligible(p),false,p.name);
@@ -228,4 +228,22 @@ test("approved peptide PK entries point to current official label sources withou
   assert.match(pramlintide.pkDetails.human.halfLifeText,/48 мин/);
   assert.match(pramlintide.pkDetails.human.halfLifeText,/48–55 мин/);
   assert.equal(pramlintide.halfLifeHours,0.8);
+});
+
+ 
+test("Hexarelin dog/rat PK and human GH-response PD never become a human peptide half-life",()=>{
+  const p=get("d16");
+  assert.equal(p.halfLifeHours,null);
+  assert.equal(p.pkEvidence,"preclinical");
+  assert.equal(p.pkDetails.human.status,"not_established");
+  assert.equal(p.pkDetails.human.graphEligible,undefined);
+  assert.match(p.pkDetails.human.halfLifeText,/не установлен/);
+  assert.match(p.pkDetails.human.note,/спада плазменного гормона роста/);
+  assert.equal(p.pkDetails.nonclinical.length,2);
+  assert.match(p.pkDetails.nonclinical[0].species,/Dog/);
+  assert.match(p.pkDetails.nonclinical[0].halfLifeText,/120 мин/);
+  assert.equal(p.pkDetails.nonclinical[0].sourceUrl,"https://pubmed.ncbi.nlm.nih.gov/8545255/");
+  assert.match(p.pkDetails.nonclinical[1].species,/Rat/);
+  assert.match(p.pkDetails.nonclinical[1].halfLifeText,/75.9 ± 9.3 мин/);
+  assert.equal(p.pkDetails.nonclinical[1].sourceUrl,"https://pubmed.ncbi.nlm.nih.gov/10611139/");
 });
