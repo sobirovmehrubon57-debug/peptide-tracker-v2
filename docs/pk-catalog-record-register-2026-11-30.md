@@ -46,9 +46,9 @@ The count of 15 already present means a current app PK implementation, not merel
 | `hexarelin` — Hexarelin | `d16` | `C_D_no_chart` | — | — | 0 | Not eligible for human absolute-PK chart | — | Human: only GH-response PD (~55 мин), not peptide PK; dog t½ 120 мин IV and rat t½ 75.9 ± 9.3 мин IV are nonclinical only |
 | `pramlintide` — Pramlintide | `d26` | `B_relative_percent` | SC | t½, Tmax | 0 | Requires source/parameter verification | — | F 30–40%, V не найден |
 | `cagrilintide` — Cagrilintide | `d54` | `B_relative_percent` | SC weekly | t½, Tmax | 0 | Requires source/parameter verification | первоисточник Lau 2021 | источник неофициальный |
-| `abaloparatide` — Abaloparatide | `d62` | `B_relative_percent` | SC | t½ | 0 | Requires source/parameter verification | Tmax и V/F из инструкции FDA | t½ неофициально |
+| `abaloparatide` — Abaloparatide | `d62` | `B_relative_percent` | SC | t½, Tmax, F, Vd, protein binding | 0 | Current label values verified; absolute curve remains ineligible | DailyMed TYMLOS 2026 label; no CL/F supplied | Do not infer mg/L curve from t½ and Vd alone |
 | `eptifibatide` — Eptifibatide | `d65` | `B_relative_percent` | IV | t½ | 0 | Requires source/parameter verification | — | в/в: нужна модель инфузии |
-| `bremelanotide` — Bremelanotide (PT-141) | `d10` | `B_relative_percent` | SC | t½, Tmax | 0 | Requires source/parameter verification | сверить с label | неофициально |
+| `bremelanotide` — Bremelanotide (PT-141) | `d10` | `B_relative_percent` | SC | t½, Tmax, F, Vd, CL/F | 0 | Source values verified for VYLEESI label only | FDA VYLEESI 2026 label; not transferable to unapproved PT-141 forms | Keep as relative profile; no cross-product extrapolation |
 | `tesamorelin` — Tesamorelin | `d14` | `B_relative_percent` | SC | t½ | 0 | Requires source/parameter verification | сверить с label | неофициально |
 | `glucagon` — Glucagon | `d29` | `B_relative_percent` | SC/IM/IV | t½ | 0 | Requires source/parameter verification | сверить с label | неофициально |
 | `pasireotide` — Pasireotide | `d59` | `B_relative_percent` | SC | t½, Tmax | 0 | Requires source/parameter verification | V/F | трёхфазная: α 2–3 ч, β 12–17 ч, γ 54–97 ч; нужна многокамерная модель |
