@@ -629,7 +629,8 @@ function renderHistoryCalendar() {
   }
   panel.innerHTML = html.join('');
 }
-function renderHistoryPreview() {\n  historyDoseTrace('render:start', null, { entries: historyPreviewEntries.map(entry => ({ date: entry.sourceDate || entry.date, dose: entry.dose, source: entry.doseSource, edited: entry.doseEdited })) });
+function renderHistoryPreview() {
+  historyDoseTrace('render:start', null, { entries: historyPreviewEntries.map(entry => ({ date: entry.sourceDate || entry.date, dose: entry.dose, source: entry.doseSource, edited: entry.doseEdited })) });
   const panel = $('#f-history-preview');
   if (!panel) return;
   const count = historyPreviewEntries.length;
