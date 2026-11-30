@@ -117,5 +117,6 @@ test('entry, own-catalogue and stock dialogs expose labelled controls', async ({
   await expect(page.locator('#mVial')).toBeVisible();
   await auditVisibleControls(page, 'vial stock dialog');
   await page.locator('#v-kind [data-k="supply"]').click();
+  await expect(page.locator('#v-supplybox')).toBeVisible();
   await auditVisibleControls(page, 'consumable stock dialog');
 });
