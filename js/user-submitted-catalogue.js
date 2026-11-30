@@ -330,16 +330,22 @@
     regulatoryStatus: 'FDA-approved Vyleesi для конкретного показания HSDD у определённой популяции; не обобщать одобрение на все продукты PT-141.',
     target: 'MC4R (меланокортиновые рецепторы)',
     mechanism: 'Агонист меланокортиновых рецепторов; зарегистрированная форма bremelanotide.',
-    route: 'subcutaneous', halfLifeHours: 2.7, halfLifeRangeHours: [1.9, 4.0],
+    route: 'subcutaneous; VYLEESI-specific PK',
+    halfLifeHours: 2.7, halfLifeRangeHours: [1.9, 4.0],
     pkEvidence: 'label',
-    sourceUrl: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=f1d0c1b5-2f39-4bad-a6a4-0066e3ad5dcf',
-    sourceLabel: 'DailyMed VYLEESI prescribing information',
-    pkDetails: { human: pk('reported_range', 'Терминальный t½ около 2.7 ч; диапазон 1.9–4.0 ч.', 'SC', 'Значение относится к зарегистрированной bremelanotide SC formulation; не переносить на Melanotan II.', {
-      sourceUrl: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=f1d0c1b5-2f39-4bad-a6a4-0066e3ad5dcf',
-      confidence: 'high', confidenceLabel: 'Высокий: официальная инструкция', graphEligible: true,
-      halfLifeType: 'terminal'
+    sourceUrl: 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/210557s005lbl.pdf',
+    sourceLabel: 'FDA VYLEESI label, revised 2026-10, section 12.3',
+    pkDetails: { human: pk('reported_range', 'Терминальный t½ около 2.7 ч; диапазон 1.9–4.0 ч.', 'SC, VYLEESI', 'Параметры относятся к зарегистрированной SC-форме VYLEESI; не переносить их на другие меланокортиновые пептиды или исследовательские PT-141 продукты. Экспозиция растёт менее чем пропорционально дозе.', {
+      sourceUrl: 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/210557s005lbl.pdf',
+      sourceLabel: 'FDA VYLEESI label, revised 2026-10, section 12.3',
+      tmax: '~1 ч (0.5–1 ч)', bioavailability: '~100%',
+      volumeDistribution: '25.0 ± 5.8 л', proteinBinding: '21%',
+      clearance: '6.5 ± 1.0 л/ч',
+      excretion: '64.8% радиоактивности в моче; 22.8% в кале',
+      confidence: 'high', confidenceLabel: 'Высокий: актуальная официальная инструкция',
+      graphEligible: true, halfLifeType: 'terminal'
     }), nonclinical: [] },
-    curationNote: 'Официальное label-значение 2.7 ч и диапазон 1.9–4.0 ч; соединение отличено от MT-II.'
+    curationNote: 'Числа и источник обновлены по FDA VYLEESI label, revised 2026-10. Данные не переносятся на неутверждённые продукты PT-141 и другие молекулы.'
   });
   curateRecord('d11', {
     target: 'Молекулярная мишень для системного применения не подтверждена',
