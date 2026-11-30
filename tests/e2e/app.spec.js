@@ -457,7 +457,7 @@ test('historical weekday repeat supports Tuesday and Saturday, exclusions and re
 
   await dialog.locator('#f-history-template-name').fill('Вторник и суббота');
   await dialog.locator('#f-history-template-save').click();
-  await expect(dialog.locator('#f-history-template option')).toContainText('Вторник и суббота');
+  await expect(dialog.locator('#f-history-template')).toContainText('Вторник и суббота');
   await dialog.locator('#f-save').click();
 
   const stored = await page.evaluate(() => ({
