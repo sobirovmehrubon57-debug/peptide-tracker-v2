@@ -332,6 +332,15 @@ export default {
     const origin = request.headers.get("Origin");
     const allowedOrigin = env.APP_ORIGIN || "https://sobirovmehrubon57-debug.github.io";
 
+    if (url.pathname === "/telegram/webhook") {
+      try {
+        return await handleTelegramWebhook(request, env);
+      } catch (error) {
+        console.error("Telegram webhook failed:", error);
+        return new Response("Internal Server Error", { status: 500 });
+      }
+    }
+
     if (origin && origin !== allowedOrigin) {
       return jsonResponse({ error: "origin_not_allowed" }, 403, origin, allowedOrigin);
     }
