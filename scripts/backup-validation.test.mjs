@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
 
 const source = readFileSync(new URL('../js/backup-validation.js', import.meta.url), 'utf8');
-const sandbox = { window: {} };
+const sandbox = { window: {}, TextEncoder };
 vm.runInNewContext(source, sandbox);
 const validation = sandbox.window.PT_BACKUP_VALIDATION;
 
@@ -87,9 +87,10 @@ test('creates and verifies a version 5 SHA-256 manifest', async () => {
   backup.version = 5;
   backup.manifest = await validation.createManifest(backup, webcrypto);
   assert.equal(validation.validateBackup(backup).valid, true);
-  assert.deepEqual(await validation.verifyBackupIntegrity(backup, webcrypto), {
-    valid: true, legacy: false, errors: []
-  });
+  const result = await validation.verifyBackupIntegrity(backup, webcrypto);
+  assert.equal(result.valid, true);
+  assert.equal(result.legacy, false);
+  assert.deepEqual(Array.from(result.errors), []);
 });
 
 test('rejects a modified backup when its checksum no longer matches', async () => {
@@ -112,9 +113,9 @@ test('rejects manifest counts that do not match the stored collections', async (
 
 test('keeps legacy version 4 imports structurally valid but marks them as unchecksummed', async () => {
   const result = await validation.verifyBackupIntegrity(validBackup(), webcrypto);
-  assert.deepEqual(result, {
-    valid: true, legacy: true, errors: ['legacy_backup_without_checksum']
-  });
+  assert.equal(result.valid, true);
+  assert.equal(result.legacy, true);
+  assert.deepEqual(Array.from(result.errors), ['legacy_backup_without_checksum']);
 });
 
 test('checksum is independent of object key order', async () => {
