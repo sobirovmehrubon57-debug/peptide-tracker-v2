@@ -354,7 +354,7 @@ test('iPhone backup export opens the native share sheet with a valid JSON file',
   await page.locator('#btnBackupExport').click();
 
   await expect.poll(() => page.evaluate(() => window.__sharedBackup && window.__sharedBackup.name))
-    .toMatch(/^peptide-tracker-backup-.*\\.json$/);
+    .toMatch(/^peptide-tracker-backup-.*\.json$/);
   const backup = await page.evaluate(() => ({
     name: window.__sharedBackup.name,
     type: window.__sharedBackup.type,
