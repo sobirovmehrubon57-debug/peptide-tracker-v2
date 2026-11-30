@@ -46,6 +46,7 @@ test('settings show a compact save status and keep technical diagnostics collaps
   await details.locator('summary').click();
   await expect(details.locator('#syncDiagnosticsRows')).toBeVisible();
   await expect(details.locator('#btnSyncRetry')).toBeVisible();
+  await expect(details).not.toContainText(/Worker|D1|CloudStorage/);
 });
 
 
