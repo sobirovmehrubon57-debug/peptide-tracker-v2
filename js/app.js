@@ -596,7 +596,7 @@ function legacyScheduleFromRecords(){
 function openScheduleEditor(courseId){
   let config;
   if(courseId){
-    const course=byId(courses,courseId),mine=injections.filter(record=>record.courseId===courseId);
+    const course=courses.find(item=>String(item.id)===String(courseId)),mine=injections.filter(record=>String(record.courseId)===String(courseId));
     if(!course||!mine.length){toast('Не удалось найти записи расписания.');return;}
     const first=mine.slice().sort((a,b)=>new Date(a.datetimeISO)-new Date(b.datetimeISO))[0];
     const item=byId(peptides,first.peptideId);
@@ -2659,7 +2659,7 @@ function renderCourses(){
   const el=$('#courseList');if(!el)return;el.innerHTML='';
   courses=courses.filter(course=>injections.some(record=>record.courseId===course.id));
   courses.forEach(course=>{
-    const mine=injections.filter(record=>record.courseId===course.id);
+    const mine=injections.filter(record=>String(record.courseId)===String(course.id));
     const done=mine.filter(record=>record.status==='done').length;
     const pending=mine.filter(record=>record.status==='pending').length;
     const paused=!!course.paused;
