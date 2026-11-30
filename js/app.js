@@ -631,6 +631,21 @@ function renderHistoryPreview() {
       '</div>'
     ).join('');
   }
+  // Bind manual-dose markers directly to the rendered controls. This makes the
+  // override reliable even when a WebView delays or alters delegated change events.
+  panel.querySelectorAll('[data-history-field="dose"], [data-history-field="unit"]').forEach(field => {
+    const markManualOverride = () => {
+      const row = field.closest('[data-history-row]');
+      const entry = row && historyPreviewEntries[Number(row.dataset.historyRow)];
+      if (!entry) return;
+      entry[field.dataset.historyField] = field.value;
+      entry.doseEdited = true;
+      entry.doseSource = 'manual';
+      saveHistoryDraft();
+    };
+    field.addEventListener('input', markManualOverride);
+    field.addEventListener('change', markManualOverride);
+  });
   const saveButton = $('#f-save');
   if (saveButton && historyBulkActive) {
     saveButton.textContent = count ? 'Сохранить записи (' + count + ')' : 'Сохранить историю';
