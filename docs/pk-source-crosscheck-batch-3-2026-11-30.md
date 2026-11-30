@@ -22,11 +22,11 @@ The label reports mean peak plasma concentration at about 13 minutes after IM in
 
 For the immediate-release SC product, the label reports Tmax 0.25–0.5 h, apparent Vz/F greater than 100 L, and CL/F of approximately 7.6 L/h in healthy volunteers versus 3.8 L/h in patients with Cushing's disease. No human absolute bioavailability study is reported. The label's approximately 12 h value (average 10–13 h across specified once-daily cohorts) is explicitly an **effective half-life calculated from AUC accumulation ratios**, not a terminal elimination half-life.
 
-**Important current-code issue:** d59 stores the 10–13 h range and describes it as effective in text, but does not set an explicit `halfLifeType: "effective"` field in the human record. The current PK resolver defaults a missing type to `terminal`. This can therefore mislabel an effective half-life as terminal in model metadata/display. This is a classification issue, not evidence that the number itself is wrong.
+**Reconciliation with current code:** the catalogue's final assembly explicitly sets `pkDetails.human.halfLifeType = "effective"` for d59. The PK resolver reads this field and falls back to `terminal` only when the field is absent. Thus the current catalogue does **not** mislabel pasireotide's effective half-life as terminal; the earlier suspicion of a code defect is not supported. The generic PK tests cover depot-release semantics but did not contain a d59-specific assertion, so this batch adds a regression test that locks the effective classification.
 
-The current record also lacks the label's Tmax and apparent Vz/F/CL/F fields as structured model inputs. Even after correcting the half-life classification, the effective t½ must not be used as a terminal elimination constant in an ordinary one-compartment concentration curve. The LAR intramuscular depot product is a separate formulation and must not be mixed with the SC immediate-release record.
+The current record also lacks the label's Tmax and apparent Vz/F/CL/F fields as structured model inputs. It therefore remains ineligible for an absolute concentration model despite having a useful human effective half-life record. The effective t½ must not be used as a terminal elimination constant in an ordinary one-compartment concentration curve. The LAR intramuscular depot product is a separate formulation and must not be mixed with the SC immediate-release record.
 
-**Disposition:** high-priority candidate for a narrowly scoped metadata/display correction (`halfLifeType: "effective"`) and an automated regression test. This batch documents the issue but does not change it because that change affects PK model semantics. No absolute concentration model is approved by this audit.
+**Disposition:** preserve the existing `halfLifeType: "effective"` behaviour and add the record-specific regression test. No PK parameter or concentration model is changed.
 
 ### 3. KIN-3248 — catalogue record d34
 
@@ -51,7 +51,7 @@ In healthy men, the primary study measured a plasma half-life of 3.8 ± 0.3 minu
 | Record | Evidence result | Current modelling boundary |
 |---|---|---|
 | Glucagon (d29) | Label supports route-specific Tmax, weight-normalized V/CL and t½ range 8–18 min | Retain uncertainty; no absolute mg curve or route-agnostic concentration model |
-| Pasireotide SC (d59) | Label supports Tmax, Vz/F, CL/F and effective t½ 10–13 h | Flag missing effective-type metadata; do not treat as terminal t½ or merge with LAR depot |
+| Pasireotide SC (d59) | Label supports Tmax, Vz/F, CL/F and effective t½ 10–13 h; current code explicitly preserves effective type | Regression test locks the current effective classification; no absolute mg curve; do not merge with LAR depot |
 | KIN-3248 (d34) | Phase I human PK reports t½ ~4 h, Tmax 2–4 h, CL/F and Vz/F ranges | Keep tracking/model disabled pending cohort-level and supplementary-table reconciliation |
 | Kisspeptin-10 (d51) | IV human half-life supported; SC peak observed but absolute SC F not reported | Keep untrackable and out of SC/IM graph |
 
