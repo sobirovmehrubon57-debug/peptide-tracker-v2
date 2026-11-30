@@ -371,3 +371,38 @@ test("pasireotide SC keeps the label-derived effective half-life distinct from t
   assert.equal(parameters.concentrationEligible, false,
     "effective half-life alone does not establish an absolute concentration model");
 });
+
+
+test("thymosin alpha-1 keeps the primary-study upper bound visible and has no absolute concentration model", () => {
+  const item = catalogItems.find(entry => entry.id === "d13");
+  assert.ok(item);
+  assert.equal(item.halfLifeHours, 2, "the current scalar is a secondary-source approximation");
+  assert.match(item.pkDetails.human.halfLifeText, /<3 ч/,
+    "the primary study reports less than 3 hours, not a measured 2-hour mean");
+  assert.match(item.pkDetails.human.note, /приближённая оценка/);
+  assert.equal(PK.resolveParameters(item).concentrationEligible, false,
+    "SC half-life alone does not establish absolute concentration PK");
+});
+
+test("tesamorelin record preserves EGRIFTA WR formulation-specific label values", () => {
+  const item = catalogItems.find(entry => entry.id === "d14");
+  assert.ok(item);
+  assert.ok(Math.abs(item.halfLifeHours - 11 / 60) < 1e-12);
+  assert.match(item.pkDetails.human.route, /EGRIFTA WR/);
+  assert.match(item.pkDetails.human.halfLifeText, /11 мин/);
+  assert.match(item.pkDetails.human.volumeDistribution, /л\/кг/);
+  assert.equal(PK.resolveParameters(item).concentrationEligible, false,
+    "weight-normalized volume and formulation-specific F do not create an absolute model");
+});
+
+test("orforglipron derives apparent CL/F without substituting IV Vss as oral V/F", () => {
+  const item = catalogItems.find(entry => entry.id === "d72");
+  assert.ok(item);
+  const human = item.pkDetails.human;
+  assert.equal(human.parameterEvidence.apparentClearance.evidence, "derived");
+  assert.equal(human.concentrationModel.clearanceBasis, "CL/F");
+  assert.equal(human.concentrationModel.apparentVolumeL, undefined);
+  assert.equal(human.concentrationModel.volumeBasis, undefined);
+  assert.equal(human.parameterEvidence.apparentVolume, undefined);
+  assert.equal(PK.resolveParameters(item).concentrationEligible, true);
+});
