@@ -181,14 +181,17 @@ test('preclinical catalogue compounds can be scheduled for personal tracking', a
 
   await dialog.locator('#f-dose').fill('1');
   await dialog.locator('#btnCourse').click();
-  await dialog.locator('#c-days').fill('1');
-  await dialog.locator('#c-times').fill('09:00');
+  const schedule=page.locator('#mSchedule');
+  await expect(schedule).toBeVisible();
+  await schedule.locator('#c-repeat').selectOption('daily');
+  await schedule.locator('#c-days').fill('1');
+  await schedule.locator('#c-times').fill('09:00');
   const tomorrow=await page.evaluate(()=>{
     const d=new Date();d.setDate(d.getDate()+1);
     return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
   });
-  await dialog.locator('#c-start').fill(tomorrow);
-  await dialog.locator('#c-gen').click();
+  await schedule.locator('#c-start').fill(tomorrow);
+  await schedule.locator('#c-gen').click();
 
   const saved=await page.evaluate(()=>({
     entries:JSON.parse(localStorage.getItem('pt_injections')||'[]'),
