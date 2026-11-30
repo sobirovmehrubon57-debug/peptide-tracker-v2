@@ -392,8 +392,6 @@ test('backup import rejects an incomplete snapshot without changing saved record
 });
 
 test('top-level dose entered after selecting historical dates syncs untouched rows', async ({ page }) => {
-  page.on('console', msg => console.log('[browser-console]', msg.type(), msg.text()));
-  console.log('[test-step] open today and injection form');
   await page.locator('#nav button[data-screen="today"]').click();
   await page.locator('#btnAddToday').click();
   const dialog = page.locator('#mInj');
@@ -407,28 +405,16 @@ test('top-level dose entered after selecting historical dates syncs untouched ro
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('');
 
-  console.log('[test-step] fill top dose 0.25');
   await dialog.locator('#f-dose').fill('0.25');
   rows = dialog.locator('#f-history-preview .history-preview-row');
   await expect(rows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('0.25');
   await expect(rows.nth(1).locator('[data-history-field="dose"]')).toHaveValue('0.25');
 
-  console.log('[test-step] scroll row 0 dose into view and inspect target');
-  const manualDose = rows.nth(0).locator('[data-history-field="dose"]');
-  await manualDose.scrollIntoViewIfNeeded();
-  console.log('[test-step] target before click', JSON.stringify(await manualDose.evaluate(el => ({
-    value: el.value,
-    active: document.activeElement === el,
-    rect: (() => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })(),
-    topDose: document.querySelector('#f-dose').value,
-    sheetScrollTop: el.closest('.sheet') && el.closest('.sheet').scrollTop
-  }))));
-  await manualDose.click();
-  console.log('[test-step] active after click', await manualDose.evaluate(el => document.activeElement === el));
-  await manualDose.fill('0.4');
-  await expect(manualDose).toHaveValue('0.4');
-  console.log('[test-step] intermediate assertion after 0.4 passed');
-  console.log('[test-step] change top dose to 0.3');
+  const rowDoseField = rows.nth(0).locator('[data-history-field="dose"]');
+  await rowDoseField.scrollIntoViewIfNeeded();
+  await rowDoseField.click();
+  await rowDoseField.fill('0.4');
+  await expect(rowDoseField).toHaveValue('0.4');
   await dialog.locator('#f-dose').fill('0.3');
   rows = dialog.locator('#f-history-preview .history-preview-row');
   await expect(rows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('0.4');
