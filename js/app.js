@@ -20,6 +20,9 @@ if (!BackupValidation) throw new Error('Backup validation module did not load');
 const RemoteErasure = window.PT_REMOTE_ERASURE;
 if (!RemoteErasure) throw new Error('Remote erasure helper did not load');
 
+const SyncDiagnostics = window.PT_SYNC_DIAGNOSTICS;
+if (!SyncDiagnostics) throw new Error('Sync diagnostics module did not load');
+
 /* ================= Поиск и метаданные каталога ================= */
 function normalizeCatalogText(value){ return CatalogUX.normalize(value); }
 function catalogSearchScore(item, query){ return CatalogUX.searchScore(item, query); }
@@ -1664,7 +1667,15 @@ const CS = TG && TG.CloudStorage;
 const API_SYNC_URL = 'https://peptide-tracker-api.sobirovmehrubon57.workers.dev/api/v1/sync';
 const SERVER_REVISION_KEY = 'pt_api_sync_revision';
 const SERVER_HASH_KEY = 'pt_api_sync_hash';
+const SERVER_LAST_SUCCESS_KEY = 'pt_api_sync_last_success_at';
+const CLOUD_LAST_SUCCESS_KEY = 'pt_cloud_sync_last_success_at';
 let _cloudT, _serverT;
+let syncServerState = 'checking';
+let syncCloudState = CS ? 'unknown' : 'unavailable';
+let syncServerFailureType = '';
+let syncHealthState = 'unknown';
+let syncDiagnosticsDirty = false;
+let serverSyncQueued = false;
 let serverSyncReady = false;
 let serverSyncPaused = false;
 let serverSyncApplying = false;
@@ -1693,15 +1704,85 @@ async function hashSyncPayload(payload){
 function hasStoredAppData(){
   return [LS.p, LS.i, LS.s, LS.v, LS.c, LS.t, LS.d].some(key => localStorage.getItem(key) !== null);
 }
+function readSyncTimestamp(key){
+  try { return localStorage.getItem(key); } catch(error) { return null; }
+}
+function renderSyncDiagnostics(){
+  const list = document.getElementById('syncDiagnosticsRows');
+  if (!list) return;
+  let localAvailable = true, localHasData = false;
+  try { localHasData = hasStoredAppData(); } catch(error) { localAvailable = false; }
+  const view = SyncDiagnostics.build({
+    online: typeof navigator === 'undefined' || navigator.onLine !== false,
+    localAvailable,
+    localHasData,
+    telegramAvailable: Boolean(CS && typeof CS.setItems === 'function'),
+    telegramState: syncCloudState,
+    cloudLastSuccessAt: readSyncTimestamp(CLOUD_LAST_SUCCESS_KEY),
+    serverSyncState: syncServerState,
+    pauseReason: syncServerFailureType,
+    authRequired: syncServerFailureType === 'auth',
+    healthState: syncHealthState,
+    serverLastSuccessAt: readSyncTimestamp(SERVER_LAST_SUCCESS_KEY),
+    serverRevision: serverSyncRevision,
+    queued: serverSyncQueued,
+    pending: serverSyncPending,
+    inFlight: serverSyncInFlight,
+    dirty: syncDiagnosticsDirty
+  });
+  list.textContent = '';
+  view.rows.forEach(row => {
+    const item = document.createElement('div');
+    item.className = 'sync-diagnostic-row';
+    item.dataset.tone = row.tone;
+    const heading = document.createElement('div');
+    const label = document.createElement('b');
+    label.textContent = row.label;
+    const status = document.createElement('strong');
+    status.textContent = row.status;
+    heading.append(label, status);
+    const detail = document.createElement('p');
+    detail.textContent = row.detail;
+    item.append(heading, detail);
+    list.appendChild(item);
+  });
+  const summary = document.getElementById('syncDiagnosticsSummary');
+  if (summary) {
+    summary.textContent = view.summary;
+    summary.dataset.tone = view.summaryTone;
+  }
+  const retry = document.getElementById('btnSyncRetry');
+  if (retry) {
+    retry.textContent = view.retryLabel;
+    retry.disabled = !view.retryEnabled;
+  }
+}
+function refreshSyncDiagnostics(){
+  renderSyncDiagnostics();
+  if (!serverSyncReady || typeof crypto === 'undefined' || !crypto.subtle) return;
+  hashSyncPayload(buildSyncPayload()).then(hash => {
+    const savedHash = readSyncTimestamp(SERVER_HASH_KEY);
+    syncDiagnosticsDirty = Boolean(savedHash && savedHash !== hash);
+    renderSyncDiagnostics();
+  }).catch(() => { renderSyncDiagnostics(); });
+}
 function setSyncStatus(state, message){
-  const el=document.getElementById('syncStatus'); if(!el)return;
-  const labels={checking:'◌ Проверка синхронизации…',syncing:'↻ Синхронизация…',synced:'✓ Данные синхронизированы с сервером',error:'! Нет связи с сервером — данные сохранены на устройстве',paused:'! Синхронизация приостановлена',local:'Локальный режим — откройте приложение через Telegram'};
-  el.dataset.state=state; el.textContent=message||labels[state]||labels.checking;
+  syncServerState = state;
+  const el=document.getElementById('syncStatus');
+  if(el){
+    const labels={checking:'◌ Проверка синхронизации…',syncing:'↻ Синхронизация…',synced:'✓ Данные синхронизированы с сервером',error:'! Нет связи с сервером — данные сохранены на устройстве',paused:'! Синхронизация приостановлена',local:'Локальный режим — откройте приложение через Telegram'};
+    el.dataset.state=state; el.textContent=message||labels[state]||labels.checking;
+  }
+  renderSyncDiagnostics();
 }
 function rememberServerSync(revision, hash){
   serverSyncRevision = Number(revision) || 0;
   localStorage.setItem(SERVER_REVISION_KEY, String(serverSyncRevision));
   localStorage.setItem(SERVER_HASH_KEY, hash);
+  localStorage.setItem(SERVER_LAST_SUCCESS_KEY, new Date().toISOString());
+  syncServerFailureType = '';
+  syncDiagnosticsDirty = false;
+  renderSyncDiagnostics();
 }
 async function serverRequest(method, body){
   const headers = { Authorization: 'tma ' + TG.initData };
@@ -1744,6 +1825,7 @@ async function writeServerSnapshot(expectedRevision){
   const result = await serverRequest('PUT', { revision: expectedRevision, payload });
   const hash = await hashSyncPayload(payload);
   rememberServerSync(result.revision, hash);
+  serverSyncQueued = false;
   setSyncStatus("synced");
   return result;
 }
@@ -1774,6 +1856,9 @@ async function applyServerSnapshot(remote){
   }
 }
 function reportServerSyncError(error){
+  syncServerFailureType = error && error.status === 409 ? 'conflict'
+    : error && error.status === 401 ? 'auth'
+    : error && error.status === 413 ? 'limit' : 'network';
   if (error && error.status === 409) {
     serverSyncPaused = true;
     setSyncStatus("paused");
@@ -1787,6 +1872,7 @@ function reportServerSyncError(error){
     return;
   }
   setSyncStatus("error");
+  renderSyncDiagnostics();
   if (!serverSyncNoticeShown) {
     serverSyncNoticeShown = true;
     const message = error && error.status === 413
@@ -1797,8 +1883,10 @@ function reportServerSyncError(error){
 }
 async function flushServerSync(){
   if (!serverSyncReady || serverSyncPaused || serverSyncApplying) return;
-  if (serverSyncInFlight) { serverSyncPending = true; return; }
+  if (serverSyncInFlight) { serverSyncPending = true; renderSyncDiagnostics(); return; }
+  serverSyncQueued = false;
   serverSyncInFlight = true;
+  renderSyncDiagnostics();
   try {
     await writeServerSnapshot(serverSyncRevision);
   } catch(error) {
@@ -1809,12 +1897,18 @@ async function flushServerSync(){
       serverSyncPending = false;
       scheduleServerSync();
     }
+    renderSyncDiagnostics();
   }
 }
 function scheduleServerSync(){
   if (!serverSyncReady || serverSyncPaused || serverSyncApplying) return;
   clearTimeout(_serverT);
-  _serverT = setTimeout(flushServerSync, 1000);
+  serverSyncQueued = true;
+  renderSyncDiagnostics();
+  _serverT = setTimeout(() => {
+    serverSyncQueued = false;
+    flushServerSync();
+  }, 1000);
 }
 async function enableServerSync(){
   serverSyncReady = true;
@@ -1930,19 +2024,101 @@ async function initializeServerSync(){
 }
 
 
+function writeTelegramCloudSnapshot(){
+  return new Promise(resolve => {
+    if (!CS || typeof CS.setItems !== 'function') {
+      syncCloudState = 'unavailable';
+      renderSyncDiagnostics();
+      resolve(false);
+      return;
+    }
+    const json = JSON.stringify(buildSyncPayload());
+    const items = {};
+    let count = 0;
+    for (let offset = 0; offset < json.length; offset += 3000) {
+      items['pt_c' + count++] = json.slice(offset, offset + 3000);
+    }
+    items.pt_n = String(count);
+    syncCloudState = 'syncing';
+    renderSyncDiagnostics();
+    let settled = false;
+    const finish = error => {
+      if (settled) return;
+      settled = true;
+      if (error) {
+        syncCloudState = 'error';
+        resolve(false);
+      } else {
+        syncCloudState = 'synced';
+        try { localStorage.setItem(CLOUD_LAST_SUCCESS_KEY, new Date().toISOString()); } catch(storageError) {}
+        resolve(true);
+      }
+      renderSyncDiagnostics();
+    };
+    try { CS.setItems(items, finish); }
+    catch(error) { finish(error); }
+  });
+}
 function cloudSync(){
   if (CS) {
     clearTimeout(_cloudT);
-    _cloudT = setTimeout(() => {
-      const json = JSON.stringify(buildSyncPayload());
-      const items = {}; let n = 0;
-      for (let k = 0; k < json.length; k += 3000) items['pt_c' + (n++)] = json.slice(k, k + 3000);
-      items.pt_n = String(n);
-      try { CS.setItems(items, err => { if (err) console.warn('Telegram CloudStorage', err); }); }
-      catch(e){ console.warn('Telegram CloudStorage', e); }
-    }, 1500);
+    syncCloudState = 'queued';
+    renderSyncDiagnostics();
+    _cloudT = setTimeout(() => { writeTelegramCloudSnapshot(); }, 1500);
+  } else {
+    syncCloudState = 'unavailable';
   }
   scheduleServerSync();
+  refreshSyncDiagnostics();
+}
+async function checkServerHealth(){
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    syncHealthState = 'error';
+    renderSyncDiagnostics();
+    return false;
+  }
+  syncHealthState = 'checking';
+  renderSyncDiagnostics();
+  try {
+    const healthUrl = API_SYNC_URL.replace(/\/api\/v1\/sync$/, '/health');
+    const response = await fetch(healthUrl, { method: 'GET', cache: 'no-store' });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.database !== 'connected' || result.ok !== true) throw new Error('health_unavailable');
+    syncHealthState = 'connected';
+    renderSyncDiagnostics();
+    return true;
+  } catch(error) {
+    syncHealthState = 'error';
+    renderSyncDiagnostics();
+    return false;
+  }
+}
+async function retrySyncNow(){
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    toast('Нет подключения к сети. Изменения сохранены на устройстве.');
+    renderSyncDiagnostics();
+    return;
+  }
+  await checkServerHealth();
+  if (!isTG || !TG.initData) {
+    toast('Проверка Worker / D1 завершена. Синхронизация аккаунта доступна при открытии Mini App через Telegram.');
+    return;
+  }
+  if (syncServerFailureType === 'auth') {
+    toast('Откройте Mini App заново через Telegram. Повторная отправка без подтверждения входа отключена.');
+    return;
+  }
+  if (syncServerFailureType === 'conflict') {
+    serverSyncPaused = false;
+    syncServerFailureType = '';
+    await initializeServerSync();
+    renderSyncDiagnostics();
+    return;
+  }
+  if (CS) await writeTelegramCloudSnapshot();
+  if (!serverSyncReady) await initializeServerSync();
+  else await flushServerSync();
+  renderSyncDiagnostics();
 }
 function cloudRestore(auto){
   return new Promise(resolve => {
@@ -1980,7 +2156,13 @@ function cloudRestore(auto){
     });
   });
 }
-window.addEventListener('online', () => { setSyncStatus("syncing"); scheduleServerSync(); });
+window.addEventListener('online', () => {
+  setSyncStatus("syncing");
+  scheduleServerSync();
+  checkServerHealth();
+});
+window.addEventListener('offline', () => { renderSyncDiagnostics(); });
+
 
 /* ================= Инвентарь: флаконы и картриджи ================= */
 const toMcg = (d, u) => u === 'мкг' ? d : u === 'мг' ? d * 1000 : null;
@@ -3478,7 +3660,7 @@ peptides.forEach(p => {
   if (d) ['typicalDose','frequency','storage','reconstitution','cycle','stackWith','pros','cons','notes'].forEach(k => delete p[k]);
 });
 function renderAll(){
-  renderToday(); renderHistory(); renderPeptides(); fillChartSelect(); renderSettings(); renderBanner(); renderVials(); renderCourses(); fillChart2();
+  renderToday(); renderHistory(); renderPeptides(); fillChartSelect(); renderSettings(); renderBanner(); renderVials(); renderCourses(); fillChart2(); renderSyncDiagnostics();
   if ($('#screen-chart').classList.contains('active')) drawChart();
   if ($('#screen-stats').classList.contains('active')) renderStats();
 }
@@ -3502,5 +3684,6 @@ checkReminders();
 const initialTelegramRestore = !localStorage.getItem(LS.i) ? cloudRestore(true) : Promise.resolve(false);
 initialTelegramRestore.then(() => initializeServerSync());
 $('#btnCloudRestore').onclick = () => cloudRestore(false);
+$('#btnSyncRetry').onclick = retrySyncNow;
 if (settings.pinHash) lockShow('unlock');
 $('#btnOverdueAll').onclick = () => askConfirm('Отметить все?', 'Все просроченные инъекции будут отмечены как сделанные.', () => { injections.filter(isOverdue).forEach(i => setStatus(i.id, 'done', true)); toast('Отмечено'); });
