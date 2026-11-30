@@ -210,3 +210,22 @@ test("current clinical small-molecule FGFR additions retain unique records and e
   assert.equal(get("d69"),undefined,"ABSK061 is already represented by canonical Lavengratinib d36");
   assert.ok(get("d36").aliases.includes("ABSK-061"));
 });
+
+ 
+test("approved peptide PK entries point to current official label sources without changing reported values",()=>{
+  const dulaglutide=get("d24"),lixisenatide=get("d25"),pramlintide=get("d26");
+  assert.equal(dulaglutide.pkDetails.human.sourceUrl,"https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/125469s065lbl.pdf");
+  assert.equal(dulaglutide.pkDetails.human.parameterEvidence.halfLife.year,2026);
+  assert.equal(dulaglutide.pkDetails.human.parameterEvidence.tmax.year,2026);
+  assert.equal(dulaglutide.pkDetails.human.parameterEvidence.apparentClearance.year,2026);
+  assert.equal(dulaglutide.halfLifeHours,120);
+  assert.match(dulaglutide.pkDetails.human.tmax,/24–72/);
+  assert.equal(dulaglutide.pkDetails.human.volumeDistribution,"Apparent population mean central volume 3.09 л; peripheral volume 5.98 л (not Vz/F)");
+  assert.equal(lixisenatide.pkDetails.human.sourceUrl,"https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/208471s012lbl.pdf");
+  assert.equal(lixisenatide.halfLifeHours,3);
+  assert.equal(lixisenatide.pkDetails.human.volumeDistribution,"Vz/F ~100 л");
+  assert.equal(pramlintide.pkDetails.human.sourceUrl,"https://dailymed.nlm.nih.gov/dailymed/fda/fdaDrugXsl.cfm?setid=4aea30ff-eb0d-45c1-b114-3127966328ff");
+  assert.match(pramlintide.pkDetails.human.halfLifeText,/48 мин/);
+  assert.match(pramlintide.pkDetails.human.halfLifeText,/48–55 мин/);
+  assert.equal(pramlintide.halfLifeHours,0.8);
+});
