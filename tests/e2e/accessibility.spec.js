@@ -1,11 +1,11 @@
 import { test, expect } from '@playwright/test';
-import { createRequire } from 'node:module';
+import { readFile } from 'node:fs/promises';
 
-const require = createRequire(import.meta.url);
-const axeScriptPath = require.resolve('axe-core/axe.min.js');
+const axeScriptUrl = new URL('../../node_modules/axe-core/axe.min.js', import.meta.url);
 
 async function installAxe(page) {
-  await page.addScriptTag({ path: axeScriptPath });
+  const axeScript = await readFile(axeScriptUrl, 'utf8');
+  await page.addScriptTag({ content: axeScript });
 }
 
 async function auditWcag(page, surface) {
