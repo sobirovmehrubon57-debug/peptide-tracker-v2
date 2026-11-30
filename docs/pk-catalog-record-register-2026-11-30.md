@@ -6,8 +6,8 @@ Reviewed the supplied `pk_catalog.json` as the primary review file and `pk_catal
 
 | Disposition | Records | Meaning |
 |---|---:|---|
-| Already present in app human-PK model/graph | 15 | 11 matched existing human-PK catalogue entries, the separately curated retatrutide model, and 3 entries already classified `in_app`; do not overwrite existing models. |
-| Requires source/parameter verification | 27 | 5 `A_absolute_mgL` candidates not yet matched to an existing graph, 3 `A_verify`, and 19 `B_relative_percent`; do not import until field-level evidence is reconciled. |
+| Already present in app human-PK model/graph | 20 | The 15 original entries plus five additional, test-covered app models: dulaglutide (d24), cagrilintide (d54), survodutide (d55), oral semaglutide/RYBELSUS (d71), and orforglipron/FOUNDAYO (d72). Several are dose- or population-limited; do not overwrite existing models. |
+| Requires source/parameter verification | 22 | After reconciling the five test-covered app models above: 4 `A_absolute_mgL` candidates not matched to an existing graph, 2 `A_verify`, and 16 `B_relative_percent`; field-level review remains incomplete. |
 | Not eligible for human absolute-PK chart | 28 | 23 `C_D_no_chart` and 5 `not_found`; no supported human absolute concentration model in this source bundle. |
 | Added | 0 | No molecule card or PK values added. |
 | Updated | 4 | Three official source citations refreshed without changing PK values; one human/animal evidence classification corrected (Hexarelin). |
@@ -31,33 +31,33 @@ The count of 15 already present means a current app PK implementation, not merel
 | `erdafitinib` — Erdafitinib | `d30` | `A_absolute_mgL` | oral | t½, Tmax, V/F, CL/F | 1 | Already present in app PK model | — | жирная пища замедляет всасывание, AUC не меняет |
 | `pemigatinib` — Pemigatinib | `d46` | `A_absolute_mgL` | oral 13.5 mg | t½, Tmax, V/F, CL/F | 1 | Already present in app PK model | — | тест: AUC0-24 2620 нМ·ч, Cmax 236 нМ (нужна молярная масса) |
 | `futibatinib` — Futibatinib | `d47` | `A_absolute_mgL` | oral 20 mg | t½, Tmax, V/F, CL/F | 1 | Requires source/parameter verification | — | 66 л — Vc/F; тест: Cmax,ss 144 нг/мл, AUCss 790 нг·ч/мл |
-| `semaglutide_oral` — Semaglutide oral (Rybelsus) | `d71` | `A_absolute_mgL` | oral | t½, Tmax, V/F, F | 1 | Requires source/parameter verification | условия приёма влияют на экспозицию | V — абсолютный объём; V/F=V/F ≈ 800–2000 л; всасывание очень вариабельно |
+| `semaglutide_oral` — Semaglutide oral (Rybelsus) | `d71` | `A_absolute_mgL` | oral | t½, Tmax, V/F, F | 1 | Already present in app PK model | Текущая app-модель RYBELSUS использует label t½/Tmax и абсолютные V/CL; V/F и CL/F рассчитаны из F=0.4–1%. Не смешивать с инъекционным семаглутидом или OZEMPIC tablets. | V — абсолютный объём; V/F=V/F ≈ 800–2000 л; всасывание очень вариабельно |
 | `infigratinib` — Infigratinib | `d31` | `A_absolute_mgL` | oral | t½, Tmax, V/F, CL/F | 1 | Requires source/parameter verification | сверить t½ и CL/F | Данные расходятся (t½ 5–34 ч, V/F 1180–1600 л); нелинейная PK; показывать диапазон |
 | `sermorelin` — Sermorelin (GRF 1-29) | `d15` | `A_absolute_mgL` | SC 2 mg | t½, Tmax, V/F, CL/F, F | 1 | Requires source/parameter verification | V расчётный | V — расчёт (CL/ke), в источниках нет; F≈6% |
 | `lanreotide_autogel` — Lanreotide Autogel | `d58` | `A_absolute_mgL` | deep SC depot | t½, Tmax, V/F, CL/F, F | 1 | Requires source/parameter verification | отдельная модель высвобождения | Нужна депо-модель; IV t½ 1.14 ч, CL 23.7 л/ч |
 | `tirzepatide` — Tirzepatide | `d18` | `in_app` | SC weekly | — | 0 | Already present in app PK model | — | Уже реализовано в приложении |
 | `semaglutide_inj` — Semaglutide injectable | `d20` | `in_app` | SC weekly | — | 0 | Already present in app PK model | — | Уже реализовано в приложении |
 | `liraglutide` — Liraglutide | `d23` | `in_app` | SC daily | — | 0 | Already present in app PK model | — | Уже реализовано в приложении |
-| `dulaglutide` — Dulaglutide | `d24` | `A_verify` | SC weekly | t½, Tmax, V/F, CL/F | 0 | Requires source/parameter verification | V/F сверить с инструкцией | V/F расчётный из CL и t½ |
+| `dulaglutide` — Dulaglutide | `d24` | `A_verify` | SC weekly | t½, Tmax, V/F, CL/F | 0 | Already present in app PK model | Текущая app-модель прошла тесты; V/F выводится из CL и t½. В исходной записи не было URL, поэтому не считать источник входного файла подтверждением. | V/F расчётный из CL и t½ |
 | `lixisenatide` — Lixisenatide | `d25` | `A_verify` | SC | t½, Tmax, V/F, CL/F | 0 | Requires source/parameter verification | сверить с инструкцией | Антитела повышают экспозицию в 6–9 раз |
 | `thymosin_alpha1` — Thymosin alpha-1 | `d13` | `A_verify` | SC | t½, Tmax, V/F | 0 | Requires source/parameter verification | V/F сверить с первоисточником | Rost 1999, PMID 10027483, n=9, 900 мкг/м² |
 | `ipamorelin` — Ipamorelin | `d4` | `B_relative_percent` | SC | t½ | 0 | Requires source/parameter verification | — | Vss 0.22 л/кг, CL 0.078 л/ч/кг (в/в) |
 | `ghrp6` — GHRP-6 | `d6` | `B_relative_percent` | SC | t½ | 0 | Requires source/parameter verification | — | в/в, n=9 |
 | `hexarelin` — Hexarelin | `d16` | `C_D_no_chart` | — | — | 0 | Not eligible for human absolute-PK chart | — | Human: only GH-response PD (~55 мин), not peptide PK; dog t½ 120 мин IV and rat t½ 75.9 ± 9.3 мин IV are nonclinical only |
 | `pramlintide` — Pramlintide | `d26` | `B_relative_percent` | SC | t½, Tmax | 0 | Requires source/parameter verification | — | F 30–40%, V не найден |
-| `cagrilintide` — Cagrilintide | `d54` | `B_relative_percent` | SC weekly | t½, Tmax | 0 | Requires source/parameter verification | первоисточник Lau 2021 | источник неофициальный |
+| `cagrilintide` — Cagrilintide | `d54` | `B_relative_percent` | SC weekly | t½, Tmax | 0 | Already present in app PK model | Текущая app-модель ограничена разовой SC дозой 0.6 мг и исследованной популяцией; использует опубликованные human PK Vz/F, CL/F и t½, не переносить на другие дозы. | источник неофициальный |
 | `abaloparatide` — Abaloparatide | `d62` | `B_relative_percent` | SC | t½, Tmax, F, Vd, protein binding | 0 | Current label values verified; absolute curve remains ineligible | DailyMed TYMLOS 2026 label; no CL/F supplied | Do not infer mg/L curve from t½ and Vd alone |
 | `eptifibatide` — Eptifibatide | `d65` | `B_relative_percent` | IV | t½ | 0 | Requires source/parameter verification | — | в/в: нужна модель инфузии |
 | `bremelanotide` — Bremelanotide (PT-141) | `d10` | `B_relative_percent` | SC | t½, Tmax, F, Vd, CL/F | 0 | Source values verified for VYLEESI label only | FDA VYLEESI 2026 label; not transferable to unapproved PT-141 forms | Keep as relative profile; no cross-product extrapolation |
 | `tesamorelin` — Tesamorelin | `d14` | `B_relative_percent` | SC | t½ | 0 | Requires source/parameter verification | сверить с label | неофициально |
 | `glucagon` — Glucagon | `d29` | `B_relative_percent` | SC/IM/IV | t½ | 0 | Requires source/parameter verification | сверить с label | неофициально |
 | `pasireotide` — Pasireotide | `d59` | `B_relative_percent` | SC | t½, Tmax | 0 | Requires source/parameter verification | V/F | трёхфазная: α 2–3 ч, β 12–17 ч, γ 54–97 ч; нужна многокамерная модель |
-| `orforglipron` — Orforglipron | `d72` | `B_relative_percent` | oral | t½, Tmax | 0 | Requires source/parameter verification | — | F 30–35%; V/F не найден |
+| `orforglipron` — Orforglipron | `d72` | `B_relative_percent` | oral | t½, Tmax | 0 | Already present in app PK model | Текущая FOUNDAYO-модель использует label t½ 29–49 ч и Tmax 4–8 ч; CL/F≈9.29 л/ч — производное 7.15/0.77, а 285 л — IV Vss, не oral V/F. | F 30–35%; V/F не найден |
 | `elamipretide` — Elamipretide | `d48` | `B_relative_percent` | SC | t½, Tmax | 0 | Requires source/parameter verification | V из раздела 12.3 | F 92% |
 | `testosterone_enanthate` — Testosterone enanthate | `d21` | `B_relative_percent` | IM/SC | t½, Tmax | 0 | Requires source/parameter verification | нужны базовый уровень и модель депо | эндогенный фон; кажущийся t½ определяется депо |
 | `cjc1295_dac` — CJC-1295 with DAC | `d49` | `B_relative_percent` | SC | t½ | 0 | Requires source/parameter verification | Tmax, V | Teichman 2006 |
 | `thymosin_beta4` — Thymosin beta-4 (рекомб.) | `d53` | `B_relative_percent` | IV only | t½, Tmax | 0 | Requires source/parameter verification | — | в/в: Vz 490 мл/кг, CL 163.6 мл/ч/кг. Не равен TB-500; п/к данных нет |
-| `survodutide` — Survodutide | `d55` | `B_relative_percent` | SC weekly | t½, Tmax | 0 | Requires source/parameter verification | вывести CL/F из полного текста | AUC/Cmax по дозам есть в публикации NCT06492135 |
+| `survodutide` — Survodutide | `d55` | `B_relative_percent` | SC weekly | t½, Tmax | 0 | Already present in app PK model | Текущая app-модель ограничена первой SC дозой 0.3 мг и хранит два BMI-профиля отдельно; не переносить на титрование или 6 мг. | AUC/Cmax по дозам есть в публикации NCT06492135 |
 | `mazdutide` — Mazdutide | `d56` | `B_relative_percent` | SC weekly | t½, Tmax | 0 | Requires source/parameter verification | V/F | t½ 6–45 сут в разных исследованиях |
 | `kin3248` — KIN-3248 | `d34` | `B_relative_percent` | oral | — | 0 | Requires source/parameter verification | t½, Tmax, V/F | Фаза I опубликована, числа из полного текста |
 | `kisspeptin10` — Kisspeptin-10 | `d51` | `B_relative_percent` | IV/SC | t½ | 0 | Requires source/parameter verification | первоисточник | неофициально |
