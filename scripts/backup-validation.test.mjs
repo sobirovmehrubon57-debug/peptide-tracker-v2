@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { webcrypto } from 'node:crypto';
 
 const source = readFileSync(new URL('../js/backup-validation.js', import.meta.url), 'utf8');
-const sandbox = { window: {} };
+const sandbox = { window: {}, TextEncoder };
 vm.runInNewContext(source, sandbox);
 const validation = sandbox.window.PT_BACKUP_VALIDATION;
 
@@ -78,4 +79,51 @@ test('rejects malformed export timestamps and malformed payload objects', () => 
   invalidDate.exportedAt = 'not-a-date';
   assert.ok(validation.validateBackup(invalidDate).errors.includes('invalid_export_timestamp'));
   assert.equal(validation.validateBackup([]).valid, false);
+});
+
+
+test('creates and verifies a version 5 SHA-256 manifest', async () => {
+  const backup = validBackup();
+  backup.version = 5;
+  backup.manifest = await validation.createManifest(backup, webcrypto);
+  assert.equal(validation.validateBackup(backup).valid, true);
+  const result = await validation.verifyBackupIntegrity(backup, webcrypto);
+  assert.equal(result.valid, true);
+  assert.equal(result.legacy, false);
+  assert.deepEqual(Array.from(result.errors), []);
+});
+
+test('rejects a modified backup when its checksum no longer matches', async () => {
+  const backup = validBackup();
+  backup.version = 5;
+  backup.manifest = await validation.createManifest(backup, webcrypto);
+  backup.injections[0].note = 'changed after export';
+  const result = await validation.verifyBackupIntegrity(backup, webcrypto);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.includes('backup_checksum_mismatch'));
+});
+
+test('rejects manifest counts that do not match the stored collections', async () => {
+  const backup = validBackup();
+  backup.version = 5;
+  backup.manifest = await validation.createManifest(backup, webcrypto);
+  backup.manifest.counts.injections = 99;
+  assert.ok(validation.validateBackup(backup).errors.includes('backup_manifest_count_mismatch_injections'));
+});
+
+test('keeps legacy version 4 imports structurally valid but marks them as unchecksummed', async () => {
+  const result = await validation.verifyBackupIntegrity(validBackup(), webcrypto);
+  assert.equal(result.valid, true);
+  assert.equal(result.legacy, true);
+  assert.deepEqual(Array.from(result.errors), ['legacy_backup_without_checksum']);
+});
+
+test('checksum is independent of object key order', async () => {
+  const backup = validBackup();
+  backup.version = 5;
+  backup.manifest = await validation.createManifest(backup, webcrypto);
+  const reordered = JSON.parse(JSON.stringify(backup));
+  reordered.settings = { reminderMinutesBefore: 15, remindersEnabled: true };
+  const result = await validation.verifyBackupIntegrity(reordered, webcrypto);
+  assert.equal(result.valid, true);
 });

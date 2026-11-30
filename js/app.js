@@ -1521,8 +1521,14 @@ $('#btnSettings').onclick = () => {
 };
 
 /* ================= Бэкап ================= */
-function exportBackup(){
-  const data = { app: 'peptide-tracker', version: 4, exportedAt: new Date().toISOString(), peptides, injections, settings: Object.assign({}, settings, { pinHash: undefined }), vials, courses, templates, diary };
+async function exportBackup(){
+  const data = { app: 'peptide-tracker', version: 5, exportedAt: new Date().toISOString(), peptides, injections, settings: Object.assign({}, settings, { pinHash: undefined }), vials, courses, templates, diary };
+  try {
+    data.manifest = await BackupValidation.createManifest(data);
+  } catch(error) {
+    toast('Не удалось создать контрольную сумму бэкапа. Экспорт не выполнен.');
+    return;
+  }
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   const d = new Date(), pad = n => String(n).padStart(2, '0');
@@ -1532,7 +1538,7 @@ function exportBackup(){
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  toast('Бэкап скачан');
+  toast('Бэкап v5 с проверкой SHA-256 скачан');
 }
 
 function validPeptides(v){
@@ -1610,7 +1616,7 @@ $('#fileBackup').onchange = e => {
   e.target.value = '';
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = async () => {
     let data;
     try { data = JSON.parse(String(reader.result)); }
     catch(err){ toast('Ошибка: файл не является корректным JSON'); return; }
@@ -1623,11 +1629,19 @@ $('#fileBackup').onchange = e => {
       toast('Файл бэкапа не соответствует текущему формату или повреждён. Текущие данные не изменены.');
       return;
     }
-    const backupCounts = 'Препараты: ' + data.peptides.length +
-      ' · записи: ' + data.injections.length +
-      ' · запасы: ' + data.vials.length +
-      ' · заметки дневника: ' + data.diary.length + '.';
-    askConfirm('Загрузить бэкап?', backupCounts + '\nТекущие данные будут заменены. Перед восстановлением скачайте текущую копию, если она ещё нужна. Файл бэкапа содержит личные записи — храните его в безопасном месте.', () => {
+    let integrity;
+    try { integrity = await BackupValidation.verifyBackupIntegrity(data); }
+    catch(error) { integrity = { valid: false, errors: ['backup_integrity_check_failed'] }; }
+    if (!integrity.valid) {
+      toast('Проверка SHA-256 не пройдена. Текущие данные не изменены; файл не восстановлен.');
+      return;
+    }
+    const backupCounts = 'Предварительная проверка без изменений: препараты ' + data.peptides.length +
+      ' · записи ' + data.injections.length +
+      ' · запасы ' + data.vials.length +
+      ' · заметки дневника ' + data.diary.length +
+      (integrity.legacy ? ' · формат v4 без контрольной суммы; проверена только структура.' : ' · контрольная сумма SHA-256 совпала.');
+    askConfirm('Загрузить бэкап?', backupCounts + '\nЭто dry-run: до подтверждения ничего не изменено. После подтверждения текущие данные будут заменены. Перед восстановлением скачайте текущую копию, если она ещё нужна. Файл содержит личные записи — храните его в безопасном месте.', () => {
       peptides = data.peptides;
       injections = data.injections;
       settings = Object.assign({}, data.settings, { pinHash: settings.pinHash });
@@ -1638,7 +1652,7 @@ $('#fileBackup').onchange = e => {
       saveAll();
       renderAll();
       renderBadge();
-      toast('Бэкап загружен');
+      toast('Бэкап восстановлен после проверки');
     });
   };
   reader.onerror = () => toast('Не удалось прочитать файл');
