@@ -549,11 +549,12 @@ async function handleTelegramWebhook(request, env) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       chat_id: message.chat.id,
-      text: "Добро пожаловать в Peptide Tracker!\n\nВ приложении можно вести журнал инъекций, планировать расписание и отслеживать записи. Нажми кнопку ниже, чтобы открыть приложение.",
+      text: "👋 Добро пожаловать в Peptide Tracker!\n\nТвой персональный помощник для учёта приёма, самочувствия и отслеживания динамики.\n\n💉 Записи и история\n📅 Планирование и напоминания\n📊 Графики и статистика\n📚 Справочник с научными источниками\n\nНажми кнопку ниже, чтобы начать работу.\n\n📢 Новости и обновления: https://t.me/+HZvVvDs5bfs2NTky\n\n⚠️ Приложение предназначено для учёта информации и не заменяет медицинскую консультацию.",
       reply_markup: {
-        inline_keyboard: [[
-          { text: "Открыть Peptide Tracker", web_app: { url: appUrl } }
-        ]]
+        inline_keyboard: [
+          [{ text: "Открыть Peptide Tracker", web_app: { url: appUrl } }],
+          [{ text: "📢 Наш канал", url: "https://t.me/+HZvVvDs5bfs2NTky" }]
+        ]
       }
     })
   });
