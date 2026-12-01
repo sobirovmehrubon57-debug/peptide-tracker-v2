@@ -13,6 +13,9 @@ function dateDaysFromNow(days) {
 }
 
 test.beforeEach(async ({ page }) => {
+  // Keep the historical-calendar fixtures on a stable date regardless of the CI runner's month.
+  // setFixedTime changes Date without freezing timers or animations.
+  await page.clock.setFixedTime(new Date(2026, 10, 30, 12, 0, 0));
   await page.route('https://telegram.org/**', route => route.abort());
   await page.goto('/');
   await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
