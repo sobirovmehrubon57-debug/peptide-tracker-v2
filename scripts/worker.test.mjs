@@ -521,8 +521,9 @@ function createAnalyticsDb() {
           }
           if (sql.includes("FROM analytics_events")) {
             const counts = new Map();
+            const sectionOnly = sql.includes("event_name LIKE 'screen_%'");
             for (const event of events) {
-              if (event.created_at < cutoff) continue;
+              if (event.created_at < cutoff || (sectionOnly && !event.event_name.startsWith("screen_"))) continue;
               const current = counts.get(event.event_name) || { count: 0, users: new Set() };
               current.count += 1;
               current.users.add(event.user_hash);
@@ -627,6 +628,18 @@ test("admin overview returns aggregate metrics only to the allowlisted Telegram 
   );
   assert.equal(eventResponse.status, 202);
 
+  for (const event of ["screen_catalog", "screen_catalog", "screen_history", "screen_settings"]) {
+    const sectionResponse = await Worker.fetch(
+      new Request("https://example.workers.dev/api/v1/analytics/event", {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ event })
+      }),
+      env
+    );
+    assert.equal(sectionResponse.status, 202);
+  }
+
   const response = await Worker.fetch(
     new Request("https://example.workers.dev/api/v1/admin/overview", { headers }),
     env
@@ -635,15 +648,16 @@ test("admin overview returns aggregate metrics only to the allowlisted Telegram 
   const result = await response.json();
   assert.equal(result.users.total, 1);
   assert.equal(result.users.activeDay, 1);
-  assert.equal(result.topEvents[0].event_name, "app_open");
-  assert.equal(result.topEvents[0].users, 1);
+  assert.deepEqual(result.topSections.map(item => item.event_name), ["screen_catalog", "screen_history", "screen_settings"]);
+  assert.equal(result.topSections[0].count, 2);
+  assert.equal(result.topSections[0].users, 1);
   assert.equal(result.dailySeries.length, 30);
   assert.ok(result.dailySeries.every(point => typeof point.activeUsers === "number" && typeof point.newUsers === "number"));
   assert.deepEqual(result.retention.day1, { eligible: 0, retained: 0, rate: null });
   assert.deepEqual(result.retention.day7, { eligible: 0, retained: 0, rate: null });
   assert.equal(result.system.worker, "responding");
   assert.equal(result.system.database, "connected");
-  assert.equal(result.system.analyticsEvents, 1);
+  assert.equal(result.system.analyticsEvents, 5);
   assert.equal(JSON.stringify(result).includes("987654321"), false);
   assert.equal(JSON.stringify(result).includes("user_hash"), false);
 });
