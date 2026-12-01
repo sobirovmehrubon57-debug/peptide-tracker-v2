@@ -12,7 +12,7 @@ test("ordinary syringe visual remains readable and contained on narrow iPhone vi
   await page.locator("#sv-target-unit").selectOption("mcg");
 
   for (const model of [
-    { id: "u100-1ml", label: "1,0 мл", units: "100 U" },
+    { id: "u100-1ml", label: "1 мл", units: "100 U" },
     { id: "u100-03ml", label: "0,3 мл", units: "30 U" },
     { id: "u100-05ml", label: "0,5 мл", units: "50 U" }
   ]) {
