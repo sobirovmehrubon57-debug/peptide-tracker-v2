@@ -4883,7 +4883,8 @@ window.addEventListener('orientationchange', () => { if ($('#screen-chart').clas
    Раз в 60 секунд проверяем «ожидающие» инъекции; если время подошло —
    показываем popup и помечаем напоминание выданным. */
 function checkReminders(){
-  if (!settings.remindersEnabled) return;
+  // Telegram Mini App users receive server-side bot messages; suppress the foreground popup to avoid duplicates.
+  if (!settings.remindersEnabled || isTG) return;
   const now = Date.now();
   let changed = false;
   injections.forEach(inj => {
