@@ -650,6 +650,11 @@ test("admin overview returns aggregate metrics only to the allowlisted Telegram 
     assert.equal(sectionResponse.status, 202);
   }
 
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  db.events.push(
+    { user_hash: "returning-user-hash", event_name: "app_open", created_at: nowSeconds - 10 * 86400 },
+    { user_hash: "returning-user-hash", event_name: "app_open", created_at: nowSeconds - 2 * 86400 }
+  );
   const response = await Worker.fetch(
     new Request("https://example.workers.dev/api/v1/admin/overview", { headers }),
     env
@@ -661,20 +666,15 @@ test("admin overview returns aggregate metrics only to the allowlisted Telegram 
   assert.deepEqual(result.topSections.map(item => item.event_name), ["screen_catalog", "screen_history", "screen_settings"]);
   assert.equal(result.topSections[0].count, 2);
   assert.equal(result.topSections[0].users, 1);
-  const nowSeconds = Math.floor(Date.now() / 1000);
-  db.events.push(
-    { user_hash: "returning-user-hash", event_name: "app_open", created_at: nowSeconds - 10 * 86400 },
-    { user_hash: "returning-user-hash", event_name: "app_open", created_at: nowSeconds - 2 * 86400 }
-  );
   assert.equal(result.dailySeries.length, 30);
   assert.ok(result.dailySeries.every(point => typeof point.activeUsers === "number" && typeof point.newUsers === "number"));
   assert.deepEqual(result.retention.day1, { eligible: 0, retained: 0, rate: null });
   assert.deepEqual(result.retention.day7, { eligible: 0, retained: 0, rate: null });
-  assert.deepEqual(result.returningVisits.last7Days, { returningUsers: 0, activeUsers: 1, rate: 0 });
-  assert.deepEqual(result.returningVisits.last30Days, { returningUsers: 0, activeUsers: 1, rate: 0 });
+  assert.deepEqual(result.returningVisits.last7Days, { returningUsers: 1, activeUsers: 2, rate: 50 });
+  assert.deepEqual(result.returningVisits.last30Days, { returningUsers: 1, activeUsers: 2, rate: 50 });
   assert.equal(result.system.worker, "responding");
   assert.equal(result.system.database, "connected");
-  assert.equal(result.system.analyticsEvents, 5);
+  assert.equal(result.system.analyticsEvents, 7);
   assert.equal(JSON.stringify(result).includes("987654321"), false);
   assert.equal(JSON.stringify(result).includes("user_hash"), false);
 });
