@@ -569,8 +569,8 @@ async function cloudflareGraphql(query, variables, token) {
     const messages = payload && Array.isArray(payload.errors)
       ? payload.errors.slice(0, 2).map(item =>
           String(item && item.message || "unknown_graphql_error")
-            .replace(/[\\u0000-\\u001f\\u007f]/g, " ")
-            .replace(/\\s+/g, " ")
+            .replace(/[\u0000-\u001f\u007f]/g, " ")
+            .replace(/\s+/g, " ")
             .slice(0, 160)
         )
       : [];
