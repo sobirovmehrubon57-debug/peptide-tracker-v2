@@ -324,11 +324,18 @@ test("Telegram webhook replies to /start with the existing Mini App URL", async 
     assert.equal(telegramRequest.url, "https://api.telegram.org/bot" + BOT_TOKEN + "/sendMessage");
     const payload = JSON.parse(telegramRequest.options.body);
     assert.equal(payload.chat_id, 123456);
-    assert.match(payload.text, /Добро пожаловать в Peptide Tracker/);
+    assert.match(payload.text, /👋 Добро пожаловать в Peptide Tracker/);
+    assert.match(payload.text, /Твой персональный помощник для учёта приёма, самочувствия и отслеживания динамики/);
+    assert.match(payload.text, /https:\/\/t\.me\/\+HZvVvDs5bfs2NTky/);
+    assert.match(payload.text, /не заменяет медицинскую консультацию/);
     assert.equal(
       payload.reply_markup.inline_keyboard[0][0].web_app.url,
       "https://sobirovmehrubon57-debug.github.io/peptide-tracker-v2/"
     );
+    assert.deepEqual(payload.reply_markup.inline_keyboard[1][0], {
+      text: "📢 Наш канал",
+      url: "https://t.me/+HZvVvDs5bfs2NTky"
+    });
   } finally {
     globalThis.fetch = originalFetch;
   }
