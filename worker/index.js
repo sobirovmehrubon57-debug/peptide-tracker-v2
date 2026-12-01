@@ -358,7 +358,10 @@ async function handleSync(request, env, origin, allowedOrigin) {
         env.DB.prepare(
           "INSERT INTO user_state (telegram_user_id, payload_json, revision, updated_at, deleted_at) VALUES (?1, '{}', 1, ?2, ?2) ON CONFLICT(telegram_user_id) DO NOTHING"
         ).bind(identity.userId, now),
-        env.DB.prepare("DELETE FROM reminder_queue WHERE telegram_user_id = ?1").bind(identity.userId)
+        env.DB.prepare(
+          "DELETE FROM reminder_queue WHERE telegram_user_id = ?1 AND EXISTS (" +
+          "SELECT 1 FROM user_state WHERE telegram_user_id = ?1 AND deleted_at = ?2 AND revision = ?3)"
+        ).bind(identity.userId, now, nextRevision)
       ]);
       result = batch[0];
     }
