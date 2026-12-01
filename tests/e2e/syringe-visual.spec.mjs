@@ -12,6 +12,7 @@ test("ordinary syringe visual remains readable and contained on narrow iPhone vi
   await page.locator("#sv-target-unit").selectOption("mcg");
 
   for (const model of [
+    { id: "u100-1ml", label: "1,0 мл", units: "100 U" },
     { id: "u100-03ml", label: "0,3 мл", units: "30 U" },
     { id: "u100-05ml", label: "0,5 мл", units: "50 U" }
   ]) {
@@ -35,7 +36,8 @@ test("ordinary syringe visual remains readable and contained on narrow iPhone vi
     expect(layout.clientWidth).toBeGreaterThan(0);
     expect(layout.pageWidth).toBeLessThanOrEqual(layout.viewportWidth);
     expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth + 1);
-    await page.screenshot({ path: `test-results/syringe-${model.id}-320px.png`, fullPage: false });
+    await page.locator("#sv-syringe").scrollIntoViewIfNeeded();
+    await page.locator("#sv-syringe").screenshot({ path: `test-results/syringe-${model.id}-320px.png` });
   }
 
   await page.locator("#sv-target").fill("-1");
