@@ -465,16 +465,16 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
     });
   }
 
-  const scrollDialog = async delta => {
+  const scrollDialog = async (delta, { toBoundary = false } = {}) => {
     if (cdp) {
       const box = await sheet.boundingBox();
       const x = Math.round(box.x + box.width / 2);
       const yStart = Math.round(box.y + box.height * (delta > 0 ? 0.75 : 0.25));
       const yEnd = Math.round(box.y + box.height * (delta > 0 ? 0.25 : 0.75));
       const swipeDistance = Math.max(80, box.height * 0.5);
-      const swipeCount = Math.max(1, Math.ceil(Math.abs(delta) / swipeDistance));
-      // A touch gesture only travels the finger distance; unlike wheel(), a large
-      // requested delta must be represented by several distinct swipes.
+      const swipeCount = toBoundary ? 40 : Math.max(1, Math.ceil(Math.abs(delta) / swipeDistance));
+      // Repeated touch gestures continue until the actual scroll boundary is reached.
+      // The stop condition uses live scroll metrics rather than assuming a swipe distance.
       for (let swipe = 0; swipe < swipeCount; swipe++) {
         await cdp.send('Input.dispatchTouchEvent', {
           type: 'touchStart', touchPoints: [{ x, y: yStart, id: 1 }]
@@ -487,14 +487,18 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
         }
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await page.waitForTimeout(80);
+        if (toBoundary && await sheet.evaluate(el =>
+          el.scrollTop >= el.scrollHeight - el.clientHeight - 2
+        )) break;
       }
     } else if (browserName === 'webkit') {
       // WebKit's keyboard page-scroll advances by roughly one viewport per keypress.
-      // Scale the number of presses to the requested distance so a large delta can
-      // actually reach the bottom instead of issuing a single PageDown.
-      const pageSteps = await sheet.evaluate((el, distance) =>
-        Math.max(1, Math.ceil(distance / Math.max(el.clientHeight * 0.8, 1))),
-        Math.abs(delta)
+      const distance = toBoundary
+        ? await sheet.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop + el.clientHeight)
+        : Math.abs(delta);
+      const pageSteps = await sheet.evaluate((el, amount) =>
+        Math.max(1, Math.ceil(amount / Math.max(el.clientHeight * 0.8, 1))),
+        distance
       );
       await sheet.evaluate(el => el.focus());
       for (let step = 0; step < pageSteps; step++) {
@@ -502,8 +506,11 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
       }
     } else {
       const box = await sheet.boundingBox();
+      const distance = toBoundary
+        ? await sheet.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop + el.clientHeight)
+        : delta;
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-      await page.mouse.wheel(0, delta);
+      await page.mouse.wheel(0, distance);
     }
   };
 
@@ -524,7 +531,7 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
 
   // Reach the dialog's lower boundary, then attempt one more scroll. The page underneath
   // must not move (no scroll chaining), and both actions must remain within the viewport.
-  await scrollDialog(2400);
+  await scrollDialog(2400, { toBoundary: true });
   await expect.poll(() => sheet.evaluate(el =>
     el.scrollTop >= el.scrollHeight - el.clientHeight - 2
   )).toBe(true);
