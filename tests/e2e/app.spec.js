@@ -457,12 +457,34 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
   if (browserName === 'chromium' && hasTouch) {
     cdp = await page.context().newCDPSession(page);
   } else if (browserName === 'webkit') {
-    // Playwright WebKit exposes tap but no touch-swipe API. Make the dialog keyboard-scrollable
-    // for automated reachability; a physical iPhone swipe remains a required manual QA check.
+    // Playwright WebKit has no touch-swipe API. Keep the sheet keyboard-reachable for
+    // automated WebKit coverage; the native iPhone swipe is covered by manual device QA.
     await sheet.evaluate(el => {
       el.setAttribute('tabindex', '0');
-      el.focus();
+      el.focus({ preventScroll: true });
     });
+
+    // Verify that the iOS touch guard allows an in-range gesture and blocks overscroll
+    // at both edges. Synthetic events exercise the guard only; they do not fake native scrolling.
+    const dispatchTouch = (selector, startY, endY) => page.evaluate(({ selector, startY, endY }) => {
+      const target = document.querySelector(selector);
+      const send = (type, clientY) => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'touches', { value: [{ clientY }] });
+        target.dispatchEvent(event);
+        return event;
+      };
+      send('touchstart', startY);
+      return send('touchmove', endY).defaultPrevented;
+    }, { selector, startY, endY });
+
+    await sheet.evaluate(el => { el.scrollTop = 0; });
+    expect(await dispatchTouch('#f-search', 120, 80)).toBe(false);
+    expect(await dispatchTouch('#f-search', 80, 120)).toBe(true);
+    await sheet.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    expect(await dispatchTouch('#f-save', 120, 80)).toBe(true);
+    expect(await dispatchTouch('#f-save', 80, 120)).toBe(false);
+    await sheet.evaluate(el => { el.scrollTop = 0; });
   }
 
   const scrollDialog = async (delta, { toBoundary = false } = {}) => {
@@ -492,17 +514,33 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
         )) break;
       }
     } else if (browserName === 'webkit') {
-      // WebKit's keyboard page-scroll advances by roughly one viewport per keypress.
-      const distance = toBoundary
-        ? await sheet.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop + el.clientHeight)
-        : Math.abs(delta);
-      const pageSteps = await sheet.evaluate((el, amount) =>
-        Math.max(1, Math.ceil(amount / Math.max(el.clientHeight * 0.8, 1))),
-        distance
-      );
-      await sheet.evaluate(el => el.focus());
-      for (let step = 0; step < pageSteps; step++) {
-        await page.keyboard.press(delta > 0 ? 'PageDown' : 'PageUp');
+      // PageDown/PageUp is the available native WebKit input path in Playwright.
+      await sheet.evaluate(el => el.focus({ preventScroll: true }));
+      if (toBoundary && delta > 0) {
+        // Re-read live metrics after every keypress. A fixed page count can miss the
+        // final few CSS pixels when WebKit rounds scrollTop/clientHeight differently.
+        const maxSteps = await sheet.evaluate(el =>
+          Math.max(4, Math.ceil((el.scrollHeight - el.clientHeight) /
+            Math.max(el.clientHeight * 0.65, 1)) + 4)
+        );
+        for (let step = 0; step < maxSteps; step++) {
+          const position = await sheet.evaluate(el => ({
+            top: el.scrollTop,
+            max: Math.max(0, el.scrollHeight - el.clientHeight)
+          }));
+          if (position.max - position.top <= 1.5) break;
+          await page.keyboard.press('PageDown');
+          await page.waitForTimeout(80);
+        }
+      } else {
+        const pageSteps = await sheet.evaluate((el, amount) =>
+          Math.max(1, Math.ceil(Math.abs(amount) / Math.max(el.clientHeight * 0.8, 1))),
+          delta
+        );
+        for (let step = 0; step < pageSteps; step++) {
+          await page.keyboard.press(delta > 0 ? 'PageDown' : 'PageUp');
+          await page.waitForTimeout(80);
+        }
       }
     } else {
       const box = await sheet.boundingBox();
@@ -514,8 +552,9 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
     }
   };
 
+  const beforeFirstScroll = await sheet.evaluate(el => el.scrollTop);
   await scrollDialog(420);
-  await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBeGreaterThan(initialScroll.scrollTop);
+  await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBeGreaterThan(beforeFirstScroll);
   expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(pageScrollTop);
   expect(await page.evaluate(() => document.body.getBoundingClientRect().top)).toBe(initialScroll.pageBodyTop);
 
@@ -533,11 +572,15 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
   // must not move (no scroll chaining), and both actions must remain within the viewport.
   await scrollDialog(2400, { toBoundary: true });
   await expect.poll(() => sheet.evaluate(el =>
-    el.scrollTop >= el.scrollHeight - el.clientHeight - 2
-  )).toBe(true);
+    Math.max(0, el.scrollHeight - el.clientHeight - el.scrollTop)
+  )).toBeLessThanOrEqual(3);
   const bottomScrollTop = await sheet.evaluate(el => el.scrollTop);
   await scrollDialog(700);
-  await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBe(bottomScrollTop);
+  // WebKit can report a fractional/rounded pixel at the boundary; tolerate at most
+  // 1.5 CSS px, while still failing on any meaningful additional movement.
+  await expect.poll(() => sheet.evaluate((el, expected) =>
+    Math.abs(el.scrollTop - expected), bottomScrollTop
+  )).toBeLessThanOrEqual(1.5);
   expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(pageScrollTop);
   if (cdp) await cdp.detach();
 
