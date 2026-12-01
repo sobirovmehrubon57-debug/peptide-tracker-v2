@@ -469,6 +469,16 @@ function createAnalyticsDb() {
       return {
         bind(...args) { values = args; return this; },
         async first() {
+          if (sql.includes("AS returning_users")) {
+            const [windowStart, windowEnd] = values;
+            const activeUsers = new Set(events
+              .filter(event => event.event_name === "app_open" && event.created_at >= windowStart && event.created_at < windowEnd)
+              .map(event => event.user_hash));
+            const returningUsers = [...activeUsers].filter(userHash => events.some(event =>
+              event.user_hash === userHash && event.event_name === "app_open" && event.created_at < windowStart
+            )).length;
+            return { returning_users: returningUsers, active_users: activeUsers.size };
+          }
           if (sql.includes("AS eligible")) {
             const [startOffset, endOffset, eligibleBefore] = values;
             const eligibleUsers = [...users.values()].filter(user => user.first_seen <= eligibleBefore);
@@ -651,10 +661,17 @@ test("admin overview returns aggregate metrics only to the allowlisted Telegram 
   assert.deepEqual(result.topSections.map(item => item.event_name), ["screen_catalog", "screen_history", "screen_settings"]);
   assert.equal(result.topSections[0].count, 2);
   assert.equal(result.topSections[0].users, 1);
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  db.events.push(
+    { user_hash: "returning-user-hash", event_name: "app_open", created_at: nowSeconds - 10 * 86400 },
+    { user_hash: "returning-user-hash", event_name: "app_open", created_at: nowSeconds - 2 * 86400 }
+  );
   assert.equal(result.dailySeries.length, 30);
   assert.ok(result.dailySeries.every(point => typeof point.activeUsers === "number" && typeof point.newUsers === "number"));
   assert.deepEqual(result.retention.day1, { eligible: 0, retained: 0, rate: null });
   assert.deepEqual(result.retention.day7, { eligible: 0, retained: 0, rate: null });
+  assert.deepEqual(result.returningVisits.last7Days, { returningUsers: 0, activeUsers: 1, rate: 0 });
+  assert.deepEqual(result.returningVisits.last30Days, { returningUsers: 0, activeUsers: 1, rate: 0 });
   assert.equal(result.system.worker, "responding");
   assert.equal(result.system.database, "connected");
   assert.equal(result.system.analyticsEvents, 5);
