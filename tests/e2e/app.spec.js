@@ -577,8 +577,8 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
   await scrollDialog(700);
   // WebKit can report a fractional/rounded pixel at the boundary; tolerate at most
   // 1.5 CSS px, while still failing on any meaningful additional movement.
-  await expect.poll(() => sheet.evaluate(el =>
-    Math.abs(el.scrollTop - bottomScrollTop)
+  await expect.poll(() => sheet.evaluate((el, expected) =>
+    Math.abs(el.scrollTop - expected), bottomScrollTop
   )).toBeLessThanOrEqual(1.5);
   expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(pageScrollTop);
   if (cdp) await cdp.detach();
