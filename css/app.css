@@ -676,3 +676,61 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
   color:#fff;
 }
 #screen-history #histList > .card.muted{color:#c3cad4}
+
+
+/* Mobile layout fixes for historical entry controls and supplies calculator */
+.historical-bulk-fields,
+.historical-bulk-fields *{box-sizing:border-box}
+.historical-bulk-fields{min-width:0}
+.history-entry-time-row{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:end;
+  gap:10px;
+}
+.history-entry-time-row>.grow,
+#f-history-range-fields>.row>.grow{min-width:0;width:100%}
+.history-entry-time-row input,
+.history-entry-time-row select,
+#f-history-range-fields input{
+  display:block;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+  font-size:16px;
+}
+#f-history-range-fields>.row{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+}
+#f-history-template-apply{display:block;width:100%;margin-top:8px}
+.history-template-save .row{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:end;
+  gap:8px;
+}
+.history-template-save .grow{min-width:0;width:100%}
+.history-template-save input{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;font-size:16px}
+.history-template-save button{min-width:108px;white-space:normal}
+.history-preview-heading{min-width:0}
+#f-history-count{white-space:normal}
+@media(max-width:520px){
+  .history-entry-time-row,
+  #f-history-range-fields>.row,
+  .history-template-save .row{
+    grid-template-columns:minmax(0,1fr);
+    gap:8px;
+  }
+  .history-entry-time-row{align-items:stretch}
+  .history-template-save button{width:100%;min-width:0}
+  .history-preview-heading{flex-direction:column;gap:4px}
+  #f-history-count{text-align:left}
+  .stock-calculator{padding:10px}
+  .stock-calculator .row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+  .stock-calculator .grow{min-width:0;width:100%}
+  .stock-calculator input,
+  .stock-calculator select{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+}
