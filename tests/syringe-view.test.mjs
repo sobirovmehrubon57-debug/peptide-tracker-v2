@@ -39,3 +39,18 @@ test("compact 0.3 ml scale keeps major labels spaced at readable 10-unit interva
 test("0.5 ml model uses spaced major labels while retaining minor graduations",()=>{const svg=renderSyringe(SYRINGES[1],12);const labels=[...svg.matchAll(/class="sv-tick-label">(\d+)</g)].map(m=>Number(m[1]));assert.deepEqual(labels,[0,10,20,30,40,50]);assert.equal((svg.match(/class="sv-tick /g)||[]).length,51)});
 
 test("dynamic syringe model label is escaped before SVG insertion",()=>{const hostile={...SYRINGES[0],label:"<script>alert(1)</script>"};const svg=renderSyringe(hostile,5);assert.doesNotMatch(svg,/<script>/);assert.match(svg,/&lt;script&gt;/)});
+
+test("dose marker is a shape with non-zero width",()=>{
+ const svg=renderSyringe(SYRINGES[2],12.5);
+ const match=svg.match(/<rect[^>]*class="sv-marker[^"]*"[^>]*>/);
+ assert.ok(match,"sv-marker rect present");
+ const width=Number(match[0].match(/width="([\\d.]+)"/)?.[1]);
+ assert.ok(width>0,"marker must have positive width");
+});
+test("zoom dose marker is a shape with non-zero width",()=>{
+ const svg=renderZoom(SYRINGES[2],12.5);
+ const match=svg.match(/<rect[^>]*class="sv-marker[^"]*"[^>]*>/);
+ assert.ok(match,"zoom sv-marker rect present");
+ const width=Number(match[0].match(/width="([\\d.]+)"/)?.[1]);
+ assert.ok(width>0,"zoom marker must have positive width");
+});
