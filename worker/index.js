@@ -160,7 +160,8 @@ function reminderQueueSyncStatements(db, userId, payload, nowMs) {
     "attempts = CASE WHEN reminder_queue.scheduled_at_ms != excluded.scheduled_at_ms THEN 0 ELSE reminder_queue.attempts END, " +
     "lease_until_ms = CASE WHEN reminder_queue.scheduled_at_ms != excluded.scheduled_at_ms THEN NULL ELSE reminder_queue.lease_until_ms END, " +
     "last_error = CASE WHEN reminder_queue.scheduled_at_ms != excluded.scheduled_at_ms THEN NULL ELSE reminder_queue.last_error END, " +
-    "updated_at_ms = excluded.updated_at_ms"
+    "updated_at_ms = excluded.updated_at_ms " +
+    "WHERE reminder_queue.scheduled_at_ms != excluded.scheduled_at_ms OR reminder_queue.notify_at_ms != excluded.notify_at_ms"
   ).bind(userId, serialized, leadMinutes, nowMs);
 
   const prune = db.prepare(
