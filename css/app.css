@@ -609,3 +609,20 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .admin-event-count small{font-size:11px}.admin-event-track{height:8px;border-radius:99px;background:var(--panel2);overflow:hidden}
 .admin-event-track i{display:block;height:100%;border-radius:99px;background:var(--accent);min-width:2px}.admin-privacy-note{padding:0 4px;line-height:1.45}
 @media(min-width:520px){.admin-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.admin-insights-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Cloudflare read-only resource usage in owner dashboard */
+.admin-cloudflare-card h3{margin-top:0}
+.admin-cloudflare-metrics{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:12px}
+.admin-cloudflare-section{display:grid;gap:6px;padding-top:10px;border-top:1px solid var(--line)}
+.admin-cloudflare-section h4{margin:0;font-size:13px}
+.admin-cloudflare-substatus{font-size:11px}
+.admin-cloudflare-metric{min-width:0;padding:9px;border-radius:10px;background:var(--panel2)}
+.admin-cloudflare-metric-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:12px}
+.admin-cloudflare-metric-head b{text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.admin-cloudflare-track{height:7px;margin-top:8px;overflow:hidden;border-radius:99px;background:var(--panel)}
+.admin-cloudflare-track i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.admin-cloudflare-meta{display:flex;justify-content:space-between;gap:8px;margin-top:4px;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
+.admin-cloudflare-note{display:block;margin-top:5px;line-height:1.4}
+.admin-cloudflare-updated{margin-top:10px;line-height:1.5}
+@media(min-width:520px){.admin-cloudflare-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-cloudflare-section{grid-column:1/-1}}

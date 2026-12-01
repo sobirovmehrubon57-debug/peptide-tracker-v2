@@ -2461,6 +2461,111 @@ async function requestAdminOverview(){
   }
   return response.json();
 }
+
+function formatAdminBytes(bytes){
+  const value=Number(bytes);
+  if(!Number.isFinite(value)||value<0)return "—";
+  if(value<1024)return value.toLocaleString("ru-RU")+" Б";
+  const units=["КБ","МБ","ГБ","ТБ"];
+  let size=value/1024,index=0;
+  while(size>=1024&&index<units.length-1){size/=1024;index++;}
+  return size.toLocaleString("ru-RU",{maximumFractionDigits:2})+" "+units[index];
+}
+function renderCloudflareResourceUsage(usage){
+  const status=document.getElementById("adminCloudflareStatus");
+  const list=document.getElementById("adminCloudflareMetrics");
+  const updated=document.getElementById("adminCloudflareUpdatedAt");
+  if(!status||!list||!updated)return;
+  list.textContent="";
+  updated.textContent="";
+  const state=usage&&usage.status||"not_configured";
+  if(state==="not_configured"){
+    status.textContent="Интеграция Cloudflare пока не настроена. Добавьте отдельный токен только для чтения и Account ID.";
+    return;
+  }
+  if(state==="unavailable"){
+    status.textContent="Cloudflare Analytics API временно недоступен. Остальная админ-панель продолжает работать; повторите обновление позже.";
+  }else if(state==="partial"){
+    status.textContent="Часть показателей Cloudflare недоступна. Доступные данные показаны ниже.";
+  }else{
+    status.textContent="Получены данные Cloudflare GraphQL Analytics API. Это аналитика использования, не биллинговый счётчик.";
+  }
+  const limits=usage.limits||{};
+  const workers=usage.workers||{};
+  const d1=usage.d1||{};
+  const fmt=value=>Math.max(0,Number(value)||0).toLocaleString("ru-RU");
+  const pct=(value,limit)=>limit>0?Math.min(100,Math.max(0,value/limit*100)):0;
+  const addMetric=(label,value,limit,unit,note)=>{
+    const card=document.createElement("div");
+    card.className="admin-cloudflare-metric";
+    const valid=Number.isFinite(Number(value))&&value!==null&&value!==undefined;
+    const used=valid?Math.max(0,Number(value)):null;
+    const hasLimit=Number(limit)>0;
+    const percent=used===null||!hasLimit?null:pct(used,Number(limit));
+    const display=used===null?"Нет данных":unit==="байт"?formatAdminBytes(used):fmt(used)+" "+unit;
+    const limitDisplay=unit==="байт"?formatAdminBytes(limit):fmt(limit)+" "+unit;
+    card.innerHTML='<div class="admin-cloudflare-metric-head"><span>'+esc(label)+'</span><b>'+esc(display)+'</b></div>'+
+      (percent===null?'':'<div class="admin-cloudflare-track"><i style="width:'+percent.toFixed(1)+'%"></i></div><div class="admin-cloudflare-meta"><span>'+esc(percent.toLocaleString("ru-RU",{maximumFractionDigits:1})+'% лимита')+'</span><span>из '+esc(limitDisplay)+'</span></div>')+
+      (note?'<div class="muted small admin-cloudflare-note">'+esc(note)+'</div>':'');
+    list.appendChild(card);
+  };
+  const addSection=(heading,available)=>{
+    const section=document.createElement("div");
+    section.className="admin-cloudflare-section";
+    const title=document.createElement("h4");
+    title.textContent=heading;
+    const detail=document.createElement("div");
+    detail.className="admin-cloudflare-substatus muted small";
+    detail.textContent=available?"Данные получены":"Показатели недоступны";
+    section.append(title,detail);
+    list.appendChild(section);
+  };
+  addSection("Workers · аккаунт целиком",workers.status==="available");
+  if(workers.status==="available"){
+    addMetric("Запросы за текущие сутки UTC",workers.requests,limits.workerRequestsPerDay,"запросов","Лимит Free общий для Workers аккаунта");
+    addMetric("Ошибки за текущие сутки UTC",workers.errors,null,"ошибок","");
+    addMetric("Subrequests за текущие сутки UTC",workers.subrequests,null,"запросов","");
+    const tracked=workers.trackedWorker||{};
+    const trackedLine=document.createElement("div");
+    trackedLine.className="admin-cloudflare-note muted small";
+    trackedLine.textContent="peptide-tracker-api: "+fmt(tracked.requests)+" запросов · "+fmt(tracked.errors)+" ошибок";
+    list.appendChild(trackedLine);
+    if(workers.latestSampleAt){
+      const sample=document.createElement("div");
+      sample.className="admin-cloudflare-note muted small";
+      sample.textContent="Последняя точка Workers: "+new Date(workers.latestSampleAt).toLocaleString("ru-RU");
+      list.appendChild(sample);
+    }
+  }else{
+    const note=document.createElement("div");
+    note.className="muted small";
+    note.textContent="Нет достоверных данных Workers. Проверьте права токена и доступность Cloudflare API.";
+    list.appendChild(note);
+  }
+  addSection("D1 · аккаунт целиком",d1.status==="available");
+  if(d1.status==="available"){
+    addMetric("Строки прочитаны за сутки UTC",d1.rowsRead,limits.d1RowsReadPerDay,"строк","");
+    addMetric("Строки записаны за сутки UTC",d1.rowsWritten,limits.d1RowsWrittenPerDay,"строк","");
+    addMetric("Общий размер D1 в аккаунте",d1.accountStorageBytes,limits.d1AccountStorageBytes,"байт","Сумма последних доступных размеров баз аккаунта");
+    addMetric("Размер peptide-tracker-db",d1.targetDatabaseStorageBytes,limits.d1DatabaseStorageBytes,"байт","Отдельное ограничение Free для одной базы — 500 МБ");
+    const note=document.createElement("div");
+    note.className="muted small admin-cloudflare-note";
+    note.textContent="Учитывается "+fmt(d1.storageDatabasesObserved)+" баз(ы). D1 Analytics записывает только запросы, дошедшие до выполнения SQL; ошибки до начала SQL могут отсутствовать в этих рядах.";
+    list.appendChild(note);
+  }else{
+    const note=document.createElement("div");
+    note.className="muted small";
+    note.textContent="Нет достоверных данных D1. Проверьте Account Analytics Read и доступность Cloudflare API.";
+    list.appendChild(note);
+  }
+  const period=usage.period||{};
+  const time=usage.queriedAt?new Date(Number(usage.queriedAt)*1000).toLocaleString("ru-RU"):"—";
+  updated.textContent="Период: "+(period.label||"—")+" · данные запрошены: "+time+
+    (d1.latestAnalyticsDate?" · последняя дата D1: "+d1.latestAnalyticsDate:"")+
+    (d1.latestStorageDate?" · размер D1 на: "+d1.latestStorageDate:"")+
+    " · возможна задержка аналитики Cloudflare";
+}
+
 function renderAdminOverview(data){
   const users=data && data.users ? data.users : {};
   const metrics=[
@@ -2521,6 +2626,7 @@ function renderAdminOverview(data){
   ];
   $('#adminSystemStatus').innerHTML=systemRows.map(([label,value],index)=>'<div class="admin-system-row"><span class="muted small">'+esc(label)+'</span><b class="'+(index<2?'admin-system-ok':'')+'">'+esc(value)+'</b></div>').join('');
 
+  renderCloudflareResourceUsage(data.cloudflareUsage);
   const updated=Number(data.generatedAt)*1000;
   $('#adminUpdatedAt').textContent=Number.isFinite(updated)&&updated>0?'Обновлено: '+new Date(updated).toLocaleString('ru-RU'):'';
   $('#adminStatus').hidden=true; $('#adminOverview').hidden=false;
