@@ -2838,7 +2838,17 @@ function buildSyncPayload(){
   };
 }
 async function hashSyncPayload(payload){
-  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  // Reminder metadata is derived for server delivery; exclude it from conflict detection
+  // so older local/server snapshots remain equivalent and users never see a false data conflict.
+  const comparable = Object.assign({}, payload, {
+    injections: Array.isArray(payload && payload.injections) ? payload.injections.map(injection => {
+      const record = Object.assign({}, injection);
+      delete record.datetimeEpochMs;
+      delete record.peptideName;
+      return record;
+    }) : payload && payload.injections
+  });
+  const bytes = new TextEncoder().encode(JSON.stringify(comparable));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
