@@ -14,6 +14,7 @@ test("admin screen is hidden in the initial document", () => {
   assert.ok(section, "admin screen section must exist");
   assert.match(section[0], /\bhidden\b/, "admin screen must start hidden");
   assert.match(css, /\.screen\[hidden\]\s*\{[^}]*display\s*:\s*none\s*!important/i);
+  assert.match(css, /\.admin-entry\[hidden\]\s*\{[^}]*display\s*:\s*none\s*!important/i, "admin entry must remain hidden even when button styles define display");
 });
 
 test("screen navigation refuses admin until the server confirms access", () => {
