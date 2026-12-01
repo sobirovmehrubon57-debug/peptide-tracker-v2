@@ -490,27 +490,40 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
   const scrollDialog = async (delta, { toBoundary = false } = {}) => {
     if (cdp) {
       const box = await sheet.boundingBox();
-      const x = Math.round(box.x + box.width / 2);
+      // Start in the sheet's left padding, not over centered inputs/buttons. A touch
+      // beginning on a form control can select text or focus the field instead of scrolling.
+      const x = Math.round(box.x + 8);
       const yStart = Math.round(box.y + box.height * (delta > 0 ? 0.75 : 0.25));
       const yEnd = Math.round(box.y + box.height * (delta > 0 ? 0.25 : 0.75));
       const swipeDistance = Math.max(80, box.height * 0.5);
       const swipeCount = toBoundary ? 40 : Math.max(1, Math.ceil(Math.abs(delta) / swipeDistance));
-      // Repeated touch gestures continue until the actual scroll boundary is reached.
-      // The stop condition uses live scroll metrics rather than assuming a swipe distance.
+      if (toBoundary) {
+        const startTarget = await page.evaluate(({ x, y }) => {
+          const element = document.elementFromPoint(x, y);
+          return {
+            insideSheet: Boolean(element?.closest('.sheet')),
+            interactive: Boolean(element?.closest('input,button,select,textarea,a,[contenteditable="true"]'))
+          };
+        }, { x, y: yStart });
+        expect(startTarget.insideSheet).toBe(true);
+        expect(startTarget.interactive).toBe(false);
+      }
+      // Repeated paced touch gestures continue until live scroll metrics reach the edge.
       for (let swipe = 0; swipe < swipeCount; swipe++) {
         await cdp.send('Input.dispatchTouchEvent', {
           type: 'touchStart', touchPoints: [{ x, y: yStart, id: 1 }]
         });
-        for (let step = 1; step <= 5; step++) {
+        for (let step = 1; step <= 8; step++) {
           await cdp.send('Input.dispatchTouchEvent', {
             type: 'touchMove',
-            touchPoints: [{ x, y: Math.round(yStart + (yEnd - yStart) * step / 5), id: 1 }]
+            touchPoints: [{ x, y: Math.round(yStart + (yEnd - yStart) * step / 8), id: 1 }]
           });
+          await page.waitForTimeout(12);
         }
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-        await page.waitForTimeout(80);
+        await page.waitForTimeout(120);
         if (toBoundary && await sheet.evaluate(el =>
-          el.scrollTop >= el.scrollHeight - el.clientHeight - 2
+          Math.max(0, el.scrollHeight - el.clientHeight - el.scrollTop) <= 3
         )) break;
       }
     } else if (browserName === 'webkit') {
