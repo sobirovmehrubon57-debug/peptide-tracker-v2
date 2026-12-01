@@ -466,7 +466,7 @@ const CLOUDFLARE_D1_USAGE_QUERY = [
   "  }",
   " } }",
   "}"
-].join("\\n");
+].join("\n");
 
 function finiteMetric(value) {
   const number = Number(value);
