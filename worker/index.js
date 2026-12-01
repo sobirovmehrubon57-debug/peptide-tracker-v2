@@ -447,7 +447,7 @@ const CLOUDFLARE_FREE_LIMITS = Object.freeze({
   d1DatabaseStorageBytes: 500 * 1024 * 1024
 });
 const CLOUDFLARE_WORKER_USAGE_QUERY = [
-  "query AdminWorkerUsage($accountTag: string!, $start: string!, $end: string!) {",
+  "query AdminWorkerUsage($accountTag: String!, $start: String!, $end: String!) {",
   " viewer { accounts(filter: { accountTag: $accountTag }) {",
   "  workersInvocationsAdaptive(limit: 10000, filter: { datetime_geq: $start, datetime_leq: $end }) {",
   "   sum { requests errors subrequests } dimensions { datetime scriptName status }",
@@ -456,7 +456,7 @@ const CLOUDFLARE_WORKER_USAGE_QUERY = [
   "}"
 ].join("\n");
 const CLOUDFLARE_D1_USAGE_QUERY = [
-  "query AdminD1Usage($accountTag: string!, $dateStart: Date!, $dateEnd: Date!) {",
+  "query AdminD1Usage($accountTag: String!, $dateStart: Date!, $dateEnd: Date!) {",
   " viewer { accounts(filter: { accountTag: $accountTag }) {",
   "  d1AnalyticsAdaptiveGroups(limit: 10000, filter: { date_geq: $dateStart, date_leq: $dateEnd }) {",
   "   sum { rowsRead rowsWritten readQueries writeQueries } dimensions { date databaseId }",
