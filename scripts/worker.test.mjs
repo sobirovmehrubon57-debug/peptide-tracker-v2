@@ -754,7 +754,7 @@ test("admin overview reads Workers and D1 usage through Cloudflare GraphQL witho
         ],
         d1StorageAdaptiveGroups: [
           { max: { databaseSizeBytes: 2048 }, dimensions: { date: "2026-12-01", databaseId: "d7321b58-7f66-4fe6-9f5c-81c64766f56a" } },
-          { max: { databaseSizeBytes: 1024 }, dimensions: { date: "2026-12-01", databaseId: "other-database" } }
+          { max: { databaseSizeBytes: 1024 }, dimensions: { datetime: "2026-12-01T04:10:00Z", databaseId: "other-database" } }
         ]
       }] } },
       errors: null
