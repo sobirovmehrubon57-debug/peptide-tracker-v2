@@ -426,6 +426,24 @@ test("admin overview denies a valid Telegram user who is not in the server allow
   assert.deepEqual(await response.json(), { error: "admin_access_required" });
 });
 
+test("admin overview fails closed when more than one admin ID is configured", async () => {
+  const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
+  const response = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/admin/overview", {
+      headers: { Authorization: "tma " + initData }
+    }),
+    {
+      DB: createAnalyticsDb(),
+      TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+      ADMIN_TELEGRAM_IDS: "987654321, 111111111",
+      ANALYTICS_HASH_SECRET: "x".repeat(48),
+      APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io"
+    }
+  );
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: "admin_access_required" });
+});
+
 test("admin overview rejects requests without valid Telegram initData", async () => {
   const response = await Worker.fetch(
     new Request("https://example.workers.dev/api/v1/admin/overview"),
@@ -451,6 +469,23 @@ function createAnalyticsDb() {
       return {
         bind(...args) { values = args; return this; },
         async first() {
+          if (sql.includes("AS eligible")) {
+            const [startOffset, endOffset, eligibleBefore] = values;
+            const eligibleUsers = [...users.values()].filter(user => user.first_seen <= eligibleBefore);
+            const retained = eligibleUsers.filter(user => events.some(event =>
+              event.user_hash === user.user_hash &&
+              event.event_name === "app_open" &&
+              event.created_at >= user.first_seen + startOffset &&
+              event.created_at < user.first_seen + endOffset
+            )).length;
+            return { eligible: eligibleUsers.length, retained };
+          }
+          if (sql.includes("AS event_count")) {
+            return {
+              event_count: events.length,
+              latest_event: events.length ? Math.max(...events.map(event => event.created_at)) : null
+            };
+          }
           if (sql.includes("COUNT(*) AS count FROM analytics_users")) {
             if (sql.includes("WHERE last_seen")) {
               const cutoff = values[0];
@@ -465,13 +500,40 @@ function createAnalyticsDb() {
           throw new Error("Unexpected analytics first() query: " + sql);
         },
         async all() {
-          if (sql.includes("FROM analytics_events")) {
-            const cutoff = values[0];
+          const cutoff = values[0];
+          if (sql.includes("GROUP BY date(created_at")) {
             const counts = new Map();
             for (const event of events) {
-              if (event.created_at >= cutoff) counts.set(event.event_name, (counts.get(event.event_name) || 0) + 1);
+              if (event.event_name !== "app_open" || event.created_at < cutoff) continue;
+              const day = new Date(event.created_at * 1000).toISOString().slice(0, 10);
+              counts.set(day, (counts.get(day) || new Set()).add(event.user_hash));
             }
-            return { results: [...counts].map(([event_name, count]) => ({ event_name, count })).sort((a, b) => b.count - a.count).slice(0, 10) };
+            return { results: [...counts].map(([day, hashes]) => ({ day, active_users: hashes.size })) };
+          }
+          if (sql.includes("GROUP BY date(first_seen")) {
+            const counts = new Map();
+            for (const user of users.values()) {
+              if (user.first_seen < cutoff) continue;
+              const day = new Date(user.first_seen * 1000).toISOString().slice(0, 10);
+              counts.set(day, (counts.get(day) || 0) + 1);
+            }
+            return { results: [...counts].map(([day, new_users]) => ({ day, new_users })) };
+          }
+          if (sql.includes("FROM analytics_events")) {
+            const counts = new Map();
+            for (const event of events) {
+              if (event.created_at < cutoff) continue;
+              const current = counts.get(event.event_name) || { count: 0, users: new Set() };
+              current.count += 1;
+              current.users.add(event.user_hash);
+              counts.set(event.event_name, current);
+            }
+            return {
+              results: [...counts]
+                .map(([event_name, value]) => ({ event_name, count: value.count, users: value.users.size }))
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 10)
+            };
           }
           throw new Error("Unexpected analytics all() query: " + sql);
         },
@@ -551,7 +613,7 @@ test("admin overview returns aggregate metrics only to the allowlisted Telegram 
   const env = {
     DB: db,
     TELEGRAM_BOT_TOKEN: BOT_TOKEN,
-    ADMIN_TELEGRAM_IDS: "111111111, 987654321",
+    ADMIN_TELEGRAM_IDS: "987654321",
     ANALYTICS_HASH_SECRET: "x".repeat(48),
     APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io"
   };
@@ -574,6 +636,14 @@ test("admin overview returns aggregate metrics only to the allowlisted Telegram 
   assert.equal(result.users.total, 1);
   assert.equal(result.users.activeDay, 1);
   assert.equal(result.topEvents[0].event_name, "app_open");
+  assert.equal(result.topEvents[0].users, 1);
+  assert.equal(result.dailySeries.length, 30);
+  assert.ok(result.dailySeries.every(point => typeof point.activeUsers === "number" && typeof point.newUsers === "number"));
+  assert.deepEqual(result.retention.day1, { eligible: 0, retained: 0, rate: null });
+  assert.deepEqual(result.retention.day7, { eligible: 0, retained: 0, rate: null });
+  assert.equal(result.system.worker, "responding");
+  assert.equal(result.system.database, "connected");
+  assert.equal(result.system.analyticsEvents, 1);
   assert.equal(JSON.stringify(result).includes("987654321"), false);
   assert.equal(JSON.stringify(result).includes("user_hash"), false);
 });

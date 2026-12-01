@@ -2461,12 +2461,65 @@ async function requestAdminOverview(){
   return response.json();
 }
 function renderAdminOverview(data){
-  const metrics=[['Всего пользователей',data.users.total],['Активны за сутки',data.users.activeDay],['Активны за 7 дней',data.users.activeWeek],['Активны за 30 дней',data.users.activeMonth],['Новые за 30 дней',data.users.newLast30Days]];
-  $('#adminMetrics').innerHTML=metrics.map(([label,value])=>'<div class="card admin-metric"><div class="muted small">'+esc(label)+'</div><b>'+Number(value||0).toLocaleString('ru-RU')+'</b></div>').join('');
+  const users=data && data.users ? data.users : {};
+  const metrics=[
+    ['Всего пользователей',users.total],
+    ['Активны за сутки',users.activeDay],
+    ['Активны за 7 дней',users.activeWeek],
+    ['Активны за 30 дней',users.activeMonth],
+    ['Новые за 7 дней',users.newLast7Days],
+    ['Новые за 30 дней',users.newLast30Days]
+  ];
+  $('#adminMetrics').innerHTML=metrics.map(([label,value])=>'<div class="card admin-metric"><div class="muted small">'+esc(label)+'</div><b>'+Math.max(0,Number(value)||0).toLocaleString('ru-RU')+'</b></div>').join('');
+
+  const series=Array.isArray(data.dailySeries)?data.dailySeries:[];
+  const peak=Math.max(1,...series.flatMap(point=>[Number(point.activeUsers)||0,Number(point.newUsers)||0]));
+  $('#adminTrend').innerHTML=series.map(point=>{
+    const active=Math.max(0,Number(point.activeUsers)||0);
+    const fresh=Math.max(0,Number(point.newUsers)||0);
+    const activeHeight=Math.round(active/peak*100);
+    const newHeight=Math.round(fresh/peak*100);
+    const day=String(point.day||'');
+    const title=day+': активных '+active+', новых '+fresh;
+    return '<div class="admin-trend-column" title="'+esc(title)+'" aria-label="'+esc(title)+'"><i class="admin-trend-bar admin-trend-bar-active" style="height:'+activeHeight+'%"></i><i class="admin-trend-bar admin-trend-bar-new" style="height:'+newHeight+'%"></i></div>';
+  }).join('')||'<div class="muted small">Данных пока недостаточно</div>';
+  const tickIndexes=new Set([0,7,14,21,29]);
+  $('#adminTrendLabels').innerHTML=series.map((point,index)=>{
+    const day=String(point.day||'');
+    return '<span>'+ (tickIndexes.has(index)?esc(day.slice(8,10)+'.'+day.slice(5,7)):'') +'</span>';
+  }).join('');
+
+  const retention=data.retention||{};
+  const renderRetention=(valueId,metaId,item)=>{
+    const eligible=Math.max(0,Number(item&&item.eligible)||0);
+    const retained=Math.max(0,Number(item&&item.retained)||0);
+    const rate=item&&item.rate!==null&&item.rate!==undefined&&Number.isFinite(Number(item.rate))?Number(item.rate):null;
+    $(valueId).textContent=rate===null?'—':rate.toLocaleString('ru-RU',{maximumFractionDigits:1})+'%';
+    $(metaId).textContent=eligible?retained.toLocaleString('ru-RU')+' из '+eligible.toLocaleString('ru-RU')+' пользователей':'Пока недостаточно данных';
+  };
+  renderRetention('#adminRetentionDay1','#adminRetentionDay1Meta',retention.day1);
+  renderRetention('#adminRetentionDay7','#adminRetentionDay7Meta',retention.day7);
+
   const events=Array.isArray(data.topEvents)?data.topEvents:[];
-  const max=Math.max(1,...events.map(item=>Number(item.count)||0));
+  const maxEvent=Math.max(1,...events.map(item=>Number(item.count)||0));
   const labels={app_open:'Запуск приложения',screen_today:'Сегодня',screen_history:'Мои записи',screen_catalog:'Каталог',screen_chart:'График',screen_inventory:'Запасы',screen_schedule:'Расписание',screen_diary:'Дневник',screen_stats:'Статистика',screen_settings:'Настройки'};
-  $('#adminEvents').innerHTML=events.length?events.map(item=>{const count=Math.max(0,Number(item.count)||0);return '<div class="admin-event"><div class="admin-event-label"><span>'+esc(labels[item.event_name]||'Другой раздел')+'</span><b>'+count.toLocaleString('ru-RU')+'</b></div><div class="admin-event-track"><i style="width:'+Math.round(count/max*100)+'%"></i></div></div>';}).join(''):'<div class="muted small">Пока нет событий. Данные появятся по мере использования приложения.</div>';
+  $('#adminEvents').innerHTML=events.length?events.map(item=>{
+    const count=Math.max(0,Number(item.count)||0);
+    const people=Math.max(0,Number(item.users)||0);
+    return '<div class="admin-event"><div class="admin-event-label"><span>'+esc(labels[item.event_name]||'Другой раздел')+'</span><span class="admin-event-count"><b>'+count.toLocaleString('ru-RU')+'</b><small class="muted">'+people.toLocaleString('ru-RU')+' польз.</small></span></div><div class="admin-event-track"><i style="width:'+Math.round(count/maxEvent*100)+'%"></i></div></div>';
+  }).join(''):'<div class="muted small">Пока нет событий. Данные появятся по мере использования приложения.</div>';
+
+  const system=data.system||{};
+  const eventCount=Math.max(0,Number(system.analyticsEvents)||0);
+  const latest=Number(system.latestEventAt)*1000;
+  const systemRows=[
+    ['Worker API',system.worker==='responding'?'Отвечает':'Нет данных'],
+    ['База D1',system.database==='connected'?'Подключена':'Нет подключения'],
+    ['Событий в базе',eventCount.toLocaleString('ru-RU')],
+    ['Последняя активность',Number.isFinite(latest)&&latest>0?new Date(latest).toLocaleString('ru-RU'):'Пока нет данных']
+  ];
+  $('#adminSystemStatus').innerHTML=systemRows.map(([label,value],index)=>'<div class="admin-system-row"><span class="muted small">'+esc(label)+'</span><b class="'+(index<2?'admin-system-ok':'')+'">'+esc(value)+'</b></div>').join('');
+
   const updated=Number(data.generatedAt)*1000;
   $('#adminUpdatedAt').textContent=Number.isFinite(updated)&&updated>0?'Обновлено: '+new Date(updated).toLocaleString('ru-RU'):'';
   $('#adminStatus').hidden=true; $('#adminOverview').hidden=false;
