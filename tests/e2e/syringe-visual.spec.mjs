@@ -138,7 +138,7 @@ test("overflow state keeps syringe marker and warnings visible", async ({ page }
   await page.locator("#sv-vial").fill("5");
   await page.locator("#sv-final-volume").fill("2");
   await page.locator("#sv-target-unit").selectOption("mg");
-  await page.locator("#sv-target").fill("1.55");
+  await page.locator("#sv-target").fill("0.775");
 
   const syringe = page.locator("#sv-syringe");
   const svg = syringe.locator("svg");
