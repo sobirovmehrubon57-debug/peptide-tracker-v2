@@ -463,7 +463,7 @@ const CLOUDFLARE_D1_ANALYTICS_QUERY = [
   "  }",
   " } }",
   "}"
-].join("\\n");
+].join("\n");
 
 const CLOUDFLARE_D1_STORAGE_QUERY = [
   "query AdminD1Storage($accountTag: string!, $start: Time!, $end: Time!) {",
@@ -473,7 +473,7 @@ const CLOUDFLARE_D1_STORAGE_QUERY = [
   "  }",
   " } }",
   "}"
-].join("\\n");
+].join("\n");
 
 function finiteMetric(value) {
   const number = Number(value);
