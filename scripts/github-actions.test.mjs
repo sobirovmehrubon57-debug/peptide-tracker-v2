@@ -52,7 +52,7 @@ test("D1 backup workflow is scheduled/manual only and keeps database dumps encry
   assert.doesNotMatch(backup, /pull_request|pull_request_target|push:/);
   assert.match(backup, /d1 info "\$DB_NAME"/);
   assert.match(backup, /d1 time-travel info "\$DB_NAME"/);
-  assert.match(backup, /version[[:space:]]\*:[[:space:]]\*production/);
+  assert.ok(backup.includes("version[[:space:]]*:[[:space:]]*production"));
   assert.match(backup, /d1 export "\$DB_NAME" --remote/);
   assert.match(backup, /age --recipient "\$BACKUP_AGE_RECIPIENT"/);
   assert.match(backup, /gh release create/);
