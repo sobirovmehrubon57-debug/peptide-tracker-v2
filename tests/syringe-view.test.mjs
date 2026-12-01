@@ -37,3 +37,5 @@ test("zoom SVG has safe informative states for invalid and over-capacity results
 
 test("compact 0.3 ml scale keeps major labels spaced at readable 10-unit intervals",()=>{const svg=renderSyringe(SYRINGES[2],12);const labels=[...svg.matchAll(/class="sv-tick-label">(\d+)</g)].map(m=>Number(m[1]));assert.deepEqual(labels,[0,10,20,30])});
 test("0.5 ml model uses spaced major labels while retaining minor graduations",()=>{const svg=renderSyringe(SYRINGES[1],12);const labels=[...svg.matchAll(/class="sv-tick-label">(\d+)</g)].map(m=>Number(m[1]));assert.deepEqual(labels,[0,10,20,30,40,50]);assert.equal((svg.match(/class="sv-tick /g)||[]).length,51)});
+
+test("dynamic syringe model label is escaped before SVG insertion",()=>{const hostile={...SYRINGES[0],label:"<script>alert(1)</script>"};const svg=renderSyringe(hostile,5);assert.doesNotMatch(svg,/<script>/);assert.match(svg,/&lt;script&gt;/)});
