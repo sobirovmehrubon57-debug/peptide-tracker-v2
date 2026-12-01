@@ -465,6 +465,16 @@ const CLOUDFLARE_D1_ANALYTICS_QUERY = [
   "}"
 ].join("\n");
 
+const CLOUDFLARE_D1_INTRADAY_QUERY = [
+  "query AdminD1Intraday($accountTag: string!, $start: Time!, $end: Time!) {",
+  " viewer { accounts(filter: { accountTag: $accountTag }) {",
+  "  d1AnalyticsAdaptiveGroups(limit: 10000, filter: { datetime_geq: $start, datetime_leq: $end }, orderBy: [datetime_DESC]) {",
+  "   sum { rowsRead rowsWritten } dimensions { datetime databaseId }",
+  "  }",
+  " } }",
+  "}"
+].join("\n");
+
 const CLOUDFLARE_D1_STORAGE_QUERY = [
   "query AdminD1Storage($accountTag: string!) {",
   " viewer { accounts(filter: { accountTag: $accountTag }) {",
@@ -478,6 +488,58 @@ const CLOUDFLARE_D1_STORAGE_QUERY = [
 function finiteMetric(value) {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : 0;
+}
+
+function buildUsageThreshold(used, limit) {
+  const actual = Number(used);
+  const ceiling = Number(limit);
+  if (used === null || used === undefined || !Number.isFinite(actual) || !Number.isFinite(ceiling) || ceiling <= 0) {
+    return { status: "unavailable", used: null, limit: ceiling > 0 ? ceiling : null, percent: null };
+  }
+  const percent = Math.max(0, actual / ceiling * 100);
+  return {
+    status: actual >= ceiling ? "exceeded" : percent >= 90 ? "critical" : percent >= 70 ? "warning" : "normal",
+    used: Math.max(0, actual),
+    limit: ceiling,
+    percent: Math.round(percent * 10) / 10
+  };
+}
+
+function buildDailyUsageForecast(used, limit, nowSeconds, latestSampleAt, maxSampleAgeSeconds) {
+  const threshold = buildUsageThreshold(used, limit);
+  if (threshold.status === "unavailable") return { status: "unavailable", reason: "no_usage_data" };
+  if (threshold.status === "exceeded") {
+    return { status: "already_reached", projectedAtDayEnd: threshold.used, projectedPercent: threshold.percent, estimatedLimitAt: null };
+  }
+  const sampleSeconds = typeof latestSampleAt === "number"
+    ? latestSampleAt
+    : Math.floor(Date.parse(latestSampleAt) / 1000);
+  if (!Number.isFinite(sampleSeconds)) return { status: "insufficient_data", reason: "no_recent_time_samples" };
+  const dayStart = Math.floor(nowSeconds / 86400) * 86400;
+  const elapsedSeconds = sampleSeconds - dayStart;
+  const sampleAgeSeconds = nowSeconds - sampleSeconds;
+  if (elapsedSeconds < 1800 || sampleAgeSeconds < 0 || sampleAgeSeconds > maxSampleAgeSeconds || threshold.used <= 0) {
+    return {
+      status: "insufficient_data",
+      reason: "insufficient_or_stale_samples",
+      sampleAgeSeconds: Number.isFinite(sampleAgeSeconds) ? Math.max(0, sampleAgeSeconds) : null
+    };
+  }
+  const perSecond = threshold.used / elapsedSeconds;
+  const projectedAtDayEnd = perSecond * 86400;
+  const projectedPercent = projectedAtDayEnd / threshold.limit * 100;
+  const remaining = Math.max(0, threshold.limit - threshold.used);
+  const estimatedLimitAt = sampleSeconds + remaining / perSecond;
+  const dayEnd = dayStart + 86400;
+  return {
+    status: estimatedLimitAt <= dayEnd ? "projected_to_reach" : "not_projected",
+    projectedAtDayEnd: Math.round(projectedAtDayEnd),
+    projectedPercent: Math.round(projectedPercent * 10) / 10,
+    estimatedLimitAt: estimatedLimitAt <= dayEnd ? Math.round(estimatedLimitAt) : null,
+    sampleAgeSeconds: Math.round(sampleAgeSeconds),
+    observedThrough: new Date(sampleSeconds * 1000).toISOString(),
+    method: "observed_average_rate_since_utc_midnight"
+  };
 }
 
 async function cloudflareGraphql(query, variables, token) {
@@ -518,6 +580,10 @@ async function readCloudflareResourceUsage(env, nowSeconds) {
       status: "not_configured",
       analyticsStatus: "not_configured",
       storageStatus: "not_configured",
+      intradayStatus: "not_configured",
+      intradayRowsRead: null,
+      intradayRowsWritten: null,
+      intradayLatestSampleAt: null,
       rowsRead: null,
       rowsWritten: null,
       readQueries: null,
@@ -545,7 +611,7 @@ async function readCloudflareResourceUsage(env, nowSeconds) {
   // Keep the datasets in separate GraphQL requests. Cloudflare cancels the entire
   // multi-dataset query when any one dataset fails, which used to hide valid D1
   // row metrics whenever the storage dataset returned an error (or vice versa).
-  const [workersResult, d1AnalyticsResult, d1StorageResult] = await Promise.allSettled([
+  const [workersResult, d1AnalyticsResult, d1StorageResult, d1IntradayResult] = await Promise.allSettled([
     cloudflareGraphql(CLOUDFLARE_WORKER_USAGE_QUERY, {
       accountTag,
       start: new Date(dayStartMs).toISOString(),
@@ -558,6 +624,11 @@ async function readCloudflareResourceUsage(env, nowSeconds) {
     }, token),
     cloudflareGraphql(CLOUDFLARE_D1_STORAGE_QUERY, {
       accountTag
+    }, token),
+    cloudflareGraphql(CLOUDFLARE_D1_INTRADAY_QUERY, {
+      accountTag,
+      start: new Date(dayStartMs).toISOString(),
+      end: now.toISOString()
     }, token)
   ]);
 
@@ -663,6 +734,77 @@ async function readCloudflareResourceUsage(env, nowSeconds) {
     result.d1.storageStatus = "unavailable";
     result.d1.storageReason = "cloudflare_api_unavailable";
   }
+
+  if (d1IntradayResult.status === "fulfilled") {
+    try {
+      const intradayRows = d1IntradayResult.value.d1AnalyticsAdaptiveGroups;
+      if (!Array.isArray(intradayRows)) throw new Error("d1_intraday_dataset_missing");
+      const intraday = intradayRows.reduce((aggregate, row) => {
+        const sum = row && row.sum ? row.sum : {};
+        aggregate.rowsRead += finiteMetric(sum.rowsRead);
+        aggregate.rowsWritten += finiteMetric(sum.rowsWritten);
+        const timestamp = row && row.dimensions && row.dimensions.datetime;
+        if (timestamp && (!aggregate.latestSampleAt || timestamp > aggregate.latestSampleAt)) {
+          aggregate.latestSampleAt = timestamp;
+        }
+        aggregate.sampleCount += 1;
+        return aggregate;
+      }, { rowsRead: 0, rowsWritten: 0, latestSampleAt: null, sampleCount: 0 });
+      result.d1.intradayStatus = intraday.sampleCount > 0 ? "available" : "no_data";
+      result.d1.intradayRowsRead = intraday.sampleCount > 0 ? intraday.rowsRead : null;
+      result.d1.intradayRowsWritten = intraday.sampleCount > 0 ? intraday.rowsWritten : null;
+      result.d1.intradayLatestSampleAt = intraday.latestSampleAt;
+      result.d1.intradaySampleCount = intraday.sampleCount;
+    } catch {
+      result.d1.intradayStatus = "unavailable";
+      result.d1.intradayReason = "invalid_analytics_response";
+    }
+  } else {
+    result.d1.intradayStatus = "unavailable";
+    result.d1.intradayReason = "cloudflare_api_unavailable";
+  }
+
+  result.workers.threshold = buildUsageThreshold(
+    result.workers.status === "available" ? result.workers.requests : null,
+    CLOUDFLARE_FREE_LIMITS.workerRequestsPerDay
+  );
+  result.workers.forecast = buildDailyUsageForecast(
+    result.workers.status === "available" ? result.workers.requests : null,
+    CLOUDFLARE_FREE_LIMITS.workerRequestsPerDay,
+    nowSeconds,
+    result.workers.latestSampleAt,
+    3600
+  );
+  result.d1.rowsReadThreshold = buildUsageThreshold(
+    result.d1.analyticsStatus === "available" ? result.d1.rowsRead : null,
+    CLOUDFLARE_FREE_LIMITS.d1RowsReadPerDay
+  );
+  result.d1.rowsWrittenThreshold = buildUsageThreshold(
+    result.d1.analyticsStatus === "available" ? result.d1.rowsWritten : null,
+    CLOUDFLARE_FREE_LIMITS.d1RowsWrittenPerDay
+  );
+  result.d1.rowsReadForecast = buildDailyUsageForecast(
+    result.d1.intradayStatus === "available" ? result.d1.intradayRowsRead : null,
+    CLOUDFLARE_FREE_LIMITS.d1RowsReadPerDay,
+    nowSeconds,
+    result.d1.intradayLatestSampleAt,
+    7200
+  );
+  result.d1.rowsWrittenForecast = buildDailyUsageForecast(
+    result.d1.intradayStatus === "available" ? result.d1.intradayRowsWritten : null,
+    CLOUDFLARE_FREE_LIMITS.d1RowsWrittenPerDay,
+    nowSeconds,
+    result.d1.intradayLatestSampleAt,
+    7200
+  );
+  result.d1.accountStorageThreshold = buildUsageThreshold(
+    result.d1.storageStatus === "available" ? result.d1.accountStorageBytes : null,
+    CLOUDFLARE_FREE_LIMITS.d1AccountStorageBytes
+  );
+  result.d1.databaseStorageThreshold = buildUsageThreshold(
+    result.d1.storageStatus === "available" ? result.d1.targetDatabaseStorageBytes : null,
+    CLOUDFLARE_FREE_LIMITS.d1DatabaseStorageBytes
+  );
 
   const analyticsAvailable = result.d1.analyticsStatus === "available";
   const storageAvailable = result.d1.storageStatus === "available";

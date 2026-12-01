@@ -626,3 +626,22 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .admin-cloudflare-note{display:block;margin-top:5px;line-height:1.4}
 .admin-cloudflare-updated{margin-top:10px;line-height:1.5}
 @media(min-width:520px){.admin-cloudflare-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-cloudflare-section{grid-column:1/-1}}
+
+
+/* Cloudflare usage thresholds and daily forecasts */
+.admin-cloudflare-alert-summary{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:12px;line-height:1.45}
+.admin-cloudflare-alert-summary[data-alert-level="normal"]{border-color:rgba(76,195,138,.45)}
+.admin-cloudflare-alert-summary[data-alert-level="warning"]{border-color:var(--warn);color:var(--warn)}
+.admin-cloudflare-alert-summary[data-alert-level="critical"],.admin-cloudflare-alert-summary[data-alert-level="exceeded"]{border-color:var(--bad);color:var(--bad)}
+.admin-cloudflare-metric[data-alert-level="warning"]{outline:1px solid rgba(229,165,75,.55)}
+.admin-cloudflare-metric[data-alert-level="critical"],.admin-cloudflare-metric[data-alert-level="exceeded"]{outline:1px solid rgba(229,99,91,.7)}
+.admin-cloudflare-signal{margin-top:5px;font-size:10px;font-weight:650;color:var(--ok)}
+.admin-cloudflare-signal[data-alert-level="warning"]{color:var(--warn)}
+.admin-cloudflare-signal[data-alert-level="critical"],.admin-cloudflare-signal[data-alert-level="exceeded"]{color:var(--bad)}
+.admin-cloudflare-signal[data-alert-level="unavailable"]{color:var(--muted)}
+.admin-cloudflare-track i[data-alert-level="warning"]{background:var(--warn)}
+.admin-cloudflare-track i[data-alert-level="critical"],.admin-cloudflare-track i[data-alert-level="exceeded"]{background:var(--bad)}
+.admin-cloudflare-forecast{margin-top:6px;color:var(--text);font-size:11px;line-height:1.4}
+.admin-cloudflare-metric[data-alert-level="critical"] .admin-cloudflare-forecast,
+.admin-cloudflare-metric[data-alert-level="exceeded"] .admin-cloudflare-forecast{color:var(--bad)}
+.admin-cloudflare-metric[data-alert-level="warning"] .admin-cloudflare-forecast{color:var(--warn)}

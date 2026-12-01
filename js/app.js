@@ -2475,29 +2475,57 @@ function renderCloudflareResourceUsage(usage){
   const status=document.getElementById("adminCloudflareStatus");
   const list=document.getElementById("adminCloudflareMetrics");
   const updated=document.getElementById("adminCloudflareUpdatedAt");
+  const alertSummary=document.getElementById("adminCloudflareAlertSummary");
   if(!status||!list||!updated)return;
   list.textContent="";
   updated.textContent="";
+  if(alertSummary)alertSummary.textContent="";
   const state=usage&&usage.status||"not_configured";
   if(state==="not_configured"){
     status.textContent="Интеграция Cloudflare пока не настроена. Ниже показаны справочные лимиты Free; фактическое потребление появится после подключения токена.";
-
-  }
-  if(state==="unavailable"){
+  }else if(state==="unavailable"){
     status.textContent="Cloudflare Analytics API временно недоступен. Остальная админ-панель продолжает работать; лимиты Free показаны ниже.";
   }else if(state==="partial"){
-    status.textContent="Часть показателей Cloudflare недоступна. Доступные данные показаны ниже; лимиты Free отображаются независимо от получения метрик.";
+    status.textContent="Часть показателей Cloudflare недоступна. Доступные данные показаны ниже; пороги применяются только к полученным метрикам.";
   }else{
-    status.textContent="Получены данные Cloudflare GraphQL Analytics API. Это аналитика использования, не биллинговый счётчик.";
+    status.textContent="Получены данные Cloudflare GraphQL Analytics API. Предупреждения и прогнозы рассчитаны по доступным временным точкам; аналитика может запаздывать.";
   }
   const limits=usage.limits||{};
   const workers=usage.workers||{};
   const d1=usage.d1||{};
   const fmt=value=>Math.max(0,Number(value)||0).toLocaleString("ru-RU");
   const pct=(value,limit)=>limit>0?Math.min(100,Math.max(0,value/limit*100)):0;
-  const addMetric=(label,value,limit,unit,note)=>{
+  const levelLabels={
+    normal:"Норма",
+    warning:"Внимание · от 70%",
+    critical:"Критично · от 90%",
+    exceeded:"Лимит достигнут",
+    unavailable:"Нет данных"
+  };
+  const signalLevel=signal=>signal&&levelLabels[signal.status]?signal.status:"unavailable";
+  const forecastText=forecast=>{
+    if(!forecast||forecast.status==="unavailable")return "Прогноз недоступен: нет временных данных";
+    if(forecast.status==="already_reached")return "Дневной лимит уже достигнут по доступным данным";
+    if(forecast.status==="insufficient_data")return "Прогноз пока недоступен: недостаточно свежих временных точек";
+    const projected=fmt(forecast.projectedAtDayEnd);
+    const percent=Number(forecast.projectedPercent);
+    const projectedLabel=Number.isFinite(percent)
+      ?"≈"+percent.toLocaleString("ru-RU",{maximumFractionDigits:1})+"% лимита к 00:00 UTC"
+      :"прогноз к 00:00 UTC недоступен";
+    if(forecast.status==="projected_to_reach"&&Number.isFinite(Number(forecast.estimatedLimitAt))){
+      const eta=new Date(Number(forecast.estimatedLimitAt)*1000).toLocaleTimeString("ru-RU",{
+        timeZone:"UTC",hour:"2-digit",minute:"2-digit"
+      });
+      return "По текущему темпу лимит может быть достигнут около "+eta+" UTC; "+projectedLabel;
+    }
+    return "По текущему темпу: "+projected+" ед. за сутки; "+projectedLabel+". Лимит сегодня не прогнозируется";
+  };
+  const addMetric=(label,value,limit,unit,note,threshold,forecast)=>{
     const card=document.createElement("div");
     card.className="admin-cloudflare-metric";
+    const signal=threshold||null;
+    const level=signalLevel(signal);
+    card.dataset.alertLevel=level;
     const valid=value!==null&&value!==undefined&&Number.isFinite(Number(value));
     const used=valid?Math.max(0,Number(value)):null;
     const hasLimit=Number(limit)>0;
@@ -2505,10 +2533,17 @@ function renderCloudflareResourceUsage(usage){
     const display=used===null?"Нет данных":unit==="байт"?formatAdminBytes(used):fmt(used)+" "+unit;
     const limitDisplay=unit==="байт"?formatAdminBytes(limit):fmt(limit)+" "+unit;
     const meter=hasLimit
-      ? '<div class="admin-cloudflare-track"><i style="width:'+(percent===null?0:percent).toFixed(1)+'%"></i></div>'+
-        '<div class="admin-cloudflare-meta"><span>'+(percent===null?"Использование не получено":esc(percent.toLocaleString("ru-RU",{maximumFractionDigits:1})+"% лимита"))+'</span><span>'+esc(limitDisplay)+'</span></div>'
+      ? '<div class="admin-cloudflare-track"><i data-alert-level="'+level+'" style="width:'+(percent===null?0:percent).toFixed(1)+'%"></i></div>'+
+        '<div class="admin-cloudflare-meta"><span>'+(percent===null?"Использование не получено":esc(percent.toLocaleString("ru-RU",{maximumFractionDigits:1})+"% лимита"))+'</span><span>из '+esc(limitDisplay)+'</span></div>'
       : "";
-    card.innerHTML='<div class="admin-cloudflare-metric-head"><span>'+esc(label)+'</span><b>'+esc(display)+'</b></div>'+meter+
+    const signalHtml=hasLimit
+      ? '<div class="admin-cloudflare-signal" data-alert-level="'+level+'">'+esc(levelLabels[level])+'</div>'
+      : "";
+    const forecastHtml=forecast
+      ? '<div class="admin-cloudflare-forecast">'+esc(forecastText(forecast))+'</div>'
+      : "";
+    card.innerHTML='<div class="admin-cloudflare-metric-head"><span>'+esc(label)+'</span><b>'+esc(display)+'</b></div>'+
+      signalHtml+meter+forecastHtml+
       (note?'<div class="muted small admin-cloudflare-note">'+esc(note)+'</div>':'');
     list.appendChild(card);
   };
@@ -2524,10 +2559,41 @@ function renderCloudflareResourceUsage(usage){
     list.appendChild(element);
   };
 
+  const signals=[
+    {label:"Workers requests",value:workers.threshold},
+    {label:"D1 rows read",value:d1.rowsReadThreshold},
+    {label:"D1 rows written",value:d1.rowsWrittenThreshold},
+    {label:"D1 account storage",value:d1.accountStorageThreshold},
+    {label:"D1 database storage",value:d1.databaseStorageThreshold}
+  ].filter(item=>item.value&&item.value.status!=="unavailable");
+  const exceeded=signals.filter(item=>item.value.status==="exceeded");
+  const critical=signals.filter(item=>item.value.status==="critical");
+  const warning=signals.filter(item=>item.value.status==="warning");
+  const describe=item=>item.label+" — "+Number(item.value.percent).toLocaleString("ru-RU",{maximumFractionDigits:1})+"%";
+  if(alertSummary){
+    if(exceeded.length){
+      alertSummary.dataset.alertLevel="exceeded";
+      alertSummary.textContent="Лимит достигнут: "+exceeded.map(describe).join("; ");
+    }else if(critical.length){
+      alertSummary.dataset.alertLevel="critical";
+      alertSummary.textContent="Критический уровень (90% и выше): "+critical.map(describe).join("; ");
+    }else if(warning.length){
+      alertSummary.dataset.alertLevel="warning";
+      alertSummary.textContent="Предупреждение (70% и выше): "+warning.map(describe).join("; ");
+    }else if(signals.length){
+      alertSummary.dataset.alertLevel="normal";
+      alertSummary.textContent="Все полученные показатели ниже порога предупреждения 70%.";
+    }else{
+      alertSummary.dataset.alertLevel="unavailable";
+      alertSummary.textContent="Пороговые предупреждения появятся после получения фактических показателей.";
+    }
+  }
+
   section("Workers · аккаунт целиком",workers.status==="available"?"Данные получены":"Фактические данные Workers недоступны");
   addMetric("Запросы за текущие сутки UTC",
     workers.status==="available"?workers.requests:null,
-    limits.workerRequestsPerDay,"запросов","Лимит Free общий для Workers аккаунта");
+    limits.workerRequestsPerDay,"запросов","Лимит Free общий для Workers аккаунта",
+    workers.threshold,workers.forecast);
   if(workers.status==="available"){
     addMetric("Ошибки за текущие сутки UTC",workers.errors,null,"ошибок","");
     addMetric("Subrequests за текущие сутки UTC",workers.subrequests,null,"запросов","");
@@ -2547,28 +2613,31 @@ function renderCloudflareResourceUsage(usage){
   const analyticsAvailable=d1.analyticsStatus==="available";
   const storageAvailable=d1.storageStatus==="available";
   const analyticsLabel=analyticsAvailable
-    ? "Строки D1: данные получены"
-    : d1.analyticsStatus==="not_configured"?"Строки D1: не настроено":"Строки D1: данные недоступны";
+    ?"Строки D1: данные получены"
+    :d1.analyticsStatus==="not_configured"?"Строки D1: не настроено":"Строки D1: данные недоступны";
   const storageLabel=storageAvailable
-    ? "Хранилище D1: данные получены"
-    : d1.storageStatus==="no_data"?"Хранилище D1: пока нет замеров"
-    : "Хранилище D1: данные недоступны";
-  section("D1 · аккаунт целиком",analyticsLabel+" · "+storageLabel);
-
-  // Always render Free-tier limits, even while one of the datasets is unavailable.
-  // Never turn a missing analytics value into zero.
+    ?"Хранилище D1: данные получены"
+    :d1.storageStatus==="no_data"?"Хранилище D1: пока нет замеров":"Хранилище D1: данные недоступны";
+  const intradayLabel=d1.intradayStatus==="available"
+    ?"Временные точки для прогноза получены"
+    :"Детальные временные точки для прогноза недоступны";
+  section("D1 · аккаунт целиком",analyticsLabel+" · "+storageLabel+" · "+intradayLabel);
   addMetric("Строки прочитаны за текущие сутки UTC",
     analyticsAvailable?d1.rowsRead:null,
-    limits.d1RowsReadPerDay,"строк","Лимит Free: 5 млн строк в сутки");
+    limits.d1RowsReadPerDay,"строк","Лимит Free: 5 млн строк в сутки",
+    d1.rowsReadThreshold,d1.rowsReadForecast);
   addMetric("Строки записаны за текущие сутки UTC",
     analyticsAvailable?d1.rowsWritten:null,
-    limits.d1RowsWrittenPerDay,"строк","Лимит Free: 100 тыс. строк в сутки");
+    limits.d1RowsWrittenPerDay,"строк","Лимит Free: 100 тыс. строк в сутки",
+    d1.rowsWrittenThreshold,d1.rowsWrittenForecast);
   addMetric("Общий размер D1 в аккаунте",
     storageAvailable?d1.accountStorageBytes:null,
-    limits.d1AccountStorageBytes,"байт","Лимит Free: 5 ГБ на весь аккаунт");
+    limits.d1AccountStorageBytes,"байт","Лимит Free: 5 ГБ на весь аккаунт",
+    d1.accountStorageThreshold,null);
   addMetric("Размер peptide-tracker-db",
     storageAvailable?d1.targetDatabaseStorageBytes:null,
-    limits.d1DatabaseStorageBytes,"байт","Лимит Free: 500 МБ на одну базу");
+    limits.d1DatabaseStorageBytes,"байт","Лимит Free: 500 МБ на одну базу",
+    d1.databaseStorageThreshold,null);
 
   if(storageAvailable){
     const note=document.createElement("div");
@@ -2577,16 +2646,16 @@ function renderCloudflareResourceUsage(usage){
       (d1.latestStorageDate?" · последний замер размера: "+d1.latestStorageDate:"");
     list.appendChild(note);
   }
-  if(!analyticsAvailable||!storageAvailable){
-    const note=document.createElement("div");
-    note.className="muted small admin-cloudflare-note";
-    note.textContent="Пустые значения означают, что Cloudflare не вернул метрику. Лимит показан отдельно и не является оценкой потребления.";
-    list.appendChild(note);
-  }
+  const precision=document.createElement("div");
+  precision.className="muted small admin-cloudflare-note";
+  precision.textContent="Пороги: предупреждение ≥70%, критический уровень ≥90%. Прогноз — экстраполяция текущего темпа, а не гарантия; при задержке или нехватке временных точек прогноз скрывается.";
+  list.appendChild(precision);
+
   const period=usage.period||{};
   const time=usage.queriedAt?new Date(Number(usage.queriedAt)*1000).toLocaleString("ru-RU"):"—";
-  updated.textContent="Период строк: "+(period.label||"—")+" · данные запрошены: "+time+
-    (d1.latestAnalyticsDate?" · последняя дата D1: "+d1.latestAnalyticsDate:"")+
+  updated.textContent="Период: "+(period.label||"—")+" · последнее обновление запроса: "+time+
+    (d1.latestAnalyticsDate?" · дата дневной аналитики D1: "+d1.latestAnalyticsDate:"")+
+    (d1.intradayLatestSampleAt?" · последняя точка D1: "+new Date(d1.intradayLatestSampleAt).toLocaleString("ru-RU"):"")+
     (d1.latestStorageDate?" · последний замер размера D1: "+d1.latestStorageDate:"")+
     " · аналитика Cloudflare может запаздывать";
 }

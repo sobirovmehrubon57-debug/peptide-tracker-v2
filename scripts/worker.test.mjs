@@ -747,6 +747,16 @@ test("admin overview reads Workers and D1 datasets independently without exposin
         errors: null
       }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
+    if (body.query.includes("AdminD1Intraday")) {
+      return new Response(JSON.stringify({
+        data: { viewer: { accounts: [{
+          d1AnalyticsAdaptiveGroups: [
+            { sum: { rowsRead: 7654, rowsWritten: 123 }, dimensions: { datetime: "2026-12-01T04:10:00Z", databaseId: "d7321b58-7f66-4fe6-9f5c-81c64766f56a" } }
+          ]
+        }] } },
+        errors: null
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
     if (body.query.includes("d1AnalyticsAdaptiveGroups")) {
       return new Response(JSON.stringify({
         data: { viewer: { accounts: [{
@@ -786,7 +796,7 @@ test("admin overview reads Workers and D1 datasets independently without exposin
     );
     assert.equal(response.status, 200);
     const result = await response.json();
-    assert.equal(calls.length, 3);
+    assert.equal(calls.length, 4);
     assert.equal(result.cloudflareUsage.status, "available");
     assert.equal(result.cloudflareUsage.workers.requests, 1500);
     assert.equal(result.cloudflareUsage.workers.errors, 4);
@@ -903,6 +913,155 @@ test("Cloudflare analytics are not queried when multiple admin IDs are configure
     assert.equal(response.status, 403);
     assert.equal(calls, 0);
   } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("Cloudflare quota thresholds and daily forecasts identify warning and critical usage", async () => {
+  const originalNow = Date.now;
+  const originalFetch = globalThis.fetch;
+  const fixedNowMs = Date.UTC(2026, 11, 1, 6, 0, 0);
+  const fixedNowSeconds = Math.floor(fixedNowMs / 1000);
+  const sampleAt = new Date(fixedNowMs - 60 * 1000).toISOString();
+  Date.now = () => fixedNowMs;
+  const initData = await signedInitData({ id: 987654321 }, fixedNowSeconds);
+  globalThis.fetch = async (_url, options) => {
+    const query = JSON.parse(options.body).query;
+    if (query.includes("workersInvocationsAdaptive")) {
+      return new Response(JSON.stringify({
+        data: { viewer: { accounts: [{
+          workersInvocationsAdaptive: [
+            { sum: { requests: 75000, errors: 2, subrequests: 40 }, dimensions: { datetime: sampleAt, scriptName: "peptide-tracker-api", status: "success" } }
+          ]
+        }] } }
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (query.includes("AdminD1Intraday")) {
+      return new Response(JSON.stringify({
+        data: { viewer: { accounts: [{
+          d1AnalyticsAdaptiveGroups: [
+            { sum: { rowsRead: 4500000, rowsWritten: 95000 }, dimensions: { datetime: sampleAt, databaseId: "d7321b58-7f66-4fe6-9f5c-81c64766f56a" } }
+          ]
+        }] } }
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (query.includes("d1AnalyticsAdaptiveGroups")) {
+      return new Response(JSON.stringify({
+        data: { viewer: { accounts: [{
+          d1AnalyticsAdaptiveGroups: [
+            { sum: { rowsRead: 4500000, rowsWritten: 95000, readQueries: 100, writeQueries: 20 }, dimensions: { date: "2026-12-01", databaseId: "d7321b58-7f66-4fe6-9f5c-81c64766f56a" } }
+          ]
+        }] } }
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    assert.ok(query.includes("d1StorageAdaptiveGroups"));
+    return new Response(JSON.stringify({
+      data: { viewer: { accounts: [{
+        d1StorageAdaptiveGroups: [
+          { max: { databaseSizeBytes: 475 * 1024 * 1024 }, dimensions: { datetime: sampleAt, databaseId: "d7321b58-7f66-4fe6-9f5c-81c64766f56a" } },
+          { max: { databaseSizeBytes: 3.525 * 1024 * 1024 * 1024 }, dimensions: { datetime: sampleAt, databaseId: "other-database" } }
+        ]
+      }] } }
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  try {
+    const response = await Worker.fetch(
+      new Request("https://example.workers.dev/api/v1/admin/overview", {
+        headers: { Authorization: "tma " + initData }
+      }),
+      {
+        DB: createAnalyticsDb(),
+        TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+        ADMIN_TELEGRAM_IDS: "987654321",
+        ANALYTICS_HASH_SECRET: "x".repeat(48),
+        CLOUDFLARE_READONLY_API_TOKEN: "read-only-test-token",
+        CLOUDFLARE_ACCOUNT_ID: "account-test",
+        CLOUDFLARE_D1_DATABASE_ID: "d7321b58-7f66-4fe6-9f5c-81c64766f56a",
+        CLOUDFLARE_WORKER_SCRIPT_NAME: "peptide-tracker-api"
+      }
+    );
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    const usage = result.cloudflareUsage;
+    assert.equal(usage.workers.threshold.status, "warning");
+    assert.equal(usage.workers.threshold.percent, 75);
+    assert.equal(usage.workers.forecast.status, "projected_to_reach");
+    assert.ok(usage.workers.forecast.estimatedLimitAt > fixedNowSeconds);
+    assert.equal(usage.d1.rowsReadThreshold.status, "critical");
+    assert.equal(usage.d1.rowsWrittenThreshold.status, "critical");
+    assert.equal(usage.d1.rowsReadForecast.status, "projected_to_reach");
+    assert.equal(usage.d1.rowsWrittenForecast.status, "projected_to_reach");
+    assert.equal(usage.d1.accountStorageThreshold.status, "warning");
+    assert.equal(usage.d1.accountStorageThreshold.percent, 79.8);
+    assert.equal(usage.d1.databaseStorageThreshold.status, "critical");
+    assert.equal(usage.d1.databaseStorageThreshold.percent, 95);
+    assert.equal(usage.d1.intradayStatus, "available");
+  } finally {
+    Date.now = originalNow;
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("daily quota forecasts are withheld when the latest Cloudflare sample is stale", async () => {
+  const originalNow = Date.now;
+  const originalFetch = globalThis.fetch;
+  const fixedNowMs = Date.UTC(2026, 11, 1, 8, 0, 0);
+  const fixedNowSeconds = Math.floor(fixedNowMs / 1000);
+  const staleSample = new Date(fixedNowMs - 3 * 3600 * 1000).toISOString();
+  Date.now = () => fixedNowMs;
+  const initData = await signedInitData({ id: 987654321 }, fixedNowSeconds);
+  globalThis.fetch = async (_url, options) => {
+    const query = JSON.parse(options.body).query;
+    if (query.includes("workersInvocationsAdaptive")) {
+      return new Response(JSON.stringify({
+        data: { viewer: { accounts: [{
+          workersInvocationsAdaptive: [
+            { sum: { requests: 80000, errors: 0, subrequests: 0 }, dimensions: { datetime: staleSample, scriptName: "peptide-tracker-api", status: "success" } }
+          ]
+        }] } }
+      }), { status: 200 });
+    }
+    if (query.includes("AdminD1Intraday")) {
+      return new Response(JSON.stringify({
+        data: { viewer: { accounts: [{
+          d1AnalyticsAdaptiveGroups: [
+            { sum: { rowsRead: 4000000, rowsWritten: 80000 }, dimensions: { datetime: staleSample, databaseId: "db" } }
+          ]
+        }] } }
+      }), { status: 200 });
+    }
+    if (query.includes("d1AnalyticsAdaptiveGroups")) {
+      return new Response(JSON.stringify({
+        data: { viewer: { accounts: [{ d1AnalyticsAdaptiveGroups: [
+          { sum: { rowsRead: 4000000, rowsWritten: 80000 }, dimensions: { date: "2026-12-01", databaseId: "db" } }
+        ] }] } }
+      }), { status: 200 });
+    }
+    return new Response(JSON.stringify({
+      data: { viewer: { accounts: [{ d1StorageAdaptiveGroups: [
+        { max: { databaseSizeBytes: 1024 }, dimensions: { datetime: staleSample, databaseId: "db" } }
+      ] }] } }
+    }), { status: 200 });
+  };
+  try {
+    const response = await Worker.fetch(
+      new Request("https://example.workers.dev/api/v1/admin/overview", { headers: { Authorization: "tma " + initData } }),
+      {
+        DB: createAnalyticsDb(),
+        TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+        ADMIN_TELEGRAM_IDS: "987654321",
+        ANALYTICS_HASH_SECRET: "x".repeat(48),
+        CLOUDFLARE_READONLY_API_TOKEN: "read-only-test-token",
+        CLOUDFLARE_ACCOUNT_ID: "account-test"
+      }
+    );
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.cloudflareUsage.workers.forecast.status, "insufficient_data");
+    assert.equal(result.cloudflareUsage.d1.rowsReadForecast.status, "insufficient_data");
+  } finally {
+    Date.now = originalNow;
     globalThis.fetch = originalFetch;
   }
 });
