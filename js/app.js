@@ -2817,16 +2817,24 @@ let serverSyncRevision = 0;
 let serverReminderMetadataNeedsSync = false;
 
 function buildSyncPayload(){
+  let reminderMetadataAdded = false;
   const syncedInjections = injections.map(injection => {
     const parsedTimestamp = new Date(injection.datetimeISO).getTime();
-    const datetimeEpochMs = Number.isSafeInteger(injection.datetimeEpochMs)
+    let datetimeEpochMs = Number.isSafeInteger(injection.datetimeEpochMs)
       ? injection.datetimeEpochMs
       : parsedTimestamp;
+    if (!Number.isSafeInteger(injection.datetimeEpochMs) && Number.isSafeInteger(datetimeEpochMs)) {
+      injection.datetimeEpochMs = datetimeEpochMs;
+      reminderMetadataAdded = true;
+    }
     return Object.assign({}, injection, {
       datetimeEpochMs,
       peptideName: pepName(injection.peptideId)
     });
   });
+  if (reminderMetadataAdded) {
+    try { localStorage.setItem(LS.i, JSON.stringify(injections)); } catch(error) {}
+  }
   return {
     v: 4,
     peptides: peptides.filter(p => p.isCustom),
