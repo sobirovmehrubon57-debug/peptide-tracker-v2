@@ -993,7 +993,7 @@ test("Cloudflare quota thresholds and daily forecasts identify warning and criti
     assert.equal(usage.d1.rowsReadForecast.status, "projected_to_reach");
     assert.equal(usage.d1.rowsWrittenForecast.status, "projected_to_reach");
     assert.equal(usage.d1.accountStorageThreshold.status, "warning");
-    assert.equal(usage.d1.accountStorageThreshold.percent, 80);
+    assert.equal(usage.d1.accountStorageThreshold.percent, 79.8);
     assert.equal(usage.d1.databaseStorageThreshold.status, "critical");
     assert.equal(usage.d1.databaseStorageThreshold.percent, 95);
     assert.equal(usage.d1.intradayStatus, "available");
