@@ -35,4 +35,19 @@ test("ordinary syringe visual remains readable and contained on narrow iPhone vi
     expect(layout.scrollWidth).toBeGreaterThanOrEqual(layout.clientWidth);
     await page.screenshot({ path: `test-results/syringe-${model.id}-320px.png`, fullPage: false });
   }
+
+  await page.evaluate(() => {
+    window.Telegram = { WebApp: { showPopup: (options, callback) => {
+      window.__lastSyringePopup = options;
+      window.__lastSyringePopupCallback = callback;
+    } } };
+  });
+  await page.locator(`#sv-model-seg button[data-id="u40-1ml"]`).click();
+  await expect(page.locator("#sv-scale-caption")).toContainText("U-100");
+  expect(await page.evaluate(() => window.__lastSyringePopup.title)).toBe("Выбран шприц U-40");
+  await page.evaluate(() => window.__lastSyringePopupCallback("cancel"));
+  await expect(page.locator("#sv-scale-caption")).toContainText("U-100");
+  await page.locator(`#sv-model-seg button[data-id="u40-1ml"]`).click();
+  await page.evaluate(() => window.__lastSyringePopupCallback("ok"));
+  await expect(page.locator("#sv-scale-caption")).toContainText("U-40");
 });
