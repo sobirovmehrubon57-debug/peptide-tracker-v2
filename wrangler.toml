@@ -8,7 +8,6 @@ APP_ORIGIN = "https://sobirovmehrubon57-debug.github.io"
 CLOUDFLARE_ACCOUNT_ID = "eea9300c87e50c5d71d7fd441cfa6172"
 CLOUDFLARE_D1_DATABASE_ID = "d7321b58-7f66-4fe6-9f5c-81c64766f56a"
 CLOUDFLARE_WORKER_SCRIPT_NAME = "peptide-tracker-api"
-APP_ORIGIN = "https://sobirovmehrubon57-debug.github.io"
 
 [[d1_databases]]
 binding = "DB"
