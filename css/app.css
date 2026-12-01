@@ -659,3 +659,15 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .diary-form-actions{align-items:stretch}
 .diary-form-actions .btn{flex:1}
 @media(max-width:420px){.diary-entry-heading{align-items:flex-start;flex-direction:column}.diary-entry-actions{width:100%}.diary-entry-actions .btn{flex:1}}
+
+
+/* WCAG AA contrast fixes for the personal injection history screen.
+   Keep the change scoped here so Telegram theme colors elsewhere are untouched. */
+#screen-history > .screen-title{color:#e9ecf1}
+#screen-history .muted,
+#screen-history .my-injection-summary,
+#screen-history label,
+#screen-history .my-injection-intro{color:#c3cad4}
+#screen-history .seg > button{color:#c3cad4}
+#screen-history .seg > button.on{color:#fff}
+#screen-history #histList > .card.muted{color:#c3cad4}
