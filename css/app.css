@@ -647,3 +647,32 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .admin-cloudflare-metric[data-alert-level="critical"] .admin-cloudflare-forecast,
 .admin-cloudflare-metric[data-alert-level="exceeded"] .admin-cloudflare-forecast{color:var(--bad)}
 .admin-cloudflare-metric[data-alert-level="warning"] .admin-cloudflare-forecast{color:var(--warn)}
+
+
+/* Дневник самочувствия: компактная история и доступные действия */
+.diary-entry{padding:12px}
+.diary-entry-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.diary-entry-actions{display:flex;gap:7px;flex-wrap:wrap}
+.diary-action-btn{width:auto;min-height:36px;padding:7px 11px;font-size:12px;border-radius:9px}
+.diary-entry-details{margin-top:7px}
+.diary-entry-note{margin-top:7px;white-space:pre-wrap;overflow-wrap:anywhere}
+.diary-form-actions{align-items:stretch}
+.diary-form-actions .btn{flex:1}
+@media(max-width:420px){.diary-entry-heading{align-items:flex-start;flex-direction:column}.diary-entry-actions{width:100%}.diary-entry-actions .btn{flex:1}}
+
+
+/* WCAG AA contrast fixes for the personal injection history screen.
+   Keep the change scoped here so Telegram theme colors elsewhere are untouched. */
+#screen-history > .screen-title{color:#e9ecf1}
+#screen-history .muted,
+#screen-history .my-injection-summary,
+#screen-history label,
+#screen-history .my-injection-intro{color:#c3cad4}
+#screen-history .seg > button{color:#c3cad4}
+#screen-history .seg > button.on,
+#screen-history button.on{
+  background-color:#145a9e;
+  border-color:#145a9e;
+  color:#fff;
+}
+#screen-history #histList > .card.muted{color:#c3cad4}
