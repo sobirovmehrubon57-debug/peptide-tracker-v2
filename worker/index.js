@@ -180,7 +180,7 @@ function reminderQueueSyncStatements(db, userId, payload, nowMs) {
   return [upsert, prune];
 }
 
-async function sendDueReminders(env, nowMs = Date.now()) {
+export async function sendDueReminders(env, nowMs = Date.now()) {
   if (!env.DB || !env.TELEGRAM_BOT_TOKEN) {
     console.error("Reminder worker is not configured");
     return { sent: 0, failed: 0, skipped: 0 };
