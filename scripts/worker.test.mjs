@@ -49,6 +49,11 @@ function createMemoryDb(initialRow) {
   let row = initialRow ? { ...initialRow } : null;
   return {
     get row() { return row && { ...row }; },
+    async batch(statements) {
+      const results = [];
+      for (const statement of statements) results.push(await statement.run());
+      return results;
+    },
     prepare(sql) {
       let values = [];
       return {
@@ -59,6 +64,9 @@ function createMemoryDb(initialRow) {
           throw new Error("Unexpected first() query: " + sql);
         },
         async run() {
+          if (sql.includes("INSERT INTO reminder_queue") || sql.includes("DELETE FROM reminder_queue")) {
+            return { meta: { changes: 0 } };
+          }
           if (sql.includes("UPDATE user_state SET payload_json = '{}'")) {
             const [revision, updatedAt, userId, expectedRevision] = values;
             if (!row || row.telegram_user_id !== userId || row.revision !== expectedRevision) {

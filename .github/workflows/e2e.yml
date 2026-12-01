@@ -32,6 +32,10 @@ jobs:
           package-manager-cache: false
       - name: Install test dependencies
         run: npm install --no-audit --no-fund
+      - name: Validate all D1 migrations against isolated local database
+        run: npx --yes wrangler@4 d1 migrations apply peptide-tracker-db --local --config wrangler.toml
+      - name: Run Worker reminder unit tests
+        run: npm run test:reminders
       - name: Install browser
         run: |
           if [ "${{ matrix.project }}" = "iphone-safari" ]; then

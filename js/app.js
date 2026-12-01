@@ -1412,6 +1412,7 @@ function saveInjection(){
     unit: doseDetails.unit,
     dosageForm:doseDetails.dosageForm,quantity:doseDetails.quantity,strength:doseDetails.strength,strengthUnit:doseDetails.strengthUnit,
     datetimeISO: dtVal.length === 16 ? dtVal + ':00' : dtVal,
+    datetimeEpochMs: ts,
     site: injectable ? $('#f-site').value : '',
     route: item.route || 'other',
     note: $('#f-note').value.trim(),
@@ -2813,12 +2814,31 @@ let serverSyncInFlight = false;
 let serverSyncPending = false;
 let serverSyncNoticeShown = false;
 let serverSyncRevision = 0;
+let serverReminderMetadataNeedsSync = false;
 
 function buildSyncPayload(){
+  let reminderMetadataAdded = false;
+  const syncedInjections = injections.map(injection => {
+    const parsedTimestamp = new Date(injection.datetimeISO).getTime();
+    let datetimeEpochMs = Number.isSafeInteger(injection.datetimeEpochMs)
+      ? injection.datetimeEpochMs
+      : parsedTimestamp;
+    if (!Number.isSafeInteger(injection.datetimeEpochMs) && Number.isSafeInteger(datetimeEpochMs)) {
+      injection.datetimeEpochMs = datetimeEpochMs;
+      reminderMetadataAdded = true;
+    }
+    return Object.assign({}, injection, {
+      datetimeEpochMs,
+      peptideName: pepName(injection.peptideId)
+    });
+  });
+  if (reminderMetadataAdded) {
+    try { localStorage.setItem(LS.i, JSON.stringify(injections)); } catch(error) {}
+  }
   return {
     v: 4,
     peptides: peptides.filter(p => p.isCustom),
-    injections,
+    injections: syncedInjections,
     settings: Object.assign({}, settings, { pinHash: undefined }),
     vials,
     courses,
@@ -2827,7 +2847,17 @@ function buildSyncPayload(){
   };
 }
 async function hashSyncPayload(payload){
-  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  // Reminder metadata is derived for server delivery; exclude it from conflict detection
+  // so older local/server snapshots remain equivalent and users never see a false data conflict.
+  const comparable = Object.assign({}, payload, {
+    injections: Array.isArray(payload && payload.injections) ? payload.injections.map(injection => {
+      const record = Object.assign({}, injection);
+      delete record.datetimeEpochMs;
+      delete record.peptideName;
+      return record;
+    }) : payload && payload.injections
+  });
+  const bytes = new TextEncoder().encode(JSON.stringify(comparable));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
@@ -3044,7 +3074,9 @@ async function enableServerSync(){
   serverSyncReady = true;
   setSyncStatus("synced");
   const currentHash = await hashSyncPayload(buildSyncPayload());
-  if (currentHash !== localStorage.getItem(SERVER_HASH_KEY)) scheduleServerSync();
+  const needsReminderMetadataSync = serverReminderMetadataNeedsSync;
+  serverReminderMetadataNeedsSync = false;
+  if (needsReminderMetadataSync || currentHash !== localStorage.getItem(SERVER_HASH_KEY)) scheduleServerSync();
 }
 function chooseServerCopy(remote, title){
   askConfirm(
@@ -3128,6 +3160,12 @@ async function initializeServerSyncFlow(){
     reportServerSyncError(new Error('server_payload_invalid'));
     return;
   }
+
+  serverReminderMetadataNeedsSync = !!(remote.payload.settings &&
+    remote.payload.settings.remindersEnabled !== false &&
+    Array.isArray(remote.payload.injections) &&
+    remote.payload.injections.some(injection => injection && injection.status === 'pending' &&
+      (!Number.isSafeInteger(injection.datetimeEpochMs) || typeof injection.peptideName !== 'string')));
 
   const remoteHash = await hashSyncPayload(remote.payload);
   if (hasPreviousSync) {
@@ -4872,7 +4910,8 @@ window.addEventListener('orientationchange', () => { if ($('#screen-chart').clas
    Раз в 60 секунд проверяем «ожидающие» инъекции; если время подошло —
    показываем popup и помечаем напоминание выданным. */
 function checkReminders(){
-  if (!settings.remindersEnabled) return;
+  // Telegram Mini App users receive server-side bot messages; suppress the foreground popup to avoid duplicates.
+  if (!settings.remindersEnabled || isTG) return;
   const now = Date.now();
   let changed = false;
   injections.forEach(inj => {

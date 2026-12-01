@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MIGRATIONS = (
     ROOT / "migrations" / "0001_create_user_state.sql",
     ROOT / "migrations" / "0002_add_user_state_deleted_at.sql",
+    ROOT / "migrations" / "0003_create_private_analytics.sql",
+    ROOT / "migrations" / "0004_create_reminder_queue.sql",
 )
 SYNTHETIC_ACTIVE_ID = "SYNTHETIC_TEST_ACCOUNT_ACTIVE"
 SYNTHETIC_TOMBSTONE_ID = "SYNTHETIC_TEST_ACCOUNT_TOMBSTONE"
@@ -96,6 +98,15 @@ def main() -> None:
                 """,
                 (SYNTHETIC_TOMBSTONE_ID, "{}", 3, FIXED_NOW + 1, FIXED_NOW + 1),
             )
+            source.execute(
+                """
+                INSERT INTO reminder_queue
+                  (telegram_user_id, injection_id, scheduled_at_ms, notify_at_ms, status, attempts, updated_at_ms)
+                VALUES (?, ?, ?, ?, 'pending', 0, ?)
+                """,
+                (SYNTHETIC_ACTIVE_ID, "synthetic-pending-entry", FIXED_NOW * 1000 + 60000,
+                 FIXED_NOW * 1000 + 60000, FIXED_NOW * 1000),
+            )
             source.commit()
 
             try:
@@ -115,6 +126,13 @@ def main() -> None:
             before_rows = read_rows(source)
             if len(before_rows) != 2:
                 fail("Synthetic fixture row count was not 2")
+            reminder_columns = {
+                row[1] for row in source.execute("PRAGMA table_info(reminder_queue)").fetchall()
+            }
+            if not {"telegram_user_id", "injection_id", "scheduled_at_ms", "notify_at_ms", "status"}.issubset(reminder_columns):
+                fail("Reminder queue migration is missing required columns")
+            if source.execute("SELECT COUNT(*) FROM reminder_queue").fetchone()[0] != 1:
+                fail("Synthetic reminder queue row was not persisted")
             integrity_check(source)
 
             dump_text = "\n".join(source.iterdump()) + "\n"
@@ -154,6 +172,12 @@ def main() -> None:
             ).fetchone()
             if tombstone != ("{}", 3, FIXED_NOW + 1):
                 fail("Tombstone payload/revision/timestamp did not survive restore")
+
+            reminder = restored.execute(
+                "SELECT telegram_user_id, injection_id, status FROM reminder_queue"
+            ).fetchone()
+            if reminder != (SYNTHETIC_ACTIVE_ID, "synthetic-pending-entry", "pending"):
+                fail("Reminder queue row did not survive the isolated backup/restore")
 
             integrity_check(restored)
         finally:
