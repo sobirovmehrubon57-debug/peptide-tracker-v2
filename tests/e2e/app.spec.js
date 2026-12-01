@@ -441,7 +441,8 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
     scrollHeight: el.scrollHeight,
     clientHeight: el.clientHeight,
     scrollTop: el.scrollTop,
-    pageScrollTop: document.scrollingElement.scrollTop
+    pageScrollTop: document.scrollingElement.scrollTop,
+    pageBodyTop: document.body.getBoundingClientRect().top
   }));
   expect(initialScroll.scrollHeight).toBeGreaterThan(initialScroll.clientHeight);
 
@@ -467,16 +468,23 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
       const x = Math.round(box.x + box.width / 2);
       const yStart = Math.round(box.y + box.height * (delta > 0 ? 0.75 : 0.25));
       const yEnd = Math.round(box.y + box.height * (delta > 0 ? 0.25 : 0.75));
-      await cdp.send('Input.dispatchTouchEvent', {
-        type: 'touchStart', touchPoints: [{ x, y: yStart, id: 1 }]
-      });
-      for (let step = 1; step <= 5; step++) {
+      const swipeDistance = Math.max(80, box.height * 0.5);
+      const swipeCount = Math.max(1, Math.ceil(Math.abs(delta) / swipeDistance));
+      // A touch gesture only travels the finger distance; unlike wheel(), a large
+      // requested delta must be represented by several distinct swipes.
+      for (let swipe = 0; swipe < swipeCount; swipe++) {
         await cdp.send('Input.dispatchTouchEvent', {
-          type: 'touchMove',
-          touchPoints: [{ x, y: Math.round(yStart + (yEnd - yStart) * step / 5), id: 1 }]
+          type: 'touchStart', touchPoints: [{ x, y: yStart, id: 1 }]
         });
+        for (let step = 1; step <= 5; step++) {
+          await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{ x, y: Math.round(yStart + (yEnd - yStart) * step / 5), id: 1 }]
+          });
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.waitForTimeout(80);
       }
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     } else if (browserName === 'webkit') {
       // WebKit's keyboard page-scroll advances by roughly one viewport per keypress.
       // Scale the number of presses to the requested distance so a large delta can
@@ -499,6 +507,7 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
   await scrollDialog(420);
   await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBeGreaterThan(initialScroll.scrollTop);
   expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(pageScrollTop);
+  expect(await page.evaluate(() => document.body.getBoundingClientRect().top)).toBe(initialScroll.pageBodyTop);
 
   await doseField.scrollIntoViewIfNeeded();
   await expect(doseField).toBeInViewport();
