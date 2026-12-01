@@ -651,7 +651,7 @@ test("admin overview returns aggregate metrics only to the allowlisted Telegram 
   }
 
   const nowSeconds = Math.floor(Date.now() / 1000);
-  const cohortFirstSeen = nowSeconds - 10 * 86400;
+  const cohortFirstSeen = nowSeconds - 40 * 86400;
   db.users.set("returning-user-hash", {
     user_hash: "returning-user-hash",
     first_seen: cohortFirstSeen,
@@ -660,7 +660,8 @@ test("admin overview returns aggregate metrics only to the allowlisted Telegram 
   db.events.push(
     { user_hash: "returning-user-hash", event_name: "app_open", created_at: cohortFirstSeen },
     { user_hash: "returning-user-hash", event_name: "app_open", created_at: cohortFirstSeen + 1.5 * 86400 },
-    { user_hash: "returning-user-hash", event_name: "app_open", created_at: cohortFirstSeen + 7.5 * 86400 }
+    { user_hash: "returning-user-hash", event_name: "app_open", created_at: cohortFirstSeen + 7.5 * 86400 },
+    { user_hash: "returning-user-hash", event_name: "app_open", created_at: nowSeconds - 2.5 * 86400 }
   );
   const response = await Worker.fetch(
     new Request("https://example.workers.dev/api/v1/admin/overview", { headers }),
@@ -683,7 +684,7 @@ test("admin overview returns aggregate metrics only to the allowlisted Telegram 
   assert.deepEqual(result.returningVisits.last30Days, { returningUsers: 1, activeUsers: 2, rate: 50 });
   assert.equal(result.system.worker, "responding");
   assert.equal(result.system.database, "connected");
-  assert.equal(result.system.analyticsEvents, 8);
+  assert.equal(result.system.analyticsEvents, 9);
   assert.equal(JSON.stringify(result).includes("987654321"), false);
   assert.equal(JSON.stringify(result).includes("user_hash"), false);
 });
