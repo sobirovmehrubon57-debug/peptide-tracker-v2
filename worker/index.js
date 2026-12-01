@@ -456,13 +456,13 @@ const CLOUDFLARE_WORKER_USAGE_QUERY = [
   "}"
 ].join("\n");
 const CLOUDFLARE_D1_USAGE_QUERY = [
-  "query AdminD1Usage($accountTag: string!, $dateStart: Date!, $dateEnd: Date!, $storageStart: Date!) {",
+  "query AdminD1Usage($accountTag: string!, $dateStart: Date!, $dateEnd: Date!) {",
   " viewer { accounts(filter: { accountTag: $accountTag }) {",
   "  d1AnalyticsAdaptiveGroups(limit: 10000, filter: { date_geq: $dateStart, date_leq: $dateEnd }) {",
   "   sum { rowsRead rowsWritten readQueries writeQueries } dimensions { date databaseId }",
   "  }",
-  "  d1StorageAdaptiveGroups(limit: 10000, filter: { date_geq: $storageStart, date_leq: $dateEnd }) {",
-  "   max { databaseSizeBytes } dimensions { date databaseId }",
+  "  d1StorageAdaptiveGroups(limit: 10000, filter: {}, orderBy: [datetime_DESC]) {",
+  "   max { databaseSizeBytes } dimensions { datetime databaseId }",
   "  }",
   " } }",
   "}"
@@ -518,10 +518,9 @@ async function readCloudflareResourceUsage(env, nowSeconds) {
   const dayStartMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const dateEnd = now.toISOString().slice(0, 10);
   const dateStart = dateEnd;
-  const storageStart = new Date(dayStartMs - 6 * 86400000).toISOString().slice(0, 10);
   result.period = {
     start: dateStart, end: dateEnd, timezone: "UTC",
-    label: "Текущие сутки UTC", storageLookbackStart: storageStart
+    label: "Текущие сутки UTC"
   };
 
   const [workersResult, d1Result] = await Promise.allSettled([
@@ -529,7 +528,7 @@ async function readCloudflareResourceUsage(env, nowSeconds) {
       accountTag, start: new Date(dayStartMs).toISOString(), end: now.toISOString()
     }, token),
     cloudflareGraphql(CLOUDFLARE_D1_USAGE_QUERY, {
-      accountTag, dateStart, dateEnd, storageStart
+      accountTag, dateStart, dateEnd
     }, token)
   ]);
 
@@ -585,17 +584,17 @@ async function readCloudflareResourceUsage(env, nowSeconds) {
       for (const row of storageRows) {
         const dimensions = row && row.dimensions ? row.dimensions : {};
         const databaseId = dimensions.databaseId;
-        const date = dimensions.date;
+        const timestamp = dimensions.datetime || dimensions.date;
         const bytes = finiteMetric(row && row.max && row.max.databaseSizeBytes);
-        if (!databaseId || !date || !bytes) continue;
+        if (!databaseId || !timestamp || !bytes) continue;
         const previous = latestStorageByDatabase.get(databaseId);
-        if (!previous || date > previous.date) latestStorageByDatabase.set(databaseId, { date, bytes });
+        if (!previous || timestamp > previous.timestamp) latestStorageByDatabase.set(databaseId, { timestamp, bytes });
       }
       let accountStorageBytes = 0;
       let latestStorageDate = null;
       for (const value of latestStorageByDatabase.values()) {
         accountStorageBytes += value.bytes;
-        if (!latestStorageDate || value.date > latestStorageDate) latestStorageDate = value.date;
+        if (!latestStorageDate || value.timestamp > latestStorageDate) latestStorageDate = value.timestamp;
       }
       const targetDatabaseId = String(env.CLOUDFLARE_D1_DATABASE_ID || "");
       const targetDatabase = targetDatabaseId ? latestStorageByDatabase.get(targetDatabaseId) : null;
