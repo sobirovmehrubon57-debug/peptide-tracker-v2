@@ -13,6 +13,9 @@ function dateDaysFromNow(days) {
 }
 
 test.beforeEach(async ({ page }) => {
+  // Keep the historical-calendar fixtures on a stable date regardless of the CI runner's month.
+  // setFixedTime changes Date without freezing timers or animations.
+  await page.clock.setFixedTime(new Date(2026, 10, 30, 12, 0, 0));
   await page.route('https://telegram.org/**', route => route.abort());
   await page.goto('/');
   await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
@@ -420,6 +423,138 @@ test('top-level dose entered after selecting historical dates syncs untouched ro
   await expect(rows.nth(0).locator('[data-history-field="dose"]')).toHaveValue('0.4');
   await expect(rows.nth(1).locator('[data-history-field="dose"]')).toHaveValue('0.3');
   await dialog.getByRole('button', { name: 'Отмена' }).click();
+});
+
+test('historical entry modal remains scrollable on a narrow phone viewport', async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog = page.locator('#mInj');
+  await dialog.locator('#f-search').fill('BPC157');
+  await dialog.locator('#f-pep-results label.pep-search-result')
+    .filter({ hasText: 'BPC-157' }).first().click();
+
+  await dialog.locator('#f-history-toggle').click();
+  await dialog.locator('#f-history-calendar [data-history-date="2026-11-03"]').click();
+  await dialog.locator('#f-history-calendar [data-history-date="2026-11-07"]').click();
+
+  const sheet = dialog.locator('.sheet');
+  const doseField = dialog.locator('#f-history-preview [data-history-field="dose"]').first();
+  const initialScroll = await sheet.evaluate(el => ({
+    scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight,
+    scrollTop: el.scrollTop,
+    pageScrollTop: document.scrollingElement.scrollTop,
+    pageBodyTop: document.body.getBoundingClientRect().top
+  }));
+  expect(initialScroll.scrollHeight).toBeGreaterThan(initialScroll.clientHeight);
+
+  const sheetBox = await sheet.boundingBox();
+  expect(sheetBox).not.toBeNull();
+  const pageScrollTop = initialScroll.pageScrollTop;
+  const hasTouch = await page.evaluate(() => navigator.maxTouchPoints > 0);
+  let cdp;
+  if (browserName === 'chromium' && hasTouch) {
+    cdp = await page.context().newCDPSession(page);
+  } else if (browserName === 'webkit') {
+    // Playwright WebKit exposes tap but no touch-swipe API. Make the dialog keyboard-scrollable
+    // for automated reachability; a physical iPhone swipe remains a required manual QA check.
+    await sheet.evaluate(el => {
+      el.setAttribute('tabindex', '0');
+      el.focus();
+    });
+  }
+
+  const scrollDialog = async (delta, { toBoundary = false } = {}) => {
+    if (cdp) {
+      const box = await sheet.boundingBox();
+      const x = Math.round(box.x + box.width / 2);
+      const yStart = Math.round(box.y + box.height * (delta > 0 ? 0.75 : 0.25));
+      const yEnd = Math.round(box.y + box.height * (delta > 0 ? 0.25 : 0.75));
+      const swipeDistance = Math.max(80, box.height * 0.5);
+      const swipeCount = toBoundary ? 40 : Math.max(1, Math.ceil(Math.abs(delta) / swipeDistance));
+      // Repeated touch gestures continue until the actual scroll boundary is reached.
+      // The stop condition uses live scroll metrics rather than assuming a swipe distance.
+      for (let swipe = 0; swipe < swipeCount; swipe++) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchStart', touchPoints: [{ x, y: yStart, id: 1 }]
+        });
+        for (let step = 1; step <= 5; step++) {
+          await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{ x, y: Math.round(yStart + (yEnd - yStart) * step / 5), id: 1 }]
+          });
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.waitForTimeout(80);
+        if (toBoundary && await sheet.evaluate(el =>
+          el.scrollTop >= el.scrollHeight - el.clientHeight - 2
+        )) break;
+      }
+    } else if (browserName === 'webkit') {
+      // WebKit's keyboard page-scroll advances by roughly one viewport per keypress.
+      const distance = toBoundary
+        ? await sheet.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop + el.clientHeight)
+        : Math.abs(delta);
+      const pageSteps = await sheet.evaluate((el, amount) =>
+        Math.max(1, Math.ceil(amount / Math.max(el.clientHeight * 0.8, 1))),
+        distance
+      );
+      await sheet.evaluate(el => el.focus());
+      for (let step = 0; step < pageSteps; step++) {
+        await page.keyboard.press(delta > 0 ? 'PageDown' : 'PageUp');
+      }
+    } else {
+      const box = await sheet.boundingBox();
+      const distance = toBoundary
+        ? await sheet.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop + el.clientHeight)
+        : delta;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.wheel(0, distance);
+    }
+  };
+
+  await scrollDialog(420);
+  await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBeGreaterThan(initialScroll.scrollTop);
+  expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(pageScrollTop);
+  expect(await page.evaluate(() => document.body.getBoundingClientRect().top)).toBe(initialScroll.pageBodyTop);
+
+  await doseField.scrollIntoViewIfNeeded();
+  await expect(doseField).toBeInViewport();
+  await doseField.click();
+  await doseField.fill('0.45');
+  await expect(doseField).toHaveValue('0.45');
+
+  const afterDownScroll = await sheet.evaluate(el => el.scrollTop);
+  await scrollDialog(-420);
+  await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBeLessThan(afterDownScroll);
+
+  // Reach the dialog's lower boundary, then attempt one more scroll. The page underneath
+  // must not move (no scroll chaining), and both actions must remain within the viewport.
+  await scrollDialog(2400, { toBoundary: true });
+  await expect.poll(() => sheet.evaluate(el =>
+    el.scrollTop >= el.scrollHeight - el.clientHeight - 2
+  )).toBe(true);
+  const bottomScrollTop = await sheet.evaluate(el => el.scrollTop);
+  await scrollDialog(700);
+  await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBe(bottomScrollTop);
+  expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(pageScrollTop);
+  if (cdp) await cdp.detach();
+
+  const assertInsideViewport = async locator => {
+    const box = await locator.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+    expect(box.y + box.height).toBeLessThanOrEqual(568);
+  };
+  await expect(dialog.locator('#f-save')).toBeVisible();
+  await assertInsideViewport(dialog.locator('#f-save'));
+  await assertInsideViewport(dialog.getByRole('button', { name: 'Отмена' }));
+  await expect(dialog.getByRole('button', { name: 'Отмена' })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Отмена' }).click();
+  await expect(dialog).toBeHidden();
 });
 
 test('historical calendar supports multi-date entry with individual dose edits', async ({ page }) => {
