@@ -1,15 +1,18 @@
 import{SYRINGES,parseNum,toMg,calculate}from"./syringe-core.mjs?v=20261201-syringe-v2";
 import{renderSyringe,renderZoom}from"./syringe-view.mjs?v=20261201-syringe-v2";
 const $=id=>document.getElementById(id),fmt=(v,d=3)=>Number.isFinite(v)?v.toLocaleString("ru-RU",{maximumFractionDigits:d}):"—",units={mg:"мг",mcg:"мкг"};
+const SVG_TAGS=new Set(["svg","title","line","path","rect","text"]);
+const SVG_ATTRS=new Set(["xmlns","viewBox","preserveAspectRatio","role","aria-label","x","y","x1","y1","x2","y2","width","height","rx","class","d","text-anchor"]);
+function mountSvg(target,markup){const parsed=new DOMParser().parseFromString(markup,"image/svg+xml"),root=parsed.documentElement;if(root.localName!=="svg"||root.namespaceURI!=="http://www.w3.org/2000/svg"||parsed.querySelector("parsererror"))throw new Error("Invalid syringe SVG");for(const node of [root,...root.querySelectorAll("*")]){if(!SVG_TAGS.has(node.localName))throw new Error("Unexpected SVG element");for(const attr of [...node.attributes]){if(!SVG_ATTRS.has(attr.name))node.removeAttribute(attr.name);else if(["x","y","x1","y1","x2","y2","width","height","rx","viewBox"].includes(attr.name)&&!/^[0-9. ,+-]+$/.test(attr.value))node.removeAttribute(attr.name);else if(attr.name==="class"&&!/^[a-z0-9 -]+$/.test(attr.value))node.removeAttribute(attr.name);else if(attr.name==="preserveAspectRatio"&&attr.value!=="xMidYMid meet")node.removeAttribute(attr.name);else if(attr.name==="xmlns"&&attr.value!=="http://www.w3.org/2000/svg")node.removeAttribute(attr.name);}}target.replaceChildren(document.importNode(root,true));}
 let model=SYRINGES[0];
-function build(){ $("sv-model-seg").innerHTML=SYRINGES.map(s=>`<button type="button" data-id="${s.id}" aria-pressed="false"><span>${s.label}</span><small>${s.scaleType}</small></button>`).join("");mark()}
+function build(){const host=$("sv-model-seg");host.replaceChildren();for(const s of SYRINGES){const b=document.createElement("button");b.type="button";b.dataset.id=s.id;b.setAttribute("aria-pressed","false");const name=document.createElement("span"),scale=document.createElement("small");name.textContent=s.label;scale.textContent=s.scaleType;b.append(name,scale);host.append(b)}mark()}
 function mark(){$("sv-model-seg").querySelectorAll("button").forEach(b=>{const on=b.dataset.id===model.id;b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on))})}
 function confirmU40(fn){const tg=window.Telegram?.WebApp;if(tg?.showPopup)tg.showPopup({title:"Выбран шприц U-40",message:"Шкала U-40 отличается от U-100. Проверьте маркировку именно вашего шприца; шаг делений зависит от конкретного изделия.",buttons:[{id:"cancel",type:"cancel",text:"Отмена"},{id:"ok",type:"default",text:"Продолжить"}]},id=>{if(id==="ok")fn()});else if(window.confirm("Выбран U-40. Проверьте маркировку шприца. Продолжить?"))fn()}
 function update(){
  const raw={vial:$("sv-vial").value,volume:$("sv-final-volume").value,target:$("sv-target").value},filled=Object.values(raw).every(v=>v.trim()!==""),vu=$("sv-vial-unit").value,tu=$("sv-target-unit").value;
  const r=calculate(model,toMg(parseNum(raw.vial),vu),parseNum(raw.volume),toMg(parseNum(raw.target),tu));
  [["vial","sv-vial"],["volume","sv-final-volume"],["target","sv-target"]].forEach(([f,id])=>$(id).setAttribute("aria-invalid",String(filled&&r.badField===f)));
- const fill=r.error?NaN:r.scaleUnits;$("sv-syringe").innerHTML=renderSyringe(model,fill);$("sv-zoom").innerHTML=renderZoom(model,fill);
+ const fill=r.error?NaN:r.scaleUnits;mountSvg($("sv-syringe"),renderSyringe(model,fill));mountSvg($("sv-zoom"),renderZoom(model,fill));
  $("sv-scale-caption").textContent=`${model.scaleType} · вместимость ${fmt(model.capacityMl,2)} мл · ${model.capacityUnits} U`;
  if(!filled){$("sv-error").hidden=true;$("sv-result").hidden=true;return}
  if(r.error){$("sv-error").textContent=r.error;$("sv-error").hidden=false;$("sv-result").hidden=true;return}
