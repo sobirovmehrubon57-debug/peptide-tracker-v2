@@ -286,8 +286,16 @@ function askConfirm(title, text, onYes, onNo){
 }
 
 /* ================= Навигация ================= */
+let adminAccessGranted = false;
 const screens = ['today','history','peptides','chart','vials','admin'];
 function show(name){
+  // The admin screen stays inaccessible until the Worker confirms this Telegram session.
+  if (name === 'admin' && !adminAccessGranted) {
+    $('#screen-admin').classList.remove('active');
+    $('#screen-admin').hidden = true;
+    return;
+  }
+  if (name === 'admin') $('#screen-admin').hidden = false;
   if (name !== 'chart' && chartDrawFrame){ cancelAnimationFrame(chartDrawFrame); chartDrawFrame = 0; }
   screens.forEach(s => $('#screen-' + s).classList.toggle('active', s === name));
   $('#screen-settings').classList.remove('active'); $('#screen-stats').classList.remove('active');
@@ -2724,18 +2732,38 @@ function renderAdminOverview(data){
   $('#adminUpdatedAt').textContent=Number.isFinite(updated)&&updated>0?'Обновлено: '+new Date(updated).toLocaleString('ru-RU'):'';
   $('#adminStatus').hidden=true; $('#adminOverview').hidden=false;
 }
+function revokeAdminAccess(){
+  const screen=$('#screen-admin');
+  const wasActive=screen.classList.contains('active');
+  adminAccessGranted=false;
+  $('#btnAdminPanel').hidden=true;
+  screen.classList.remove('active');
+  screen.hidden=true;
+  $('#adminOverview').hidden=true;
+  if(wasActive){
+    $('#screen-stats').classList.add('active');
+    renderStats();
+    window.scrollTo(0, 0);
+  }
+}
 async function loadAdminOverview(){
-  if(adminOverviewLoading)return;
+  if(adminOverviewLoading || !adminAccessGranted)return;
   adminOverviewLoading=true; $('#adminStatus').hidden=false; $('#adminStatus').textContent='Загружаем статистику…'; $('#adminOverview').hidden=true;
-  try { const data=await requestAdminOverview(); if(!data)throw new Error('admin_unavailable'); $('#btnAdminPanel').hidden=false; renderAdminOverview(data); }
+  try {
+    const data=await requestAdminOverview();
+    if(!data)throw new Error('admin_unavailable');
+    $('#screen-admin').hidden=false;
+    $('#btnAdminPanel').hidden=false;
+    renderAdminOverview(data);
+  }
   catch(error){
-    const message = error && error.status === 401
-      ? 'Сессия Telegram устарела. Закройте приложение и откройте его заново через бота.'
-      : error && error.status === 403
-        ? 'У этого аккаунта нет доступа к админ-панели.'
-        : error && error.status === 503
-          ? 'Серверная аналитика пока не настроена. Проверьте конфигурацию Worker.'
-          : 'Не удалось загрузить статистику. Проверьте подключение и повторите попытку.';
+    if(error && (error.status === 401 || error.status === 403)){
+      revokeAdminAccess();
+      return;
+    }
+    const message = error && error.status === 503
+      ? 'Серверная аналитика пока не настроена. Проверьте конфигурацию Worker.'
+      : 'Не удалось загрузить статистику. Проверьте подключение и повторите попытку.';
     $('#adminStatus').textContent=message;
     $('#adminOverview').hidden=true;
   }
@@ -2743,8 +2771,14 @@ async function loadAdminOverview(){
 }
 async function probeAdminAccess(){
   const data=await requestAdminOverview().catch(()=>null);
-  $('#btnAdminPanel').hidden=!data;
-  if(data)renderAdminOverview(data);
+  if(!data){
+    revokeAdminAccess();
+    return;
+  }
+  adminAccessGranted=true;
+  $('#screen-admin').hidden=false;
+  $('#btnAdminPanel').hidden=false;
+  renderAdminOverview(data);
 }
 const SERVER_REVISION_KEY = 'pt_api_sync_revision';
 const SERVER_HASH_KEY = 'pt_api_sync_hash';
