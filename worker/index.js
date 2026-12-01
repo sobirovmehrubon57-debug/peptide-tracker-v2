@@ -558,10 +558,24 @@ async function cloudflareGraphql(query, variables, token) {
   } finally {
     clearTimeout(timeout);
   }
-  if (!response || !response.ok) throw new Error("cloudflare_http_error");
+  if (!response || !response.ok) {
+    throw new Error("cloudflare_http_" + (response ? response.status : "no_response"));
+  }
   let payload;
   try { payload = await response.json(); } catch { throw new Error("cloudflare_invalid_response"); }
-  if (!payload || (Array.isArray(payload.errors) && payload.errors.length)) throw new Error("cloudflare_graphql_error");
+  if (!payload || (Array.isArray(payload.errors) && payload.errors.length)) {
+    // GraphQL error messages are returned only to the single authenticated admin.
+    // Keep them bounded and strip control characters; never include request headers or secrets.
+    const messages = payload && Array.isArray(payload.errors)
+      ? payload.errors.slice(0, 2).map(item =>
+          String(item && item.message || "unknown_graphql_error")
+            .replace(/[\\u0000-\\u001f\\u007f]/g, " ")
+            .replace(/\\s+/g, " ")
+            .slice(0, 160)
+        )
+      : [];
+    throw new Error("cloudflare_graphql_error" + (messages.length ? ":" + messages.join(" | ") : ""));
+  }
   const accounts = payload.data && payload.data.viewer && payload.data.viewer.accounts;
   if (!Array.isArray(accounts) || !accounts[0]) throw new Error("cloudflare_account_unavailable");
   return accounts[0];
@@ -732,7 +746,10 @@ async function readCloudflareResourceUsage(env, nowSeconds) {
     }
   } else {
     result.d1.storageStatus = "unavailable";
-    result.d1.storageReason = "cloudflare_api_unavailable";
+    const failure = d1StorageResult.reason;
+    result.d1.storageReason = failure instanceof Error
+      ? String(failure.message || "cloudflare_api_unavailable").slice(0, 360)
+      : "cloudflare_api_unavailable";
   }
 
   if (d1IntradayResult.status === "fulfilled") {
