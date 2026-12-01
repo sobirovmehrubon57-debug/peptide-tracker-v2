@@ -577,3 +577,44 @@ test("admin overview returns aggregate metrics only to the allowlisted Telegram 
   assert.equal(JSON.stringify(result).includes("987654321"), false);
   assert.equal(JSON.stringify(result).includes("user_hash"), false);
 });
+
+
+test("admin overview accepts a valid Telegram session after normal app navigation delay", async () => {
+  const db = createAnalyticsDb();
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const initData = await signedInitData({ id: 987654321 }, nowSeconds - 10 * 60);
+  const response = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/admin/overview", {
+      headers: { Authorization: "tma " + initData }
+    }),
+    {
+      DB: db,
+      TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+      ADMIN_TELEGRAM_IDS: "987654321",
+      ANALYTICS_HASH_SECRET: "x".repeat(48),
+      APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io"
+    }
+  );
+
+  assert.equal(response.status, 200);
+});
+
+test("admin overview still rejects Telegram initData older than the 24-hour session window", async () => {
+  const db = createAnalyticsDb();
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const initData = await signedInitData({ id: 987654321 }, nowSeconds - 24 * 60 * 60 - 1);
+  const response = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/admin/overview", {
+      headers: { Authorization: "tma " + initData }
+    }),
+    {
+      DB: db,
+      TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+      ADMIN_TELEGRAM_IDS: "987654321",
+      ANALYTICS_HASH_SECRET: "x".repeat(48),
+      APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io"
+    }
+  );
+
+  assert.equal(response.status, 401);
+});
