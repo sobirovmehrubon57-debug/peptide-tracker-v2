@@ -2450,7 +2450,14 @@ function trackAnalyticsEvent(eventName){
 async function requestAdminOverview(){
   if (!isTG || !TG.initData || typeof fetch !== 'function') return null;
   const response = await fetch(API_ADMIN_OVERVIEW_URL, { method:'GET', headers:{ Authorization:'tma ' + TG.initData }, cache:'no-store', credentials:'omit' });
-  if (!response.ok) return null;
+  if (!response.ok) {
+    let code = '';
+    try { const body = await response.json(); code = typeof body.error === 'string' ? body.error : ''; } catch(error) {}
+    const failure = new Error(code || 'admin_request_failed');
+    failure.status = response.status;
+    failure.code = code;
+    throw failure;
+  }
   return response.json();
 }
 function renderAdminOverview(data){
@@ -2468,7 +2475,17 @@ async function loadAdminOverview(){
   if(adminOverviewLoading)return;
   adminOverviewLoading=true; $('#adminStatus').hidden=false; $('#adminStatus').textContent='Загружаем статистику…'; $('#adminOverview').hidden=true;
   try { const data=await requestAdminOverview(); if(!data)throw new Error('admin_unavailable'); $('#btnAdminPanel').hidden=false; renderAdminOverview(data); }
-  catch(error){ $('#adminStatus').textContent='Не удалось загрузить статистику. Проверьте подключение и повторите попытку.'; $('#adminOverview').hidden=true; }
+  catch(error){
+    const message = error && error.status === 401
+      ? 'Сессия Telegram устарела. Закройте приложение и откройте его заново через бота.'
+      : error && error.status === 403
+        ? 'У этого аккаунта нет доступа к админ-панели.'
+        : error && error.status === 503
+          ? 'Серверная аналитика пока не настроена. Проверьте конфигурацию Worker.'
+          : 'Не удалось загрузить статистику. Проверьте подключение и повторите попытку.';
+    $('#adminStatus').textContent=message;
+    $('#adminOverview').hidden=true;
+  }
   finally { adminOverviewLoading=false; }
 }
 async function probeAdminAccess(){
