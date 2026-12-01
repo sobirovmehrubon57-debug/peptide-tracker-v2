@@ -454,7 +454,7 @@ const CLOUDFLARE_WORKER_USAGE_QUERY = [
   "  }",
   " } }",
   "}"
-].join("\\n");
+].join("\n");
 const CLOUDFLARE_D1_USAGE_QUERY = [
   "query AdminD1Usage($accountTag: string!, $dateStart: Date!, $dateEnd: Date!, $storageStart: Date!) {",
   " viewer { accounts(filter: { accountTag: $accountTag }) {",
