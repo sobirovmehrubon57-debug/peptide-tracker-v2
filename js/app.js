@@ -2264,6 +2264,7 @@ $('#btnSettings').onclick = () => {
   screens.forEach(s => $('#screen-' + s).classList.remove('active'));
   $('#screen-stats').classList.remove('active');
   $('#screen-settings').classList.add('active');
+  trackAnalyticsEvent('screen_settings');
   document.querySelectorAll('#nav button').forEach(b => b.classList.remove('active'));
   window.scrollTo(0, 0);
 };
@@ -2500,14 +2501,14 @@ function renderAdminOverview(data){
   renderRetention('#adminRetentionDay1','#adminRetentionDay1Meta',retention.day1);
   renderRetention('#adminRetentionDay7','#adminRetentionDay7Meta',retention.day7);
 
-  const events=Array.isArray(data.topEvents)?data.topEvents:[];
-  const maxEvent=Math.max(1,...events.map(item=>Number(item.count)||0));
-  const labels={app_open:'Запуск приложения',screen_today:'Сегодня',screen_history:'Мои записи',screen_catalog:'Каталог',screen_chart:'График',screen_inventory:'Запасы',screen_schedule:'Расписание',screen_diary:'Дневник',screen_stats:'Статистика',screen_settings:'Настройки'};
-  $('#adminEvents').innerHTML=events.length?events.map(item=>{
+  const sections=Array.isArray(data.topSections)?data.topSections:[];
+  const maxSection=Math.max(1,...sections.map(item=>Number(item.count)||0));
+  const labels={screen_today:'Сегодня',screen_history:'Мои записи',screen_catalog:'Каталог',screen_chart:'График',screen_inventory:'Запасы',screen_stats:'Статистика',screen_settings:'Настройки'};
+  $('#adminEvents').innerHTML=sections.length?sections.map(item=>{
     const count=Math.max(0,Number(item.count)||0);
     const people=Math.max(0,Number(item.users)||0);
-    return '<div class="admin-event"><div class="admin-event-label"><span>'+esc(labels[item.event_name]||'Другой раздел')+'</span><span class="admin-event-count"><b>'+count.toLocaleString('ru-RU')+'</b><small class="muted">'+people.toLocaleString('ru-RU')+' польз.</small></span></div><div class="admin-event-track"><i style="width:'+Math.round(count/maxEvent*100)+'%"></i></div></div>';
-  }).join(''):'<div class="muted small">Пока нет событий. Данные появятся по мере использования приложения.</div>';
+    return '<div class="admin-event"><div class="admin-event-label"><span>'+esc(labels[item.event_name]||'Другой раздел')+'</span><span class="admin-event-count"><b>'+count.toLocaleString('ru-RU')+'</b><small class="muted">'+people.toLocaleString('ru-RU')+' польз.</small></span></div><div class="admin-event-track"><i style="width:'+Math.round(count/maxSection*100)+'%"></i></div></div>';
+  }).join(''):'<div class="muted small">Пока нет переходов по разделам. Счётчик начнёт накапливать данные после обновления приложения и открытия разделов.</div>';
 
   const system=data.system||{};
   const eventCount=Math.max(0,Number(system.analyticsEvents)||0);
@@ -4694,6 +4695,7 @@ function openCompoundDeepLink(){
 openCompoundDeepLink();
 checkReminders();
 trackAnalyticsEvent('app_open');
+trackAnalyticsEvent('screen_today');
 const initialTelegramRestore = !localStorage.getItem(LS.i) ? cloudRestore(true) : Promise.resolve(false);
 initialTelegramRestore.then(() => initializeServerSync()).then(() => probeAdminAccess());
 $('#btnCloudRestore').onclick = () => cloudRestore(false);
