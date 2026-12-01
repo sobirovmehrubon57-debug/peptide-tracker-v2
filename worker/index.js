@@ -138,20 +138,21 @@ export function formatReminderMessage(injection) {
     name + "\nДоза: " + doseText + "\nВремя: " + dateText;
 }
 
-function reminderQueueSyncStatements(db, userId, payload, nowMs) {
-  const serialized = JSON.stringify(payload);
-  const leadMinutes = Math.max(0, Math.min(120, Number(payload.settings.reminderMinutesBefore) || 0));
+function reminderQueueSyncStatements(db, userId, nowMs) {
   const upsert = db.prepare(
     "INSERT INTO reminder_queue (telegram_user_id, injection_id, scheduled_at_ms, notify_at_ms, status, attempts, updated_at_ms) " +
-    "SELECT ?1, json_extract(item.value, '$.id'), CAST(json_extract(item.value, '$.datetimeEpochMs') AS INTEGER), " +
-    "CAST(json_extract(item.value, '$.datetimeEpochMs') AS INTEGER) - (?3 * 60000), 'pending', 0, ?4 " +
-    "FROM json_each(?2, '$.injections') AS item " +
-    "WHERE COALESCE(json_extract(?2, '$.settings.remindersEnabled'), 1) != 0 " +
+    "SELECT state.telegram_user_id, json_extract(item.value, '$.id'), CAST(json_extract(item.value, '$.datetimeEpochMs') AS INTEGER), " +
+    "CAST(json_extract(item.value, '$.datetimeEpochMs') AS INTEGER) - " +
+    "(MAX(0, MIN(120, COALESCE(CAST(json_extract(state.payload_json, '$.settings.reminderMinutesBefore') AS INTEGER), 0))) * 60000), " +
+    "'pending', 0, ?2 " +
+    "FROM user_state AS state, json_each(state.payload_json, '$.injections') AS item " +
+    "WHERE state.telegram_user_id = ?1 AND state.deleted_at IS NULL " +
+    "AND COALESCE(json_extract(state.payload_json, '$.settings.remindersEnabled'), 1) != 0 " +
     "AND json_extract(item.value, '$.status') = 'pending' " +
     "AND json_extract(item.value, '$.id') IS NOT NULL " +
     "AND json_type(item.value, '$.datetimeEpochMs') IN ('integer','real') " +
-    "AND CAST(json_extract(item.value, '$.datetimeEpochMs') AS INTEGER) >= ?4 - 604800000 " +
-    "AND NOT EXISTS (SELECT 1 FROM json_each(?2, '$.courses') AS course " +
+    "AND CAST(json_extract(item.value, '$.datetimeEpochMs') AS INTEGER) >= ?2 - 604800000 " +
+    "AND NOT EXISTS (SELECT 1 FROM json_each(state.payload_json, '$.courses') AS course " +
     "WHERE json_extract(course.value, '$.id') = json_extract(item.value, '$.courseId') " +
     "AND json_extract(course.value, '$.paused') = 1) " +
     "ON CONFLICT(telegram_user_id, injection_id) DO UPDATE SET " +
@@ -162,7 +163,7 @@ function reminderQueueSyncStatements(db, userId, payload, nowMs) {
     "last_error = CASE WHEN reminder_queue.scheduled_at_ms != excluded.scheduled_at_ms THEN NULL ELSE reminder_queue.last_error END, " +
     "updated_at_ms = excluded.updated_at_ms " +
     "WHERE reminder_queue.scheduled_at_ms != excluded.scheduled_at_ms OR reminder_queue.notify_at_ms != excluded.notify_at_ms"
-  ).bind(userId, serialized, leadMinutes, nowMs);
+  ).bind(userId, nowMs);
 
   const prune = db.prepare(
     "DELETE FROM reminder_queue WHERE telegram_user_id = ?1 AND NOT EXISTS (" +
@@ -346,7 +347,10 @@ async function handleSync(request, env, origin, allowedOrigin) {
         env.DB.prepare(
           "UPDATE user_state SET payload_json = '{}', revision = ?1, updated_at = ?2, deleted_at = ?2 WHERE telegram_user_id = ?3 AND revision = ?4"
         ).bind(nextRevision, now, identity.userId, actualRevision),
-        env.DB.prepare("DELETE FROM reminder_queue WHERE telegram_user_id = ?1").bind(identity.userId)
+        env.DB.prepare(
+          "DELETE FROM reminder_queue WHERE telegram_user_id = ?1 AND EXISTS (" +
+          "SELECT 1 FROM user_state WHERE telegram_user_id = ?1 AND deleted_at = ?2 AND revision = ?3)"
+        ).bind(identity.userId, now, nextRevision)
       ]);
       result = batch[0];
     } else {
@@ -430,7 +434,7 @@ async function handleSync(request, env, origin, allowedOrigin) {
     ).bind(identity.userId, serialized, nextRevision, now);
   const batch = await env.DB.batch([
     stateWrite,
-    ...reminderQueueSyncStatements(env.DB, identity.userId, storedPayload, now * 1000)
+    ...reminderQueueSyncStatements(env.DB, identity.userId, now * 1000)
   ]);
   const result = batch[0];
 
