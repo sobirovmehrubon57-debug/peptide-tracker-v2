@@ -466,9 +466,9 @@ const CLOUDFLARE_D1_ANALYTICS_QUERY = [
 ].join("\n");
 
 const CLOUDFLARE_D1_STORAGE_QUERY = [
-  "query AdminD1Storage($accountTag: string!, $start: Time!, $end: Time!) {",
+  "query AdminD1Storage($accountTag: string!) {",
   " viewer { accounts(filter: { accountTag: $accountTag }) {",
-  "  d1StorageAdaptiveGroups(limit: 10000, filter: { datetime_geq: $start, datetime_leq: $end }, orderBy: [datetime_DESC]) {",
+  "  d1StorageAdaptiveGroups(limit: 10000, orderBy: [datetime_DESC]) {",
   "   max { databaseSizeBytes } dimensions { datetime databaseId }",
   "  }",
   " } }",
@@ -535,15 +535,11 @@ async function readCloudflareResourceUsage(env, nowSeconds) {
   const dayStartMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const dateEnd = now.toISOString().slice(0, 10);
   const dateStart = dateEnd;
-  const storageStart = new Date(dayStartMs - 6 * 86400000).toISOString();
-  const storageEnd = now.toISOString();
   result.period = {
     start: dateStart,
     end: dateEnd,
     timezone: "UTC",
-    label: "Текущие сутки UTC",
-    storageStart,
-    storageEnd
+    label: "Текущие сутки UTC"
   };
 
   // Keep the datasets in separate GraphQL requests. Cloudflare cancels the entire
@@ -561,9 +557,7 @@ async function readCloudflareResourceUsage(env, nowSeconds) {
       dateEnd
     }, token),
     cloudflareGraphql(CLOUDFLARE_D1_STORAGE_QUERY, {
-      accountTag,
-      start: storageStart,
-      end: storageEnd
+      accountTag
     }, token)
   ]);
 
