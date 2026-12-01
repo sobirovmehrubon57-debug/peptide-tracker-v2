@@ -552,8 +552,9 @@ test('historical entry modal remains scrollable on a narrow phone viewport', asy
     }
   };
 
+  const beforeFirstScroll = await sheet.evaluate(el => el.scrollTop);
   await scrollDialog(420);
-  await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBeGreaterThan(initialScroll.scrollTop);
+  await expect.poll(() => sheet.evaluate(el => el.scrollTop)).toBeGreaterThan(beforeFirstScroll);
   expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(pageScrollTop);
   expect(await page.evaluate(() => document.body.getBoundingClientRect().top)).toBe(initialScroll.pageBodyTop);
 
