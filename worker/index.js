@@ -440,7 +440,10 @@ async function handleAdminOverview(request, env, origin, allowedOrigin) {
   if (request.method !== "GET") {
     return jsonResponse({ error: "method_not_allowed" }, 405, origin, allowedOrigin);
   }
-  const identity = await authenticatedTelegramUser(request, env, 300);
+  // Keep the admin session aligned with the rest of the app: Telegram initData is
+  // issued when the Mini App opens and is not refreshed while the WebView stays open.
+  // The endpoint still requires a valid Telegram signature and an explicit admin allowlist.
+  const identity = await authenticatedTelegramUser(request, env, DEFAULT_INIT_DATA_MAX_AGE_SECONDS);
   if (!identity) return jsonResponse({ error: "invalid_or_expired_telegram_init_data" }, 401, origin, allowedOrigin);
   const admins = String(env.ADMIN_TELEGRAM_IDS || "").split(",").map(value => value.trim()).filter(Boolean);
   if (!admins.includes(identity.userId)) {
