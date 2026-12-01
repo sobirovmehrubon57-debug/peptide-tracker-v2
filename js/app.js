@@ -307,6 +307,59 @@ document.querySelectorAll('#myInjectionTabs button, #myInjectionTabsChart button
 let lastModalTrigger = null;
 let lastModalTriggerLabel = '';
 let modalTriggerCandidate = null;
+let modalPageScrollLock = null;
+
+function lockPageScrollForModal(){
+  if (modalPageScrollLock) return;
+  const body = document.body;
+  const root = document.documentElement;
+  const scrollX = window.scrollX || window.pageXOffset || 0;
+  const scrollY = window.scrollY || window.pageYOffset || 0;
+  const scrollbarWidth = Math.max(0, window.innerWidth - root.clientWidth);
+  const computedPaddingRight = parseFloat(window.getComputedStyle(body).paddingRight) || 0;
+  modalPageScrollLock = {
+    scrollX,
+    scrollY,
+    body: {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow,
+      paddingRight: body.style.paddingRight
+    },
+    rootOverflow: root.style.overflow
+  };
+
+  // Pin the page in place. overflow:hidden alone is not reliable in iOS WebKit:
+  // touch gestures at a modal boundary can still move the document underneath.
+  root.style.overflow = 'hidden';
+  body.style.position = 'fixed';
+  body.style.top = -scrollY + 'px';
+  body.style.left = -scrollX + 'px';
+  body.style.right = '0';
+  body.style.width = 'auto';
+  body.style.overflow = 'hidden';
+  if (scrollbarWidth) body.style.paddingRight = (computedPaddingRight + scrollbarWidth) + 'px';
+}
+
+function unlockPageScrollAfterModal(){
+  if (!modalPageScrollLock) return;
+  const lock = modalPageScrollLock;
+  modalPageScrollLock = null;
+  const body = document.body;
+  const root = document.documentElement;
+  body.style.position = lock.body.position;
+  body.style.top = lock.body.top;
+  body.style.left = lock.body.left;
+  body.style.right = lock.body.right;
+  body.style.width = lock.body.width;
+  body.style.overflow = lock.body.overflow;
+  body.style.paddingRight = lock.body.paddingRight;
+  root.style.overflow = lock.rootOverflow;
+  window.scrollTo(lock.scrollX, lock.scrollY);
+}
 document.addEventListener('click', event => {
   const target = event.target && typeof event.target.closest === 'function'
     ? event.target.closest('button, a, [role="button"]')
@@ -322,6 +375,7 @@ function openModal(id, trigger){
   lastModalTrigger = trigger || modalTriggerCandidate || document.activeElement;
   lastModalTriggerLabel = lastModalTrigger && lastModalTrigger.getAttribute ? (lastModalTrigger.getAttribute('aria-label') || '') : '';
   modalTriggerCandidate = null;
+  if (!document.querySelector('.modal.open')) lockPageScrollForModal();
   modal.classList.add('open');
   modal.setAttribute('aria-hidden','false');
   const sheet = modal.querySelector('.sheet');
@@ -334,6 +388,7 @@ function closeModal(el){
   if (!el) return;
   el.classList.remove('open');
   el.setAttribute('aria-hidden','true');
+  if (!document.querySelector('.modal.open')) unlockPageScrollAfterModal();
   if (el.id === 'mInj' && TG && TG.MainButton) TG.MainButton.hide();
   if (TG && TG.MainButton) TG.MainButton.offClick(saveInjection);
   if (TG && TG.BackButton){ TG.BackButton.offClick(closeTopModal); TG.BackButton.hide(); }
