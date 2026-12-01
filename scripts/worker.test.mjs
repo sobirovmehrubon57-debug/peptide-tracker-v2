@@ -702,3 +702,155 @@ test("admin overview still rejects Telegram initData older than the 24-hour sess
 
   assert.equal(response.status, 401);
 });
+
+
+test("admin overview reports Cloudflare as not configured without a read-only token", async () => {
+  const db = createAnalyticsDb();
+  const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
+  const response = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/admin/overview", {
+      headers: { Authorization: "tma " + initData }
+    }),
+    {
+      DB: db,
+      TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+      ADMIN_TELEGRAM_IDS: "987654321",
+      ANALYTICS_HASH_SECRET: "x".repeat(48),
+      CLOUDFLARE_ACCOUNT_ID: "account-test"
+    }
+  );
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.cloudflareUsage.status, "not_configured");
+});
+
+test("admin overview reads Workers and D1 usage through Cloudflare GraphQL without exposing the token", async () => {
+  const db = createAnalyticsDb();
+  const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    assert.equal(String(url), "https://api.cloudflare.com/client/v4/graphql");
+    assert.equal(options.headers.Authorization, "Bearer read-only-test-token");
+    const body = JSON.parse(options.body);
+    assert.equal(body.query.includes("mutation"), false);
+    assert.equal(body.query.includes("\\\\n"), false);
+    calls.push(body);
+    if (body.query.includes("workersInvocationsAdaptive")) {
+      return new Response(JSON.stringify({
+        data: { viewer: { accounts: [{
+          workersInvocationsAdaptive: [
+            { sum: { requests: 1200, errors: 3, subrequests: 25 }, dimensions: { datetime: "2026-12-01T04:00:00Z", scriptName: "peptide-tracker-api", status: "success" } },
+            { sum: { requests: 300, errors: 1, subrequests: 7 }, dimensions: { datetime: "2026-12-01T04:00:00Z", scriptName: "another-worker", status: "success" } }
+          ]
+        }] } },
+        errors: null
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return new Response(JSON.stringify({
+      data: { viewer: { accounts: [{
+        d1AnalyticsAdaptiveGroups: [
+          { sum: { rowsRead: 7654, rowsWritten: 123, readQueries: 88, writeQueries: 9 }, dimensions: { date: "2026-12-01", databaseId: "d7321b58-7f66-4fe6-9f5c-81c64766f56a" } }
+        ],
+        d1StorageAdaptiveGroups: [
+          { max: { databaseSizeBytes: 2048 }, dimensions: { date: "2026-12-01", databaseId: "d7321b58-7f66-4fe6-9f5c-81c64766f56a" } },
+          { max: { databaseSizeBytes: 1024 }, dimensions: { date: "2026-12-01", databaseId: "other-database" } }
+        ]
+      }] } },
+      errors: null
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  try {
+    const response = await Worker.fetch(
+      new Request("https://example.workers.dev/api/v1/admin/overview", {
+        headers: { Authorization: "tma " + initData }
+      }),
+      {
+        DB: db,
+        TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+        ADMIN_TELEGRAM_IDS: "987654321",
+        ANALYTICS_HASH_SECRET: "x".repeat(48),
+        CLOUDFLARE_READONLY_API_TOKEN: "read-only-test-token",
+        CLOUDFLARE_ACCOUNT_ID: "account-test",
+        CLOUDFLARE_D1_DATABASE_ID: "d7321b58-7f66-4fe6-9f5c-81c64766f56a",
+        CLOUDFLARE_WORKER_SCRIPT_NAME: "peptide-tracker-api"
+      }
+    );
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(calls.length, 2);
+    assert.equal(result.cloudflareUsage.status, "available");
+    assert.equal(result.cloudflareUsage.workers.requests, 1500);
+    assert.equal(result.cloudflareUsage.workers.errors, 4);
+    assert.deepEqual(result.cloudflareUsage.workers.trackedWorker, { requests: 1200, errors: 3 });
+    assert.equal(result.cloudflareUsage.d1.rowsRead, 7654);
+    assert.equal(result.cloudflareUsage.d1.rowsWritten, 123);
+    assert.equal(result.cloudflareUsage.d1.accountStorageBytes, 3072);
+    assert.equal(result.cloudflareUsage.d1.targetDatabaseStorageBytes, 2048);
+    assert.equal(result.cloudflareUsage.limits.workerRequestsPerDay, 100000);
+    assert.equal(result.cloudflareUsage.limits.d1RowsReadPerDay, 5000000);
+    assert.equal(JSON.stringify(result).includes("read-only-test-token"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Cloudflare analytics failures degrade gracefully without hiding existing admin metrics", async () => {
+  const db = createAnalyticsDb();
+  const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    data: null,
+    errors: [{ message: "simulated analytics failure" }]
+  }), { status: 200, headers: { "Content-Type": "application/json" } });
+  try {
+    const response = await Worker.fetch(
+      new Request("https://example.workers.dev/api/v1/admin/overview", {
+        headers: { Authorization: "tma " + initData }
+      }),
+      {
+        DB: db,
+        TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+        ADMIN_TELEGRAM_IDS: "987654321",
+        ANALYTICS_HASH_SECRET: "x".repeat(48),
+        CLOUDFLARE_READONLY_API_TOKEN: "read-only-test-token",
+        CLOUDFLARE_ACCOUNT_ID: "account-test"
+      }
+    );
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.users.total, 0);
+    assert.equal(result.cloudflareUsage.status, "unavailable");
+    assert.equal(result.cloudflareUsage.workers.status, "unavailable");
+    assert.equal(result.cloudflareUsage.d1.status, "unavailable");
+    assert.equal(JSON.stringify(result).includes("simulated analytics failure"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Cloudflare analytics are not queried when multiple admin IDs are configured", async () => {
+  const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls += 1; throw new Error("must not call Cloudflare"); };
+  try {
+    const response = await Worker.fetch(
+      new Request("https://example.workers.dev/api/v1/admin/overview", {
+        headers: { Authorization: "tma " + initData }
+      }),
+      {
+        DB: createAnalyticsDb(),
+        TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+        ADMIN_TELEGRAM_IDS: "987654321,111111111",
+        ANALYTICS_HASH_SECRET: "x".repeat(48),
+        CLOUDFLARE_READONLY_API_TOKEN: "read-only-test-token",
+        CLOUDFLARE_ACCOUNT_ID: "account-test"
+      }
+    );
+    assert.equal(response.status, 403);
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
