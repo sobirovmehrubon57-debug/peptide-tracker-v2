@@ -8,7 +8,7 @@
 <title>Peptide Tracker</title>
 <!-- Официальный скрипт Telegram Mini Apps -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="./css/app.css?v=20261130-history-entry-v1">
+<link rel="stylesheet" href="./css/app.css?v=20261201-admin-dashboard-v2">
 </head>
 <body>
 
@@ -321,19 +321,56 @@
     <div class="row admin-heading">
       <div class="grow">
         <div class="screen-title" role="heading" aria-level="2">Админ-панель</div>
-        <div class="muted small">Обезличенная статистика использования приложения</div>
+        <div class="muted small">Закрытая аналитика владельца · без личных данных пользователей</div>
       </div>
       <button class="btn admin-refresh" id="btnAdminRefresh" type="button">Обновить</button>
     </div>
     <div id="adminStatus" class="card muted" role="status" aria-live="polite">Загружаем статистику…</div>
-    <div id="adminOverview" hidden>
+    <div id="adminOverview" class="admin-dashboard-stack" hidden>
       <div class="admin-metrics" id="adminMetrics"></div>
+
+      <div class="card admin-chart-card">
+        <h3>Рост и активность</h3>
+        <p class="muted small">Уникальные запуски приложения и новые пользователи по дням за последние 30 дней</p>
+        <div class="admin-chart-legend">
+          <span><i class="admin-legend-active"></i>Активные</span>
+          <span><i class="admin-legend-new"></i>Новые</span>
+        </div>
+        <div id="adminTrend" class="admin-trend" role="img" aria-label="График ежедневной активности и новых пользователей"></div>
+        <div id="adminTrendLabels" class="admin-trend-labels" aria-hidden="true"></div>
+      </div>
+
+      <div class="admin-insights-grid">
+        <div class="card admin-insight-card">
+          <h3>Возвращаемость</h3>
+          <p class="muted small">Доля пользователей, которые открыли приложение повторно после первого визита</p>
+          <div class="admin-retention-row">
+            <div>
+              <span class="muted small">На следующий день</span>
+              <b id="adminRetentionDay1" class="admin-retention-value">—</b>
+              <span id="adminRetentionDay1Meta" class="muted small"></span>
+            </div>
+            <div>
+              <span class="muted small">Через 7 дней</span>
+              <b id="adminRetentionDay7" class="admin-retention-value">—</b>
+              <span id="adminRetentionDay7Meta" class="muted small"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card admin-insight-card">
+          <h3>Состояние сервиса</h3>
+          <div id="adminSystemStatus" class="admin-system-list" aria-live="polite"></div>
+        </div>
+      </div>
+
       <div class="card">
-        <h3>Популярность разделов</h3>
-        <p class="muted small">Количество открытий за последние 30 дней</p>
+        <h3>Использование разделов</h3>
+        <p class="muted small">Открытия и количество уникальных пользователей за последние 30 дней</p>
         <div id="adminEvents" class="admin-events"></div>
       </div>
-      <p class="muted small admin-privacy-note">Здесь нет личных записей, названий препаратов, дозировок или Telegram ID. Учитываются только общие события интерфейса.</p>
+
+      <p class="muted small admin-privacy-note">В аналитике нет Telegram ID, содержимого журналов, названий соединений или дозировок. Сохраняются только случайно-псевдонимизированный ключ и заранее разрешённые события интерфейса.</p>
       <div class="muted small" id="adminUpdatedAt"></div>
     </div>
     <button class="btn" id="btnAdminBack" type="button">← Назад к статистике</button>
@@ -747,7 +784,7 @@
 <script src="./js/backup-validation.js?v=20261130-backup-guards-v1"></script>
 <script src="./js/remote-erasure.js?v=20261130-data-erasure-v2"></script>
 <script src="./js/sync-diagnostics.js?v=20261130-save-status-language-v2"></script>
-<script src="./js/app.js?v=20261130-history-entry-v2"></script>
+<script src="./js/app.js?v=20261201-admin-dashboard-v2"></script>
 <script src="./js/report-export.js?v=20261129-pdf-report-v1"></script>
 </body>
 </html>
