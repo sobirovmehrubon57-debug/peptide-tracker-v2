@@ -864,10 +864,19 @@ async function handleAdminOverview(request, env, origin, allowedOrigin) {
     "AND e.created_at >= u.first_seen + ?1 AND e.created_at < u.first_seen + ?2" +
     ") THEN 1 ELSE 0 END), 0) AS retained FROM analytics_users u WHERE u.first_seen <= ?3"
   ).bind(startOffset, endOffset, now - endOffset);
+  const returningVisitsQuery = (windowStart, windowEnd) => env.DB.prepare(
+    "SELECT COUNT(DISTINCT current.user_hash) AS returning_users, " +
+    "(SELECT COUNT(DISTINCT active.user_hash) FROM analytics_events active " +
+    "WHERE active.event_name = 'app_open' AND active.created_at >= ?1 AND active.created_at < ?2) AS active_users " +
+    "FROM analytics_events current WHERE current.event_name = 'app_open' " +
+    "AND current.created_at >= ?1 AND current.created_at < ?2 " +
+    "AND EXISTS (SELECT 1 FROM analytics_events prior WHERE prior.user_hash = current.user_hash " +
+    "AND prior.event_name = 'app_open' AND prior.created_at < ?1)"
+  ).bind(windowStart, windowEnd);
 
   const [
     total, day, week, month, newWeek, newMonth, sectionUsage,
-    activeDays, newDays, day1, day7, system
+    activeDays, newDays, day1, day7, returning7, returning30, system
   ] = await Promise.all([
     env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users").first(),
     env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users WHERE last_seen >= ?1").bind(now - 86400).first(),
@@ -880,6 +889,8 @@ async function handleAdminOverview(request, env, origin, allowedOrigin) {
     env.DB.prepare("SELECT date(first_seen, 'unixepoch') AS day, COUNT(*) AS new_users FROM analytics_users WHERE first_seen >= ?1 GROUP BY date(first_seen, 'unixepoch') ORDER BY day ASC").bind(seriesStart).all(),
     retentionQuery(86400, 2 * 86400).first(),
     retentionQuery(7 * 86400, 8 * 86400).first(),
+    returningVisitsQuery(now - 7 * 86400, now + 1).first(),
+    returningVisitsQuery(now - 30 * 86400, now + 1).first(),
     env.DB.prepare("SELECT COUNT(*) AS event_count, MAX(created_at) AS latest_event FROM analytics_events").first()
   ]);
 
@@ -905,6 +916,15 @@ async function handleAdminOverview(request, env, origin, allowedOrigin) {
       rate: eligible > 0 ? Math.round((retained / eligible) * 1000) / 10 : null
     };
   };
+  const formatReturningVisits = row => {
+    const returningUsers = Number(row && row.returning_users) || 0;
+    const activeUsers = Number(row && row.active_users) || 0;
+    return {
+      returningUsers,
+      activeUsers,
+      rate: activeUsers > 0 ? Math.round((returningUsers / activeUsers) * 1000) / 10 : null
+    };
+  };
 
   return jsonResponse({
     users: {
@@ -920,6 +940,10 @@ async function handleAdminOverview(request, env, origin, allowedOrigin) {
     retention: {
       day1: formatRetention(day1),
       day7: formatRetention(day7)
+    },
+    returningVisits: {
+      last7Days: formatReturningVisits(returning7),
+      last30Days: formatReturningVisits(returning30)
     },
     system: {
       worker: "responding",
