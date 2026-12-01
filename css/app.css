@@ -745,3 +745,22 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .sv-zoom-empty{padding:14px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);text-align:center;font-size:13px}.sv-zoom-warning,.sv-error{color:var(--bad)}.sv-center{text-align:center}.sv-error{padding:9px 11px;background:var(--panel2);border-radius:9px}.syringe-visual-card [aria-invalid="true"]{border-color:var(--bad)}
 .sv-result-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}.sv-result-grid>div{display:flex;flex-direction:column;gap:3px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);min-width:0}.sv-result-grid>div:last-child{grid-column:1/-1}.sv-result-grid b{overflow-wrap:anywhere}
 @media(max-width:360px){#sv-model-seg button{font-size:12px}.sv-result-grid{gap:6px}}
+/* Syringe visual: explicit marker states and compact-screen legibility. */
+#sv-syringe .sv-marker{stroke:var(--accent)}
+#sv-syringe .sv-marker-head{fill:var(--accent)}
+#sv-syringe .sv-liquid-over{fill:var(--bad)}
+#sv-syringe .sv-marker-over{stroke:var(--bad);fill:var(--bad)}
+#sv-syringe .sv-marker-label{fill:var(--accent)}
+#sv-syringe .sv-marker-label.sv-marker-over{fill:var(--bad)}
+#sv-zoom .sv-zoom-warning-text{fill:var(--bad);font-size:13px}
+#sv-zoom .sv-zoom-empty-text{fill:var(--muted);font-size:13px}
+#sv-syringe .sv-tick-label{font-size:24px}
+#sv-syringe .sv-scale-caption{font-size:20px}
+#sv-syringe svg,#sv-zoom svg{min-width:0}
+#sv-syringe,#sv-zoom{min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+@media(max-width:380px){
+  #sv-syringe .sv-tick-label{font-size:27px}
+  #sv-syringe .sv-scale-caption{font-size:22px}
+  #sv-syringe svg{min-width:360px}
+  #sv-zoom svg{min-width:300px}
+}
