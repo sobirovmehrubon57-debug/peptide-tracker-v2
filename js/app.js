@@ -308,58 +308,84 @@ let lastModalTrigger = null;
 let lastModalTriggerLabel = '';
 let modalTriggerCandidate = null;
 let modalPageScrollLock = null;
+let modalTouchLastY = null;
 
 function lockPageScrollForModal(){
   if (modalPageScrollLock) return;
   const body = document.body;
   const root = document.documentElement;
-  const scrollX = window.scrollX || window.pageXOffset || 0;
-  const scrollY = window.scrollY || window.pageYOffset || 0;
-  const scrollbarWidth = Math.max(0, window.innerWidth - root.clientWidth);
-  const computedPaddingRight = parseFloat(window.getComputedStyle(body).paddingRight) || 0;
   modalPageScrollLock = {
-    scrollX,
-    scrollY,
-    body: {
-      position: body.style.position,
-      top: body.style.top,
-      left: body.style.left,
-      right: body.style.right,
-      width: body.style.width,
-      overflow: body.style.overflow,
-      paddingRight: body.style.paddingRight
-    },
-    rootOverflow: root.style.overflow
+    scrollX: window.scrollX || window.pageXOffset || 0,
+    scrollY: window.scrollY || window.pageYOffset || 0,
+    bodyOverflow: body.style.overflow,
+    rootOverflow: root.style.overflow,
+    bodyOverscroll: body.style.overscrollBehavior,
+    rootOverscroll: root.style.overscrollBehavior
   };
-
-  // Pin the page in place. overflow:hidden alone is not reliable in iOS WebKit:
-  // touch gestures at a modal boundary can still move the document underneath.
+  // Keep the existing layout/positioning intact; only disable document scrolling.
   root.style.overflow = 'hidden';
-  body.style.position = 'fixed';
-  body.style.top = -scrollY + 'px';
-  body.style.left = -scrollX + 'px';
-  body.style.right = '0';
-  body.style.width = 'auto';
   body.style.overflow = 'hidden';
-  if (scrollbarWidth) body.style.paddingRight = (computedPaddingRight + scrollbarWidth) + 'px';
+  root.style.overscrollBehavior = 'none';
+  body.style.overscrollBehavior = 'none';
 }
 
 function unlockPageScrollAfterModal(){
   if (!modalPageScrollLock) return;
   const lock = modalPageScrollLock;
   modalPageScrollLock = null;
-  const body = document.body;
-  const root = document.documentElement;
-  body.style.position = lock.body.position;
-  body.style.top = lock.body.top;
-  body.style.left = lock.body.left;
-  body.style.right = lock.body.right;
-  body.style.width = lock.body.width;
-  body.style.overflow = lock.body.overflow;
-  body.style.paddingRight = lock.body.paddingRight;
-  root.style.overflow = lock.rootOverflow;
+  document.body.style.overflow = lock.bodyOverflow;
+  document.documentElement.style.overflow = lock.rootOverflow;
+  document.body.style.overscrollBehavior = lock.bodyOverscroll;
+  document.documentElement.style.overscrollBehavior = lock.rootOverscroll;
   window.scrollTo(lock.scrollX, lock.scrollY);
 }
+
+// iOS WebKit can chain a touch gesture from a modal to the document even when
+// overscroll-behavior is set. Allow scrolling inside any scrollable modal ancestor,
+// but cancel the gesture when it would escape the modal or its scroll containers.
+document.addEventListener('touchstart', event => {
+  if (!document.querySelector('.modal.open') || !event.touches || !event.touches.length) {
+    modalTouchLastY = null;
+    return;
+  }
+  modalTouchLastY = event.touches[0].clientY;
+}, { passive: true, capture: true });
+
+document.addEventListener('touchmove', event => {
+  const modal = document.querySelector('.modal.open');
+  if (!modal || !event.touches || !event.touches.length) {
+    modalTouchLastY = null;
+    return;
+  }
+  const touchY = event.touches[0].clientY;
+  const deltaY = modalTouchLastY === null ? 0 : touchY - modalTouchLastY;
+  modalTouchLastY = touchY;
+  if (Math.abs(deltaY) < 0.5) return;
+
+  const target = event.target;
+  const sheet = target && typeof target.closest === 'function' ? target.closest('.sheet') : null;
+  if (!sheet || !modal.contains(sheet)) {
+    if (event.cancelable) event.preventDefault();
+    return;
+  }
+
+  let node = target;
+  while (node && node !== sheet.parentElement) {
+    if (node.nodeType === 1) {
+      const overflowY = window.getComputedStyle(node).overflowY;
+      if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 1) {
+        const maxScroll = node.scrollHeight - node.clientHeight;
+        const canScroll = deltaY > 0 ? node.scrollTop > 1 : node.scrollTop < maxScroll - 1;
+        if (canScroll) return;
+      }
+    }
+    if (node === sheet) break;
+    node = node.parentElement;
+  }
+  if (event.cancelable) event.preventDefault();
+}, { passive: false, capture: true });
+
+document.addEventListener('touchend', () => { modalTouchLastY = null; }, { passive: true });
 document.addEventListener('click', event => {
   const target = event.target && typeof event.target.closest === 'function'
     ? event.target.closest('button, a, [role="button"]')
