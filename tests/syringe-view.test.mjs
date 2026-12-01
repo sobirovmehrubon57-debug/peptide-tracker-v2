@@ -44,13 +44,13 @@ test("dose marker is a shape with non-zero width",()=>{
  const svg=renderSyringe(SYRINGES[2],12.5);
  const match=svg.match(/<rect[^>]*class="sv-marker[^"]*"[^>]*>/);
  assert.ok(match,"sv-marker rect present");
- const width=Number(match[0].match(/width="([\\d.]+)"/)?.[1]);
+ const width=Number(match[0].match(/width="([0-9.]+)"/)?.[1]);
  assert.ok(width>0,"marker must have positive width");
 });
 test("zoom dose marker is a shape with non-zero width",()=>{
  const svg=renderZoom(SYRINGES[2],12.5);
  const match=svg.match(/<rect[^>]*class="sv-marker[^"]*"[^>]*>/);
  assert.ok(match,"zoom sv-marker rect present");
- const width=Number(match[0].match(/width="([\\d.]+)"/)?.[1]);
+ const width=Number(match[0].match(/width="([0-9.]+)"/)?.[1]);
  assert.ok(width>0,"zoom marker must have positive width");
 });
