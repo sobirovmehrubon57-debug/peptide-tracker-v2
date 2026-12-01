@@ -1,5 +1,5 @@
-import{SYRINGES,parseNumResult,toMg,calculate,selectSyringeModel}from"./syringe-core.mjs?v=20261201-syringe-v2";
-import{renderSyringe,renderZoom}from"./syringe-view.mjs?v=20261201-syringe-v2";
+import{SYRINGES,parseNumResult,toMg,calculate,selectSyringeModel}from"./syringe-core.mjs?v=20261201-syringe-v3";
+import{renderSyringe,renderZoom}from"./syringe-view.mjs?v=20261201-syringe-v3";
 const $=id=>document.getElementById(id),fmt=(v,d=3)=>Number.isFinite(v)?v.toLocaleString("ru-RU",{maximumFractionDigits:d}):"—",units={mg:"мг",mcg:"мкг"};
 const SVG_TAGS=new Set(["svg","title","line","path","rect","text"]);
 const SVG_ATTRS=new Set(["xmlns","viewBox","preserveAspectRatio","role","aria-label","x","y","x1","y1","x2","y2","width","height","rx","class","d","text-anchor"]);
