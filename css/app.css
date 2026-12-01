@@ -764,3 +764,5 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
   #sv-syringe svg{min-width:360px}
   #sv-zoom svg{min-width:300px}
 }
+
+#sv-syringe .sv-liquid{fill:var(--accent)}
