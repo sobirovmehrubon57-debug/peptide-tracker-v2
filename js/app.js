@@ -2814,6 +2814,7 @@ let serverSyncInFlight = false;
 let serverSyncPending = false;
 let serverSyncNoticeShown = false;
 let serverSyncRevision = 0;
+let serverReminderMetadataNeedsSync = false;
 
 function buildSyncPayload(){
   const syncedInjections = injections.map(injection => {
@@ -3065,7 +3066,9 @@ async function enableServerSync(){
   serverSyncReady = true;
   setSyncStatus("synced");
   const currentHash = await hashSyncPayload(buildSyncPayload());
-  if (currentHash !== localStorage.getItem(SERVER_HASH_KEY)) scheduleServerSync();
+  const needsReminderMetadataSync = serverReminderMetadataNeedsSync;
+  serverReminderMetadataNeedsSync = false;
+  if (needsReminderMetadataSync || currentHash !== localStorage.getItem(SERVER_HASH_KEY)) scheduleServerSync();
 }
 function chooseServerCopy(remote, title){
   askConfirm(
@@ -3149,6 +3152,12 @@ async function initializeServerSyncFlow(){
     reportServerSyncError(new Error('server_payload_invalid'));
     return;
   }
+
+  serverReminderMetadataNeedsSync = !!(remote.payload.settings &&
+    remote.payload.settings.remindersEnabled !== false &&
+    Array.isArray(remote.payload.injections) &&
+    remote.payload.injections.some(injection => injection && injection.status === 'pending' &&
+      (!Number.isSafeInteger(injection.datetimeEpochMs) || typeof injection.peptideName !== 'string')));
 
   const remoteHash = await hashSyncPayload(remote.payload);
   if (hasPreviousSync) {
