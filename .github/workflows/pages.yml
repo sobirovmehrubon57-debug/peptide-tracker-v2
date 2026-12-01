@@ -34,6 +34,8 @@ jobs:
         run: python3 scripts/d1-sqlite-restore-drill.py
       - name: Test internal navigation and local anchors
         run: node --test scripts/navigation-audit.test.mjs
+      - name: Test owner-only admin UI visibility
+        run: node --test scripts/admin-ui.test.mjs
       - name: Test GitHub Actions workflow safety and Pages artifact contents
         run: node --test scripts/github-actions.test.mjs
       - name: Test catalogue schema, brand search, comparison, PK evidence, device inventory, catalogue UX, chart rendering and cache busting
