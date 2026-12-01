@@ -42,7 +42,17 @@ await Promise.all(Array.from({ length: users }, async (_, index) => {
     const read = await measuredRequest('/api/v1/sync', { method: 'GET', headers: { Authorization: authorization } });
     if (!read || !read.ok) continue;
     const current = await read.json();
-    const payload = { v: 4, peptides: [], injections: [], settings: { theme: 'system', loadTest: true }, vials: [], courses: [], templates: [], diary: [] };
+    const stamp = new Date(Date.now() - iteration * 86400000).toISOString();
+    const payload = {
+      v: 4,
+      peptides: Array.from({ length: 20 }, (_, item) => ({ id: 'peptide-' + item, name: 'Synthetic compound ' + item, category: 'test', halfLifeHours: 36 })),
+      injections: Array.from({ length: 60 }, (_, item) => ({ id: 'injection-' + item, peptideId: 'peptide-' + (item % 20), date: stamp, dose: 1.5 + (item % 5) * 0.25, unit: 'mg', route: 'subcutaneous', site: ['left', 'right'][item % 2], note: 'Synthetic load-test record with a representative journal note; no real user or medical data.' })),
+      settings: { theme: 'system', loadTest: true, units: 'mg', language: 'ru' },
+      vials: Array.from({ length: 10 }, (_, item) => ({ id: 'vial-' + item, peptideId: 'peptide-' + (item % 20), concentration: 10, remaining: 5.5, unit: 'mg' })),
+      courses: Array.from({ length: 5 }, (_, item) => ({ id: 'course-' + item, name: 'Synthetic course ' + item, startDate: stamp, status: 'active' })),
+      templates: Array.from({ length: 10 }, (_, item) => ({ id: 'template-' + item, name: 'Synthetic schedule ' + item, intervalDays: 3 })),
+      diary: Array.from({ length: 30 }, (_, item) => ({ id: 'diary-' + item, date: stamp, text: 'Synthetic diary entry for local performance testing only.' }))
+    };
     await measuredRequest('/api/v1/sync', { method: 'PUT', headers: { Authorization: authorization, 'Content-Type': 'application/json' }, body: JSON.stringify({ revision: Number(current.revision) || 0, payload }) });
   }
 }));
