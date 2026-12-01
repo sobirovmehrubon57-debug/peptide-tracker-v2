@@ -1,4 +1,4 @@
-import{SYRINGES,parseNumResult,toMg,calculate,requiresScaleConfirmation}from"./syringe-core.mjs?v=20261201-syringe-v2";
+import{SYRINGES,parseNumResult,toMg,calculate,selectSyringeModel}from"./syringe-core.mjs?v=20261201-syringe-v2";
 import{renderSyringe,renderZoom}from"./syringe-view.mjs?v=20261201-syringe-v2";
 const $=id=>document.getElementById(id),fmt=(v,d=3)=>Number.isFinite(v)?v.toLocaleString("ru-RU",{maximumFractionDigits:d}):"—",units={mg:"мг",mcg:"мкг"};
 const SVG_TAGS=new Set(["svg","title","line","path","rect","text"]);
@@ -29,4 +29,4 @@ function update(){
  $("sv-unit-note").textContent=note;
 }
 const ids=["sv-model-seg","sv-vial","sv-final-volume","sv-target","sv-vial-unit","sv-target-unit","sv-syringe","sv-zoom","sv-scale-caption","sv-error","sv-result","sv-echo","sv-concentration","sv-volume","sv-precise","sv-nearest-row","sv-nearest","sv-unit-note"];
-if(ids.every(id=>$(id))){build();$("sv-model-seg").addEventListener("click",e=>{const b=e.target.closest("button[data-id]");if(!b)return;const next=SYRINGES.find(s=>s.id===b.dataset.id);if(!next||next.id===model.id)return;const apply=()=>{model=next;mark();update()};if(requiresScaleConfirmation(model,next))confirmU40(apply);else apply()});["sv-vial","sv-final-volume","sv-target"].forEach(id=>$(id).addEventListener("input",update));["sv-vial-unit","sv-target-unit"].forEach(id=>$(id).addEventListener("change",update));update()}
+if(ids.every(id=>$(id))){build();$("sv-model-seg").addEventListener("click",e=>{const b=e.target.closest("button[data-id]");if(!b)return;const next=SYRINGES.find(s=>s.id===b.dataset.id);if(!next||next.id===model.id)return;selectSyringeModel(model,next,confirmU40,chosen=>{model=chosen;mark();update()})});["sv-vial","sv-final-volume","sv-target"].forEach(id=>$(id).addEventListener("input",update));["sv-vial-unit","sv-target-unit"].forEach(id=>$(id).addEventListener("change",update));update()}
