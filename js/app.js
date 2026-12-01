@@ -286,7 +286,7 @@ function askConfirm(title, text, onYes, onNo){
 }
 
 /* ================= Навигация ================= */
-const screens = ['today','history','peptides','chart','vials'];
+const screens = ['today','history','peptides','chart','vials','admin'];
 function show(name){
   if (name !== 'chart' && chartDrawFrame){ cancelAnimationFrame(chartDrawFrame); chartDrawFrame = 0; }
   screens.forEach(s => $('#screen-' + s).classList.toggle('active', s === name));
@@ -298,6 +298,8 @@ function show(name){
   if (name === 'today'){ renderToday(); renderBanner(); }
   if (name === 'history') renderHistory();
   if (name === 'vials') renderVials();
+  const analyticsEvent = ANALYTICS_SCREEN_EVENTS[name];
+  if (analyticsEvent) trackAnalyticsEvent(analyticsEvent);
   window.scrollTo(0, 0);
 }
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { overdueOnly = false; show(b.dataset.screen); });
@@ -2436,6 +2438,44 @@ $('#fileBackup').onchange = e => {
 /* ================= Облако Telegram и сервер D1 ================= */
 const CS = TG && TG.CloudStorage;
 const API_SYNC_URL = 'https://peptide-tracker-api.sobirovmehrubon57.workers.dev/api/v1/sync';
+const API_ANALYTICS_URL = 'https://peptide-tracker-api.sobirovmehrubon57.workers.dev/api/v1/analytics/event';
+const API_ADMIN_OVERVIEW_URL = 'https://peptide-tracker-api.sobirovmehrubon57.workers.dev/api/v1/admin/overview';
+const ANALYTICS_SCREEN_EVENTS = { today:'screen_today', history:'screen_history', peptides:'screen_catalog', chart:'screen_chart', vials:'screen_inventory' };
+let adminOverviewLoading = false;
+function trackAnalyticsEvent(eventName){
+  if (!isTG || !TG.initData || typeof fetch !== 'function') return;
+  fetch(API_ANALYTICS_URL, { method:'POST', headers:{ Authorization:'tma ' + TG.initData, 'Content-Type':'application/json' },
+    body:JSON.stringify({ event:eventName }), cache:'no-store', credentials:'omit', keepalive:true }).catch(() => {});
+}
+async function requestAdminOverview(){
+  if (!isTG || !TG.initData || typeof fetch !== 'function') return null;
+  const response = await fetch(API_ADMIN_OVERVIEW_URL, { method:'GET', headers:{ Authorization:'tma ' + TG.initData }, cache:'no-store', credentials:'omit' });
+  if (!response.ok) return null;
+  return response.json();
+}
+function renderAdminOverview(data){
+  const metrics=[['Всего пользователей',data.users.total],['Активны за сутки',data.users.activeDay],['Активны за 7 дней',data.users.activeWeek],['Активны за 30 дней',data.users.activeMonth],['Новые за 30 дней',data.users.newLast30Days]];
+  $('#adminMetrics').innerHTML=metrics.map(([label,value])=>'<div class="card admin-metric"><div class="muted small">'+esc(label)+'</div><b>'+Number(value||0).toLocaleString('ru-RU')+'</b></div>').join('');
+  const events=Array.isArray(data.topEvents)?data.topEvents:[];
+  const max=Math.max(1,...events.map(item=>Number(item.count)||0));
+  const labels={app_open:'Запуск приложения',screen_today:'Сегодня',screen_history:'Мои записи',screen_catalog:'Каталог',screen_chart:'График',screen_inventory:'Запасы',screen_schedule:'Расписание',screen_diary:'Дневник',screen_stats:'Статистика',screen_settings:'Настройки'};
+  $('#adminEvents').innerHTML=events.length?events.map(item=>{const count=Math.max(0,Number(item.count)||0);return '<div class="admin-event"><div class="admin-event-label"><span>'+esc(labels[item.event_name]||'Другой раздел')+'</span><b>'+count.toLocaleString('ru-RU')+'</b></div><div class="admin-event-track"><i style="width:'+Math.round(count/max*100)+'%"></i></div></div>';}).join(''):'<div class="muted small">Пока нет событий. Данные появятся по мере использования приложения.</div>';
+  const updated=Number(data.generatedAt)*1000;
+  $('#adminUpdatedAt').textContent=Number.isFinite(updated)&&updated>0?'Обновлено: '+new Date(updated).toLocaleString('ru-RU'):'';
+  $('#adminStatus').hidden=true; $('#adminOverview').hidden=false;
+}
+async function loadAdminOverview(){
+  if(adminOverviewLoading)return;
+  adminOverviewLoading=true; $('#adminStatus').hidden=false; $('#adminStatus').textContent='Загружаем статистику…'; $('#adminOverview').hidden=true;
+  try { const data=await requestAdminOverview(); if(!data)throw new Error('admin_unavailable'); $('#btnAdminPanel').hidden=false; renderAdminOverview(data); }
+  catch(error){ $('#adminStatus').textContent='Не удалось загрузить статистику. Проверьте подключение и повторите попытку.'; $('#adminOverview').hidden=true; }
+  finally { adminOverviewLoading=false; }
+}
+async function probeAdminAccess(){
+  const data=await requestAdminOverview().catch(()=>null);
+  $('#btnAdminPanel').hidden=!data;
+  if(data)renderAdminOverview(data);
+}
 const SERVER_REVISION_KEY = 'pt_api_sync_revision';
 const SERVER_HASH_KEY = 'pt_api_sync_hash';
 const SERVER_LAST_SUCCESS_KEY = 'pt_api_sync_last_success_at';
@@ -3580,8 +3620,11 @@ $('#btnStats').onclick = () => {
   screens.forEach(s => $('#screen-' + s).classList.remove('active'));
   $('#screen-settings').classList.remove('active'); $('#screen-stats').classList.add('active');
   document.querySelectorAll('#nav button').forEach(b => b.classList.remove('active'));
-  renderStats(); window.scrollTo(0, 0);
+  renderStats(); trackAnalyticsEvent('screen_stats'); window.scrollTo(0, 0);
 };
+$('#btnAdminPanel').onclick = () => { show('admin'); loadAdminOverview(); };
+$('#btnAdminRefresh').onclick = loadAdminOverview;
+$('#btnAdminBack').onclick = () => { $('#screen-admin').classList.remove('active'); $('#screen-stats').classList.add('active'); renderStats(); window.scrollTo(0, 0); };
 
 /* ================= Календарь (.ics) ================= */
 function exportICS(){
@@ -4580,8 +4623,9 @@ function openCompoundDeepLink(){
 }
 openCompoundDeepLink();
 checkReminders();
+trackAnalyticsEvent('app_open');
 const initialTelegramRestore = !localStorage.getItem(LS.i) ? cloudRestore(true) : Promise.resolve(false);
-initialTelegramRestore.then(() => initializeServerSync());
+initialTelegramRestore.then(() => initializeServerSync()).then(() => probeAdminAccess());
 $('#btnCloudRestore').onclick = () => cloudRestore(false);
 $('#btnSyncRetry').onclick = retrySyncNow;
 if (settings.pinHash) lockShow('unlock');

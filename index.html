@@ -292,6 +292,7 @@
   <!-- ====== ЭКРАН «Статистика» ====== -->
   <section id="screen-stats" class="screen">
     <div class="screen-title" role="heading" aria-level="2">Статистика и отчёт</div>
+    <button class="btn admin-entry" id="btnAdminPanel" type="button" hidden>🔐 Админ-панель</button>
     <button class="btn" id="btnPrintReport" style="margin-bottom:12px">🖨 Печать / сохранить отчёт в PDF</button>
     <div class="row" style="gap:8px">
       <div class="card grow"><div class="muted small">Выполнено за 30 дней</div><b id="stPct" style="font-size:22px">—</b></div>
@@ -313,6 +314,29 @@
     </div>
     <div class="card"><div class="muted small" style="margin-bottom:6px">Вес; линии — дни с инъекциями</div><canvas id="weightCanvas" style="width:100%; height:160px; display:block"></canvas></div>
     <div id="diaryList"></div>
+  </section>
+
+  <!-- ====== ЭКРАН «Админ-панель» ====== -->
+  <section id="screen-admin" class="screen">
+    <div class="row admin-heading">
+      <div class="grow">
+        <div class="screen-title" role="heading" aria-level="2">Админ-панель</div>
+        <div class="muted small">Обезличенная статистика использования приложения</div>
+      </div>
+      <button class="btn admin-refresh" id="btnAdminRefresh" type="button">Обновить</button>
+    </div>
+    <div id="adminStatus" class="card muted" role="status" aria-live="polite">Загружаем статистику…</div>
+    <div id="adminOverview" hidden>
+      <div class="admin-metrics" id="adminMetrics"></div>
+      <div class="card">
+        <h3>Популярность разделов</h3>
+        <p class="muted small">Количество открытий за последние 30 дней</p>
+        <div id="adminEvents" class="admin-events"></div>
+      </div>
+      <p class="muted small admin-privacy-note">Здесь нет личных записей, названий препаратов, дозировок или Telegram ID. Учитываются только общие события интерфейса.</p>
+      <div class="muted small" id="adminUpdatedAt"></div>
+    </div>
+    <button class="btn" id="btnAdminBack" type="button">← Назад к статистике</button>
   </section>
 
   <!-- ====== ЭКРАН «Настройки» ====== -->
