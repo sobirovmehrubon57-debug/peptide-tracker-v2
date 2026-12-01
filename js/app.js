@@ -2493,7 +2493,7 @@ function renderAdminOverview(data){
   const renderRetention=(valueId,metaId,item)=>{
     const eligible=Math.max(0,Number(item&&item.eligible)||0);
     const retained=Math.max(0,Number(item&&item.retained)||0);
-    const rate=item&&Number.isFinite(Number(item.rate))?Number(item.rate):null;
+    const rate=item&&item.rate!==null&&item.rate!==undefined&&Number.isFinite(Number(item.rate))?Number(item.rate):null;
     $(valueId).textContent=rate===null?'—':rate.toLocaleString('ru-RU',{maximumFractionDigits:1})+'%';
     $(metaId).textContent=eligible?retained.toLocaleString('ru-RU')+' из '+eligible.toLocaleString('ru-RU')+' пользователей':'Пока недостаточно данных';
   };
