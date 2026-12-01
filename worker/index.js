@@ -118,6 +118,169 @@ function currentRevision(row) {
   return row ? Number(row.revision) || 0 : 0;
 }
 
+const MAX_REMINDERS_PER_TICK = 10;
+const REMINDER_LEASE_MS = 2 * 60 * 1000;
+const REMINDER_MAX_ATTEMPTS = 5;
+const REMINDER_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function formatReminderMessage(injection) {
+  const name = typeof injection.peptideName === "string" && injection.peptideName.trim()
+    ? injection.peptideName.trim()
+    : "Запланированная запись";
+  const dose = Number(injection.dose);
+  const doseText = Number.isFinite(dose) && dose > 0
+    ? String(dose) + " " + String(injection.unit || "")
+    : "доза не указана";
+  const rawDate = String(injection.datetimeISO || "");
+  const dateText = rawDate.length >= 16
+    ? rawDate.slice(8, 10) + "." + rawDate.slice(5, 7) + "." + rawDate.slice(0, 4) + " в " + rawDate.slice(11, 16)
+    : "в запланированное время";
+  return "⏰ Напоминание Peptide Tracker\n\nПора выполнить запланированную запись:\n" +
+    name + "\nДоза: " + doseText + "\nВремя: " + dateText;
+}
+
+function reminderQueueSyncStatements(db, userId, payload, nowMs) {
+  const serialized = JSON.stringify(payload);
+  const leadMinutes = Math.max(0, Math.min(120, Number(payload.settings.reminderMinutesBefore) || 0));
+  const upsert = db.prepare(
+    "INSERT INTO reminder_queue (telegram_user_id, injection_id, scheduled_at_ms, notify_at_ms, status, attempts, updated_at_ms) " +
+    "SELECT ?1, json_extract(item.value, '$.id'), CAST(json_extract(item.value, '$.datetimeEpochMs') AS INTEGER), " +
+    "CAST(json_extract(item.value, '$.datetimeEpochMs') AS INTEGER) - (?3 * 60000), 'pending', 0, ?4 " +
+    "FROM json_each(?2, '$.injections') AS item " +
+    "WHERE COALESCE(json_extract(?2, '$.settings.remindersEnabled'), 1) != 0 " +
+    "AND json_extract(item.value, '$.status') = 'pending' " +
+    "AND json_extract(item.value, '$.id') IS NOT NULL " +
+    "AND json_type(item.value, '$.datetimeEpochMs') IN ('integer','real') " +
+    "AND CAST(json_extract(item.value, '$.datetimeEpochMs') AS INTEGER) >= ?4 - 604800000 " +
+    "AND NOT EXISTS (SELECT 1 FROM json_each(?2, '$.courses') AS course " +
+    "WHERE json_extract(course.value, '$.id') = json_extract(item.value, '$.courseId') " +
+    "AND json_extract(course.value, '$.paused') = 1) " +
+    "ON CONFLICT(telegram_user_id, injection_id) DO UPDATE SET " +
+    "scheduled_at_ms = excluded.scheduled_at_ms, notify_at_ms = excluded.notify_at_ms, " +
+    "status = CASE WHEN reminder_queue.scheduled_at_ms != excluded.scheduled_at_ms THEN 'pending' ELSE reminder_queue.status END, " +
+    "attempts = CASE WHEN reminder_queue.scheduled_at_ms != excluded.scheduled_at_ms THEN 0 ELSE reminder_queue.attempts END, " +
+    "lease_until_ms = CASE WHEN reminder_queue.scheduled_at_ms != excluded.scheduled_at_ms THEN NULL ELSE reminder_queue.lease_until_ms END, " +
+    "last_error = CASE WHEN reminder_queue.scheduled_at_ms != excluded.scheduled_at_ms THEN NULL ELSE reminder_queue.last_error END, " +
+    "updated_at_ms = excluded.updated_at_ms"
+  ).bind(userId, serialized, leadMinutes, nowMs);
+
+  const prune = db.prepare(
+    "DELETE FROM reminder_queue WHERE telegram_user_id = ?1 AND NOT EXISTS (" +
+    "SELECT 1 FROM user_state AS state, json_each(state.payload_json, '$.injections') AS item " +
+    "WHERE state.telegram_user_id = ?1 AND state.deleted_at IS NULL " +
+    "AND COALESCE(json_extract(state.payload_json, '$.settings.remindersEnabled'), 1) != 0 " +
+    "AND json_extract(item.value, '$.id') = reminder_queue.injection_id " +
+    "AND json_extract(item.value, '$.status') = 'pending' " +
+    "AND CAST(json_extract(item.value, '$.datetimeEpochMs') AS INTEGER) = reminder_queue.scheduled_at_ms " +
+    "AND CAST(json_extract(item.value, '$.datetimeEpochMs') AS INTEGER) >= ?2 - 604800000 " +
+    "AND NOT EXISTS (SELECT 1 FROM json_each(state.payload_json, '$.courses') AS course " +
+    "WHERE json_extract(course.value, '$.id') = json_extract(item.value, '$.courseId') " +
+    "AND json_extract(course.value, '$.paused') = 1))"
+  ).bind(userId, nowMs);
+  return [upsert, prune];
+}
+
+async function sendDueReminders(env, nowMs = Date.now()) {
+  if (!env.DB || !env.TELEGRAM_BOT_TOKEN) {
+    console.error("Reminder worker is not configured");
+    return { sent: 0, failed: 0, skipped: 0 };
+  }
+
+  const due = await env.DB.prepare(
+    "SELECT queue.telegram_user_id, queue.injection_id, queue.scheduled_at_ms, queue.attempts, state.payload_json " +
+    "FROM reminder_queue AS queue INNER JOIN user_state AS state " +
+    "ON state.telegram_user_id = queue.telegram_user_id " +
+    "WHERE state.deleted_at IS NULL AND queue.notify_at_ms <= ?1 " +
+    "AND (queue.status = 'pending' OR (queue.status = 'sending' AND queue.lease_until_ms <= ?1)) " +
+    "AND queue.attempts < ?2 ORDER BY queue.notify_at_ms ASC LIMIT ?3"
+  ).bind(nowMs, REMINDER_MAX_ATTEMPTS, MAX_REMINDERS_PER_TICK).all();
+
+  let sent = 0, failed = 0, skipped = 0;
+  const rows = due && Array.isArray(due.results) ? due.results : [];
+  for (const row of rows) {
+    const claim = await env.DB.prepare(
+      "UPDATE reminder_queue SET status = 'sending', lease_until_ms = ?1, attempts = attempts + 1, updated_at_ms = ?2 " +
+      "WHERE telegram_user_id = ?3 AND injection_id = ?4 " +
+      "AND (status = 'pending' OR (status = 'sending' AND lease_until_ms <= ?2)) AND attempts < ?5"
+    ).bind(nowMs + REMINDER_LEASE_MS, nowMs, row.telegram_user_id, row.injection_id, REMINDER_MAX_ATTEMPTS).run();
+    if (!claim || !claim.meta || Number(claim.meta.changes) !== 1) continue;
+
+    let payload = null, injection = null;
+    try {
+      payload = JSON.parse(row.payload_json);
+      injection = Array.isArray(payload.injections)
+        ? payload.injections.find(item => item && item.id === row.injection_id)
+        : null;
+    } catch {
+      injection = null;
+    }
+    const stillPending = injection && injection.status === "pending" &&
+      Number(injection.datetimeEpochMs) === Number(row.scheduled_at_ms) &&
+      (!payload.settings || payload.settings.remindersEnabled !== false);
+    const paused = injection && injection.courseId && Array.isArray(payload && payload.courses) &&
+      payload.courses.some(course => course && course.id === injection.courseId && course.paused);
+    if (!stillPending || paused) {
+      await env.DB.prepare(
+        "DELETE FROM reminder_queue WHERE telegram_user_id = ?1 AND injection_id = ?2"
+      ).bind(row.telegram_user_id, row.injection_id).run();
+      skipped += 1;
+      continue;
+    }
+
+    const appUrl = env.MINI_APP_URL || "https://sobirovmehrubon57-debug.github.io/peptide-tracker-v2/";
+    let response, result;
+    try {
+      response = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: row.telegram_user_id,
+          text: formatReminderMessage(injection),
+          reply_markup: {
+            inline_keyboard: [[
+              { text: "Открыть Peptide Tracker", web_app: { url: appUrl } }
+            ]]
+          }
+        })
+      });
+      result = await response.json().catch(() => null);
+    } catch {
+      const retryAt = nowMs + Math.min(60 * 60 * 1000, 2 ** Math.max(1, Number(row.attempts) + 1) * 60 * 1000);
+      await env.DB.prepare(
+        "UPDATE reminder_queue SET status = CASE WHEN attempts >= ?1 THEN 'failed' ELSE 'pending' END, " +
+        "notify_at_ms = ?2, lease_until_ms = NULL, last_error = 'telegram_network_error', updated_at_ms = ?3 " +
+        "WHERE telegram_user_id = ?4 AND injection_id = ?5 AND status = 'sending'"
+      ).bind(REMINDER_MAX_ATTEMPTS, retryAt, nowMs, row.telegram_user_id, row.injection_id).run();
+      failed += 1;
+      continue;
+    }
+
+    if (response.ok && result && result.ok === true) {
+      await env.DB.prepare(
+        "UPDATE reminder_queue SET status = 'sent', sent_at_ms = ?1, lease_until_ms = NULL, last_error = NULL, updated_at_ms = ?1 " +
+        "WHERE telegram_user_id = ?2 AND injection_id = ?3 AND status = 'sending'"
+      ).bind(nowMs, row.telegram_user_id, row.injection_id).run();
+      sent += 1;
+      continue;
+    }
+
+    const retryAfter = result && result.parameters && Number(result.parameters.retry_after);
+    const retryable = response.status === 429 || response.status >= 500;
+    const retryAt = retryAfter > 0
+      ? nowMs + retryAfter * 1000
+      : nowMs + Math.min(60 * 60 * 1000, 2 ** Math.max(1, Number(row.attempts) + 1) * 60 * 1000);
+    const errorCode = result && result.error_code ? "telegram_" + result.error_code : "telegram_http_" + response.status;
+    await env.DB.prepare(
+      "UPDATE reminder_queue SET status = CASE WHEN ?1 = 1 AND attempts < ?2 THEN 'pending' ELSE 'failed' END, " +
+      "notify_at_ms = ?3, lease_until_ms = NULL, last_error = ?4, updated_at_ms = ?5 " +
+      "WHERE telegram_user_id = ?6 AND injection_id = ?7 AND status = 'sending'"
+    ).bind(retryable ? 1 : 0, REMINDER_MAX_ATTEMPTS, retryAt, errorCode, nowMs,
+      row.telegram_user_id, row.injection_id).run();
+    failed += 1;
+  }
+  return { sent, failed, skipped };
+}
+
 async function handleSync(request, env, origin, allowedOrigin) {
   const authorization = request.headers.get("Authorization") || "";
   const match = authorization.match(/^tma (.+)$/);
@@ -177,13 +340,21 @@ async function handleSync(request, env, origin, allowedOrigin) {
     const now = Math.floor(Date.now() / 1000);
     let result;
     if (existing) {
-      result = await env.DB.prepare(
-        "UPDATE user_state SET payload_json = '{}', revision = ?1, updated_at = ?2, deleted_at = ?2 WHERE telegram_user_id = ?3 AND revision = ?4"
-      ).bind(nextRevision, now, identity.userId, actualRevision).run();
+      const batch = await env.DB.batch([
+        env.DB.prepare(
+          "UPDATE user_state SET payload_json = '{}', revision = ?1, updated_at = ?2, deleted_at = ?2 WHERE telegram_user_id = ?3 AND revision = ?4"
+        ).bind(nextRevision, now, identity.userId, actualRevision),
+        env.DB.prepare("DELETE FROM reminder_queue WHERE telegram_user_id = ?1").bind(identity.userId)
+      ]);
+      result = batch[0];
     } else {
-      result = await env.DB.prepare(
-        "INSERT INTO user_state (telegram_user_id, payload_json, revision, updated_at, deleted_at) VALUES (?1, '{}', 1, ?2, ?2) ON CONFLICT(telegram_user_id) DO NOTHING"
-      ).bind(identity.userId, now).run();
+      const batch = await env.DB.batch([
+        env.DB.prepare(
+          "INSERT INTO user_state (telegram_user_id, payload_json, revision, updated_at, deleted_at) VALUES (?1, '{}', 1, ?2, ?2) ON CONFLICT(telegram_user_id) DO NOTHING"
+        ).bind(identity.userId, now),
+        env.DB.prepare("DELETE FROM reminder_queue WHERE telegram_user_id = ?1").bind(identity.userId)
+      ]);
+      result = batch[0];
     }
 
     if (!result || !result.meta || Number(result.meta.changes) !== 1) {
@@ -248,16 +419,18 @@ async function handleSync(request, env, origin, allowedOrigin) {
   const nextRevision = actualRevision + 1;
   const now = Math.floor(Date.now() / 1000);
 
-  let result;
-  if (existing) {
-    result = await env.DB.prepare(
+  const stateWrite = existing
+    ? env.DB.prepare(
       "UPDATE user_state SET payload_json = ?1, revision = ?2, updated_at = ?3, deleted_at = NULL WHERE telegram_user_id = ?4 AND revision = ?5"
-    ).bind(serialized, nextRevision, now, identity.userId, actualRevision).run();
-  } else {
-    result = await env.DB.prepare(
+    ).bind(serialized, nextRevision, now, identity.userId, actualRevision)
+    : env.DB.prepare(
       "INSERT INTO user_state (telegram_user_id, payload_json, revision, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(telegram_user_id) DO NOTHING"
-    ).bind(identity.userId, serialized, nextRevision, now).run();
-  }
+    ).bind(identity.userId, serialized, nextRevision, now);
+  const batch = await env.DB.batch([
+    stateWrite,
+    ...reminderQueueSyncStatements(env.DB, identity.userId, storedPayload, now * 1000)
+  ]);
+  const result = batch[0];
 
   if (!result || !result.meta || Number(result.meta.changes) !== 1) {
     const latest = await env.DB
@@ -957,6 +1130,12 @@ async function handleAdminOverview(request, env, origin, allowedOrigin) {
 }
 
 export default {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(sendDueReminders(env).catch(error => {
+      console.error("Scheduled Telegram reminders failed:", error);
+    }));
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
