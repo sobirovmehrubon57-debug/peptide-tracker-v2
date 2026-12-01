@@ -455,13 +455,20 @@ const CLOUDFLARE_WORKER_USAGE_QUERY = [
   " } }",
   "}"
 ].join("\n");
-const CLOUDFLARE_D1_USAGE_QUERY = [
-  "query AdminD1Usage($accountTag: string!, $dateStart: Date!, $dateEnd: Date!) {",
+const CLOUDFLARE_D1_ANALYTICS_QUERY = [
+  "query AdminD1Analytics($accountTag: string!, $dateStart: Date!, $dateEnd: Date!) {",
   " viewer { accounts(filter: { accountTag: $accountTag }) {",
-  "  d1AnalyticsAdaptiveGroups(limit: 10000, filter: { date_geq: $dateStart, date_leq: $dateEnd }) {",
+  "  d1AnalyticsAdaptiveGroups(limit: 10000, filter: { date_geq: $dateStart, date_leq: $dateEnd }, orderBy: [date_DESC]) {",
   "   sum { rowsRead rowsWritten readQueries writeQueries } dimensions { date databaseId }",
   "  }",
-  "  d1StorageAdaptiveGroups(limit: 10000, filter: {}, orderBy: [datetime_DESC]) {",
+  " } }",
+  "}"
+].join("\n");
+
+const CLOUDFLARE_D1_STORAGE_QUERY = [
+  "query AdminD1Storage($accountTag: string!) {",
+  " viewer { accounts(filter: { accountTag: $accountTag }) {",
+  "  d1StorageAdaptiveGroups(limit: 10000, orderBy: [datetime_DESC]) {",
   "   max { databaseSizeBytes } dimensions { datetime databaseId }",
   "  }",
   " } }",
@@ -507,7 +514,17 @@ async function readCloudflareResourceUsage(env, nowSeconds) {
     queriedAt: nowSeconds,
     limits: CLOUDFLARE_FREE_LIMITS,
     workers: { status: "not_configured" },
-    d1: { status: "not_configured" }
+    d1: {
+      status: "not_configured",
+      analyticsStatus: "not_configured",
+      storageStatus: "not_configured",
+      rowsRead: null,
+      rowsWritten: null,
+      readQueries: null,
+      writeQueries: null,
+      accountStorageBytes: null,
+      targetDatabaseStorageBytes: null
+    }
   };
   const token = env.CLOUDFLARE_READONLY_API_TOKEN;
   const accountTag = String(env.CLOUDFLARE_ACCOUNT_ID || "").trim();
@@ -519,16 +536,28 @@ async function readCloudflareResourceUsage(env, nowSeconds) {
   const dateEnd = now.toISOString().slice(0, 10);
   const dateStart = dateEnd;
   result.period = {
-    start: dateStart, end: dateEnd, timezone: "UTC",
+    start: dateStart,
+    end: dateEnd,
+    timezone: "UTC",
     label: "Текущие сутки UTC"
   };
 
-  const [workersResult, d1Result] = await Promise.allSettled([
+  // Keep the datasets in separate GraphQL requests. Cloudflare cancels the entire
+  // multi-dataset query when any one dataset fails, which used to hide valid D1
+  // row metrics whenever the storage dataset returned an error (or vice versa).
+  const [workersResult, d1AnalyticsResult, d1StorageResult] = await Promise.allSettled([
     cloudflareGraphql(CLOUDFLARE_WORKER_USAGE_QUERY, {
-      accountTag, start: new Date(dayStartMs).toISOString(), end: now.toISOString()
+      accountTag,
+      start: new Date(dayStartMs).toISOString(),
+      end: now.toISOString()
     }, token),
-    cloudflareGraphql(CLOUDFLARE_D1_USAGE_QUERY, {
-      accountTag, dateStart, dateEnd
+    cloudflareGraphql(CLOUDFLARE_D1_ANALYTICS_QUERY, {
+      accountTag,
+      dateStart,
+      dateEnd
+    }, token),
+    cloudflareGraphql(CLOUDFLARE_D1_STORAGE_QUERY, {
+      accountTag
     }, token)
   ]);
 
@@ -551,7 +580,10 @@ async function readCloudflareResourceUsage(env, nowSeconds) {
         }
         return aggregate;
       }, {
-        requests: 0, errors: 0, subrequests: 0, latestSampleAt: null,
+        requests: 0,
+        errors: 0,
+        subrequests: 0,
+        latestSampleAt: null,
         trackedWorker: { requests: 0, errors: 0 }
       });
       result.workers = { status: "available", ...totals };
@@ -562,11 +594,10 @@ async function readCloudflareResourceUsage(env, nowSeconds) {
     result.workers = { status: "unavailable", reason: "cloudflare_api_unavailable" };
   }
 
-  if (d1Result.status === "fulfilled") {
+  if (d1AnalyticsResult.status === "fulfilled") {
     try {
-      const analyticsRows = d1Result.value.d1AnalyticsAdaptiveGroups;
-      const storageRows = d1Result.value.d1StorageAdaptiveGroups;
-      if (!Array.isArray(analyticsRows) || !Array.isArray(storageRows)) throw new Error("d1_dataset_missing");
+      const analyticsRows = d1AnalyticsResult.value.d1AnalyticsAdaptiveGroups;
+      if (!Array.isArray(analyticsRows)) throw new Error("d1_analytics_dataset_missing");
       const d1Totals = analyticsRows.reduce((aggregate, row) => {
         const sum = row && row.sum ? row.sum : {};
         aggregate.rowsRead += finiteMetric(sum.rowsRead);
@@ -578,17 +609,38 @@ async function readCloudflareResourceUsage(env, nowSeconds) {
           aggregate.latestAnalyticsDate = date;
         }
         return aggregate;
-      }, { rowsRead: 0, rowsWritten: 0, readQueries: 0, writeQueries: 0, latestAnalyticsDate: null });
+      }, {
+        rowsRead: 0,
+        rowsWritten: 0,
+        readQueries: 0,
+        writeQueries: 0,
+        latestAnalyticsDate: null
+      });
+      Object.assign(result.d1, d1Totals, { analyticsStatus: "available" });
+    } catch {
+      result.d1.analyticsStatus = "unavailable";
+      result.d1.analyticsReason = "invalid_analytics_response";
+    }
+  } else {
+    result.d1.analyticsStatus = "unavailable";
+    result.d1.analyticsReason = "cloudflare_api_unavailable";
+  }
 
+  if (d1StorageResult.status === "fulfilled") {
+    try {
+      const storageRows = d1StorageResult.value.d1StorageAdaptiveGroups;
+      if (!Array.isArray(storageRows)) throw new Error("d1_storage_dataset_missing");
       const latestStorageByDatabase = new Map();
       for (const row of storageRows) {
         const dimensions = row && row.dimensions ? row.dimensions : {};
         const databaseId = dimensions.databaseId;
         const timestamp = dimensions.datetime || dimensions.date;
-        const bytes = finiteMetric(row && row.max && row.max.databaseSizeBytes);
-        if (!databaseId || !timestamp || !bytes) continue;
+        const rawBytes = row && row.max ? Number(row.max.databaseSizeBytes) : NaN;
+        if (!databaseId || !timestamp || !Number.isFinite(rawBytes) || rawBytes < 0) continue;
         const previous = latestStorageByDatabase.get(databaseId);
-        if (!previous || timestamp > previous.timestamp) latestStorageByDatabase.set(databaseId, { timestamp, bytes });
+        if (!previous || timestamp > previous.timestamp) {
+          latestStorageByDatabase.set(databaseId, { timestamp, bytes: rawBytes });
+        }
       }
       let accountStorageBytes = 0;
       let latestStorageDate = null;
@@ -598,24 +650,36 @@ async function readCloudflareResourceUsage(env, nowSeconds) {
       }
       const targetDatabaseId = String(env.CLOUDFLARE_D1_DATABASE_ID || "");
       const targetDatabase = targetDatabaseId ? latestStorageByDatabase.get(targetDatabaseId) : null;
-      result.d1 = {
-        status: "available", ...d1Totals, accountStorageBytes,
-        targetDatabaseStorageBytes: targetDatabase ? targetDatabase.bytes : null,
-        storageDatabasesObserved: latestStorageByDatabase.size, latestStorageDate
-      };
+      result.d1.storageStatus = latestStorageByDatabase.size > 0 ? "available" : "no_data";
+      result.d1.accountStorageBytes = latestStorageByDatabase.size > 0 ? accountStorageBytes : null;
+      result.d1.targetDatabaseStorageBytes = targetDatabase ? targetDatabase.bytes : null;
+      result.d1.storageDatabasesObserved = latestStorageByDatabase.size;
+      result.d1.latestStorageDate = latestStorageDate;
     } catch {
-      result.d1 = { status: "unavailable", reason: "invalid_analytics_response" };
+      result.d1.storageStatus = "unavailable";
+      result.d1.storageReason = "invalid_analytics_response";
     }
   } else {
-    result.d1 = { status: "unavailable", reason: "cloudflare_api_unavailable" };
+    result.d1.storageStatus = "unavailable";
+    result.d1.storageReason = "cloudflare_api_unavailable";
   }
 
+  const analyticsAvailable = result.d1.analyticsStatus === "available";
+  const storageAvailable = result.d1.storageStatus === "available";
+  result.d1.status = analyticsAvailable && storageAvailable
+    ? "available"
+    : analyticsAvailable || storageAvailable
+      ? "partial"
+      : "unavailable";
   const workersAvailable = result.workers.status === "available";
-  const d1Available = result.d1.status === "available";
-  result.status = workersAvailable && d1Available ? "available" : workersAvailable || d1Available ? "partial" : "unavailable";
+  const d1Available = analyticsAvailable || storageAvailable;
+  result.status = workersAvailable && analyticsAvailable && storageAvailable
+    ? "available"
+    : workersAvailable || d1Available
+      ? "partial"
+      : "unavailable";
   return result;
 }
-
 async function handleAdminOverview(request, env, origin, allowedOrigin) {
   if (request.method !== "GET") {
     return jsonResponse({ error: "method_not_allowed" }, 405, origin, allowedOrigin);
