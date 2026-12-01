@@ -463,7 +463,7 @@ async function handleAdminOverview(request, env, origin, allowedOrigin) {
   ).bind(startOffset, endOffset, now - endOffset);
 
   const [
-    total, day, week, month, newWeek, newMonth, featureUsage,
+    total, day, week, month, newWeek, newMonth, sectionUsage,
     activeDays, newDays, day1, day7, system
   ] = await Promise.all([
     env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users").first(),
@@ -472,7 +472,7 @@ async function handleAdminOverview(request, env, origin, allowedOrigin) {
     env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users WHERE last_seen >= ?1").bind(now - 30 * 86400).first(),
     env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users WHERE first_seen >= ?1").bind(now - 7 * 86400).first(),
     env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users WHERE first_seen >= ?1").bind(now - 30 * 86400).first(),
-    env.DB.prepare("SELECT event_name, COUNT(*) AS count, COUNT(DISTINCT user_hash) AS users FROM analytics_events WHERE created_at >= ?1 GROUP BY event_name ORDER BY count DESC LIMIT 10").bind(seriesStart).all(),
+    env.DB.prepare("SELECT event_name, COUNT(*) AS count, COUNT(DISTINCT user_hash) AS users FROM analytics_events WHERE created_at >= ?1 AND event_name LIKE 'screen_%' GROUP BY event_name ORDER BY count DESC LIMIT 10").bind(seriesStart).all(),
     env.DB.prepare("SELECT date(created_at, 'unixepoch') AS day, COUNT(DISTINCT user_hash) AS active_users FROM analytics_events WHERE event_name = 'app_open' AND created_at >= ?1 GROUP BY date(created_at, 'unixepoch') ORDER BY day ASC").bind(seriesStart).all(),
     env.DB.prepare("SELECT date(first_seen, 'unixepoch') AS day, COUNT(*) AS new_users FROM analytics_users WHERE first_seen >= ?1 GROUP BY date(first_seen, 'unixepoch') ORDER BY day ASC").bind(seriesStart).all(),
     retentionQuery(86400, 2 * 86400).first(),
@@ -512,7 +512,7 @@ async function handleAdminOverview(request, env, origin, allowedOrigin) {
       newLast7Days: Number(newWeek && newWeek.count) || 0,
       newLast30Days: Number(newMonth && newMonth.count) || 0
     },
-    topEvents: featureUsage && Array.isArray(featureUsage.results) ? featureUsage.results : [],
+    topSections: sectionUsage && Array.isArray(sectionUsage.results) ? sectionUsage.results : [],
     dailySeries,
     retention: {
       day1: formatRetention(day1),
