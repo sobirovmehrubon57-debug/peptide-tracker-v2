@@ -1412,6 +1412,7 @@ function saveInjection(){
     unit: doseDetails.unit,
     dosageForm:doseDetails.dosageForm,quantity:doseDetails.quantity,strength:doseDetails.strength,strengthUnit:doseDetails.strengthUnit,
     datetimeISO: dtVal.length === 16 ? dtVal + ':00' : dtVal,
+    datetimeEpochMs: ts,
     site: injectable ? $('#f-site').value : '',
     route: item.route || 'other',
     note: $('#f-note').value.trim(),
@@ -2815,10 +2816,20 @@ let serverSyncNoticeShown = false;
 let serverSyncRevision = 0;
 
 function buildSyncPayload(){
+  const syncedInjections = injections.map(injection => {
+    const parsedTimestamp = new Date(injection.datetimeISO).getTime();
+    const datetimeEpochMs = Number.isSafeInteger(injection.datetimeEpochMs)
+      ? injection.datetimeEpochMs
+      : parsedTimestamp;
+    return Object.assign({}, injection, {
+      datetimeEpochMs,
+      peptideName: pepName(injection.peptideId)
+    });
+  });
   return {
     v: 4,
     peptides: peptides.filter(p => p.isCustom),
-    injections,
+    injections: syncedInjections,
     settings: Object.assign({}, settings, { pinHash: undefined }),
     vials,
     courses,
