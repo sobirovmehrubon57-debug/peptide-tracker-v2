@@ -2702,7 +2702,7 @@ function renderAdminOverview(data){
     const retained=Math.max(0,Number(item&&item.retained)||0);
     const rate=item&&item.rate!==null&&item.rate!==undefined&&Number.isFinite(Number(item.rate))?Number(item.rate):null;
     $(valueId).textContent=rate===null?'—':rate.toLocaleString('ru-RU',{maximumFractionDigits:1})+'%';
-    $(metaId).textContent=eligible?retained.toLocaleString('ru-RU')+' из '+eligible.toLocaleString('ru-RU')+' пользователей':'Пока недостаточно данных';
+    $(metaId).textContent=eligible?retained.toLocaleString('ru-RU')+' из '+eligible.toLocaleString('ru-RU')+' пользователей':'Пока нет зрелых когорт для расчёта';
   };
   renderRetention('#adminRetentionDay1','#adminRetentionDay1Meta',retention.day1);
   renderRetention('#adminRetentionDay7','#adminRetentionDay7Meta',retention.day7);
