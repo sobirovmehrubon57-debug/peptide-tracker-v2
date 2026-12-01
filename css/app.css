@@ -583,3 +583,12 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
  .history-calendar-grid{gap:3px}
  .history-calendar-day{min-height:38px}
 }
+
+/* Owner-only analytics dashboard */
+.admin-entry{width:100%;margin:0 0 12px}.admin-heading{align-items:center;gap:10px;margin-bottom:8px}.admin-heading .screen-title{margin:8px 0 2px}
+.admin-refresh{width:auto;min-width:84px;min-height:40px;padding:8px 12px}.admin-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.admin-metric{margin:0;min-width:0}.admin-metric b{display:block;font-size:23px;line-height:1.25;margin-top:5px;font-variant-numeric:tabular-nums}
+.admin-events{display:grid;gap:13px;margin-top:12px}.admin-event-label{display:flex;justify-content:space-between;gap:12px;font-size:13px;margin-bottom:5px}
+.admin-event-label b{font-variant-numeric:tabular-nums}.admin-event-track{height:8px;border-radius:99px;background:var(--panel2);overflow:hidden}
+.admin-event-track i{display:block;height:100%;border-radius:99px;background:var(--accent);min-width:2px}.admin-privacy-note{padding:0 4px;line-height:1.45}
+@media(min-width:520px){.admin-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
