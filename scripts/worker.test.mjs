@@ -857,13 +857,13 @@ test("D1 analytics remains visible when the separate D1 storage dataset fails", 
   }
 });
 
-test("Cloudflare analytics failures degrade gracefully without hiding existing admin metrics", async () => {
+test("Cloudflare analytics failures expose bounded sanitized diagnostics without hiding admin metrics", async () => {
   const db = createAnalyticsDb();
   const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify({
     data: null,
-    errors: [{ message: "simulated analytics failure" }]
+    errors: [{ message: "simulated\u0000 analytics\n failure" }]
   }), { status: 200, headers: { "Content-Type": "application/json" } });
   try {
     const response = await Worker.fetch(
@@ -885,7 +885,8 @@ test("Cloudflare analytics failures degrade gracefully without hiding existing a
     assert.equal(result.cloudflareUsage.status, "unavailable");
     assert.equal(result.cloudflareUsage.workers.status, "unavailable");
     assert.equal(result.cloudflareUsage.d1.status, "unavailable");
-    assert.equal(JSON.stringify(result).includes("simulated analytics failure"), false);
+    assert.equal(result.cloudflareUsage.d1.storageReason, "cloudflare_graphql_error:simulated analytics failure");
+    assert.ok(result.cloudflareUsage.d1.storageReason.length <= 360);
   } finally {
     globalThis.fetch = originalFetch;
   }
