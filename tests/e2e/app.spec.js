@@ -927,3 +927,68 @@ test('nonclinical PK rows expose their own source links in the peptide detail ca
   await expect(links.nth(1)).toHaveAttribute('href', 'https://pubmed.ncbi.nlm.nih.gov/10611139/');
   await expect(links.nth(0)).toHaveAttribute('rel', 'noopener noreferrer');
 });
+
+
+test('wellbeing diary saves cleanly, edits by id and deletes only the selected entry', async ({ page }) => {
+  const historical = {
+    id: 'older-diary-record',
+    date: '2026-11-25',
+    weight: 78,
+    sleep: 7,
+    mood: 3,
+    symptom: 'старая заметка',
+    symptomSeverity: 2,
+    legacyField: 'must-survive-edit'
+  };
+  await page.evaluate(record => localStorage.setItem('pt_diary', JSON.stringify([record])), historical);
+  await page.reload();
+  await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
+  await page.locator('#btnStats').click();
+  await expect(page.locator('#screen-stats')).toHaveClass(/active/);
+  await expect(page.locator('[data-diary-edit="older-diary-record"]')).toBeVisible();
+
+  await page.locator('#d-w').fill('80');
+  await page.locator('#d-s').fill('8');
+  await page.locator('#d-m').selectOption('4');
+  await page.locator('#d-symptom').fill('новая заметка');
+  await page.locator('#d-severity').selectOption('3');
+  await page.locator('#d-save').click();
+  await expect(page.locator('#d-w')).toHaveValue('');
+  await expect(page.locator('#d-s')).toHaveValue('');
+  await expect(page.locator('#d-m')).toHaveValue('');
+  await expect(page.locator('#d-symptom')).toHaveValue('');
+  await expect(page.locator('#d-severity')).toHaveValue('');
+
+  let records = await page.evaluate(() => JSON.parse(localStorage.getItem('pt_diary') || '[]'));
+  expect(records).toHaveLength(2);
+  const todayRecord = records.find(record => record.date === '2026-11-30');
+  expect(todayRecord).toBeTruthy();
+  const todayId = todayRecord.id;
+
+  // A second save for the same date updates the existing record, not a duplicate.
+  await page.locator('#d-w').fill('79');
+  await page.locator('#d-save').click();
+  records = await page.evaluate(() => JSON.parse(localStorage.getItem('pt_diary') || '[]'));
+  expect(records).toHaveLength(2);
+  expect(records.find(record => record.date === '2026-11-30').id).toBe(todayId);
+  expect(records.find(record => record.date === '2026-11-30').weight).toBe(79);
+
+  await page.locator('[data-diary-edit="older-diary-record"]').click();
+  await expect(page.locator('#d-w')).toHaveValue('78');
+  await expect(page.locator('#d-symptom')).toHaveValue('старая заметка');
+  await page.locator('#d-w').fill('77');
+  await page.locator('#d-save').click();
+  records = await page.evaluate(() => JSON.parse(localStorage.getItem('pt_diary') || '[]'));
+  expect(records).toHaveLength(2);
+  const editedHistorical = records.find(record => record.id === 'older-diary-record');
+  expect(editedHistorical.date).toBe('2026-11-25');
+  expect(editedHistorical.weight).toBe(77);
+  expect(editedHistorical.legacyField).toBe('must-survive-edit');
+
+  page.once('dialog', confirmation => confirmation.accept());
+  await page.locator('[data-diary-delete="' + todayId + '"]').click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('pt_diary') || '[]').length)).toBe(1);
+  records = await page.evaluate(() => JSON.parse(localStorage.getItem('pt_diary') || '[]'));
+  expect(records[0].id).toBe('older-diary-record');
+  expect(records[0].legacyField).toBe('must-survive-edit');
+});
