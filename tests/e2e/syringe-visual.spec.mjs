@@ -22,6 +22,8 @@ test("ordinary syringe visual remains readable and contained on narrow iPhone vi
     await expect(svg).toHaveAttribute("preserveAspectRatio", "xMidYMid meet");
     await expect(svg).toHaveAttribute("role", "img");
     await expect(svg.locator(".sv-marker")).toBeVisible();
+    await expect(svg.locator(".sv-marker-head")).toHaveAttribute("d", /M/);
+    await expect(svg.locator(".sv-tip")).toHaveAttribute("d", /M/);
     await expect(svg.locator(".sv-piston")).toBeVisible();
     await expect(page.locator("#sv-zoom svg")).toBeVisible();
     const layout = await page.locator("#sv-syringe").evaluate((el) => ({
@@ -35,6 +37,10 @@ test("ordinary syringe visual remains readable and contained on narrow iPhone vi
     expect(layout.scrollWidth).toBeGreaterThanOrEqual(layout.clientWidth);
     await page.screenshot({ path: `test-results/syringe-${model.id}-320px.png`, fullPage: false });
   }
+
+  await page.locator("#sv-target").fill("-1");
+  await expect(page.locator("#sv-error")).toContainText("Значение должно быть больше нуля");
+  await page.locator("#sv-target").fill("125");
 
   await page.evaluate(() => {
     window.Telegram = { WebApp: { showPopup: (options, callback) => {
