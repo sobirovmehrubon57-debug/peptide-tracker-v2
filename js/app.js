@@ -19,6 +19,8 @@ const CompareUX = window.PT_COMPARE;
 if (!CompareUX) throw new Error('Comparison module did not load');
 const BackupValidation = window.PT_BACKUP_VALIDATION;
 if (!BackupValidation) throw new Error('Backup validation module did not load');
+const DiaryJournal = window.PT_DIARY_JOURNAL;
+if (!DiaryJournal) throw new Error('Diary journal module did not load');
 const RemoteErasure = window.PT_REMOTE_ERASURE;
 if (!RemoteErasure) throw new Error('Remote erasure helper did not load');
 
@@ -3920,27 +3922,171 @@ function renderStats(){
   const sites = SITES.map(x => { const a = done.filter(i => i.site === x); return a.length ? bar(x, a.filter(i => i.effects && i.effects.length).length, a.length) : ''; }).join('');
   if (sites){ any = true; const div = document.createElement('div'); div.className = 'card'; div.innerHTML = '<b>По местам инъекций</b><div class="muted small">Доля инъекций с побочками</div>' + sites; fx.appendChild(div); }
   if (!any) fx.innerHTML = '<div class="card muted" style="text-align:center">Побочки не отмечены. Отмечайте их в форме инъекции — здесь появится сводка.</div>';
-  // Дневник
-  const today = diary.find(x => x.date === dayKey(now));
-  ['d-w', 'd-s', 'd-m'].forEach((id, n2) => $('#' + id).value = today ? (today[['weight', 'sleep', 'mood'][n2]] || '') : '');
-  $('#d-symptom').value = today ? (today.symptom || '') : '';
-  $('#d-severity').value = today && today.symptomSeverity != null ? String(today.symptomSeverity) : '';
-  const MOOD = ['', '😖', '😕', '😐', '🙂', '😄'];
-  $('#diaryList').innerHTML = diary.slice().sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 7).map(e =>
-    '<div class="card muted small">' + esc(fmtDay(new Date(e.date + 'T00:00:00').getTime())) + ' · ' + (e.weight ? '⚖ ' + e.weight + ' кг · ' : '') + (e.sleep ? '😴 ' + e.sleep + ' ч · ' : '') + (MOOD[e.mood] || '') + (e.symptom ? '<div style="margin-top:6px">' + esc(e.symptom) + (e.symptomSeverity != null ? ' · выраженность ' + e.symptomSeverity + '/5' : '') + '</div>' : '') + '</div>').join('');
+  // Дневник: история обновляется отдельно, форма не заполняется повторно после сохранения.
+  renderDiaryHistory();
   drawWeight();
 }
+let diaryEditingId = null;
+let diaryFormDirty = false;
+const DIARY_DRAFT_KEY = 'pt_diary_draft';
+const DIARY_FIELD_IDS = ['d-w', 'd-s', 'd-m', 'd-symptom', 'd-severity'];
+function diaryFormValues(){
+  return {
+    weight: parseFloat(String($('#d-w').value).replace(',', '.')),
+    sleep: parseFloat(String($('#d-s').value).replace(',', '.')),
+    mood: parseInt($('#d-m').value, 10),
+    symptom: $('#d-symptom').value.trim(),
+    symptomSeverity: $('#d-severity').value === '' ? undefined : Number($('#d-severity').value)
+  };
+}
+function diaryHasValues(values){
+  return (values.weight > 0) || (values.sleep > 0) || Boolean(values.mood) ||
+    Boolean(values.symptom) || values.symptomSeverity != null;
+}
+function updateDiaryClosingConfirmation(enabled){
+  try {
+    if (!TG) return;
+    if (enabled && typeof TG.enableClosingConfirmation === 'function') TG.enableClosingConfirmation();
+    if (!enabled && typeof TG.disableClosingConfirmation === 'function') TG.disableClosingConfirmation();
+  } catch(error) {}
+}
+function clearDiaryDraft(){
+  try { localStorage.removeItem(DIARY_DRAFT_KEY); } catch(error) {}
+  diaryFormDirty = false;
+  updateDiaryClosingConfirmation(false);
+}
+function setDiaryEditingState(entry){
+  diaryEditingId = entry ? String(entry.id) : null;
+  $('#d-save').textContent = entry ? 'Сохранить изменения' : 'Сохранить за сегодня';
+  $('#d-cancel-edit').hidden = !entry;
+}
+function resetDiaryForm(){
+  DIARY_FIELD_IDS.forEach(id => { const field = $('#' + id); if (field) field.value = ''; });
+  setDiaryEditingState(null);
+  clearDiaryDraft();
+}
+function persistDiaryDraft(){
+  const draft = { version: 1, editingId: diaryEditingId, values: {
+    weight: $('#d-w').value, sleep: $('#d-s').value, mood: $('#d-m').value,
+    symptom: $('#d-symptom').value, symptomSeverity: $('#d-severity').value
+  }};
+  try { localStorage.setItem(DIARY_DRAFT_KEY, JSON.stringify(draft)); } catch(error) {}
+}
+function markDiaryFormDirty(){
+  diaryFormDirty = true;
+  persistDiaryDraft();
+  updateDiaryClosingConfirmation(true);
+}
+function restoreDiaryDraft(){
+  try {
+    const raw = localStorage.getItem(DIARY_DRAFT_KEY);
+    if (!raw) return;
+    const draft = JSON.parse(raw);
+    if (!draft || draft.version !== 1 || !draft.values || typeof draft.values !== 'object') return;
+    const entry = draft.editingId ? diary.find(item => String(item.id) === String(draft.editingId)) : null;
+    if (draft.editingId && !entry) return;
+    $('#d-w').value = draft.values.weight || '';
+    $('#d-s').value = draft.values.sleep || '';
+    $('#d-m').value = draft.values.mood || '';
+    $('#d-symptom').value = draft.values.symptom || '';
+    $('#d-severity').value = draft.values.symptomSeverity || '';
+    setDiaryEditingState(entry);
+    diaryFormDirty = true;
+    updateDiaryClosingConfirmation(true);
+    toast('Черновик дневника восстановлен');
+  } catch(error) {}
+}
+function renderDiaryHistory(){
+  const mood = ['', '😖', '😕', '😐', '🙂', '😄'];
+  const entries = diary.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  $('#diaryList').innerHTML = entries.length ? entries.map(entry => {
+    const dateLabel = fmtDay(new Date(entry.date + 'T00:00:00').getTime());
+    const details = [
+      Number(entry.weight) > 0 ? '⚖ ' + esc(entry.weight) + ' кг' : '',
+      Number(entry.sleep) > 0 ? '😴 ' + esc(entry.sleep) + ' ч' : '',
+      mood[Number(entry.mood)] || ''
+    ].filter(Boolean).join(' · ');
+    const symptom = entry.symptom ? '<div class="diary-entry-note">' + esc(entry.symptom) +
+      (entry.symptomSeverity != null ? ' · выраженность ' + esc(entry.symptomSeverity) + '/5' : '') + '</div>' : '';
+    return '<article class="card diary-entry">' +
+      '<div class="diary-entry-heading"><b>' + esc(dateLabel) + '</b>' +
+      '<div class="diary-entry-actions">' +
+      '<button type="button" class="btn diary-action-btn" data-diary-edit="' + esc(entry.id) + '">Изменить</button>' +
+      '<button type="button" class="btn btn-danger diary-action-btn" data-diary-delete="' + esc(entry.id) + '">Удалить</button>' +
+      '</div></div>' +
+      (details ? '<div class="muted small diary-entry-details">' + details + '</div>' : '') +
+      symptom + '</article>';
+  }).join('') : '<div class="card muted small">Записей пока нет</div>';
+}
+DIARY_FIELD_IDS.forEach(id => {
+  const field = $('#' + id);
+  field.addEventListener('input', markDiaryFormDirty);
+  field.addEventListener('change', markDiaryFormDirty);
+});
 $('#d-save').onclick = () => {
-  const n = id => parseFloat(String($('#' + id).value).replace(',', '.'));
-  const w = n('d-w'), sl = n('d-s'), mo = parseInt($('#d-m').value, 10), k = dayKey(Date.now());
-  const symptom = $('#d-symptom').value.trim(), severityRaw = $('#d-severity').value;
-  const severity = severityRaw === '' ? undefined : Number(severityRaw);
-  if (!(w > 0) && !(sl > 0) && !mo && !symptom && severity == null){ toast('Заполните хотя бы одно поле'); return; }
-  let e = diary.find(x => x.date === k); if (!e){ e = { id: uid(), date: k }; diary.push(e); }
-  e.weight = w > 0 ? w : undefined; e.sleep = sl > 0 ? sl : undefined; e.mood = mo || undefined;
-  e.symptom = symptom || undefined; e.symptomSeverity = severity;
-  saveAll(); renderStats(); toast('Записано');
+  const values = diaryFormValues();
+  if (!diaryHasValues(values)){ toast('Заполните хотя бы одно поле'); return; }
+  const editing = Boolean(diaryEditingId);
+  const existing = editing ? diary.find(entry => String(entry.id) === String(diaryEditingId)) : null;
+  const date = editing ? existing && existing.date : dayKey(Date.now());
+  if (!date){ toast('Запись для редактирования не найдена'); resetDiaryForm(); return; }
+  const result = DiaryJournal.upsert(diary, date, {
+    weight: values.weight > 0 ? values.weight : undefined,
+    sleep: values.sleep > 0 ? values.sleep : undefined,
+    mood: values.mood || undefined,
+    symptom: values.symptom || undefined,
+    symptomSeverity: values.symptomSeverity
+  }, diaryEditingId, uid);
+  if (!result.ok){ toast('Не удалось найти запись. История не изменена'); return; }
+  diary = result.entries;
+  try { saveAll(); }
+  catch(error){ toast('Не удалось сохранить. Данные оставлены в форме — попробуйте ещё раз'); return; }
+  resetDiaryForm();
+  renderStats();
+  toast(editing ? 'Изменения сохранены' : 'Запись сохранена');
 };
+$('#d-cancel-edit').onclick = () => {
+  resetDiaryForm();
+  toast('Редактирование отменено');
+};
+$('#diaryList').addEventListener('click', event => {
+  const editButton = event.target.closest('[data-diary-edit]');
+  const deleteButton = event.target.closest('[data-diary-delete]');
+  if (editButton){
+    const entry = diary.find(item => String(item.id) === String(editButton.dataset.diaryEdit));
+    if (!entry){ toast('Запись не найдена'); return; }
+    $('#d-w').value = entry.weight == null ? '' : String(entry.weight);
+    $('#d-s').value = entry.sleep == null ? '' : String(entry.sleep);
+    $('#d-m').value = entry.mood == null ? '' : String(entry.mood);
+    $('#d-symptom').value = entry.symptom || '';
+    $('#d-severity').value = entry.symptomSeverity == null ? '' : String(entry.symptomSeverity);
+    setDiaryEditingState(entry);
+    clearDiaryDraft();
+    $('#d-w').scrollIntoView({behavior:'smooth', block:'center'});
+    return;
+  }
+  if (deleteButton){
+    const entry = diary.find(item => String(item.id) === String(deleteButton.dataset.diaryDelete));
+    if (!entry){ toast('Запись уже отсутствует'); return; }
+    const label = fmtDay(new Date(entry.date + 'T00:00:00').getTime());
+    askConfirm('Удалить запись?', 'Запись за ' + label + ' будет удалена. Это действие нельзя отменить.', () => {
+      const previous = diary;
+      diary = DiaryJournal.remove(diary, entry.id);
+      try { saveAll(); }
+      catch(error){ diary = previous; toast('Не удалось удалить запись. История сохранена'); return; }
+      if (String(diaryEditingId) === String(entry.id)) resetDiaryForm();
+      renderStats();
+      toast('Запись удалена');
+    });
+  }
+});
+$('#d-cancel-edit').hidden = true;
+window.addEventListener('beforeunload', event => {
+  if (!diaryFormDirty) return;
+  event.preventDefault();
+  event.returnValue = '';
+});
+restoreDiaryDraft();
 $('#btnPrintReport').onclick = () => {
   const statsScreen = $('#screen-stats');
   if (!statsScreen.classList.contains('active')) {

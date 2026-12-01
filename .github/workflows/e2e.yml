@@ -36,6 +36,8 @@ jobs:
         run: npx --yes wrangler@4 d1 migrations apply peptide-tracker-db --local --config wrangler.toml
       - name: Run Worker reminder unit tests
         run: npm run test:reminders
+      - name: Run wellbeing journal regression tests
+        run: npm run test:diary
       - name: Install browser
         run: |
           if [ "${{ matrix.project }}" = "iphone-safari" ]; then
