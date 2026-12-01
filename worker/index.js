@@ -440,36 +440,90 @@ async function handleAdminOverview(request, env, origin, allowedOrigin) {
   if (request.method !== "GET") {
     return jsonResponse({ error: "method_not_allowed" }, 405, origin, allowedOrigin);
   }
-  // Keep the admin session aligned with the rest of the app: Telegram initData is
-  // issued when the Mini App opens and is not refreshed while the WebView stays open.
-  // The endpoint still requires a valid Telegram signature and an explicit admin allowlist.
+  // Telegram initData is signed and checked on every request. This installation is
+  // intentionally single-owner: a comma-separated list with multiple IDs fails closed.
   const identity = await authenticatedTelegramUser(request, env, DEFAULT_INIT_DATA_MAX_AGE_SECONDS);
   if (!identity) return jsonResponse({ error: "invalid_or_expired_telegram_init_data" }, 401, origin, allowedOrigin);
-  const admins = String(env.ADMIN_TELEGRAM_IDS || "").split(",").map(value => value.trim()).filter(Boolean);
-  if (!admins.includes(identity.userId)) {
+  const adminIds = String(env.ADMIN_TELEGRAM_IDS || "").split(",").map(value => value.trim()).filter(Boolean);
+  if (adminIds.length !== 1 || adminIds[0] !== identity.userId) {
     return jsonResponse({ error: "admin_access_required" }, 403, origin, allowedOrigin);
   }
   if (!env.DB || !env.ANALYTICS_HASH_SECRET || env.ANALYTICS_HASH_SECRET.length < 32) {
     return jsonResponse({ error: "admin_analytics_not_configured" }, 503, origin, allowedOrigin);
   }
+
   const now = Math.floor(Date.now() / 1000);
-  const [total, day, week, month, newUsers, events] = await Promise.all([
+  const todayStart = Math.floor(now / 86400) * 86400;
+  const seriesStart = todayStart - 29 * 86400;
+  const retentionQuery = (startOffset, endOffset) => env.DB.prepare(
+    "SELECT COUNT(*) AS eligible, COALESCE(SUM(CASE WHEN EXISTS (" +
+    "SELECT 1 FROM analytics_events e WHERE e.user_hash = u.user_hash AND e.event_name = 'app_open' " +
+    "AND e.created_at >= u.first_seen + ?1 AND e.created_at < u.first_seen + ?2" +
+    ") THEN 1 ELSE 0 END), 0) AS retained FROM analytics_users u WHERE u.first_seen <= ?3"
+  ).bind(startOffset, endOffset, now - endOffset);
+
+  const [
+    total, day, week, month, newWeek, newMonth, featureUsage,
+    activeDays, newDays, day1, day7, system
+  ] = await Promise.all([
     env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users").first(),
     env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users WHERE last_seen >= ?1").bind(now - 86400).first(),
     env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users WHERE last_seen >= ?1").bind(now - 7 * 86400).first(),
     env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users WHERE last_seen >= ?1").bind(now - 30 * 86400).first(),
+    env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users WHERE first_seen >= ?1").bind(now - 7 * 86400).first(),
     env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users WHERE first_seen >= ?1").bind(now - 30 * 86400).first(),
-    env.DB.prepare("SELECT event_name, COUNT(*) AS count FROM analytics_events WHERE created_at >= ?1 GROUP BY event_name ORDER BY count DESC LIMIT 10").bind(now - 30 * 86400).all()
+    env.DB.prepare("SELECT event_name, COUNT(*) AS count, COUNT(DISTINCT user_hash) AS users FROM analytics_events WHERE created_at >= ?1 GROUP BY event_name ORDER BY count DESC LIMIT 10").bind(seriesStart).all(),
+    env.DB.prepare("SELECT date(created_at, 'unixepoch') AS day, COUNT(DISTINCT user_hash) AS active_users FROM analytics_events WHERE event_name = 'app_open' AND created_at >= ?1 GROUP BY date(created_at, 'unixepoch') ORDER BY day ASC").bind(seriesStart).all(),
+    env.DB.prepare("SELECT date(first_seen, 'unixepoch') AS day, COUNT(*) AS new_users FROM analytics_users WHERE first_seen >= ?1 GROUP BY date(first_seen, 'unixepoch') ORDER BY day ASC").bind(seriesStart).all(),
+    retentionQuery(86400, 2 * 86400).first(),
+    retentionQuery(7 * 86400, 8 * 86400).first(),
+    env.DB.prepare("SELECT COUNT(*) AS event_count, MAX(created_at) AS latest_event FROM analytics_events").first()
   ]);
+
+  const activeByDay = new Map((activeDays && Array.isArray(activeDays.results) ? activeDays.results : [])
+    .map(row => [String(row.day), Number(row.active_users) || 0]));
+  const newByDay = new Map((newDays && Array.isArray(newDays.results) ? newDays.results : [])
+    .map(row => [String(row.day), Number(row.new_users) || 0]));
+  const dailySeries = [];
+  for (let offset = 0; offset < 30; offset += 1) {
+    const day = new Date((seriesStart + offset * 86400) * 1000).toISOString().slice(0, 10);
+    dailySeries.push({
+      day,
+      activeUsers: activeByDay.get(day) || 0,
+      newUsers: newByDay.get(day) || 0
+    });
+  }
+  const formatRetention = row => {
+    const eligible = Number(row && row.eligible) || 0;
+    const retained = Number(row && row.retained) || 0;
+    return {
+      eligible,
+      retained,
+      rate: eligible > 0 ? Math.round((retained / eligible) * 1000) / 10 : null
+    };
+  };
+
   return jsonResponse({
     users: {
       total: Number(total && total.count) || 0,
       activeDay: Number(day && day.count) || 0,
       activeWeek: Number(week && week.count) || 0,
       activeMonth: Number(month && month.count) || 0,
-      newLast30Days: Number(newUsers && newUsers.count) || 0
+      newLast7Days: Number(newWeek && newWeek.count) || 0,
+      newLast30Days: Number(newMonth && newMonth.count) || 0
     },
-    topEvents: events && Array.isArray(events.results) ? events.results : [],
+    topEvents: featureUsage && Array.isArray(featureUsage.results) ? featureUsage.results : [],
+    dailySeries,
+    retention: {
+      day1: formatRetention(day1),
+      day7: formatRetention(day7)
+    },
+    system: {
+      worker: "responding",
+      database: "connected",
+      analyticsEvents: Number(system && system.event_count) || 0,
+      latestEventAt: Number(system && system.latest_event) || null
+    },
     generatedAt: now
   }, 200, origin, allowedOrigin);
 }
