@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+
+test('pen calculator and stock summary live in the supplies screen, not the catalogue', () => {
+  const catalogStart = html.indexOf('id="screen-peptides"');
+  const suppliesStart = html.indexOf('id="screen-vials"');
+  const calculatorStart = html.indexOf('id="stockCalculator"');
+  const calculatorEnd = html.indexOf('</details>', calculatorStart);
+  assert.ok(catalogStart >= 0 && suppliesStart > catalogStart);
+  assert.ok(calculatorStart > suppliesStart);
+  assert.ok(calculatorEnd > calculatorStart);
+  assert.ok(calculatorStart < html.indexOf('id="vialList"'));
+  assert.equal((html.match(/id="stockCalculator"/g) || []).length, 1);
+  assert.equal((html.match(/id="stock-calc-form"/g) || []).length, 1);
+});
+
+test('historical entry controls have narrow-screen stacked layout rules', () => {
+  assert.match(css, /\.history-entry-time-row\s*\{[^}]*display:grid/s);
+  assert.match(css, /#f-history-range-fields>\.row\s*\{[^}]*display:grid/s);
+  assert.match(css, /\.history-template-save \.row\s*\{[^}]*display:grid/s);
+  assert.match(css, /@media\s*\(max-width:\s*520px\)[\s\S]*?\.history-entry-time-row[\s\S]*?grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(css, /#f-history-template-apply\s*\{[^}]*width:100%/);
+});
+
+test('stock calculator form keeps its existing field IDs and data model hooks', () => {
+  for (const id of ['calc-total-mg','calc-total-ml','calc-total-units','calc-max-single','calc-target-dose-mg','calc-remaining-ml','calc-syringe-type','calc-save-pen','calc-reset']) {
+    assert.equal((html.match(new RegExp('id="' + id + '"', 'g')) || []).length, 1, id + ' must remain unique');
+  }
+});
