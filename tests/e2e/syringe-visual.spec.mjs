@@ -34,7 +34,7 @@ test("ordinary syringe visual remains readable and contained on narrow iPhone vi
     }));
     expect(layout.clientWidth).toBeGreaterThan(0);
     expect(layout.pageWidth).toBeLessThanOrEqual(layout.viewportWidth);
-    expect(layout.scrollWidth).toBeGreaterThanOrEqual(layout.clientWidth);
+    expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth + 1);
     await page.screenshot({ path: `test-results/syringe-${model.id}-320px.png`, fullPage: false });
   }
 
