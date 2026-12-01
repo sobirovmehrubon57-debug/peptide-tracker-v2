@@ -741,15 +741,15 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 #sv-model-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#sv-model-seg button{min-width:0;padding:9px 6px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:13px;line-height:1.3}#sv-model-seg button.on{border-color:var(--accent);background:var(--panel)}#sv-model-seg button small{display:block;color:var(--muted);font-size:11px}
 #sv-syringe svg,#sv-zoom svg{display:block;width:100%;height:auto;max-width:100%;overflow:visible}#sv-syringe{margin-top:8px;padding:4px 0}
 #sv-syringe .sv-barrel{fill:var(--panel2);fill-opacity:.38;stroke:var(--muted);stroke-width:3}#sv-syringe .sv-liquid{fill-opacity:.28}#sv-syringe .sv-piston{fill:var(--panel);stroke:var(--muted);stroke-width:2}#sv-syringe .sv-rod{fill:var(--panel2);stroke:var(--muted);stroke-width:2}#sv-syringe .sv-flange{fill:var(--panel);stroke:var(--muted);stroke-width:2}#sv-syringe .sv-needle{stroke:var(--muted);stroke-width:4;stroke-linecap:round}#sv-syringe .sv-tip{fill:var(--panel2);stroke:var(--muted);stroke-width:2}
-#sv-syringe .sv-tick,#sv-zoom .sv-tick{stroke:var(--muted);stroke-width:1}#sv-syringe .sv-tick.major,#sv-zoom .sv-tick.major{stroke-width:2}#sv-syringe .sv-tick-label,#sv-syringe .sv-scale-caption,#sv-zoom .sv-tick-label{fill:var(--muted);font-size:14px}#sv-syringe .sv-marker{stroke-width:3}#sv-syringe .sv-marker-label{font-size:18px;font-weight:700}#sv-syringe .sv-overflow{fill:var(--bad);font-size:15px}#sv-zoom .sv-marker{stroke:var(--accent);stroke-width:3}#sv-zoom .sv-zoom-value{fill:var(--accent);font-size:13px;font-weight:700}
+#sv-syringe .sv-tick,#sv-zoom .sv-tick{stroke:var(--muted);stroke-width:1}#sv-syringe .sv-tick.major,#sv-zoom .sv-tick.major{stroke-width:2}#sv-syringe .sv-tick-label,#sv-syringe .sv-scale-caption,#sv-zoom .sv-tick-label{fill:var(--muted);font-size:14px}#sv-syringe .sv-marker-label{font-size:18px;font-weight:700}#sv-syringe .sv-overflow{fill:var(--bad);font-size:15px}#sv-zoom .sv-zoom-value{fill:var(--accent);font-size:13px;font-weight:700}
 .sv-zoom-empty{padding:14px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);text-align:center;font-size:13px}.sv-zoom-warning,.sv-error{color:var(--bad)}.sv-center{text-align:center}.sv-error{padding:9px 11px;background:var(--panel2);border-radius:9px}.syringe-visual-card [aria-invalid="true"]{border-color:var(--bad)}
 .sv-result-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}.sv-result-grid>div{display:flex;flex-direction:column;gap:3px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);min-width:0}.sv-result-grid>div:last-child{grid-column:1/-1}.sv-result-grid b{overflow-wrap:anywhere}
 @media(max-width:360px){#sv-model-seg button{font-size:12px}.sv-result-grid{gap:6px}}
 /* Syringe visual: explicit marker states and compact-screen legibility. */
-#sv-syringe .sv-marker{stroke:var(--accent)}
+#sv-syringe .sv-marker{fill:var(--accent)}
 #sv-syringe .sv-marker-head{fill:var(--accent)}
 #sv-syringe .sv-liquid-over{fill:var(--bad)}
-#sv-syringe .sv-marker-over{stroke:var(--bad);fill:var(--bad)}
+#sv-syringe .sv-marker-over{fill:var(--bad)}
 #sv-syringe .sv-marker-label{fill:var(--accent)}
 #sv-syringe .sv-marker-label.sv-marker-over{fill:var(--bad)}
 #sv-zoom .sv-zoom-warning-text{fill:var(--bad);font-size:13px}
