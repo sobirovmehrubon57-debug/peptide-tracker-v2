@@ -32,6 +32,8 @@ jobs:
           package-manager-cache: false
       - name: Install test dependencies
         run: npm install --no-audit --no-fund
+      - name: Run Worker reminder unit tests
+        run: npm run test:reminders
       - name: Install browser
         run: |
           if [ "${{ matrix.project }}" = "iphone-safari" ]; then
