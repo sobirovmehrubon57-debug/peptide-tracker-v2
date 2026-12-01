@@ -1,0 +1,27 @@
+import{SYRINGES,parseNum,toMg,calculate}from"./syringe-core.mjs?v=20261201-syringe-v2";
+import{renderSyringe,renderZoom}from"./syringe-view.mjs?v=20261201-syringe-v2";
+const $=id=>document.getElementById(id),fmt=(v,d=3)=>Number.isFinite(v)?v.toLocaleString("ru-RU",{maximumFractionDigits:d}):"—",units={mg:"мг",mcg:"мкг"};
+let model=SYRINGES[0];
+function build(){ $("sv-model-seg").innerHTML=SYRINGES.map(s=>`<button type="button" data-id="${s.id}" aria-pressed="false"><span>${s.label}</span><small>${s.scaleType}</small></button>`).join("");mark()}
+function mark(){$("sv-model-seg").querySelectorAll("button").forEach(b=>{const on=b.dataset.id===model.id;b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on))})}
+function confirmU40(fn){const tg=window.Telegram?.WebApp;if(tg?.showPopup)tg.showPopup({title:"Выбран шприц U-40",message:"Шкала U-40 отличается от U-100. Проверьте маркировку именно вашего шприца; шаг делений зависит от конкретного изделия.",buttons:[{id:"cancel",type:"cancel",text:"Отмена"},{id:"ok",type:"default",text:"Продолжить"}]},id=>{if(id==="ok")fn()});else if(window.confirm("Выбран U-40. Проверьте маркировку шприца. Продолжить?"))fn()}
+function update(){
+ const raw={vial:$("sv-vial").value,volume:$("sv-final-volume").value,target:$("sv-target").value},filled=Object.values(raw).every(v=>v.trim()!==""),vu=$("sv-vial-unit").value,tu=$("sv-target-unit").value;
+ const r=calculate(model,toMg(parseNum(raw.vial),vu),parseNum(raw.volume),toMg(parseNum(raw.target),tu));
+ [["vial","sv-vial"],["volume","sv-final-volume"],["target","sv-target"]].forEach(([f,id])=>$(id).setAttribute("aria-invalid",String(filled&&r.badField===f)));
+ const fill=r.error?NaN:r.scaleUnits;$("sv-syringe").innerHTML=renderSyringe(model,fill);$("sv-zoom").innerHTML=renderZoom(model,fill);
+ $("sv-scale-caption").textContent=`${model.scaleType} · вместимость ${fmt(model.capacityMl,2)} мл · ${model.capacityUnits} U`;
+ if(!filled){$("sv-error").hidden=true;$("sv-result").hidden=true;return}
+ if(r.error){$("sv-error").textContent=r.error;$("sv-error").hidden=false;$("sv-result").hidden=true;return}
+ $("sv-error").hidden=true;$("sv-result").hidden=false;
+ $("sv-echo").textContent=`Флакон: ${raw.vial} ${units[vu]}; конечный объём: ${raw.volume} мл; количество для расчёта: ${raw.target} ${units[tu]}.`;
+ $("sv-concentration").textContent=fmt(r.concentrationMgMl,4)+" мг/мл";$("sv-volume").textContent=fmt(r.volumeMl,4)+" мл";$("sv-precise").textContent=fmt(r.scaleUnits,3)+" U";
+ $("sv-nearest-row").hidden=r.alignedToGraduation||!r.fits;if(!$("sv-nearest-row").hidden)$("sv-nearest").textContent=`${fmt(r.nearestTick,2)} U · ${fmt(r.nearestTickVolumeMl,4)} мл — справочно, не рекомендация к округлению`;
+ let note=`Шкала ${model.scaleType}: 1 U = ${fmt(r.unitMl,4)} мл. `;
+ if(!r.fits)note+="Расчётный объём превышает вместимость шприца.";
+ else if(!r.alignedToGraduation)note+="Значение находится между делениями. Не округляйте его автоматически; точность зависит от конкретного шприца.";
+ else note+="Значение математически совпадает с заданным шагом шкалы. Сверьте фактическую разметку изделия.";
+ $("sv-unit-note").textContent=note;
+}
+const ids=["sv-model-seg","sv-vial","sv-final-volume","sv-target","sv-vial-unit","sv-target-unit","sv-syringe","sv-zoom","sv-scale-caption","sv-error","sv-result","sv-echo","sv-concentration","sv-volume","sv-precise","sv-nearest-row","sv-nearest","sv-unit-note"];
+if(ids.every(id=>$(id))){build();$("sv-model-seg").addEventListener("click",e=>{const b=e.target.closest("button[data-id]");if(!b)return;const next=SYRINGES.find(s=>s.id===b.dataset.id);if(!next||next.id===model.id)return;const apply=()=>{model=next;mark();update()};if(next.scaleType==="U-40")confirmU40(apply);else apply()});["sv-vial","sv-final-volume","sv-target"].forEach(id=>$(id).addEventListener("input",update));["sv-vial-unit","sv-target-unit"].forEach(id=>$(id).addEventListener("change",update));update()}
