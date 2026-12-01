@@ -121,7 +121,6 @@ function currentRevision(row) {
 const MAX_REMINDERS_PER_TICK = 10;
 const REMINDER_LEASE_MS = 2 * 60 * 1000;
 const REMINDER_MAX_ATTEMPTS = 5;
-const REMINDER_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function formatReminderMessage(injection) {
   const name = typeof injection.peptideName === "string" && injection.peptideName.trim()
@@ -187,10 +186,18 @@ export async function sendDueReminders(env, nowMs = Date.now()) {
   }
 
   const due = await env.DB.prepare(
-    "SELECT queue.telegram_user_id, queue.injection_id, queue.scheduled_at_ms, queue.attempts, state.payload_json " +
+    "SELECT queue.telegram_user_id, queue.injection_id, queue.scheduled_at_ms, queue.attempts, item.value AS injection_json " +
     "FROM reminder_queue AS queue INNER JOIN user_state AS state " +
     "ON state.telegram_user_id = queue.telegram_user_id " +
+    "JOIN json_each(state.payload_json, '$.injections') AS item " +
     "WHERE state.deleted_at IS NULL AND queue.notify_at_ms <= ?1 " +
+    "AND COALESCE(json_extract(state.payload_json, '$.settings.remindersEnabled'), 1) != 0 " +
+    "AND json_extract(item.value, '$.id') = queue.injection_id " +
+    "AND json_extract(item.value, '$.status') = 'pending' " +
+    "AND CAST(json_extract(item.value, '$.datetimeEpochMs') AS INTEGER) = queue.scheduled_at_ms " +
+    "AND NOT EXISTS (SELECT 1 FROM json_each(state.payload_json, '$.courses') AS course " +
+    "WHERE json_extract(course.value, '$.id') = json_extract(item.value, '$.courseId') " +
+    "AND json_extract(course.value, '$.paused') = 1) " +
     "AND (queue.status = 'pending' OR (queue.status = 'sending' AND queue.lease_until_ms <= ?1)) " +
     "AND queue.attempts < ?2 ORDER BY queue.notify_at_ms ASC LIMIT ?3"
   ).bind(nowMs, REMINDER_MAX_ATTEMPTS, MAX_REMINDERS_PER_TICK).all();
@@ -205,21 +212,15 @@ export async function sendDueReminders(env, nowMs = Date.now()) {
     ).bind(nowMs + REMINDER_LEASE_MS, nowMs, row.telegram_user_id, row.injection_id, REMINDER_MAX_ATTEMPTS).run();
     if (!claim || !claim.meta || Number(claim.meta.changes) !== 1) continue;
 
-    let payload = null, injection = null;
+    let injection = null;
     try {
-      payload = JSON.parse(row.payload_json);
-      injection = Array.isArray(payload.injections)
-        ? payload.injections.find(item => item && item.id === row.injection_id)
-        : null;
+      injection = JSON.parse(row.injection_json);
     } catch {
       injection = null;
     }
     const stillPending = injection && injection.status === "pending" &&
-      Number(injection.datetimeEpochMs) === Number(row.scheduled_at_ms) &&
-      (!payload.settings || payload.settings.remindersEnabled !== false);
-    const paused = injection && injection.courseId && Array.isArray(payload && payload.courses) &&
-      payload.courses.some(course => course && course.id === injection.courseId && course.paused);
-    if (!stillPending || paused) {
+      Number(injection.datetimeEpochMs) === Number(row.scheduled_at_ms);
+    if (!stillPending) {
       await env.DB.prepare(
         "DELETE FROM reminder_queue WHERE telegram_user_id = ?1 AND injection_id = ?2"
       ).bind(row.telegram_user_id, row.injection_id).run();
