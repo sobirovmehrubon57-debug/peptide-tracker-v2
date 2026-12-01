@@ -1,7 +1,7 @@
 export const SYRINGES=Object.freeze([
 {id:"u100-1ml",scaleType:"U-100",unitsPerMl:100,capacityUnits:100,capacityMl:1,minorStepUnits:2,majorEveryUnits:10,label:"1,0 мл · 100U"},
-{id:"u100-05ml",scaleType:"U-100",unitsPerMl:100,capacityUnits:50,capacityMl:.5,minorStepUnits:1,majorEveryUnits:5,label:"0,5 мл · 50U"},
-{id:"u100-03ml",scaleType:"U-100",unitsPerMl:100,capacityUnits:30,capacityMl:.3,minorStepUnits:1,majorEveryUnits:5,label:"0,3 мл · 30U"},
+{id:"u100-05ml",scaleType:"U-100",unitsPerMl:100,capacityUnits:50,capacityMl:.5,minorStepUnits:1,majorEveryUnits:10,label:"0,5 мл · 50U"},
+{id:"u100-03ml",scaleType:"U-100",unitsPerMl:100,capacityUnits:30,capacityMl:.3,minorStepUnits:1,majorEveryUnits:10,label:"0,3 мл · 30U"},
 {id:"u40-1ml",scaleType:"U-40",unitsPerMl:40,capacityUnits:40,capacityMl:1,minorStepUnits:1,majorEveryUnits:5,label:"1,0 мл · 40U"}
 ]);
 const EPS=1e-9,MAX=1e6;
