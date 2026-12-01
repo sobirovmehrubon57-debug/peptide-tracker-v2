@@ -669,5 +669,10 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 #screen-history label,
 #screen-history .my-injection-intro{color:#c3cad4}
 #screen-history .seg > button{color:#c3cad4}
-#screen-history .seg > button.on{color:#fff}
+#screen-history .seg > button.on,
+#screen-history button.on{
+  background-color:#145a9e;
+  border-color:#145a9e;
+  color:#fff;
+}
 #screen-history #histList > .card.muted{color:#c3cad4}
