@@ -724,7 +724,7 @@ test("admin overview reports Cloudflare as not configured without a read-only to
   assert.equal(result.cloudflareUsage.status, "not_configured");
 });
 
-test("admin overview reads Workers and D1 usage through Cloudflare GraphQL without exposing the token", async () => {
+test("admin overview reads Workers and D1 datasets independently without exposing the token", async () => {
   const db = createAnalyticsDb();
   const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
   const originalFetch = globalThis.fetch;
@@ -734,7 +734,7 @@ test("admin overview reads Workers and D1 usage through Cloudflare GraphQL witho
     assert.equal(options.headers.Authorization, "Bearer read-only-test-token");
     const body = JSON.parse(options.body);
     assert.equal(body.query.includes("mutation"), false);
-    assert.equal(body.query.includes("\\\\n"), false);
+    assert.equal(body.query.includes("\\\\\\\\n"), false);
     calls.push(body);
     if (body.query.includes("workersInvocationsAdaptive")) {
       return new Response(JSON.stringify({
@@ -747,13 +747,21 @@ test("admin overview reads Workers and D1 usage through Cloudflare GraphQL witho
         errors: null
       }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
+    if (body.query.includes("d1AnalyticsAdaptiveGroups")) {
+      return new Response(JSON.stringify({
+        data: { viewer: { accounts: [{
+          d1AnalyticsAdaptiveGroups: [
+            { sum: { rowsRead: 7654, rowsWritten: 123, readQueries: 88, writeQueries: 9 }, dimensions: { date: "2026-12-01", databaseId: "d7321b58-7f66-4fe6-9f5c-81c64766f56a" } }
+          ]
+        }] } },
+        errors: null
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    assert.ok(body.query.includes("d1StorageAdaptiveGroups"));
     return new Response(JSON.stringify({
       data: { viewer: { accounts: [{
-        d1AnalyticsAdaptiveGroups: [
-          { sum: { rowsRead: 7654, rowsWritten: 123, readQueries: 88, writeQueries: 9 }, dimensions: { date: "2026-12-01", databaseId: "d7321b58-7f66-4fe6-9f5c-81c64766f56a" } }
-        ],
         d1StorageAdaptiveGroups: [
-          { max: { databaseSizeBytes: 2048 }, dimensions: { date: "2026-12-01", databaseId: "d7321b58-7f66-4fe6-9f5c-81c64766f56a" } },
+          { max: { databaseSizeBytes: 2048 }, dimensions: { datetime: "2026-12-01T04:10:00Z", databaseId: "d7321b58-7f66-4fe6-9f5c-81c64766f56a" } },
           { max: { databaseSizeBytes: 1024 }, dimensions: { datetime: "2026-12-01T04:10:00Z", databaseId: "other-database" } }
         ]
       }] } },
@@ -778,11 +786,13 @@ test("admin overview reads Workers and D1 usage through Cloudflare GraphQL witho
     );
     assert.equal(response.status, 200);
     const result = await response.json();
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 3);
     assert.equal(result.cloudflareUsage.status, "available");
     assert.equal(result.cloudflareUsage.workers.requests, 1500);
     assert.equal(result.cloudflareUsage.workers.errors, 4);
     assert.deepEqual(result.cloudflareUsage.workers.trackedWorker, { requests: 1200, errors: 3 });
+    assert.equal(result.cloudflareUsage.d1.analyticsStatus, "available");
+    assert.equal(result.cloudflareUsage.d1.storageStatus, "available");
     assert.equal(result.cloudflareUsage.d1.rowsRead, 7654);
     assert.equal(result.cloudflareUsage.d1.rowsWritten, 123);
     assert.equal(result.cloudflareUsage.d1.accountStorageBytes, 3072);
@@ -790,6 +800,48 @@ test("admin overview reads Workers and D1 usage through Cloudflare GraphQL witho
     assert.equal(result.cloudflareUsage.limits.workerRequestsPerDay, 100000);
     assert.equal(result.cloudflareUsage.limits.d1RowsReadPerDay, 5000000);
     assert.equal(JSON.stringify(result).includes("read-only-test-token"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("D1 analytics remains visible when the separate D1 storage dataset fails", async () => {
+  const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, options) => {
+    const query = JSON.parse(options.body).query;
+    if (query.includes("workersInvocationsAdaptive")) {
+      return new Response(JSON.stringify({ data: { viewer: { accounts: [{ workersInvocationsAdaptive: [] }] } } }), { status: 200 });
+    }
+    if (query.includes("d1AnalyticsAdaptiveGroups")) {
+      return new Response(JSON.stringify({
+        data: { viewer: { accounts: [{ d1AnalyticsAdaptiveGroups: [
+          { sum: { rowsRead: 4321, rowsWritten: 55, readQueries: 12, writeQueries: 3 }, dimensions: { date: "2026-12-01", databaseId: "db" } }
+        ] }] } }
+      }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ data: null, errors: [{ message: "simulated storage dataset error" }] }), { status: 200 });
+  };
+  try {
+    const response = await Worker.fetch(
+      new Request("https://example.workers.dev/api/v1/admin/overview", { headers: { Authorization: "tma " + initData } }),
+      {
+        DB: createAnalyticsDb(),
+        TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+        ADMIN_TELEGRAM_IDS: "987654321",
+        ANALYTICS_HASH_SECRET: "x".repeat(48),
+        CLOUDFLARE_READONLY_API_TOKEN: "read-only-test-token",
+        CLOUDFLARE_ACCOUNT_ID: "account-test"
+      }
+    );
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.cloudflareUsage.d1.status, "partial");
+    assert.equal(result.cloudflareUsage.d1.analyticsStatus, "available");
+    assert.equal(result.cloudflareUsage.d1.storageStatus, "unavailable");
+    assert.equal(result.cloudflareUsage.d1.rowsRead, 4321);
+    assert.equal(result.cloudflareUsage.d1.accountStorageBytes, null);
+    assert.equal(result.cloudflareUsage.limits.d1DatabaseStorageBytes, 500 * 1024 * 1024);
   } finally {
     globalThis.fetch = originalFetch;
   }
