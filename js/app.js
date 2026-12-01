@@ -2702,10 +2702,23 @@ function renderAdminOverview(data){
     const retained=Math.max(0,Number(item&&item.retained)||0);
     const rate=item&&item.rate!==null&&item.rate!==undefined&&Number.isFinite(Number(item.rate))?Number(item.rate):null;
     $(valueId).textContent=rate===null?'—':rate.toLocaleString('ru-RU',{maximumFractionDigits:1})+'%';
-    $(metaId).textContent=eligible?retained.toLocaleString('ru-RU')+' из '+eligible.toLocaleString('ru-RU')+' пользователей':'Пока недостаточно данных';
+    $(metaId).textContent=eligible?retained.toLocaleString('ru-RU')+' из '+eligible.toLocaleString('ru-RU')+' пользователей':'Пока нет зрелых когорт для расчёта';
   };
   renderRetention('#adminRetentionDay1','#adminRetentionDay1Meta',retention.day1);
   renderRetention('#adminRetentionDay7','#adminRetentionDay7Meta',retention.day7);
+
+  const returningVisits=data.returningVisits||{};
+  const renderReturningVisits=(valueId,metaId,item)=>{
+    const returning=Math.max(0,Number(item&&item.returningUsers)||0);
+    const active=Math.max(0,Number(item&&item.activeUsers)||0);
+    const rate=item&&item.rate!==null&&item.rate!==undefined&&Number.isFinite(Number(item.rate))?Number(item.rate):null;
+    $(valueId).textContent=returning.toLocaleString('ru-RU');
+    $(metaId).textContent=active
+      ? returning.toLocaleString('ru-RU')+' из '+active.toLocaleString('ru-RU')+' активных · '+(rate===null?'—':rate.toLocaleString('ru-RU',{maximumFractionDigits:1})+'%')
+      : 'Пока нет активных пользователей за период';
+  };
+  renderReturningVisits('#adminReturning7','#adminReturning7Meta',returningVisits.last7Days);
+  renderReturningVisits('#adminReturning30','#adminReturning30Meta',returningVisits.last30Days);
 
   const sections=Array.isArray(data.topSections)?data.topSections:[];
   const maxSection=Math.max(1,...sections.map(item=>Number(item.count)||0));

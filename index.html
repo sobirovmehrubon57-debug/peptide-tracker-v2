@@ -343,17 +343,30 @@
       <div class="admin-insights-grid">
         <div class="card admin-insight-card">
           <h3>Возвращаемость</h3>
-          <p class="muted small">Доля пользователей, которые открыли приложение повторно после первого визита</p>
+          <p class="muted small">Когортный retention: доля пользователей, вернувшихся после первого зафиксированного открытия</p>
           <div class="admin-retention-row">
             <div>
-              <span class="muted small">На следующий день</span>
+              <span class="muted small">D1 · 24–48 часов</span>
               <b id="adminRetentionDay1" class="admin-retention-value">—</b>
               <span id="adminRetentionDay1Meta" class="muted small"></span>
             </div>
             <div>
-              <span class="muted small">Через 7 дней</span>
+              <span class="muted small">D7 · 7–8 дней</span>
               <b id="adminRetentionDay7" class="admin-retention-value">—</b>
               <span id="adminRetentionDay7Meta" class="muted small"></span>
+            </div>
+          </div>
+          <p class="muted small" style="margin:14px 0 0">Повторные визиты — отдельный показатель: пользователи, которые открывали приложение за период и хотя бы раз до его начала</p>
+          <div class="admin-retention-row">
+            <div>
+              <span class="muted small">Вернулись за 7 дней</span>
+              <b id="adminReturning7" class="admin-retention-value">—</b>
+              <span id="adminReturning7Meta" class="muted small"></span>
+            </div>
+            <div>
+              <span class="muted small">Вернулись за 30 дней</span>
+              <b id="adminReturning30" class="admin-retention-value">—</b>
+              <span id="adminReturning30Meta" class="muted small"></span>
             </div>
           </div>
         </div>
