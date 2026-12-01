@@ -2480,8 +2480,8 @@ function renderCloudflareResourceUsage(usage){
   updated.textContent="";
   const state=usage&&usage.status||"not_configured";
   if(state==="not_configured"){
-    status.textContent="Интеграция Cloudflare пока не настроена. Добавьте отдельный токен только для чтения и Account ID.";
-    return;
+    status.textContent="Интеграция Cloudflare пока не настроена. Ниже показаны справочные лимиты Free; фактическое потребление появится после подключения токена.";
+
   }
   if(state==="unavailable"){
     status.textContent="Cloudflare Analytics API временно недоступен. Остальная админ-панель продолжает работать; лимиты Free показаны ниже.";
