@@ -36,6 +36,8 @@ jobs:
         run: node --test scripts/navigation-audit.test.mjs
       - name: Test mobile history layout and supplies calculator placement
         run: node --test scripts/ui-layout.test.mjs
+      - name: Run ordinary syringe calculator core and SVG regression tests
+        run: npm run test:syringe
       - name: Test owner-only admin UI visibility
         run: node --test scripts/admin-ui.test.mjs
       - name: Test GitHub Actions workflow safety and Pages artifact contents
