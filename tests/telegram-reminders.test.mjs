@@ -21,9 +21,7 @@ test("scheduled delivery sends one Telegram message and marks the queue row sent
     injection_id: "inj-1",
     scheduled_at_ms: now - 1000,
     attempts: 0,
-    payload_json: JSON.stringify({
-      settings: { remindersEnabled: true },
-      injections: [{
+    injection_json: JSON.stringify({
         id: "inj-1",
         status: "pending",
         datetimeEpochMs: now - 1000,
@@ -31,9 +29,7 @@ test("scheduled delivery sends one Telegram message and marks the queue row sent
         peptideName: "Example compound",
         dose: 2.5,
         unit: "мг"
-      }],
-      courses: []
-    })
+      })
   };
   const sqlCalls = [];
   const db = {
@@ -82,9 +78,7 @@ test("scheduled delivery discards records no longer pending", async () => {
     injection_id: "inj-2",
     scheduled_at_ms: now - 1000,
     attempts: 0,
-    payload_json: JSON.stringify({
-      settings: { remindersEnabled: true },
-      injections: [{
+    injection_json: JSON.stringify({
         id: "inj-2",
         status: "done",
         datetimeEpochMs: now - 1000,
@@ -92,9 +86,7 @@ test("scheduled delivery discards records no longer pending", async () => {
         peptideName: "Example compound",
         dose: 2.5,
         unit: "мг"
-      }],
-      courses: []
-    })
+      })
   };
   const sqlCalls = [];
   const db = {
