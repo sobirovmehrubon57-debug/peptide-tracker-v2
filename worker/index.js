@@ -473,7 +473,7 @@ const CLOUDFLARE_D1_INTRADAY_QUERY = [
   "  }",
   " } }",
   "}"
-].join("\\n");
+].join("\n");
 
 const CLOUDFLARE_D1_STORAGE_QUERY = [
   "query AdminD1Storage($accountTag: string!) {",
