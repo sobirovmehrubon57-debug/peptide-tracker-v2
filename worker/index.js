@@ -167,7 +167,10 @@ export function reminderQueueSyncStatements(db, userId, nowMs, acceptedRevision,
   ).bind(userId, nowMs, acceptedRevision, acceptedPayloadJson);
 
   const prune = db.prepare(
-    "DELETE FROM reminder_queue WHERE telegram_user_id = ?1 AND NOT EXISTS (" +
+    "DELETE FROM reminder_queue WHERE telegram_user_id = ?1 AND EXISTS (" +
+    "SELECT 1 FROM user_state AS accepted WHERE accepted.telegram_user_id = ?1 " +
+    "AND accepted.revision = ?3 AND accepted.payload_json = ?4 AND accepted.deleted_at IS NULL) " +
+    "AND NOT EXISTS (" +
     "SELECT 1 FROM user_state AS state, json_each(state.payload_json, '$.injections') AS item " +
     "WHERE state.telegram_user_id = ?1 AND state.deleted_at IS NULL " +
     "AND state.revision = ?3 AND state.payload_json = ?4 " +
