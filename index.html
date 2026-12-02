@@ -8,7 +8,7 @@
 <title>Peptide Tracker</title>
 <!-- Официальный скрипт Telegram Mini Apps -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="./css/app.css?v=20261201-supplies-layout-v1">
+<link rel="stylesheet" href="./css/app.css?v=20261201-syringe-v3">
 </head>
 <body>
 
@@ -217,6 +217,26 @@
   <section id="screen-vials" class="screen">
     <div class="screen-title" role="heading" aria-level="2">Препараты и расходники</div>
     <p class="muted small">Управление запасами, расходными материалами и параметрами устройств.</p>
+    <details class="card syringe-visual-card" id="syringeVisualCard">
+      <summary><b>Калькулятор обычного шприца</b></summary>
+      <p class="muted small">Отдельный арифметический расчёт и схематичное отображение шкалы. Введите конечный объём раствора, если он известен.</p>
+      <div class="seg" id="sv-model-seg" style="margin-top:10px"></div>
+      <label for="sv-vial">Количество вещества во флаконе</label>
+      <div class="sv-row"><input id="sv-vial" type="text" inputmode="decimal" autocomplete="off" placeholder="Например, 5"><select id="sv-vial-unit" aria-label="Единица во флаконе"><option value="mg" selected>мг</option><option value="mcg">мкг</option></select></div>
+      <label for="sv-final-volume">Конечный объём раствора, мл</label>
+      <input id="sv-final-volume" type="text" inputmode="decimal" autocomplete="off" placeholder="Например, 2">
+      <p class="muted small">Если известен только объём добавленного растворителя, результат будет приближённым: фактический конечный объём может отличаться.</p>
+      <label for="sv-target">Количество для расчёта</label>
+      <div class="sv-row"><input id="sv-target" type="text" inputmode="decimal" autocomplete="off" placeholder="Например, 250"><select id="sv-target-unit" aria-label="Единица количества"><option value="mg">мг</option><option value="mcg" selected>мкг</option></select></div>
+      <p class="muted small" id="sv-scale-caption"></p><div id="sv-syringe"></div>
+      <p class="muted small sv-center">Схематичная модель, а не точная копия изделия. Реальные деления и маркировку сверяйте с конкретным шприцем и инструкцией производителя.</p>
+      <div id="sv-zoom"></div><p id="sv-error" class="sv-error" role="alert" hidden></p>
+      <div id="sv-result" hidden aria-live="polite"><p class="muted small" id="sv-echo"></p>
+        <div class="sv-result-grid"><div><span class="muted small">Концентрация</span><b id="sv-concentration">—</b></div><div><span class="muted small">Расчётный объём</span><b id="sv-volume">—</b></div><div><span class="muted small">Значение шкалы</span><b id="sv-precise">—</b></div></div>
+        <div id="sv-nearest-row" hidden><span class="muted small">Ближайшее деление (справочно)</span><b id="sv-nearest">—</b></div><p class="muted small" id="sv-unit-note"></p>
+      </div>
+      <p class="disclaimer">Калькулятор выполняет арифметический пересчёт и не проверяет назначение, совместимость вещества и растворителя, стерильность или безопасность введения.</p>
+    </details>
 <details class="card stock-calculator" id="stockCalculator">
       <summary><b>Калькулятор шприц-ручки и учёт остатков</b></summary>
       <p class="muted small">Рассчитывает соответствие назначенной дозы шкале конкретной ручки по её маркировке, а также помогает учитывать остаток картриджа.</p>
@@ -813,6 +833,7 @@
 <script src="./js/remote-erasure.js?v=20261130-data-erasure-v2"></script>
 <script src="./js/sync-diagnostics.js?v=20261130-save-status-language-v2"></script>
 <script src="./js/app.js?v=20261201-wellbeing-journal-v1"></script>
+<script type="module" src="./js/syringe-app.mjs?v=20261201-syringe-v3"></script>
 <script src="./js/report-export.js?v=20261129-pdf-report-v1"></script>
 </body>
 </html>
