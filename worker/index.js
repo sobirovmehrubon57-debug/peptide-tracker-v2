@@ -147,6 +147,7 @@ export function reminderQueueSyncStatements(db, userId, nowMs, acceptedRevision,
     "'pending', 0, ?2 " +
     "FROM user_state AS state, json_each(state.payload_json, '$.injections') AS item " +
     "WHERE state.telegram_user_id = ?1 AND state.deleted_at IS NULL " +
+    "AND state.revision = ?3 AND state.payload_json = ?4 " +
     "AND COALESCE(json_extract(state.payload_json, '$.settings.remindersEnabled'), 1) != 0 " +
     "AND json_extract(item.value, '$.status') = 'pending' " +
     "AND json_extract(item.value, '$.id') IS NOT NULL " +
