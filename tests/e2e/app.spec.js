@@ -1,25 +1,35 @@
 import { test, expect } from '@playwright/test';
 
+// Keep Node-side date helpers and the browser calendar on one explicit UTC clock.
+const FROZEN_NOW = new Date('2026-11-30T12:00:00Z');
+
+test.use({ timezoneId: 'UTC' });
+
 function dateDaysAgo(days) {
-  const date = new Date();
-  date.setDate(date.getDate() - days);
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  const date = new Date(FROZEN_NOW);
+  date.setUTCDate(date.getUTCDate() - days);
+  return [date.getUTCFullYear(), String(date.getUTCMonth() + 1).padStart(2, '0'), String(date.getUTCDate()).padStart(2, '0')].join('-');
 }
 
 function dateDaysFromNow(days) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  const date = new Date(FROZEN_NOW);
+  date.setUTCDate(date.getUTCDate() + days);
+  return [date.getUTCFullYear(), String(date.getUTCMonth() + 1).padStart(2, '0'), String(date.getUTCDate()).padStart(2, '0')].join('-');
 }
 
 test.beforeEach(async ({ page }) => {
   // Keep the historical-calendar fixtures on a stable date regardless of the CI runner's month.
   // setFixedTime changes Date without freezing timers or animations.
-  await page.clock.setFixedTime(new Date(2026, 10, 30, 12, 0, 0));
+  await page.clock.setFixedTime(new Date(FROZEN_NOW));
   await page.route('https://telegram.org/**', route => route.abort());
   await page.goto('/');
   await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
   await page.locator('#nav button[data-screen="peptides"]').click();
+});
+
+test('date helpers are anchored to the frozen clock', async () => {
+  expect(dateDaysAgo(1)).toBe('2026-11-29');
+  expect(dateDaysFromNow(1)).toBe('2026-12-01');
 });
 
 test('all primary navigation screens open', async ({ page }) => {
