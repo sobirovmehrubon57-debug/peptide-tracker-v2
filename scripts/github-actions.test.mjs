@@ -9,7 +9,8 @@ const workflowPaths = [
   ".github/workflows/pages.yml",
   ".github/workflows/e2e.yml",
   ".github/workflows/data-audit.yml",
-  ".github/workflows/deploy-worker.yml"
+  ".github/workflows/deploy-worker.yml",
+  ".github/workflows/d1-backup.yml"
 ];
 const workflows = Object.fromEntries(workflowPaths.map(path => [
   path,
@@ -42,4 +43,20 @@ test("Pages artifact explicitly retains .nojekyll while publishing only the stat
   const uploadStep = pages.match(/- name: Upload Pages artifact[\s\S]*?(?=\n      - name:|$)/)?.[0] || "";
   assert.match(uploadStep, /path: _site/);
   assert.match(uploadStep, /include-hidden-files: true/);
+});
+
+test("D1 backup workflow is scheduled/manual only and keeps database dumps encrypted outside the app repo", () => {
+  const backup = workflows[".github/workflows/d1-backup.yml"];
+  assert.match(backup, /schedule:/);
+  assert.match(backup, /workflow_dispatch:/);
+  assert.doesNotMatch(backup, /pull_request|pull_request_target|push:/);
+  assert.match(backup, /d1 info "\$DB_NAME"/);
+  assert.match(backup, /d1 time-travel info "\$DB_NAME"/);
+  assert.ok(backup.includes("version[[:space:]]*:[[:space:]]*production"));
+  assert.match(backup, /d1 export "\$DB_NAME" --remote/);
+  assert.match(backup, /age --recipient "\$BACKUP_AGE_RECIPIENT"/);
+  assert.match(backup, /gh release create/);
+  assert.match(backup, /gh release delete/);
+  assert.match(backup, /BACKUP_RETENTION_DAYS: "90"/);
+  assert.doesNotMatch(backup, /upload-artifact|actions\.github\.com\/upload-artifact/);
 });

@@ -1,0 +1,146 @@
+name: Encrypted daily D1 backup
+
+on:
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: encrypted-d1-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Export, encrypt and retain private D1 backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      BACKUP_REPO_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+      BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+      BACKUP_REPO: sobirovmehrubon57-debug/peptide-tracker-backups
+      BACKUP_RETENTION_DAYS: "90"
+      DB_NAME: peptide-tracker-db
+    steps:
+      - name: Check out application repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Validate required credentials and backup destination
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID BACKUP_REPO_TOKEN BACKUP_AGE_RECIPIENT; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing required GitHub Actions secret/variable: ${name}"
+              exit 1
+            fi
+          done
+          if [[ "${BACKUP_AGE_RECIPIENT}" != age1* ]]; then
+            echo "::error::BACKUP_AGE_RECIPIENT must be an age public recipient (age1...)."
+            exit 1
+          fi
+
+      - name: Install age encryption tool
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age
+
+      - name: Verify D1 production backend and Time Travel access
+        shell: bash
+        run: |
+          set -euo pipefail
+          INFO_FILE="$RUNNER_TEMP/d1-info.txt"
+          npx --yes wrangler@4.33.1 d1 info "$DB_NAME" > "$INFO_FILE"
+          if ! grep -Eiq 'version[[:space:]]*:[[:space:]]*production' "$INFO_FILE"; then
+            echo "::error::D1 did not report version: production. No export was attempted."
+            exit 1
+          fi
+          npx --yes wrangler@4.33.1 d1 time-travel info "$DB_NAME" >/dev/null
+          echo "D1 production backend confirmed; Time Travel bookmark query succeeded."
+          echo "Retention duration still depends on the Cloudflare plan and must be confirmed in the dashboard."
+
+      - name: Export remote D1 database to temporary SQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          SQL_FILE="$RUNNER_TEMP/peptide-tracker-d1.sql"
+          npx --yes wrangler@4.33.1 d1 export "$DB_NAME" --remote --output="$SQL_FILE" --skip-confirmation
+          if [[ ! -s "$SQL_FILE" ]] || ! grep -Eiq 'CREATE TABLE' "$SQL_FILE"; then
+            echo "::error::D1 export is empty or has no table schema. Backup upload aborted."
+            exit 1
+          fi
+          chmod 600 "$SQL_FILE"
+          echo "D1 export completed; SQL content is not printed or uploaded in plaintext."
+
+      - name: Encrypt backup and create integrity manifest
+        id: encrypted
+        shell: bash
+        run: |
+          set -euo pipefail
+          SQL_FILE="$RUNNER_TEMP/peptide-tracker-d1.sql"
+          DATE_UTC="$(date -u +%Y%m%dT%H%M%SZ)"
+          ENCRYPTED_FILE="$RUNNER_TEMP/d1-backup-${DATE_UTC}.sql.age"
+          MANIFEST_FILE="$RUNNER_TEMP/d1-backup-${DATE_UTC}.manifest.json"
+          age --recipient "$BACKUP_AGE_RECIPIENT" --output "$ENCRYPTED_FILE" "$SQL_FILE"
+          chmod 600 "$ENCRYPTED_FILE"
+          if [[ ! -s "$ENCRYPTED_FILE" ]] || [[ "$(head -c 21 "$ENCRYPTED_FILE")" != "age-encryption.org/v1" ]]; then
+            echo "::error::Encrypted backup validation failed."
+            exit 1
+          fi
+          BYTES="$(wc -c < "$ENCRYPTED_FILE" | tr -d ' ')"
+          SHA256="$(sha256sum "$ENCRYPTED_FILE" | cut -d ' ' -f 1)"
+          jq -n \
+            --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg artifact "$(basename "$ENCRYPTED_FILE")" \
+            --arg sha256 "$SHA256" \
+            --arg format "Cloudflare D1 SQL export encrypted with age" \
+            --arg tool_version "wrangler 4.33.1" \
+            --argjson bytes "$BYTES" \
+            '{created_at:$created_at,artifact:$artifact,sha256:$sha256,bytes:$bytes,format:$format,tool_version:$tool_version}' > "$MANIFEST_FILE"
+          echo "tag=d1-backup-${DATE_UTC}" >> "$GITHUB_OUTPUT"
+          echo "encrypted_file=$ENCRYPTED_FILE" >> "$GITHUB_OUTPUT"
+          echo "manifest_file=$MANIFEST_FILE" >> "$GITHUB_OUTPUT"
+          rm -f "$SQL_FILE"
+
+      - name: Upload encrypted release assets to the private backup repository
+        env:
+          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "${{ steps.encrypted.outputs.tag }}" \
+            "${{ steps.encrypted.outputs.encrypted_file }}#Encrypted D1 SQL backup" \
+            "${{ steps.encrypted.outputs.manifest_file }}#Integrity manifest" \
+            --repo "$BACKUP_REPO" \
+            --title "Encrypted D1 backup ${{ steps.encrypted.outputs.tag }}" \
+            --notes "Automated encrypted D1 export. Decryption key is held offline by the owner. This release contains no plaintext database dump."
+
+      - name: Remove expired backup releases
+        env:
+          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          CUTOFF="$(date -u -d "$BACKUP_RETENTION_DAYS days ago" +%s)"
+          gh release list --repo "$BACKUP_REPO" --limit 100 --json tagName,publishedAt \
+            --jq '.[] | select(.tagName | startswith("d1-backup-")) | [.tagName,.publishedAt] | @tsv' |
+          while IFS=$'\t' read -r TAG PUBLISHED_AT; do
+            [[ -n "$TAG" && -n "$PUBLISHED_AT" ]] || continue
+            PUBLISHED_EPOCH="$(date -u -d "$PUBLISHED_AT" +%s)"
+            if (( PUBLISHED_EPOCH < CUTOFF )); then
+              gh release delete "$TAG" --repo "$BACKUP_REPO" --yes --cleanup-tag
+              echo "Removed expired backup release: $TAG"
+            fi
+          done
+          echo "Encrypted backup retention policy applied: $BACKUP_RETENTION_DAYS days."

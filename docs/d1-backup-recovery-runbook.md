@@ -13,8 +13,8 @@
 
 ## What is not configured or verified
 
-- There is no D1 export workflow, R2 bucket binding, Cloudflare Workflow, retention job or scheduled SQL export in this repository.
-- The GitHub Actions workflows cover Pages, browser E2E, source-link audit and Worker deployment; none performs a D1 export.
+- The branch `feat/secure-d1-backups` adds a candidate scheduled D1 export workflow. It is not active on `main` and cannot run successfully until the PR is merged and all required GitHub Actions secrets/variables are configured.
+- Workflows on `main` do not yet perform a D1 export. The candidate workflow on `feat/secure-d1-backups` is scheduled daily and manually triggerable, but it has not yet been merged or run.
 - The inspection run did not have authorized Cloudflare account access or verified export permissions. It did not attempt a remote export, enumerate production bookmarks, inspect production row counts, or restore production D1.
 - The actual D1 backend version (`production` versus legacy `alpha`) and the account's Workers Free/Paid plan are not visible in `wrangler.toml`. A binding ID does not prove either.
 - No separate test D1 database was provisioned during this run. Mock Worker tests are not a physical SQLite/D1 restore drill.
@@ -73,7 +73,25 @@ This section is an operator procedure, **not an authorization to run it automati
 
 ## Independent longer-term backups
 
-If retention beyond Time Travel is required, design a separate D1-to-R2 export using Cloudflare's documented Workflow/REST approach. It requires a deliberately scoped Cloudflare permission, a private R2 bucket, encryption/access policy, retention lifecycle, integrity manifest and a tested restore drill. None of those resources or credentials is configured by this repository today. Do not implement this by committing secrets or placing production SQL exports in GitHub Actions artifacts.
+A candidate implementation is being prepared in branch `feat/secure-d1-backups` using the already-created private repository `sobirovmehrubon57-debug/peptide-tracker-backups`. It deliberately stores encrypted release assets, not SQL files in Git history or GitHub Actions artifacts. The intended policy is a daily export and a 90-day rolling retention window.
+
+The candidate workflow:
+- checks that the database reports `version: production` and that a Time Travel bookmark query succeeds before exporting;
+- uses the documented Wrangler command `wrangler d1 export peptide-tracker-db --remote --output=<file>`;
+- encrypts the SQL dump with `age` before upload;
+- uploads only the encrypted `.sql.age` file and a non-sensitive integrity manifest as assets in the private backup repository's GitHub Release;
+- deletes expired backup releases/tags after 90 days;
+- never runs a restore and never uploads plaintext SQL as an Actions artifact.
+
+Before the workflow can run, configure these values in the **application repository's** GitHub Actions settings:
+- Secret `CLOUDFLARE_API_TOKEN`: a Cloudflare API token scoped to the required account D1 read/export access only. Do not use a global API key.
+- Variable `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID already present in `wrangler.toml`.
+- Variable `BACKUP_AGE_RECIPIENT`: an `age1...` public recipient generated for this backup. Keep the corresponding private identity offline; it must never be stored in GitHub.
+- Secret `BACKUP_REPO_TOKEN`: a fine-grained GitHub token restricted to the private backup repository with Contents read/write permission, used only to create/delete releases and upload encrypted assets.
+
+Do not paste any token or private decryption key into chat. Do not grant the Cloudflare token D1 write, Worker edit, account administration or billing permissions. The workflow fails closed if credentials are missing or the database does not report `version: production`.
+
+This candidate workflow is not yet a verified backup. After merge and secret configuration, manually run it once, confirm a successful encrypted release in the private repository, then perform a separate test restore using an isolated test database. A successful scheduled export alone does not prove that the private key is available or that the SQL dump can be restored. Do not use production as a restore target.
 
 ## Evidence and limits
 
