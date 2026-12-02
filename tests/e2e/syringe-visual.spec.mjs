@@ -102,25 +102,37 @@ test("model selector and syringe SVG adapt to Telegram light and dark themes", a
     }
   ];
 
-  // Install the Telegram mock before app.js executes: app.js captures TG once.
-  await page.addInitScript((initialThemeParams) => {
-    const handlers = {};
-    window.Telegram = {
-      WebApp: {
-        initData: "",
-        initDataUnsafe: {},
-        themeParams: { ...initialThemeParams },
-        ready: () => {},
-        expand: () => {},
-        onEvent: (name, callback) => {
-          (handlers[name] ||= []).push(callback);
-        },
-        __testEmit: (name) => {
-          for (const callback of handlers[name] || []) callback();
-        }
-      }
-    };
-  }, themes[0].params);
+  // Replace the external Telegram SDK response so app.js captures our mock.
+  // The mock is installed by the SDK script slot, before app.js is evaluated.
+  await page.route("https://telegram.org/js/telegram-web-app.js", async (route) => {
+    const initialParams = JSON.stringify(themes[0].params);
+    await route.fulfill({
+      status: 200,
+      contentType: "application/javascript; charset=utf-8",
+      body: `
+        (() => {
+          const handlers = {};
+          window.Telegram = window.Telegram || {};
+          window.Telegram.WebApp = {
+            initData: "",
+            initDataUnsafe: {},
+            themeParams: ${initialParams},
+            ready: () => {},
+            expand: () => {},
+            onEvent: (name, callback) => {
+              (handlers[name] ||= []).push(callback);
+            },
+            __testEmit: (name) => {
+              for (const callback of handlers[name] || []) callback();
+            },
+            HapticFeedback: { impactOccurred: () => {} },
+            viewportStableHeight: 740,
+            viewportHeight: 740
+          };
+        })();
+      `
+    });
+  });
 
   await page.goto("/");
   await page.locator("#screen-vials").evaluate((el) => el.classList.add("active"));
