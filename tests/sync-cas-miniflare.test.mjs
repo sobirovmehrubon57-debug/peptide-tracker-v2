@@ -119,7 +119,7 @@ async function setup() {
 test("diagnostic: compare literal D1 exec with migration-file SQL", async () => {
   console.log("[EXEC-DIAG] starting");
   const testWranglerConfig = await readFile(path.resolve("wrangler.test.toml"), "utf8");
-  const compatibilityDate = testWranglerConfig.match(/^\\s*compatibility_date\\s*=\\s*"([^"]+)"\\s*$/m)?.[1];
+  const compatibilityDate = testWranglerConfig.match(/^\s*compatibility_date\s*=\s*"([^"]+)"\s*$/m)?.[1];
   if (!compatibilityDate) throw new Error("wrangler.test.toml must define compatibility_date");
 
   const makeMiniflare = () => new Miniflare({
