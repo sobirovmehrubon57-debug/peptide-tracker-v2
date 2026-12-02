@@ -22,7 +22,8 @@ function anomalyMonth() {
   payload.diary = payload.diary.map(item => {
     if (["2026-05-10", "2026-05-11", "2026-05-12"].includes(item.date)) return { ...item, sleep: 4.2 };
     if (item.date === "2026-05-09") return { ...item, weight: 80 };
-    if (item.date === "2026-05-16") return { ...item, weight: 77.5, symptom: "головная боль", symptomSeverity: 4 };
+    if (item.date === "2026-05-15") return { ...item, weight: 77.5 };
+    if (item.date === "2026-05-16") return { ...item, symptom: "головная боль", symptomSeverity: 4 };
     if (item.date === "2026-05-23") return { ...item, symptom: "головная боль", symptomSeverity: 2 };
     return item;
   });
@@ -72,12 +73,12 @@ test("anomaly fixture reports evidence, invalid done-in-future, and excludes upc
     { id: "i", datetimeISO: "2026-05-30T10:00:00+03:00", status: "done", site: "right_arm" },
     { id: "bad", datetimeISO: "not-a-date", status: "done" }
   );
-  const result = computeStage1(payload, options);
-  assert.equal(result.injections.upcoming, 1);
-  assert.equal(result.injections.planned, 8);
-  assert.equal(result.injections.done, 6);
+  const result = computeStage1(payload, { ...options, now: "2026-05-20T00:00:00.000Z" });
+  assert.equal(result.injections.upcoming, 2);
+  assert.equal(result.injections.planned, 7);
+  assert.equal(result.injections.done, 5);
   assert.equal(result.injections.skipped, 2);
-  assert.equal(result.injections.adherence, 0.75);
+  assert.equal(result.injections.adherence, 5 / 7);
   assert.ok(result.dataQuality.invalidRecords.injections.some(item => item.reason === "done_in_future"));
   assert.ok(result.dataQuality.invalidRecords.injections.some(item => item.reason === "bad_datetime"));
   const ids = result.redFlags.map(item => item.id);
