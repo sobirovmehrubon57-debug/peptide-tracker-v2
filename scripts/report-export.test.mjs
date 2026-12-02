@@ -58,7 +58,13 @@ function createReportTestEnvironment(options = {}) {
     print() { calls.print += 1; }
   };
   const root = {
-    Telegram: options.telegram ? { WebApp: options.telegram } : undefined,
+    Telegram: options.telegram ? {
+      WebApp: Object.assign({}, options.telegram, {
+        showAlert: typeof options.telegram.showAlert === 'function'
+          ? function (message) { calls.alert.push(message); }
+          : options.telegram.showAlert
+      })
+    } : undefined,
     document: {
       getElementById(id) {
         if (id === 'btnPrintReport') return button;
@@ -98,7 +104,7 @@ function createReportTestEnvironment(options = {}) {
 
 test('Telegram Mini App shows a notice instead of opening a blank print window even when initData is empty', () => {
   const { button, calls } = createReportTestEnvironment({
-    telegram: { platform: 'ios', initData: '', showAlert(message) { calls.alert.push(message); } }
+    telegram: { platform: 'ios', initData: '', showAlert() {} }
   });
   assert.equal(button.textContent, 'PDF-отчёт (скоро)');
   button.onclick();
