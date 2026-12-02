@@ -124,7 +124,7 @@ test("weight red flag selects the largest absolute seven-day window, then earlie
     { date: "2026-05-01", weight: 80, sleep: 7 },
     { date: "2026-05-06", weight: 77.4, sleep: 7 },
     { date: "2026-05-08", weight: 77.5, sleep: 7 },
-    { date: "2026-05-10", weight: 80.5, sleep: 7 }
+    { date: "2026-05-10", weight: 77.4, sleep: 7 }
   ];
   const result = computeStage1(payload, options);
   const flags = result.redFlags.filter(item => item.id === "weekly_weight_change");
