@@ -113,6 +113,7 @@ function splitSqlStatements(sql) {
         } else {
           quote = null;
         }
+      }
       continue;
     }
 
