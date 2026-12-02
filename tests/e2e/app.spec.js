@@ -1,13 +1,17 @@
 import { test, expect } from '@playwright/test';
 
+// Keep Node-side date helpers aligned with the browser's fixed calendar date.
+// Local date getters are intentional: Node and the browser share the runner's ambient timezone.
+const FROZEN_NOW = new Date(2026, 10, 30, 12, 0, 0);
+
 function dateDaysAgo(days) {
-  const date = new Date();
+  const date = new Date(FROZEN_NOW);
   date.setDate(date.getDate() - days);
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 }
 
 function dateDaysFromNow(days) {
-  const date = new Date();
+  const date = new Date(FROZEN_NOW);
   date.setDate(date.getDate() + days);
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 }
@@ -15,11 +19,16 @@ function dateDaysFromNow(days) {
 test.beforeEach(async ({ page }) => {
   // Keep the historical-calendar fixtures on a stable date regardless of the CI runner's month.
   // setFixedTime changes Date without freezing timers or animations.
-  await page.clock.setFixedTime(new Date(2026, 10, 30, 12, 0, 0));
+  await page.clock.setFixedTime(new Date(FROZEN_NOW));
   await page.route('https://telegram.org/**', route => route.abort());
   await page.goto('/');
   await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
   await page.locator('#nav button[data-screen="peptides"]').click();
+});
+
+test('date helpers are anchored to the frozen clock', async () => {
+  expect(dateDaysAgo(1)).toBe('2026-11-29');
+  expect(dateDaysFromNow(1)).toBe('2026-12-01');
 });
 
 test('all primary navigation screens open', async ({ page }) => {
