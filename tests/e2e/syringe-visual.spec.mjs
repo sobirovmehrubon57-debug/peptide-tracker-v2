@@ -60,11 +60,8 @@ test("ordinary syringe visual remains readable and contained on narrow iPhone vi
   await expect(page.locator("#sv-scale-caption")).toContainText("U-40");
 });
 
-test("model selector remains visible in Telegram light and dark themes", async ({ page }) => {
+test("model selector and syringe SVG adapt to Telegram light and dark themes", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.goto("/");
-  await page.locator("#screen-vials").evaluate((el) => el.classList.add("active"));
-  await page.locator("#syringeVisualCard").evaluate((el) => { el.open = true; });
 
   const themes = [
     {
@@ -76,6 +73,13 @@ test("model selector remains visible in Telegram light and dark themes", async (
         hint_color: "#708499",
         link_color: "#2481cc",
         button_color: "#2481cc"
+      },
+      expected: {
+        bg: "rgb(255, 255, 255)",
+        panel: "rgb(240, 242, 245)",
+        text: "rgb(23, 33, 43)",
+        muted: "rgb(112, 132, 153)",
+        accent: "rgb(36, 129, 204)"
       }
     },
     {
@@ -87,37 +91,117 @@ test("model selector remains visible in Telegram light and dark themes", async (
         hint_color: "#8b9bb4",
         link_color: "#6ab3f3",
         button_color: "#5288c1"
+      },
+      expected: {
+        bg: "rgb(23, 33, 43)",
+        panel: "rgb(35, 46, 60)",
+        text: "rgb(245, 245, 245)",
+        muted: "rgb(139, 155, 180)",
+        accent: "rgb(106, 179, 243)"
       }
     }
   ];
 
+  // Install the Telegram mock before app.js executes: app.js captures TG once.
+  await page.addInitScript((initialThemeParams) => {
+    const handlers = {};
+    window.Telegram = {
+      WebApp: {
+        initData: "",
+        initDataUnsafe: {},
+        themeParams: { ...initialThemeParams },
+        ready: () => {},
+        expand: () => {},
+        onEvent: (name, callback) => {
+          (handlers[name] ||= []).push(callback);
+        },
+        __testEmit: (name) => {
+          for (const callback of handlers[name] || []) callback();
+        }
+      }
+    };
+  }, themes[0].params);
+
+  await page.goto("/");
+  await page.locator("#screen-vials").evaluate((el) => el.classList.add("active"));
+  await page.locator("#syringeVisualCard").evaluate((el) => { el.open = true; });
+  await page.locator("#sv-vial").fill("5");
+  await page.locator("#sv-final-volume").fill("2");
+  await page.locator("#sv-target").fill("125");
+  await page.locator("#sv-target-unit").selectOption("mcg");
+
+  const selector = page.locator("#sv-model-seg");
+  const activeButton = selector.locator("button.on").first();
+  const syringeSvg = page.locator("#sv-syringe svg");
+  const tickLabel = syringeSvg.locator(".sv-tick-label").first();
+  const marker = syringeSvg.locator(".sv-marker").first();
+
+  await expect(selector).toBeVisible();
+  await expect(activeButton).toBeVisible();
+  await expect(activeButton).toHaveAttribute("aria-pressed", "true");
+  await expect(tickLabel).toBeVisible();
+  await expect(marker).toBeVisible();
+
+  const snapshots = {};
   for (const theme of themes) {
     await page.evaluate((params) => {
-      if (!window.Telegram?.WebApp || typeof window.applyTheme !== "function") {
-        throw new Error("Telegram theme API or applyTheme() is unavailable");
+      const webApp = window.Telegram?.WebApp;
+      if (!webApp || typeof webApp.__testEmit !== "function") {
+        throw new Error("Telegram.WebApp test mock was not installed before app startup");
       }
-      window.Telegram.WebApp.themeParams = params;
-      window.applyTheme();
+      Object.assign(webApp.themeParams, params);
+      webApp.__testEmit("themeChanged");
     }, theme.params);
 
-    const selector = page.locator("#sv-model-seg");
-    const activeButton = selector.locator("button.on").first();
-    await expect(selector).toBeVisible();
-    await expect(activeButton).toBeVisible();
-    await expect(activeButton).toHaveAttribute("aria-pressed", "true");
-
-    const styles = await activeButton.evaluate((el) => {
-      const button = getComputedStyle(el);
-      const label = getComputedStyle(el.querySelector("small"));
+    // Wait for the browser to expose the expected computed styles, not a fixed delay.
+    await expect.poll(async () => page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement);
       return {
-        color: button.color,
-        backgroundColor: button.backgroundColor,
-        borderColor: button.borderColor,
-        labelColor: label.color,
-        opacity: button.opacity
+        bg: root.getPropertyValue("--bg").trim(),
+        panel: root.getPropertyValue("--panel").trim(),
+        text: root.getPropertyValue("--text").trim(),
+        muted: root.getPropertyValue("--muted").trim(),
+        accent: root.getPropertyValue("--accent").trim()
+      };
+    })).toEqual({
+      bg: theme.name === "light" ? "#ffffff" : "#17212b",
+      panel: theme.name === "light" ? "#f0f2f5" : "#232e3c",
+      text: theme.name === "light" ? "#17212b" : "#f5f5f5",
+      muted: theme.name === "light" ? "#708499" : "#8b9bb4",
+      accent: theme.name === "light" ? "#2481cc" : "#6ab3f3"
+    });
+
+    const styles = await page.evaluate(() => {
+      const button = document.querySelector("#sv-model-seg button.on");
+      const small = button?.querySelector("small");
+      const tick = document.querySelector("#sv-syringe .sv-tick-label");
+      const markerEl = document.querySelector("#sv-syringe .sv-marker");
+      const style = (el) => {
+        const computed = getComputedStyle(el);
+        return {
+          color: computed.color,
+          backgroundColor: computed.backgroundColor,
+          borderColor: computed.borderColor,
+          fill: computed.fill,
+          stroke: computed.stroke,
+          opacity: computed.opacity
+        };
+      };
+      return {
+        button: style(button),
+        small: style(small),
+        tick: style(tick),
+        marker: style(markerEl)
       };
     });
-    console.log(`Telegram ${theme.name} active model selector styles`, styles);
+
+    expect(styles.button.backgroundColor).toBe(theme.expected.panel);
+    expect(styles.button.color).toBe(theme.expected.accent);
+    expect(styles.button.borderColor).toBe(theme.expected.accent);
+    expect(styles.small.color).toBe(theme.expected.accent);
+    expect(styles.tick.fill).toBe(theme.expected.muted);
+    expect(styles.marker.fill).toBe(theme.expected.accent);
+    snapshots[theme.name] = styles;
 
     await selector.scrollIntoViewIfNeeded();
     await selector.screenshot({
@@ -125,7 +209,17 @@ test("model selector remains visible in Telegram light and dark themes", async (
       animations: "disabled",
       caret: "hide"
     });
+    await page.locator("#sv-syringe").screenshot({
+      path: `test-results/syringe-theme-${theme.name}-320px.png`,
+      animations: "disabled",
+      caret: "hide"
+    });
   }
+
+  expect(snapshots.light.button.backgroundColor).not.toBe(snapshots.dark.button.backgroundColor);
+  expect(snapshots.light.button.color).not.toBe(snapshots.dark.button.color);
+  expect(snapshots.light.tick.fill).not.toBe(snapshots.dark.tick.fill);
+  expect(snapshots.light.marker.fill).not.toBe(snapshots.dark.marker.fill);
 });
 
 test("overflow state keeps syringe marker and warnings visible", async ({ page }) => {
