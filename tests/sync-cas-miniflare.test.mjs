@@ -78,10 +78,16 @@ async function dispatchFetchWithTimeout(mf, input, init, label) {
 }
 
 async function setup() {
+  const testWranglerConfig = await readFile(path.resolve("wrangler.test.toml"), "utf8");
+  const compatibilityDate = testWranglerConfig.match(/^\\s*compatibility_date\\s*=\\s*"([^"]+)"\\s*$/m)?.[1];
+  if (!compatibilityDate) {
+    throw new Error("wrangler.test.toml must define compatibility_date");
+  }
+
   const mf = new Miniflare({
     modules: true,
     scriptPath: path.resolve("worker/index.js"),
-    compatibilityDate: "2026-11-29",
+    compatibilityDate,
     d1Databases: { DB: "sync-cas-tests" },
     bindings: {
       TELEGRAM_BOT_TOKEN: BOT_TOKEN,
