@@ -89,7 +89,7 @@ function splitSqlStatements(sql) {
     const next = sql[i + 1];
 
     if (lineComment) {
-      if (character === "\\n") {
+      if (character === "\n") {
         lineComment = false;
         statement += character;
       }
@@ -113,7 +113,7 @@ function splitSqlStatements(sql) {
         } else {
           quote = null;
         }
-      } else if (character === "\\\\" && quote !== "]" && next) {
+      } else if (character === "\\" && quote !== "]" && next) {
         statement += next;
         i += 1;
       }
