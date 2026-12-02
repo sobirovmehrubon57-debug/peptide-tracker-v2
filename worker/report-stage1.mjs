@@ -194,21 +194,30 @@ export function computeStage1(payload, options) {
       evidence: { dates: sequence.map(row => row._date), ids: sequence.map(row => row.id ?? null), site, count: sequence.length, threshold: RED_FLAGS.site_streak.threshold }
     });
   }
+  let strongestWeightWindow = null;
   for (let i = 0; i < weightEntries.length; i += 1) {
     for (let j = i + 1; j < weightEntries.length; j += 1) {
       const elapsedDays = (Date.parse(weightEntries[j].date + "T00:00:00Z") - Date.parse(weightEntries[i].date + "T00:00:00Z")) / 86400000;
       if (elapsedDays > 7) break;
       const delta = weightEntries[j].value - weightEntries[i].value;
-      if (Math.abs(delta) > RED_FLAGS.weekly_weight_change.threshold) {
-        redFlags.push({ id: RED_FLAGS.weekly_weight_change.id, evidence: {
+      const magnitude = Math.abs(delta);
+      if (magnitude > RED_FLAGS.weekly_weight_change.threshold &&
+          (!strongestWeightWindow || magnitude > strongestWeightWindow.magnitude ||
+           (magnitude === strongestWeightWindow.magnitude && weightEntries[i].date < strongestWeightWindow.startDate))) {
+        strongestWeightWindow = {
+          startDate: weightEntries[i].date,
           dates: [weightEntries[i].date, weightEntries[j].date],
           values: [weightEntries[i].value, weightEntries[j].value],
-          delta: round2(delta), elapsedDays, threshold: RED_FLAGS.weekly_weight_change.threshold
-        } });
-        i = weightEntries.length;
-        break;
+          delta: round2(delta), elapsedDays, magnitude
+        };
       }
     }
+  }
+  if (strongestWeightWindow) {
+    const { magnitude, startDate, ...evidence } = strongestWeightWindow;
+    redFlags.push({ id: RED_FLAGS.weekly_weight_change.id, evidence: {
+      ...evidence, threshold: RED_FLAGS.weekly_weight_change.threshold
+    } });
   }
   const lowSleepDates = sleepEntries.filter(item => item.value < 5).map(item => item.date);
   const lowRuns = consecutiveRuns(lowSleepDates).filter(run => run.length >= RED_FLAGS.low_sleep_streak.threshold);
