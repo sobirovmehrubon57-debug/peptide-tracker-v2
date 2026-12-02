@@ -100,6 +100,40 @@ test("anomaly fixture reports evidence, invalid done-in-future, and excludes upc
   assert.ok(RED_FLAGS.site_streak.threshold === 3);
 });
 
+test("date coincidence observation is emitted at the inclusive five-date threshold", () => {
+  const payload = basePayload();
+  for (let day = 1; day <= 5; day += 1) {
+    const date = "2026-05-" + String(day).padStart(2, "0");
+    payload.diary.push({ date, symptom: "головная боль", symptomSeverity: 1 });
+    payload.injections.push({ id: "coincidence-" + day, datetimeISO: date + "T10:00:00+03:00", status: "done", site: "left_abdomen" });
+  }
+  const result = computeStage1(payload, options);
+  assert.equal(result.redFlags.some(item => item.id === "date_coincidence"), false);
+  const observation = result.observations.find(item => item.kind === "date_coincidence");
+  assert.ok(observation);
+  assert.equal(observation.n, 5);
+  assert.equal(observation.minN, 5);
+  assert.deepEqual(observation.dates, [
+    "2026-05-01", "2026-05-02", "2026-05-03", "2026-05-04", "2026-05-05"
+  ]);
+});
+
+test("weight red flag selects the largest absolute seven-day window, then earliest start", () => {
+  const payload = basePayload();
+  payload.diary = [
+    { date: "2026-05-01", weight: 80, sleep: 7 },
+    { date: "2026-05-06", weight: 77.4, sleep: 7 },
+    { date: "2026-05-08", weight: 77.5, sleep: 7 },
+    { date: "2026-05-10", weight: 80.5, sleep: 7 }
+  ];
+  const result = computeStage1(payload, options);
+  const flags = result.redFlags.filter(item => item.id === "weekly_weight_change");
+  assert.equal(flags.length, 1);
+  assert.deepEqual(flags[0].evidence.dates, ["2026-05-01", "2026-05-06"]);
+  assert.equal(flags[0].evidence.delta, -2.6);
+  assert.equal(flags[0].evidence.elapsedDays, 5);
+});
+
 test("IANA conversion aligns UTC instants to the diary calendar date", () => {
   const payload = basePayload();
   payload.injections.push({ id: "tz", datetimeISO: "2026-05-01T23:30:00Z", status: "done", site: "left_abdomen" });
