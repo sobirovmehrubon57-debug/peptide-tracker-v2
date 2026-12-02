@@ -3,7 +3,6 @@ import { test, expect } from '@playwright/test';
 const API_ORIGIN = 'https://peptide-tracker-api.sobirovmehrubon57.workers.dev';
 
 test('reconnect does not auto-resolve or overwrite a D1 revision conflict', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop-chromium', 'This deterministic conflict lifecycle test runs once in Chromium.');
 
   let syncReads = 0;
   let syncWrites = 0;

@@ -3,7 +3,6 @@ import { test, expect } from '@playwright/test';
 const API_ORIGIN = 'https://peptide-tracker-api.sobirovmehrubon57.workers.dev';
 
 test('initial D1 sync retries automatically when connectivity returns', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop-chromium', 'This deterministic connectivity lifecycle test runs once in Chromium.');
 
   let syncReads = 0;
   let syncWrites = 0;
@@ -104,7 +103,7 @@ test('initial D1 sync retries automatically when connectivity returns', async ({
 });
 
 test('reconnect accepts an identical D1 snapshot after a committed PUT response is lost', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop-chromium', 'This deterministic sync recovery lifecycle test runs once in Chromium.');
+
 
   let syncReads = 0;
   let syncWrites = 0;
