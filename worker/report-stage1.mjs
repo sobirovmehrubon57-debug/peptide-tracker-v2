@@ -42,10 +42,11 @@ function requireOptions(options) {
   return { from, to, tz, nowMs, days: Math.round((Date.parse(to + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) / 86400000) + 1 };
 }
 
+function round2(value) { return value == null ? null : Math.round((value + Number.EPSILON) * 100) / 100; }
 function average(values) {
-  return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+  return values.length ? round2(values.reduce((sum, value) => sum + value, 0) / values.length) : null;
 }
-function pct(n, d) { return d ? n / d : null; }
+function pct(n, d) { return d ? round2(n / d) : null; }
 function consecutiveRuns(dates) {
   const sorted = [...new Set(dates)].sort();
   const runs = [];
@@ -114,7 +115,7 @@ export function computeStage1(payload, options) {
   const weightDates = new Set(weightEntries.map(item => item.date));
   const sleepDates = new Set(sleepEntries.map(item => item.date));
   const activityDates = new Set(diary.map(item => item.date));
-  const hasAny = diary.length > 0 || injectionRows.length > 0;
+  const hasAny = diaryInput.length > 0 || injectionsInput.length > 0;
   const dataQuality = {
     measurementCompleteness: hasAny ? pct(completeDates.size, days) : null,
     weightOnlyRate: hasAny ? pct([...weightDates].filter(date => !sleepDates.has(date)).length, days) : null,
@@ -132,7 +133,7 @@ export function computeStage1(payload, options) {
       start: first.value, end: last.value, delta,
       min: Math.min(...weightEntries.map(item => item.value)),
       max: Math.max(...weightEntries.map(item => item.value)),
-      trendPerWeek: elapsedDays > 0 ? delta / elapsedDays * 7 : null
+      trendPerWeek: elapsedDays > 0 ? round2(delta / (elapsedDays / 7)) : null
     };
   }
   const qualities = diary.filter(item => Number.isFinite(Number(item.mood)) && item.mood !== "" && item.mood != null)
@@ -178,22 +179,37 @@ export function computeStage1(payload, options) {
     evidence: { dates: dueRows.filter(item => item._status === "skipped").map(item => item._date), count: skipped, threshold: RED_FLAGS.skipped_injections.threshold }
   });
   const orderedInjections = [...injectionRows].sort((a,b) => a._date.localeCompare(b._date) || a._index - b._index);
-  let streak = [];
+  const siteSequences = new Map();
+  let unknownBreak = false;
   for (const item of orderedInjections) {
     const site = typeof item.site === "string" ? item.site.trim() : "";
-    if (!site) { streak = []; continue; }
-    if (streak.length && streak[streak.length - 1].site === site) streak.push(item);
-    else streak = [item];
-    if (streak.length === RED_FLAGS.site_streak.threshold) redFlags.push({
-      id: RED_FLAGS.site_streak.id, evidence: { dates: streak.map(row => row._date), ids: streak.map(row => row.id ?? null), site, count: streak.length, threshold: RED_FLAGS.site_streak.threshold }
+    if (!site) {
+      siteSequences.clear();
+      unknownBreak = true;
+      continue;
+    }
+    const sequence = siteSequences.get(site) || [];
+    sequence.push(item);
+    siteSequences.set(site, sequence);
+    if (sequence.length === RED_FLAGS.site_streak.threshold) redFlags.push({
+      id: RED_FLAGS.site_streak.id,
+      evidence: { dates: sequence.map(row => row._date), ids: sequence.map(row => row.id ?? null), site, count: sequence.length, threshold: RED_FLAGS.site_streak.threshold }
     });
   }
-  for (let i=0;i<weightEntries.length;i++) {
-    const windowEnd = Date.parse(weightEntries[i].date + "T00:00:00Z") + 6*86400000;
-    const next = weightEntries.filter(item => Date.parse(item.date + "T00:00:00Z") >= Date.parse(weightEntries[i].date + "T00:00:00Z") && Date.parse(item.date + "T00:00:00Z") <= windowEnd);
-    if (next.length >= 2 && Math.abs(next[next.length-1].value - next[0].value) > RED_FLAGS.weekly_weight_change.threshold) {
-      redFlags.push({ id: RED_FLAGS.weekly_weight_change.id, evidence: { dates: [next[0].date, next[next.length-1].date], values: [next[0].value, next[next.length-1].value], delta: next[next.length-1].value-next[0].value, threshold: RED_FLAGS.weekly_weight_change.threshold } });
-      break;
+  for (let i = 0; i < weightEntries.length; i += 1) {
+    for (let j = i + 1; j < weightEntries.length; j += 1) {
+      const elapsedDays = (Date.parse(weightEntries[j].date + "T00:00:00Z") - Date.parse(weightEntries[i].date + "T00:00:00Z")) / 86400000;
+      if (elapsedDays > 7) break;
+      const delta = weightEntries[j].value - weightEntries[i].value;
+      if (Math.abs(delta) > RED_FLAGS.weekly_weight_change.threshold) {
+        redFlags.push({ id: RED_FLAGS.weekly_weight_change.id, evidence: {
+          dates: [weightEntries[i].date, weightEntries[j].date],
+          values: [weightEntries[i].value, weightEntries[j].value],
+          delta: round2(delta), elapsedDays, threshold: RED_FLAGS.weekly_weight_change.threshold
+        } });
+        i = weightEntries.length;
+        break;
+      }
     }
   }
   const lowSleepDates = sleepEntries.filter(item => item.value < 5).map(item => item.date);
@@ -224,7 +240,7 @@ export function computeStage1(payload, options) {
     }
   }
 
-  if (sharedDates.length) observations.push({ id: "date_coincidence", kind: "date_coincidence", dates: sharedDates, n: sharedDates.length, minN: 5 });
+  if (sharedDates.length >= 5) observations.push({ id: "date_coincidence", kind: "date_coincidence", dates: sharedDates, n: sharedDates.length, minN: 5 });
   const siteRuns = [];
   let siteRun = [];
   for (const item of orderedInjections) {
