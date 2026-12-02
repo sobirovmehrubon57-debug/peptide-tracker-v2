@@ -1,6 +1,6 @@
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const OBSERVATION_KINDS = Object.freeze([
-  "date_coincidence", "streak_site", "weekend_skips", "linear_weight_trend"
+  "date_coincidence", "weekend_skips", "linear_weight_trend"
 ]);
 
 export const RED_FLAGS = Object.freeze({
@@ -243,16 +243,6 @@ export function computeStage1(payload, options) {
   }
 
   if (sharedDates.length >= 5) observations.push({ id: "date_coincidence", kind: "date_coincidence", dates: sharedDates, n: sharedDates.length, minN: 5 });
-  const siteRuns = [];
-  let siteRun = [];
-  for (const item of orderedInjections) {
-    const site = typeof item.site === "string" ? item.site.trim() : "";
-    if (!site) { siteRun = []; continue; }
-    if (siteRun.length && siteRun[siteRun.length-1].site === site) siteRun.push({ site, date: item._date, id: item.id ?? null });
-    else siteRun = [{ site, date: item._date, id: item.id ?? null }];
-    if (siteRun.length === 3) siteRuns.push([...siteRun]);
-  }
-  if (siteRuns.length) observations.push({ id: "site_streak", kind: "streak_site", dates: siteRuns.flat().map(item=>item.date), ids: siteRuns.flat().map(item=>item.id), n: siteRuns.reduce((m,run)=>Math.max(m,run.length),0), minN: 3 });
   const skippedWeekendDates = dueRows.filter(item => item._status === "skipped" && [0,6].includes(new Date(item._date + "T00:00:00Z").getUTCDay())).map(item=>item._date);
   if (skippedWeekendDates.length) observations.push({ id: "weekend_skips", kind: "weekend_skips", dates: skippedWeekendDates, n: skippedWeekendDates.length, minN: 1 });
   if (weight && weight.trendPerWeek != null) observations.push({ id: "linear_weight_trend", kind: "linear_weight_trend", dates: [weightEntries[0].date, weightEntries[weightEntries.length-1].date], n: weight.trendPerWeek, minN: null });
