@@ -1,5 +1,5 @@
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const VALID_OBSERVATION_KINDS = Object.freeze([
+export const OBSERVATION_KINDS = Object.freeze([
   "date_coincidence", "streak_site", "weekend_skips", "linear_weight_trend"
 ]);
 
@@ -154,6 +154,7 @@ export function computeStage1(payload, options) {
   } : null;
 
   const symptomEntries = diary.filter(item => typeof item.symptom === "string" && item.symptom.trim());
+  const severityEntries = diary.filter(item => item.symptomSeverity !== "" && item.symptomSeverity != null && Number.isFinite(Number(item.symptomSeverity)));
   const bySymptom = new Map();
   for (const item of symptomEntries) {
     const name = item.symptom.trim();
@@ -162,8 +163,7 @@ export function computeStage1(payload, options) {
     if (Number.isFinite(Number(item.symptomSeverity)) && item.symptomSeverity !== "" && item.symptomSeverity != null) current.severity.push(Number(item.symptomSeverity));
     bySymptom.set(name, current);
   }
-  const severityValues = symptomEntries.map(item => Number(item.symptomSeverity))
-    .filter(value => Number.isFinite(value));
+  const severityValues = severityEntries.map(item => Number(item.symptomSeverity));
   const symptoms = symptomEntries.length || severityValues.length ? {
     top: [...bySymptom.values()].map(item => ({ name: item.name, count: item.count, avgSeverity: average(item.severity) }))
       .sort((a,b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, 3),
@@ -200,7 +200,7 @@ export function computeStage1(payload, options) {
   const lowRuns = consecutiveRuns(lowSleepDates).filter(run => run.length >= RED_FLAGS.low_sleep_streak.threshold);
   for (const run of lowRuns) redFlags.push({ id: RED_FLAGS.low_sleep_streak.id, evidence: { dates: run, count: run.length, threshold: RED_FLAGS.low_sleep_streak.threshold } });
   if (severityValues.some(value => value >= RED_FLAGS.high_symptom_severity.threshold)) {
-    const entries = diary.filter(item => Number(item.symptomSeverity) >= RED_FLAGS.high_symptom_severity.threshold);
+    const entries = severityEntries.filter(item => Number(item.symptomSeverity) >= RED_FLAGS.high_symptom_severity.threshold);
     redFlags.push({ id: RED_FLAGS.high_symptom_severity.id, evidence: { dates: entries.map(item => item.date), count: entries.length, threshold: RED_FLAGS.high_symptom_severity.threshold } });
   }
   const symptomDates = new Set(symptomEntries.map(item => item.date));
@@ -209,14 +209,20 @@ export function computeStage1(payload, options) {
   if (sharedDates.length >= RED_FLAGS.date_coincidence.threshold) redFlags.push({
     id: RED_FLAGS.date_coincidence.id, evidence: { dates: sharedDates, count: sharedDates.length, threshold: RED_FLAGS.date_coincidence.threshold }
   });
-  const measuredDates = new Set([...weightDates, ...sleepDates]);
-  const missingDates = [];
-  for (let offset=0;offset<days;offset++) {
-    const date = new Date(Date.parse(from + "T00:00:00Z") + offset*86400000).toISOString().slice(0,10);
-    if (!measuredDates.has(date)) missingDates.push(date);
+  const missingRuns = [];
+  if (diary.length) {
+    for (const [metric, presentDates] of [["weight", weightDates], ["sleep", sleepDates]]) {
+      const missingDates = [];
+      for (let offset = 0; offset < days; offset += 1) {
+        const date = new Date(Date.parse(from + "T00:00:00Z") + offset * 86400000).toISOString().slice(0, 10);
+        if (!presentDates.has(date)) missingDates.push(date);
+      }
+      for (const run of consecutiveRuns(missingDates).filter(run => run.length > RED_FLAGS.missing_measurements.threshold)) {
+        missingRuns.push({ metric, dates: run });
+        redFlags.push({ id: RED_FLAGS.missing_measurements.id, evidence: { metric, dates: run, count: run.length, threshold: RED_FLAGS.missing_measurements.threshold } });
+      }
+    }
   }
-  const missingRuns = diary.length ? consecutiveRuns(missingDates).filter(run => run.length > RED_FLAGS.missing_measurements.threshold) : [];
-  for (const run of missingRuns) redFlags.push({ id: RED_FLAGS.missing_measurements.id, evidence: { dates: run, count: run.length, threshold: RED_FLAGS.missing_measurements.threshold } });
 
   if (sharedDates.length) observations.push({ id: "date_coincidence", kind: "date_coincidence", dates: sharedDates, n: sharedDates.length, minN: 5 });
   const siteRuns = [];
