@@ -8,3 +8,7 @@
 - Invalid diary dates are retained in data-quality diagnostics by their original payload-array index.
 - A populated payload with no records inside the requested period yields zero completeness/activity rates; a truly empty payload yields null rates.
 - Period boundaries are inclusive after conversion of injection instants into the requested IANA time zone.
+
+- Site rotation is represented only as a red flag; site streaks are not duplicated in observations.
+- Observations contain only non-threshold facts: endpoint weight trend, weekend skips, and date coincidence when at least five distinct dates match. Date coincidence is not a red-flag threshold.
+- When multiple rapid-weight-change windows qualify, emit one weight red flag with the largest absolute delta; ties choose the earliest start date.
