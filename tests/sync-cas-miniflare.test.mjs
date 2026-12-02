@@ -1,0 +1,214 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { webcrypto } from "node:crypto";
+import { Miniflare } from "miniflare";
+import { reminderQueueSyncStatements } from "../worker/index.js";
+
+const BOT_TOKEN = "123456:MINIFLARE_TEST_TOKEN";
+const USER_ID = "987654321";
+const APP_ORIGIN = "https://sobirovmehrubon57-debug.github.io";
+
+async function signedInitData(userId = Number(USER_ID)) {
+  const params = new URLSearchParams();
+  params.set("auth_date", String(Math.floor(Date.now() / 1000)));
+  params.set("query_id", "miniflare-cas-test");
+  params.set("user", JSON.stringify({ id: userId }));
+  const dataCheckString = [...params.entries()]
+    .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
+    .map(([key, value]) => key + "=" + value)
+    .join("\n");
+  const tokenKey = await webcrypto.subtle.importKey(
+    "raw", new TextEncoder().encode("WebAppData"),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const secretKey = await webcrypto.subtle.sign(
+    "HMAC", tokenKey, new TextEncoder().encode(BOT_TOKEN)
+  );
+  const validationKey = await webcrypto.subtle.importKey(
+    "raw", secretKey, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const hash = await webcrypto.subtle.sign(
+    "HMAC", validationKey, new TextEncoder().encode(dataCheckString)
+  );
+  params.set("hash", [...new Uint8Array(hash)].map(byte => byte.toString(16).padStart(2, "0")).join(""));
+  return params.toString();
+}
+
+function payload(injectionId, datetimeEpochMs = Date.now() + 60 * 60 * 1000) {
+  return {
+    v: 4,
+    peptides: [],
+    injections: [{
+      id: injectionId,
+      status: "pending",
+      datetimeEpochMs,
+      datetimeISO: "2026-12-02T18:00:00",
+      peptideName: "CAS test item",
+      dose: 1,
+      unit: "mg"
+    }],
+    settings: { remindersEnabled: true, reminderMinutesBefore: 15 },
+    vials: [],
+    courses: [],
+    templates: [],
+    diary: []
+  };
+}
+
+async function setup() {
+  const mf = new Miniflare({
+    modules: true,
+    scriptPath: path.resolve("worker/index.js"),
+    compatibilityDate: "2026-11-29",
+    d1Databases: { DB: "sync-cas-tests" },
+    bindings: {
+      TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+      APP_ORIGIN
+    }
+  });
+  const db = await mf.getD1Database("DB");
+  for (const migration of [
+    "migrations/0001_create_user_state.sql",
+    "migrations/0002_add_user_state_deleted_at.sql",
+    "migrations/0004_create_reminder_queue.sql"
+  ]) {
+    await db.exec(await readFile(path.resolve(migration), "utf8"));
+  }
+  return { mf, db };
+}
+
+async function seedState(db, value, revision = 1) {
+  await db.prepare(
+    "INSERT INTO user_state (telegram_user_id, payload_json, revision, updated_at) VALUES (?1, ?2, ?3, ?4)"
+  ).bind(USER_ID, JSON.stringify(value), revision, Math.floor(Date.now() / 1000)).run();
+}
+
+async function seedQueueRow(db, injectionId = "old-reminder") {
+  const now = Date.now();
+  await db.prepare(
+    "INSERT INTO reminder_queue (telegram_user_id, injection_id, scheduled_at_ms, notify_at_ms, status, attempts, updated_at_ms) " +
+    "VALUES (?1, ?2, ?3, ?4, 'sent', 1, ?5)"
+  ).bind(USER_ID, injectionId, now - 1000, now - 2000, now).run();
+}
+
+async function readQueue(db) {
+  const result = await db.prepare(
+    "SELECT injection_id, status, attempts FROM reminder_queue WHERE telegram_user_id = ?1 ORDER BY injection_id"
+  ).bind(USER_ID).all();
+  return result.results;
+}
+
+function casUpdate(db, serialized, nextRevision, expectedRevision) {
+  return db.prepare(
+    "UPDATE user_state SET payload_json = ?1, revision = ?2, updated_at = ?3, deleted_at = NULL " +
+    "WHERE telegram_user_id = ?4 AND revision = ?5"
+  ).bind(serialized, nextRevision, Math.floor(Date.now() / 1000), USER_ID, expectedRevision);
+}
+
+test("A: losing CAS with a different payload has no reminder UPSERT or PRUNE side effects", async () => {
+  const { mf, db } = await setup();
+  try {
+    const winner = payload("winner-reminder");
+    const loser = payload("loser-reminder");
+    const winnerJson = JSON.stringify(winner);
+    const loserJson = JSON.stringify(loser);
+    await seedState(db, winner, 2);
+    await seedQueueRow(db);
+
+    const results = await db.batch([
+      casUpdate(db, loserJson, 2, 1),
+      ...reminderQueueSyncStatements(db, USER_ID, Date.now(), 2, loserJson)
+    ]);
+
+    assert.equal(results[0].meta.changes, 0, "losing CAS must update zero rows");
+    assert.deepEqual(await readQueue(db), [
+      { injection_id: "old-reminder", status: "sent", attempts: 1 }
+    ]);
+    const stored = await db.prepare(
+      "SELECT payload_json, revision FROM user_state WHERE telegram_user_id = ?1"
+    ).bind(USER_ID).first();
+    assert.equal(stored.payload_json, winnerJson);
+    assert.equal(stored.revision, 2);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("B: winning CAS atomically syncs reminder queue to the accepted payload", async () => {
+  const { mf, db } = await setup();
+  try {
+    const initial = payload("old-pending");
+    const accepted = payload("accepted-pending");
+    const acceptedJson = JSON.stringify(accepted);
+    await seedState(db, initial, 1);
+    await seedQueueRow(db);
+
+    const results = await db.batch([
+      casUpdate(db, acceptedJson, 2, 1),
+      ...reminderQueueSyncStatements(db, USER_ID, Date.now(), 2, acceptedJson)
+    ]);
+
+    assert.equal(results[0].meta.changes, 1);
+    assert.deepEqual(await readQueue(db), [
+      { injection_id: "accepted-pending", status: "pending", attempts: 0 }
+    ]);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("C: SQL error rolls back CAS and all reminder queue changes in the D1 batch", async () => {
+  const { mf, db } = await setup();
+  try {
+    const initial = payload("initial-pending");
+    const accepted = payload("accepted-pending");
+    const acceptedJson = JSON.stringify(accepted);
+    await seedState(db, initial, 1);
+    await seedQueueRow(db);
+
+    await assert.rejects(db.batch([
+      casUpdate(db, acceptedJson, 2, 1),
+      ...reminderQueueSyncStatements(db, USER_ID, Date.now(), 2, acceptedJson),
+      db.prepare("INSERT INTO table_that_does_not_exist (value) VALUES (1)")
+    ]));
+
+    const stored = await db.prepare(
+      "SELECT payload_json, revision FROM user_state WHERE telegram_user_id = ?1"
+    ).bind(USER_ID).first();
+    assert.equal(stored.payload_json, JSON.stringify(initial));
+    assert.equal(stored.revision, 1);
+    assert.deepEqual(await readQueue(db), [
+      { injection_id: "old-reminder", status: "sent", attempts: 1 }
+    ]);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("D: stale HTTP PUT returns 409 and leaves reminder queue unchanged", async () => {
+  const { mf, db } = await setup();
+  try {
+    const accepted = payload("server-reminder");
+    await seedState(db, accepted, 2);
+    await seedQueueRow(db);
+    const before = await readQueue(db);
+    const initData = await signedInitData();
+
+    const response = await mf.dispatchFetch("https://example.workers.dev/api/v1/sync", {
+      method: "PUT",
+      headers: {
+        Authorization: "tma " + initData,
+        "Content-Type": "application/json",
+        Origin: APP_ORIGIN
+      },
+      body: JSON.stringify({ revision: 1, payload: payload("stale-client-reminder") })
+    });
+
+    assert.equal(response.status, 409);
+    assert.deepEqual(await readQueue(db), before);
+  } finally {
+    await mf.dispose();
+  }
+});
