@@ -180,12 +180,10 @@ export function computeStage1(payload, options) {
   });
   const orderedInjections = [...injectionRows].sort((a,b) => a._date.localeCompare(b._date) || a._index - b._index);
   const siteSequences = new Map();
-  let unknownBreak = false;
   for (const item of orderedInjections) {
     const site = typeof item.site === "string" ? item.site.trim() : "";
     if (!site) {
       siteSequences.clear();
-      unknownBreak = true;
       continue;
     }
     const sequence = siteSequences.get(site) || [];
@@ -222,7 +220,6 @@ export function computeStage1(payload, options) {
   const symptomDates = new Set(symptomEntries.map(item => item.date));
   const injectionDates = new Set(injectionRows.map(item => item._date));
   const sharedDates = [...symptomDates].filter(date => injectionDates.has(date)).sort();
-  const missingRuns = [];
   if (diary.length) {
     for (const [metric, presentDates] of [["weight", weightDates], ["sleep", sleepDates]]) {
       const missingDates = [];
@@ -231,7 +228,6 @@ export function computeStage1(payload, options) {
         if (!presentDates.has(date)) missingDates.push(date);
       }
       for (const run of consecutiveRuns(missingDates).filter(run => run.length > RED_FLAGS.missing_measurements.threshold)) {
-        missingRuns.push({ metric, dates: run });
         redFlags.push({ id: RED_FLAGS.missing_measurements.id, evidence: { metric, dates: run, count: run.length, threshold: RED_FLAGS.missing_measurements.threshold } });
       }
     }
