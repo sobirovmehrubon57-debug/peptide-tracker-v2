@@ -126,6 +126,23 @@
   if (!root.document) return;
   var button = root.document.getElementById('btnPrintReport');
   if (!button) return;
+
+  var telegramWebApp = root.Telegram && root.Telegram.WebApp;
+  var isTelegram = !!(telegramWebApp && telegramWebApp.platform && telegramWebApp.platform !== 'unknown');
+
+  if (isTelegram) {
+    button.textContent = 'PDF-отчёт (скоро)';
+    button.onclick = function () {
+      var message = 'Отправка PDF-отчёта временно недоступна. Функция находится в разработке.';
+      if (typeof telegramWebApp.showAlert === 'function') {
+        telegramWebApp.showAlert(message);
+      } else if (typeof toast === 'function') {
+        toast(message);
+      }
+    };
+    return;
+  }
+
   button.onclick = function () {
     try {
       if (typeof renderStats === 'function') renderStats();
