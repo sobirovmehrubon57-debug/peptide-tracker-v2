@@ -7,10 +7,12 @@
     "test:math": "node --test tests/pk-math.test.mjs",
     "test:reminders": "node --experimental-default-type=module --test tests/telegram-reminders.test.mjs",
     "test:diary": "node --test scripts/diary-journal.test.mjs",
-    "test:syringe": "node --test tests/syringe-core.test.mjs tests/syringe-view.test.mjs"
+    "test:syringe": "node --test tests/syringe-core.test.mjs tests/syringe-view.test.mjs",
+    "test:sync-cas": "node --test --test-timeout=15000 tests/sync-cas-miniflare.test.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",
-    "axe-core": "4.14.1"
+    "axe-core": "4.14.1",
+    "miniflare": "4.20260730.0"
   }
 }

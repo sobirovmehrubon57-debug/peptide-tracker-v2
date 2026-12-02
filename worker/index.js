@@ -138,7 +138,7 @@ export function formatReminderMessage(injection) {
     name + "\nДоза: " + doseText + "\nВремя: " + dateText;
 }
 
-function reminderQueueSyncStatements(db, userId, nowMs) {
+export function reminderQueueSyncStatements(db, userId, nowMs, acceptedRevision, acceptedPayloadJson) {
   const upsert = db.prepare(
     "INSERT INTO reminder_queue (telegram_user_id, injection_id, scheduled_at_ms, notify_at_ms, status, attempts, updated_at_ms) " +
     "SELECT state.telegram_user_id, json_extract(item.value, '$.id'), CAST(json_extract(item.value, '$.datetimeEpochMs') AS INTEGER), " +
@@ -147,6 +147,7 @@ function reminderQueueSyncStatements(db, userId, nowMs) {
     "'pending', 0, ?2 " +
     "FROM user_state AS state, json_each(state.payload_json, '$.injections') AS item " +
     "WHERE state.telegram_user_id = ?1 AND state.deleted_at IS NULL " +
+    "AND state.revision = ?3 AND state.payload_json = ?4 " +
     "AND COALESCE(json_extract(state.payload_json, '$.settings.remindersEnabled'), 1) != 0 " +
     "AND json_extract(item.value, '$.status') = 'pending' " +
     "AND json_extract(item.value, '$.id') IS NOT NULL " +
@@ -163,12 +164,16 @@ function reminderQueueSyncStatements(db, userId, nowMs) {
     "last_error = CASE WHEN reminder_queue.scheduled_at_ms != excluded.scheduled_at_ms THEN NULL ELSE reminder_queue.last_error END, " +
     "updated_at_ms = excluded.updated_at_ms " +
     "WHERE reminder_queue.scheduled_at_ms != excluded.scheduled_at_ms OR reminder_queue.notify_at_ms != excluded.notify_at_ms"
-  ).bind(userId, nowMs);
+  ).bind(userId, nowMs, acceptedRevision, acceptedPayloadJson);
 
   const prune = db.prepare(
-    "DELETE FROM reminder_queue WHERE telegram_user_id = ?1 AND NOT EXISTS (" +
+    "DELETE FROM reminder_queue WHERE telegram_user_id = ?1 AND EXISTS (" +
+    "SELECT 1 FROM user_state AS accepted WHERE accepted.telegram_user_id = ?1 " +
+    "AND accepted.revision = ?3 AND accepted.payload_json = ?4 AND accepted.deleted_at IS NULL) " +
+    "AND NOT EXISTS (" +
     "SELECT 1 FROM user_state AS state, json_each(state.payload_json, '$.injections') AS item " +
     "WHERE state.telegram_user_id = ?1 AND state.deleted_at IS NULL " +
+    "AND state.revision = ?3 AND state.payload_json = ?4 " +
     "AND COALESCE(json_extract(state.payload_json, '$.settings.remindersEnabled'), 1) != 0 " +
     "AND json_extract(item.value, '$.id') = reminder_queue.injection_id " +
     "AND json_extract(item.value, '$.status') = 'pending' " +
@@ -177,7 +182,7 @@ function reminderQueueSyncStatements(db, userId, nowMs) {
     "AND NOT EXISTS (SELECT 1 FROM json_each(state.payload_json, '$.courses') AS course " +
     "WHERE json_extract(course.value, '$.id') = json_extract(item.value, '$.courseId') " +
     "AND json_extract(course.value, '$.paused') = 1))"
-  ).bind(userId, nowMs);
+  ).bind(userId, nowMs, acceptedRevision, acceptedPayloadJson);
   return [upsert, prune];
 }
 
@@ -437,7 +442,7 @@ async function handleSync(request, env, origin, allowedOrigin) {
     ).bind(identity.userId, serialized, nextRevision, now);
   const batch = await env.DB.batch([
     stateWrite,
-    ...reminderQueueSyncStatements(env.DB, identity.userId, now * 1000)
+    ...reminderQueueSyncStatements(env.DB, identity.userId, now * 1000, nextRevision, serialized)
   ]);
   const result = batch[0];
 
