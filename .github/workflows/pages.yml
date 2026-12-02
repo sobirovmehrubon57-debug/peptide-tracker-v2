@@ -29,7 +29,7 @@ jobs:
           node-version: 22
           package-manager-cache: false
       - name: Install Miniflare for local D1 integration tests
-        run: npm install --no-save --no-package-lock miniflare@5.20261127.1-beta
+        run: npm install --no-save --no-package-lock miniflare@4.20260730.0
       - name: Test Worker sync CAS and reminder queue isolation with Miniflare D1
         run: npm run test:sync-cas
       - name: Validate HTML and local assets
