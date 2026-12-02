@@ -77,6 +77,111 @@ async function dispatchFetchWithTimeout(mf, input, init, label) {
   }
 }
 
+function splitSqlStatements(sql) {
+  const statements = [];
+  let statement = "";
+  let quote = null;
+  let lineComment = false;
+  let blockComment = false;
+
+  for (let i = 0; i < sql.length; i += 1) {
+    const character = sql[i];
+    const next = sql[i + 1];
+
+    if (lineComment) {
+      if (character === "\\n") {
+        lineComment = false;
+        statement += character;
+      }
+      continue;
+    }
+
+    if (blockComment) {
+      if (character === "*" && next === "/") {
+        blockComment = false;
+        i += 1;
+      }
+      continue;
+    }
+
+    if (quote) {
+      statement += character;
+      if (character === quote) {
+        if (next === quote) {
+          statement += next;
+          i += 1;
+        } else {
+          quote = null;
+        }
+      } else if (character === "\\\\" && quote !== "]" && next) {
+        statement += next;
+        i += 1;
+      }
+      continue;
+    }
+
+    if (character === "-" && next === "-") {
+      lineComment = true;
+      i += 1;
+      continue;
+    }
+    if (character === "/" && next === "*") {
+      blockComment = true;
+      i += 1;
+      continue;
+    }
+    if (character === "'" || character === '"' || character === "`") {
+      quote = character;
+      statement += character;
+      continue;
+    }
+    if (character === "[") {
+      quote = "]";
+      statement += character;
+      continue;
+    }
+    if (character === ";") {
+      if (statement.trim()) statements.push(statement.trim());
+      statement = "";
+      continue;
+    }
+
+    statement += character;
+  }
+
+  if (quote || blockComment) {
+    throw new Error("Unterminated SQL quote or block comment in migration");
+  }
+  if (statement.trim()) statements.push(statement.trim());
+  return statements;
+}
+
+async function applyMigration(db, migration, sql) {
+  const statements = splitSqlStatements(sql);
+  if (statements.length === 0) {
+    throw new Error(`Migration contains no SQL statements: ${migration}`);
+  }
+
+  for (const [index, statement] of statements.entries()) {
+    console.log("[MIGRATION-STATEMENT]", JSON.stringify({
+      migration,
+      index: index + 1,
+      count: statements.length,
+      head: statement.slice(0, 60)
+    }));
+    try {
+      await db.prepare(statement).run();
+    } catch (error) {
+      console.error("[MIGRATION-STATEMENT-FAILED]", JSON.stringify({
+        migration,
+        index: index + 1,
+        statement
+      }), error);
+      throw error;
+    }
+  }
+}
+
 async function setup() {
   const testWranglerConfig = await readFile(path.resolve("wrangler.test.toml"), "utf8");
   const compatibilityDate = testWranglerConfig.match(/^\s*compatibility_date\s*=\s*"([^"]+)"\s*$/m)?.[1];
@@ -110,7 +215,7 @@ async function setup() {
       codes60to90: [...sql.slice(60, 90)].map(character => character.charCodeAt(0)),
       sha256: createHash("sha256").update(sql).digest("hex")
     }));
-    await db.exec(sql);
+    await applyMigration(db, migration, sql);
   }
   return { mf, db };
 }
