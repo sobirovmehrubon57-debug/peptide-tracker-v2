@@ -42,3 +42,91 @@ test('PDF print document contains real journal rows and escapes user content', (
   assert.match(html, /Журнал инъекций — все записи/);
   assert.match(html, /5 mg/);
 });
+
+
+function createReportTestEnvironment(options = {}) {
+  const calls = { open: 0, createElement: 0, alert: [], toast: [], print: 0, writtenHtml: '' };
+  const button = { textContent: '🖨 Печать / сохранить отчёт в PDF', onclick: null };
+  const printDocument = {
+    open() {},
+    write(html) { calls.writtenHtml = html; },
+    close() {}
+  };
+  const printWindow = {
+    document: printDocument,
+    focus() {},
+    print() { calls.print += 1; }
+  };
+  const root = {
+    Telegram: options.telegram ? { WebApp: options.telegram } : undefined,
+    document: {
+      getElementById(id) {
+        if (id === 'btnPrintReport') return button;
+        if (id === 'weightCanvas') return null;
+        return null;
+      },
+      createElement() {
+        calls.createElement += 1;
+        throw new Error('iframe must not be created in this test');
+      },
+      body: { appendChild() {} }
+    },
+    open() {
+      calls.open += 1;
+      return printWindow;
+    },
+    setTimeout(callback) { callback(); }
+  };
+  const context = {
+    window: root,
+    globalThis: root,
+    Intl,
+    Date,
+    Map,
+    Number,
+    String,
+    Array,
+    renderStats() {},
+    peptides: [],
+    injections: [],
+    diary: [],
+    toast(message) { calls.toast.push(message); }
+  };
+  vm.runInNewContext(source, context);
+  return { button, calls };
+}
+
+test('Telegram Mini App shows a notice instead of opening a blank print window even when initData is empty', () => {
+  const { button, calls } = createReportTestEnvironment({
+    telegram: { platform: 'ios', initData: '', showAlert(message) { calls.alert.push(message); } }
+  });
+  assert.equal(button.textContent, 'PDF-отчёт (скоро)');
+  button.onclick();
+  assert.equal(calls.alert.length, 1);
+  assert.match(calls.alert[0], /Отправка PDF-отчёта временно недоступна/);
+  assert.equal(calls.open, 0);
+  assert.equal(calls.createElement, 0);
+});
+
+test('Telegram Mini App falls back to toast when showAlert is unavailable', () => {
+  const { button, calls } = createReportTestEnvironment({
+    telegram: { platform: 'android', initData: '', showAlert: undefined }
+  });
+  button.onclick();
+  assert.equal(calls.toast.length, 1);
+  assert.match(calls.toast[0], /Функция находится в разработке/);
+  assert.equal(calls.open, 0);
+  assert.equal(calls.createElement, 0);
+});
+
+test('ordinary browser keeps the existing print flow and original button label', () => {
+  const { button, calls } = createReportTestEnvironment({
+    telegram: { platform: 'unknown', initData: '' }
+  });
+  assert.equal(button.textContent, '🖨 Печать / сохранить отчёт в PDF');
+  button.onclick();
+  assert.equal(calls.open, 1);
+  assert.equal(calls.createElement, 0);
+  assert.equal(calls.print, 1);
+  assert.match(calls.writtenHtml, /Peptide Tracker — персональный отчёт/);
+});
