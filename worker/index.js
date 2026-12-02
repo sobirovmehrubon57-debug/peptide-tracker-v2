@@ -1193,10 +1193,22 @@ export default {
 
     if (url.pathname === "/health" && request.method === "GET") {
       try {
+        if (!env.DB) throw new Error("database_binding_missing");
         await env.DB.prepare("SELECT 1 AS ok").first();
-        return jsonResponse({ ok: true, service: "peptide-tracker-api", database: "connected" }, 200, origin, allowedOrigin);
+        return jsonResponse({
+          ok: true,
+          worker: true,
+          d1: true,
+          service: "peptide-tracker-api",
+          database: "connected"
+        }, 200, origin, allowedOrigin);
       } catch {
-        return jsonResponse({ ok: false, error: "database_unavailable" }, 503, origin, allowedOrigin);
+        return jsonResponse({
+          ok: false,
+          worker: true,
+          d1: false,
+          error: "database_unavailable"
+        }, 503, origin, allowedOrigin);
       }
     }
 
