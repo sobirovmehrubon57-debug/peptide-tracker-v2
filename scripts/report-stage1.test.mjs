@@ -23,16 +23,16 @@ function anomalyMonth() {
     if (["2026-05-10", "2026-05-11", "2026-05-12"].includes(item.date)) return { ...item, sleep: 4.2 };
     if (item.date === "2026-05-09") return { ...item, weight: 80 };
     if (item.date === "2026-05-15") return { ...item, weight: 77.5 };
-    if (item.date === "2026-05-16") return { ...item, symptom: "головная боль", symptomSeverity: 4 };
-    if (item.date === "2026-05-23") return { ...item, symptom: "головная боль", symptomSeverity: 2 };
+    if (item.date === "2026-05-18") return { ...item, symptom: "головная боль", symptomSeverity: 4 };
+    if (item.date === "2026-05-19") return { ...item, symptom: "головная боль", symptomSeverity: 2 };
     return item;
   });
   payload.injections = [
     { id: "a", datetimeISO: "2026-05-08T10:00:00+03:00", status: "done", site: "left_abdomen" },
     { id: "b", datetimeISO: "2026-05-09T10:00:00+03:00", status: "done", site: "left_abdomen" },
     { id: "c", datetimeISO: "2026-05-10T10:00:00+03:00", status: "done", site: "left_abdomen" },
-    { id: "d", datetimeISO: "2026-05-16T10:00:00+03:00", status: "skipped", site: "right_thigh" },
-    { id: "e", datetimeISO: "2026-05-23T10:00:00+03:00", status: "skipped", site: "right_thigh" },
+    { id: "d", datetimeISO: "2026-05-18T10:00:00+03:00", status: "skipped", site: "right_thigh" },
+    { id: "e", datetimeISO: "2026-05-19T10:00:00+03:00", status: "skipped", site: "right_thigh" },
     { id: "f", datetimeISO: "2026-05-25T10:00:00+03:00", status: "pending", site: "left_arm" },
     { id: "g", datetimeISO: "2026-05-27T10:00:00+03:00", status: "done", site: "right_arm" }
   ];
@@ -97,6 +97,8 @@ test("anomaly fixture reports evidence, invalid done-in-future, and excludes upc
   assert.deepEqual(weightFlag.evidence.dates, ["2026-05-09", "2026-05-15"]);
   assert.equal(weightFlag.evidence.elapsedDays, 6);
   assert.equal(result.weight.trendPerWeek, -0.21);
+  assert.equal(ids.length, 6);
+  assert.deepEqual(result.observations.map(item => item.kind), ["linear_weight_trend"]);
   assert.ok(RED_FLAGS.site_streak.threshold === 3);
 });
 
