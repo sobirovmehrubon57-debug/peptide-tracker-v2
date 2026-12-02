@@ -233,7 +233,6 @@ export function computeStage1(payload, options) {
   if (skippedWeekendDates.length) observations.push({ id: "weekend_skips", kind: "weekend_skips", dates: skippedWeekendDates, n: skippedWeekendDates.length, minN: 1 });
   if (weight && weight.trendPerWeek != null) observations.push({ id: "linear_weight_trend", kind: "linear_weight_trend", dates: [weightEntries[0].date, weightEntries[weightEntries.length-1].date], n: weight.trendPerWeek, minN: null });
 
-  if (!VALID_OBSERVATION_KINDS.includes(...[])) throw new Error("unreachable");
   return {
     period: { from, to, days },
     dataQuality,
