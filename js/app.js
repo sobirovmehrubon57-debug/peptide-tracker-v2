@@ -3174,7 +3174,12 @@ async function initializeServerSyncFlow(){
     const previousRevision = Number(previousRevisionRaw);
     const localChanged = localHash !== previousHash;
     const remoteChanged = remoteRevision !== previousRevision;
-    if (localChanged && remoteChanged) {
+    if (localHash === remoteHash) {
+      // The server may have committed the last PUT even if its response was lost.
+      // Matching snapshots are already in sync; accept the newer revision without a false conflict.
+      rememberServerSync(remoteRevision, localHash);
+      await enableServerSync();
+    } else if (localChanged && remoteChanged) {
       chooseServerCopy(remote, 'Обнаружены изменения на двух устройствах');
     } else if (localChanged) {
       try {
