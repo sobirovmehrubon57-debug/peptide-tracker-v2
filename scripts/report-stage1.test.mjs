@@ -1,0 +1,99 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { computeStage1, RED_FLAGS } from "../worker/report-stage1.mjs";
+
+const options = { from: "2026-05-01", to: "2026-05-31", tz: "Europe/Moscow", now: "2026-06-01T00:00:00.000Z" };
+const basePayload = () => ({ peptides: [], injections: [], diary: [] });
+
+function fullMonth() {
+  const payload = basePayload();
+  for (let day = 1; day <= 31; day += 1) {
+    const date = "2026-05-" + String(day).padStart(2, "0");
+    payload.diary.push({ date, weight: 80 - day * 0.03, sleep: 7.5, mood: null, symptom: "", symptomSeverity: null });
+  }
+  for (const day of [2, 9, 16, 23, 30]) {
+    payload.injections.push({ id: "dose-" + day, datetimeISO: "2026-05-" + String(day).padStart(2, "0") + "T10:00:00+03:00", status: "done", site: ["left_abdomen", "right_abdomen", "left_thigh", "right_thigh", "left_arm"][Math.floor(day / 7)] });
+  }
+  return payload;
+}
+
+function anomalyMonth() {
+  const payload = fullMonth();
+  payload.diary = payload.diary.map(item => {
+    if (["2026-05-10", "2026-05-11", "2026-05-12"].includes(item.date)) return { ...item, sleep: 4.2 };
+    if (item.date === "2026-05-09") return { ...item, weight: 80 };
+    if (item.date === "2026-05-16") return { ...item, weight: 77.5, symptom: "головная боль", symptomSeverity: 4 };
+    if (item.date === "2026-05-23") return { ...item, symptom: "головная боль", symptomSeverity: 2 };
+    return item;
+  });
+  payload.injections = [
+    { id: "a", datetimeISO: "2026-05-08T10:00:00+03:00", status: "done", site: "left_abdomen" },
+    { id: "b", datetimeISO: "2026-05-09T10:00:00+03:00", status: "done", site: "left_abdomen" },
+    { id: "c", datetimeISO: "2026-05-10T10:00:00+03:00", status: "done", site: "left_abdomen" },
+    { id: "d", datetimeISO: "2026-05-16T10:00:00+03:00", status: "skipped", site: "right_thigh" },
+    { id: "e", datetimeISO: "2026-05-23T10:00:00+03:00", status: "skipped", site: "right_thigh" },
+    { id: "f", datetimeISO: "2026-05-25T10:00:00+03:00", status: "pending", site: "left_arm" },
+    { id: "g", datetimeISO: "2026-05-27T10:00:00+03:00", status: "done", site: "right_arm" }
+  ];
+  return payload;
+}
+
+test("computeStage1 requires explicit deterministic options", () => {
+  assert.throws(() => computeStage1(basePayload(), { from: options.from, to: options.to, tz: options.tz }), /now/);
+  assert.throws(() => computeStage1(basePayload(), { ...options, tz: "UTC+09:00" }), /IANA/);
+});
+
+test("empty period returns null metrics and no false red flags", () => {
+  const result = computeStage1(basePayload(), options);
+  assert.equal(result.dataQuality.measurementCompleteness, null);
+  assert.equal(result.weight, null);
+  assert.equal(result.sleep, null);
+  assert.equal(result.injections, null);
+  assert.deepEqual(result.redFlags, []);
+});
+
+test("full month fixture computes complete measurements, adherence and no red flags", () => {
+  const result = computeStage1(fullMonth(), options);
+  assert.equal(result.period.days, 31);
+  assert.equal(result.dataQuality.measurementCompleteness, 1);
+  assert.equal(result.dataQuality.diaryActivity, 1);
+  assert.equal(result.injections.planned, 5);
+  assert.equal(result.injections.done, 5);
+  assert.equal(result.injections.adherence, 1);
+  assert.equal(result.sleep.avgHours, 7.5);
+  assert.deepEqual(result.redFlags, []);
+  assert.deepEqual(result.dataQuality.invalidRecords, { injections: [], diary: [] });
+});
+
+test("anomaly fixture reports evidence, invalid done-in-future, and excludes upcoming from adherence", () => {
+  const payload = anomalyMonth();
+  payload.injections.push(
+    { id: "h", datetimeISO: "2026-05-29T10:00:00+03:00", status: "pending", site: "right_arm" },
+    { id: "i", datetimeISO: "2026-05-30T10:00:00+03:00", status: "done", site: "right_arm" },
+    { id: "bad", datetimeISO: "not-a-date", status: "done" }
+  );
+  const result = computeStage1(payload, options);
+  assert.equal(result.injections.upcoming, 1);
+  assert.equal(result.injections.planned, 8);
+  assert.equal(result.injections.done, 6);
+  assert.equal(result.injections.skipped, 2);
+  assert.equal(result.injections.adherence, 0.75);
+  assert.ok(result.dataQuality.invalidRecords.injections.some(item => item.reason === "done_in_future"));
+  assert.ok(result.dataQuality.invalidRecords.injections.some(item => item.reason === "bad_datetime"));
+  const ids = result.redFlags.map(item => item.id);
+  for (const id of ["skipped_injections", "site_streak", "weekly_weight_change", "low_sleep_streak", "high_symptom_severity", "date_coincidence"]) {
+    assert.ok(ids.includes(id), "missing red flag " + id);
+  }
+  const lowSleep = result.redFlags.find(item => item.id === "low_sleep_streak");
+  assert.deepEqual(lowSleep.evidence.dates, ["2026-05-10", "2026-05-11", "2026-05-12"]);
+  const coincidence = result.observations.find(item => item.kind === "date_coincidence");
+  assert.ok(coincidence && coincidence.n >= 2 && coincidence.minN === 5);
+  assert.ok(RED_FLAGS.site_streak.threshold === 3);
+});
+
+test("IANA conversion aligns UTC instants to the diary calendar date", () => {
+  const payload = basePayload();
+  payload.injections.push({ id: "tz", datetimeISO: "2026-05-01T23:30:00Z", status: "done", site: "left_abdomen" });
+  const result = computeStage1(payload, { ...options, from: "2026-05-02", to: "2026-05-02", tz: "Asia/Tokyo" });
+  assert.equal(result.injections.done, 1);
+});
