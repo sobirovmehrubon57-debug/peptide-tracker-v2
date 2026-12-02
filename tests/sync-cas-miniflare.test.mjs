@@ -57,6 +57,26 @@ function payload(injectionId, datetimeEpochMs = Date.now() + 60 * 60 * 1000) {
   };
 }
 
+
+async function dispatchFetchWithTimeout(mf, input, init, label) {
+  const controller = new AbortController();
+  let timeout;
+  const timedOut = new Promise((_, reject) => {
+    timeout = setTimeout(() => {
+      controller.abort();
+      reject(new Error(`${label} timed out after 5000ms`));
+    }, 5000);
+  });
+  try {
+    return await Promise.race([
+      mf.dispatchFetch(input, { ...init, signal: controller.signal }),
+      timedOut
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function setup() {
   const mf = new Miniflare({
     modules: true,
@@ -108,6 +128,7 @@ function casUpdate(db, serialized, nextRevision, expectedRevision) {
 }
 
 test("A: losing CAS with a different payload has no reminder UPSERT or PRUNE side effects", async () => {
+  console.log("[TEST-A] starting");
   const { mf, db } = await setup();
   try {
     const winner = payload("winner-reminder");
@@ -131,12 +152,15 @@ test("A: losing CAS with a different payload has no reminder UPSERT or PRUNE sid
     ).bind(USER_ID).first();
     assert.equal(stored.payload_json, winnerJson);
     assert.equal(stored.revision, 2);
-  } finally {
+  }
+  console.log("[TEST-A] completed");
+  try { finally {
     await mf.dispose();
   }
 });
 
 test("B: winning CAS atomically syncs reminder queue to the accepted payload", async () => {
+  console.log("[TEST-B] starting");
   const { mf, db } = await setup();
   try {
     const initial = payload("old-pending");
@@ -154,12 +178,15 @@ test("B: winning CAS atomically syncs reminder queue to the accepted payload", a
     assert.deepEqual(await readQueue(db), [
       { injection_id: "accepted-pending", status: "pending", attempts: 0 }
     ]);
-  } finally {
+  }
+  console.log("[TEST-B] completed");
+  try { finally {
     await mf.dispose();
   }
 });
 
 test("C: SQL error rolls back CAS and all reminder queue changes in the D1 batch", async () => {
+  console.log("[TEST-C] starting");
   const { mf, db } = await setup();
   try {
     const initial = payload("initial-pending");
@@ -182,12 +209,15 @@ test("C: SQL error rolls back CAS and all reminder queue changes in the D1 batch
     assert.deepEqual(await readQueue(db), [
       { injection_id: "old-reminder", status: "sent", attempts: 1 }
     ]);
-  } finally {
+  }
+  console.log("[TEST-C] completed");
+  try { finally {
     await mf.dispose();
   }
 });
 
 test("D: stale HTTP PUT returns 409 and leaves reminder queue unchanged", async () => {
+  console.log("[TEST-D] starting");
   const { mf, db } = await setup();
   try {
     const accepted = payload("server-reminder");
@@ -196,7 +226,7 @@ test("D: stale HTTP PUT returns 409 and leaves reminder queue unchanged", async 
     const before = await readQueue(db);
     const initData = await signedInitData();
 
-    const response = await mf.dispatchFetch("https://example.workers.dev/api/v1/sync", {
+    const response = await dispatchFetchWithTimeout(mf, "https://example.workers.dev/api/v1/sync", {
       method: "PUT",
       headers: {
         Authorization: "tma " + initData,
@@ -204,11 +234,13 @@ test("D: stale HTTP PUT returns 409 and leaves reminder queue unchanged", async 
         Origin: APP_ORIGIN
       },
       body: JSON.stringify({ revision: 1, payload: payload("stale-client-reminder") })
-    });
+    }, "Test D dispatchFetch");
 
     assert.equal(response.status, 409);
     assert.deepEqual(await readQueue(db), before);
-  } finally {
+  }
+  console.log("[TEST-D] completed");
+  try { finally {
     await mf.dispose();
   }
 });
