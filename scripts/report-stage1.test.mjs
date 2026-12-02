@@ -23,6 +23,7 @@ function anomalyMonth() {
     if (["2026-05-10", "2026-05-11", "2026-05-12"].includes(item.date)) return { ...item, sleep: 4.2 };
     if (item.date === "2026-05-09") return { ...item, weight: 80 };
     if (item.date === "2026-05-15") return { ...item, weight: 77.5 };
+    if (item.date === "2026-05-15") return { ...item, weight: 77.5 };
     if (item.date === "2026-05-16") return { ...item, symptom: "головная боль", symptomSeverity: 4 };
     if (item.date === "2026-05-23") return { ...item, symptom: "головная боль", symptomSeverity: 2 };
     return item;
