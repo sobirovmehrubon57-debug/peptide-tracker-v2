@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { webcrypto } from "node:crypto";
+import { createHash, webcrypto } from "node:crypto";
 import { Miniflare } from "miniflare";
 import { reminderQueueSyncStatements } from "../worker/index.js";
 
@@ -100,10 +100,93 @@ async function setup() {
     "migrations/0002_add_user_state_deleted_at.sql",
     "migrations/0004_create_reminder_queue.sql"
   ]) {
-    await db.exec(await readFile(path.resolve(migration), "utf8"));
+    const sql = await readFile(path.resolve(migration), "utf8");
+    console.log("[MIGRATION-INPUT]", JSON.stringify({
+      migration,
+      length: sql.length,
+      bytes: Buffer.byteLength(sql, "utf8"),
+      head: sql.slice(0, 80),
+      tail: sql.slice(-80),
+      codes60to90: [...sql.slice(60, 90)].map(character => character.charCodeAt(0)),
+      sha256: createHash("sha256").update(sql).digest("hex")
+    }));
+    await db.exec(sql);
   }
   return { mf, db };
 }
+
+
+test("diagnostic: compare literal D1 exec with migration-file SQL", async () => {
+  console.log("[EXEC-DIAG] starting");
+  const testWranglerConfig = await readFile(path.resolve("wrangler.test.toml"), "utf8");
+  const compatibilityDate = testWranglerConfig.match(/^\\s*compatibility_date\\s*=\\s*"([^"]+)"\\s*$/m)?.[1];
+  if (!compatibilityDate) throw new Error("wrangler.test.toml must define compatibility_date");
+
+  const makeMiniflare = () => new Miniflare({
+    modules: true,
+    scriptPath: path.resolve("worker/index.js"),
+    compatibilityDate,
+    d1Databases: { DB: "sync-cas-diagnostic" },
+    bindings: { TELEGRAM_BOT_TOKEN: BOT_TOKEN, APP_ORIGIN }
+  });
+  const mf = makeMiniflare();
+  try {
+    const db = await mf.getD1Database("DB");
+    const literalExec = "CREATE TABLE IF NOT EXISTS exec_literal_probe (id TEXT PRIMARY KEY);";
+    try {
+      await db.exec(literalExec);
+      console.log("[EXEC-DIAG] literal exec: PASS");
+    } catch (error) {
+      console.log("[EXEC-DIAG] literal exec: FAIL", String(error));
+    }
+
+    const literalPrepare = "CREATE TABLE IF NOT EXISTS prepare_literal_probe (id TEXT PRIMARY KEY);";
+    try {
+      await db.prepare(literalPrepare).run();
+      console.log("[EXEC-DIAG] literal prepare/run: PASS");
+    } catch (error) {
+      console.log("[EXEC-DIAG] literal prepare/run: FAIL", String(error));
+    }
+
+    const migrations = [
+      "migrations/0001_create_user_state.sql",
+      "migrations/0002_add_user_state_deleted_at.sql",
+      "migrations/0004_create_reminder_queue.sql"
+    ];
+    for (const migration of migrations) {
+      const sql = await readFile(path.resolve(migration), "utf8");
+      const details = {
+        migration,
+        length: sql.length,
+        bytes: Buffer.byteLength(sql, "utf8"),
+        head: sql.slice(0, 80),
+        tail: sql.slice(-80),
+        codes60to90: [...sql.slice(60, 90)].map(character => character.charCodeAt(0)),
+        sha256: createHash("sha256").update(sql).digest("hex")
+      };
+      console.log("[EXEC-DIAG] migration input", JSON.stringify(details));
+
+      const isolatedMf = makeMiniflare();
+      try {
+        const isolatedDb = await isolatedMf.getD1Database("DB");
+        if (migration.endsWith("0002_add_user_state_deleted_at.sql")) {
+          await isolatedDb.exec("CREATE TABLE user_state (telegram_user_id TEXT PRIMARY KEY NOT NULL);");
+        }
+        try {
+          await isolatedDb.exec(sql);
+          console.log("[EXEC-DIAG] migration exec: PASS", migration);
+        } catch (error) {
+          console.log("[EXEC-DIAG] migration exec: FAIL", migration, String(error));
+        }
+      } finally {
+        await isolatedMf.dispose();
+      }
+    }
+  } finally {
+    await mf.dispose();
+  }
+  console.log("[EXEC-DIAG] completed");
+});
 
 async function seedState(db, value, revision = 1) {
   await db.prepare(
