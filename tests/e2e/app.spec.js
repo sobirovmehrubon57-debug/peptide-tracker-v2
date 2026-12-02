@@ -1,19 +1,20 @@
 import { test, expect } from '@playwright/test';
 
-// Keep Node-side date helpers aligned with the browser's fixed calendar date.
-// Local date getters are intentional: Node and the browser share the runner's ambient timezone.
-const FROZEN_NOW = new Date(2026, 10, 30, 12, 0, 0);
+// Keep Node-side date helpers and the browser calendar on one explicit UTC clock.
+const FROZEN_NOW = new Date('2026-11-30T12:00:00Z');
+
+test.use({ timezoneId: 'UTC' });
 
 function dateDaysAgo(days) {
   const date = new Date(FROZEN_NOW);
-  date.setDate(date.getDate() - days);
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  date.setUTCDate(date.getUTCDate() - days);
+  return [date.getUTCFullYear(), String(date.getUTCMonth() + 1).padStart(2, '0'), String(date.getUTCDate()).padStart(2, '0')].join('-');
 }
 
 function dateDaysFromNow(days) {
   const date = new Date(FROZEN_NOW);
-  date.setDate(date.getDate() + days);
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  date.setUTCDate(date.getUTCDate() + days);
+  return [date.getUTCFullYear(), String(date.getUTCMonth() + 1).padStart(2, '0'), String(date.getUTCDate()).padStart(2, '0')].join('-');
 }
 
 test.beforeEach(async ({ page }) => {
