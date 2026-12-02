@@ -152,9 +152,8 @@ test("A: losing CAS with a different payload has no reminder UPSERT or PRUNE sid
     ).bind(USER_ID).first();
     assert.equal(stored.payload_json, winnerJson);
     assert.equal(stored.revision, 2);
-  }
-  console.log("[TEST-A] completed");
-  try { finally {
+    console.log("[TEST-A] completed");
+  } finally {
     await mf.dispose();
   }
 });
@@ -178,9 +177,8 @@ test("B: winning CAS atomically syncs reminder queue to the accepted payload", a
     assert.deepEqual(await readQueue(db), [
       { injection_id: "accepted-pending", status: "pending", attempts: 0 }
     ]);
-  }
-  console.log("[TEST-B] completed");
-  try { finally {
+    console.log("[TEST-B] completed");
+  } finally {
     await mf.dispose();
   }
 });
@@ -209,9 +207,8 @@ test("C: SQL error rolls back CAS and all reminder queue changes in the D1 batch
     assert.deepEqual(await readQueue(db), [
       { injection_id: "old-reminder", status: "sent", attempts: 1 }
     ]);
-  }
-  console.log("[TEST-C] completed");
-  try { finally {
+    console.log("[TEST-C] completed");
+  } finally {
     await mf.dispose();
   }
 });
@@ -238,9 +235,8 @@ test("D: stale HTTP PUT returns 409 and leaves reminder queue unchanged", async 
 
     assert.equal(response.status, 409);
     assert.deepEqual(await readQueue(db), before);
-  }
-  console.log("[TEST-D] completed");
-  try { finally {
+    console.log("[TEST-D] completed");
+  } finally {
     await mf.dispose();
   }
 });
