@@ -7,7 +7,8 @@
     "test:math": "node --test tests/pk-math.test.mjs",
     "test:reminders": "node --experimental-default-type=module --test tests/telegram-reminders.test.mjs",
     "test:diary": "node --test scripts/diary-journal.test.mjs",
-    "test:syringe": "node --test tests/syringe-core.test.mjs tests/syringe-view.test.mjs"
+    "test:syringe": "node --test tests/syringe-core.test.mjs tests/syringe-view.test.mjs",
+    "test:sync-cas": "node --test tests/sync-cas-miniflare.test.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",
