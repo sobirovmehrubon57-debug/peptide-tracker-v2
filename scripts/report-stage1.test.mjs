@@ -82,13 +82,21 @@ test("anomaly fixture reports evidence, invalid done-in-future, and excludes upc
   assert.ok(result.dataQuality.invalidRecords.injections.some(item => item.reason === "done_in_future"));
   assert.ok(result.dataQuality.invalidRecords.injections.some(item => item.reason === "bad_datetime"));
   const ids = result.redFlags.map(item => item.id);
-  for (const id of ["skipped_injections", "site_streak", "weekly_weight_change", "low_sleep_streak", "high_symptom_severity", "date_coincidence"]) {
+  for (const id of ["skipped_injections", "site_streak", "weekly_weight_change", "low_sleep_streak", "high_symptom_severity"]) {
     assert.ok(ids.includes(id), "missing red flag " + id);
   }
   const lowSleep = result.redFlags.find(item => item.id === "low_sleep_streak");
   assert.deepEqual(lowSleep.evidence.dates, ["2026-05-10", "2026-05-11", "2026-05-12"]);
-  const coincidence = result.observations.find(item => item.kind === "date_coincidence");
-  assert.ok(coincidence && coincidence.n >= 2 && coincidence.minN === 5);
+  assert.equal(result.redFlags.find(item => item.id === "date_coincidence"), undefined);
+  assert.equal(result.observations.find(item => item.kind === "date_coincidence"), undefined);
+  const leftStreak = result.redFlags.find(item => item.id === "site_streak" && item.evidence.site === "left_abdomen");
+  const rightStreak = result.redFlags.find(item => item.id === "site_streak" && item.evidence.site === "right_arm");
+  assert.deepEqual(leftStreak.evidence.dates, ["2026-05-08", "2026-05-09", "2026-05-10"]);
+  assert.deepEqual(rightStreak.evidence.dates, ["2026-05-27", "2026-05-29", "2026-05-30"]);
+  const weightFlag = result.redFlags.find(item => item.id === "weekly_weight_change");
+  assert.deepEqual(weightFlag.evidence.dates, ["2026-05-09", "2026-05-15"]);
+  assert.equal(weightFlag.evidence.elapsedDays, 6);
+  assert.equal(result.weight.trendPerWeek, -0.21);
   assert.ok(RED_FLAGS.site_streak.threshold === 3);
 });
 
@@ -97,4 +105,32 @@ test("IANA conversion aligns UTC instants to the diary calendar date", () => {
   payload.injections.push({ id: "tz", datetimeISO: "2026-05-01T23:30:00Z", status: "done", site: "left_abdomen" });
   const result = computeStage1(payload, { ...options, from: "2026-05-02", to: "2026-05-02", tz: "Asia/Tokyo" });
   assert.equal(result.injections.done, 1);
+});
+
+test("invalid diary dates are retained in data quality with original array index", () => {
+  const payload = fullMonth();
+  payload.diary.push({ date: "не-дата", weight: 70, sleep: 8 });
+  const result = computeStage1(payload, options);
+  assert.deepEqual(result.dataQuality.invalidRecords.diary, [{ index: 31, reason: "bad_date" }]);
+});
+
+test("period outside populated payload returns zero rates, not null or NaN", () => {
+  const result = computeStage1(fullMonth(), { ...options, from: "2026-06-01", to: "2026-06-30" });
+  assert.equal(result.dataQuality.measurementCompleteness, 0);
+  assert.equal(result.dataQuality.weightOnlyRate, 0);
+  assert.equal(result.dataQuality.sleepOnlyRate, 0);
+  assert.equal(result.dataQuality.diaryActivity, 0);
+  assert.equal(result.weight, null);
+  assert.equal(result.sleep, null);
+});
+
+test("period boundaries include first-day midnight and last-day final second in IANA timezone", () => {
+  const payload = basePayload();
+  payload.injections.push(
+    { id: "first", datetimeISO: "2026-05-01T00:00:00+09:00", status: "done", site: "left_abdomen" },
+    { id: "last", datetimeISO: "2026-05-31T23:59:59+09:00", status: "done", site: "right_abdomen" }
+  );
+  const result = computeStage1(payload, { ...options, tz: "Asia/Tokyo", now: "2026-06-01T00:00:00+09:00" });
+  assert.equal(result.injections.planned, 2);
+  assert.equal(result.injections.done, 2);
 });
