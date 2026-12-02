@@ -113,10 +113,6 @@ function splitSqlStatements(sql) {
         } else {
           quote = null;
         }
-      } else if (character === "\\" && quote !== "]" && next) {
-        statement += next;
-        i += 1;
-      }
       continue;
     }
 
