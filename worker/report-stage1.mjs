@@ -9,7 +9,6 @@ export const RED_FLAGS = Object.freeze({
   weekly_weight_change: Object.freeze({ id: "weekly_weight_change", threshold: 2, window: "7_calendar_days", descriptionTemplate: "Изменение веса более чем на 2 кг за неделю" }),
   low_sleep_streak: Object.freeze({ id: "low_sleep_streak", threshold: 3, window: "consecutive_nights", descriptionTemplate: "Сон менее 5 часов три и более ночей подряд" }),
   high_symptom_severity: Object.freeze({ id: "high_symptom_severity", threshold: 4, window: "any_record", descriptionTemplate: "Выраженность симптома 4/5 или выше" }),
-  date_coincidence: Object.freeze({ id: "date_coincidence", threshold: 2, window: "same_calendar_date", descriptionTemplate: "Жалоба и инъекция зафиксированы в один календарный день" }),
   missing_measurements: Object.freeze({ id: "missing_measurements", threshold: 7, window: "consecutive_calendar_days", descriptionTemplate: "Нет записи веса или сна более семи дней подряд" })
 });
 
