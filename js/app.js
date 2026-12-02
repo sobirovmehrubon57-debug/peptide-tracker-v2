@@ -4092,15 +4092,8 @@ window.addEventListener('beforeunload', event => {
   event.returnValue = '';
 });
 restoreDiaryDraft();
-$('#btnPrintReport').onclick = () => {
-  const statsScreen = $('#screen-stats');
-  if (!statsScreen.classList.contains('active')) {
-    screens.forEach(s => $('#screen-' + s).classList.remove('active'));
-    $('#screen-settings').classList.remove('active');
-    statsScreen.classList.add('active');
-  }
-  window.print();
-};
+// PDF export is owned by ./js/report-export.js. Do not assign another
+// onclick handler here: that would overwrite the report generator.
 function drawWeight(){
   const c = $('#weightCanvas'), ctx = c.getContext('2d'), dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = 160;
   c.width = W * dpr; c.height = H * dpr; ctx.scale(dpr, dpr); ctx.clearRect(0, 0, W, H);
