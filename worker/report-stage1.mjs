@@ -215,7 +215,7 @@ export function computeStage1(payload, options) {
     const date = new Date(Date.parse(from + "T00:00:00Z") + offset*86400000).toISOString().slice(0,10);
     if (!measuredDates.has(date)) missingDates.push(date);
   }
-  const missingRuns = consecutiveRuns(missingDates).filter(run => run.length > RED_FLAGS.missing_measurements.threshold);
+  const missingRuns = diary.length ? consecutiveRuns(missingDates).filter(run => run.length > RED_FLAGS.missing_measurements.threshold) : [];
   for (const run of missingRuns) redFlags.push({ id: RED_FLAGS.missing_measurements.id, evidence: { dates: run, count: run.length, threshold: RED_FLAGS.missing_measurements.threshold } });
 
   if (sharedDates.length) observations.push({ id: "date_coincidence", kind: "date_coincidence", dates: sharedDates, n: sharedDates.length, minN: 5 });
