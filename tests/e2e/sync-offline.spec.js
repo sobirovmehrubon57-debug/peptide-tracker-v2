@@ -132,7 +132,7 @@ test('reconnect accepts an identical D1 snapshot after a committed PUT response 
           getItems(_keys, callback) { callback(null, {}); },
           setItems(_items, callback) { if (callback) callback(null); }
         },
-        MainButton: { show: noop, hide: noop, setText: noop, onClick: noop, offClick: noop },
+        // Omit MainButton so the browser form's visible #f-save control is used in this test.
         BackButton: { show: noop, hide: noop, onClick: noop, offClick: noop },
         HapticFeedback: { impactOccurred: noop, notificationOccurred: noop }
       }
