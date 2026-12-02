@@ -222,9 +222,6 @@ export function computeStage1(payload, options) {
   const symptomDates = new Set(symptomEntries.map(item => item.date));
   const injectionDates = new Set(injectionRows.map(item => item._date));
   const sharedDates = [...symptomDates].filter(date => injectionDates.has(date)).sort();
-  if (sharedDates.length >= RED_FLAGS.date_coincidence.threshold) redFlags.push({
-    id: RED_FLAGS.date_coincidence.id, evidence: { dates: sharedDates, count: sharedDates.length, threshold: RED_FLAGS.date_coincidence.threshold }
-  });
   const missingRuns = [];
   if (diary.length) {
     for (const [metric, presentDates] of [["weight", weightDates], ["sleep", sleepDates]]) {
