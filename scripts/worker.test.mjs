@@ -126,9 +126,10 @@ test("rejects initData with duplicate keys or an invalid user", async () => {
   assert.equal(await verifyTelegramInitData(noUser, BOT_TOKEN, NOW), null);
 });
 
-test("health endpoint confirms the D1 binding is reachable", async () => {
+test("health endpoint reports Worker and reachable D1 using the public contract", async () => {
   const db = {
-    prepare() {
+    prepare(sql) {
+      assert.equal(sql, "SELECT 1 AS ok");
       return { first: async () => ({ ok: 1 }) };
     }
   };
@@ -139,8 +140,43 @@ test("health endpoint confirms the D1 binding is reachable", async () => {
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
     ok: true,
+    worker: true,
+    d1: true,
     service: "peptide-tracker-api",
     database: "connected"
+  });
+});
+
+test("health endpoint reports a live Worker and unavailable D1 when the query fails", async () => {
+  const db = {
+    prepare() {
+      return { first: async () => { throw new Error("D1 unavailable"); } };
+    }
+  };
+  const response = await Worker.fetch(
+    new Request("https://example.workers.dev/health"),
+    { DB: db, APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io" }
+  );
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    ok: false,
+    worker: true,
+    d1: false,
+    error: "database_unavailable"
+  });
+});
+
+test("health endpoint reports a missing D1 binding without masking Worker availability", async () => {
+  const response = await Worker.fetch(
+    new Request("https://example.workers.dev/health"),
+    { APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io" }
+  );
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    ok: false,
+    worker: true,
+    d1: false,
+    error: "database_unavailable"
   });
 });
 
