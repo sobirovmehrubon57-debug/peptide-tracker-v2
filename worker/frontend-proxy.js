@@ -21,16 +21,10 @@ export default {
     }
 
     const target = new URL(incoming.pathname + incoming.search, apiOrigin);
-    const headers = new Headers(request.headers);
-    const init = {
-      method: request.method,
-      headers,
-      redirect: "manual"
-    };
-    if (request.method !== "GET" && request.method !== "HEAD") init.body = request.body;
-
     try {
-      const upstream = await fetch(new Request(target.toString(), init));
+      const proxyRequest = new Request(target.toString(), request);
+      const upstreamRequest = new Request(proxyRequest, { redirect: "manual" });
+      const upstream = await fetch(upstreamRequest);
       // Forward Set-Cookie unchanged. Since this response is served from the
       // frontend origin, the browser stores the HttpOnly session cookie there.
       return new Response(upstream.body, {
