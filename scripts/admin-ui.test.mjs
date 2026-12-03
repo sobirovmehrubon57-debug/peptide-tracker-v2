@@ -36,3 +36,10 @@ test("expired or denied admin sessions revoke access and hide the panel", () => 
   assert.match(app, /adminAccessGranted\s*=\s*false/);
   assert.match(app, /error\.status === 401 \|\| error\.status === 403/);
 });
+
+
+test("admin section popularity is rendered as separate daily groups", () => {
+  assert.match(app, /data\\.sectionDailySeries/);
+  assert.match(app, /sectionsByDay/);
+  assert.doesNotMatch(app, /data\\.topSections/);
+});
