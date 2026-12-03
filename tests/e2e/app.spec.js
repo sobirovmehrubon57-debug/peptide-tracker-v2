@@ -1139,7 +1139,9 @@ test('today dashboard shows the next event, day timeline and dated wellbeing val
     injections: JSON.parse(localStorage.getItem('pt_injections') || '[]'),
     diary: JSON.parse(localStorage.getItem('pt_diary') || '[]')
   }));
-  expect(saved.injections).toEqual(fixtures.injections);
+  // Reminder bookkeeping may add remindedAt to overdue pending records;
+  // verify that all user-entered injection fields and diary entries remain intact.
+  expect(saved.injections.map(({ remindedAt, ...record }) => record)).toEqual(fixtures.injections);
   expect(saved.diary).toEqual(fixtures.diary);
 });
 
