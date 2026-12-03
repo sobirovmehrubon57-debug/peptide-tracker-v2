@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const API_ORIGIN = 'https://peptide-tracker-api.sobirovmehrubon57.workers.dev';
+const API_ORIGIN = 'https://api.e2e.invalid';
 const TOMBSTONE_REVISION = 6;
 const PIN_HASH = 'e2e-preserved-pin-hash';
 const STALE_HASH = 'stale-before-tombstone';
