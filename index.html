@@ -54,11 +54,23 @@
 <main>
   <!-- ====== ЭКРАН «Сегодня» ====== -->
   <section id="screen-today" class="screen active">
-    <div class="screen-title" role="heading" aria-level="2" id="todayTitle">Сегодня</div>
+    <div class="today-heading">
+      <div class="screen-title" role="heading" aria-level="2" id="todayTitle">Сегодня</div>
+      <p class="muted small today-subtitle" id="todaySubtitle">Ваш план и записи на день</p>
+    </div>
+    <div class="today-overview" id="todayOverview" aria-live="polite"></div>
+    <div class="today-quick-actions" aria-label="Быстрые действия">
+      <button class="today-action today-action-primary" id="btnAddToday" type="button"><span aria-hidden="true">＋</span><span>Добавить запись</span></button>
+      <button class="today-action" id="btnTodayWeight" type="button"><span aria-hidden="true">⚖</span><span>Записать вес</span></button>
+      <button class="today-action" id="btnTodayDiary" type="button"><span aria-hidden="true">✎</span><span>Дневник</span></button>
+      <button class="today-action" id="btnTodayHistory" type="button"><span aria-hidden="true">↗</span><span>Мои записи</span></button>
+    </div>
+    <div class="today-section-heading"><h3>План на сегодня</h3><span class="muted small" id="todayPlanCount"></span></div>
     <div id="todayList"></div>
     <div id="courseList"></div>
-    <button class="btn btn-primary" id="btnAddToday" style="margin-top:6px">+ Добавить приём или инъекцию</button>
-    <button class="btn" id="btnTpl" style="margin-top:10px">📋 Шаблоны и повтор вчерашнего</button>
+    <button class="btn today-template-button" id="btnTpl" type="button">📋 Шаблоны и повтор вчерашнего</button>
+    <div class="today-section-heading today-journal-heading"><h3>Последняя запись дневника</h3></div>
+    <div id="todayDiaryPreview"></div>
   </section>
 
   <!-- ====== ЭКРАН «Мои инъекции» ====== -->
