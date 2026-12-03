@@ -1547,7 +1547,8 @@ function renderToday(){
         '<span class="today-plan-row-copy"><b>' + esc(pepName(item.peptideId)) + '</b><small>' + esc(recordedDoseLabel(item)) + '</small></span>' +
         '<span class="today-plan-row-state">' + statusLabel(item) + '</span>' + actions + '</li>';
     };
-    let primary = nextItem || list.slice().reverse().find(item => item.status === 'done' || item.status === 'skipped') || null;
+    const overduePending = list.find(item => item.status === 'pending' && new Date(item.datetimeISO).getTime() < now.getTime()) || null;
+    let primary = nextItem || overduePending || list.slice().reverse().find(item => item.status === 'done' || item.status === 'skipped') || null;
     if (primary) {
       const ts = new Date(primary.datetimeISO).getTime();
       const isFutureDate = ts >= dayEnd;
