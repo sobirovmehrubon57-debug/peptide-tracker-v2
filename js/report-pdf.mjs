@@ -312,7 +312,7 @@ export async function generateDoctorReportPdf(input, options) {
   heading("Инъекции по препаратам");
   drawTable(
     ["Препарат", "Доза", "План", "Сделано", "Пропущено"],
-    report.medications.map(item => [item.name, item.dose, item.planned, item.done, item.missed]),
+    (report.medications.length ? report.medications.map(item => [item.name, item.dose, item.planned, item.done, item.missed]) : [["Нет записей за период", "—", 0, 0, 0]]),
     [190, 85, 55, 75, 110],
     8
   );
@@ -328,7 +328,7 @@ export async function generateDoctorReportPdf(input, options) {
   heading("Побочные эффекты · точные формулировки");
   drawTable(
     ["Формулировка", "Количество"],
-    report.effects.map(item => [item.name, item.count]),
+    (report.effects.length ? report.effects.map(item => [item.name, item.count]) : [["Нет отмеченных побочных эффектов", 0]]),
     [400, 115],
     8
   );
