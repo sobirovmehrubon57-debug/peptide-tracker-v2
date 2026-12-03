@@ -5282,7 +5282,7 @@ function renderAll(){
 }
 $('#btnAddToday').onclick = () => openInjection();
 function openTodayDiary(fieldId){
-  show('stats');
+  $('#btnStats').click();
   const field = fieldId ? $('#' + fieldId) : $('#d-symptom');
   if (field) {
     window.setTimeout(() => {
