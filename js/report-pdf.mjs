@@ -1,9 +1,9 @@
 import { PDFDocument, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
-import ptSansCyrillic from "@fontsource/pt-sans/files/pt-sans-cyrillic-400-normal.woff2";
-import ptSansCyrillicExt from "@fontsource/pt-sans/files/pt-sans-cyrillic-ext-400-normal.woff2";
-import ptSansLatin from "@fontsource/pt-sans/files/pt-sans-latin-400-normal.woff2";
-import ptSansLatinExt from "@fontsource/pt-sans/files/pt-sans-latin-ext-400-normal.woff2";
+import ptSansCyrillic from "@fontsource/pt-sans/files/pt-sans-cyrillic-400-normal.woff";
+import ptSansCyrillicExt from "@fontsource/pt-sans/files/pt-sans-cyrillic-ext-400-normal.woff";
+import ptSansLatin from "@fontsource/pt-sans/files/pt-sans-latin-400-normal.woff";
+import ptSansLatinExt from "@fontsource/pt-sans/files/pt-sans-latin-ext-400-normal.woff";
 import { prepareDoctorReportData } from "./report-data.mjs";
 
 const PAGE_WIDTH = 595.28;
