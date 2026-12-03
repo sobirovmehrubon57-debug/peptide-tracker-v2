@@ -645,8 +645,8 @@ async function handleTelegramWebhook(request, env) {
 
   const message = update && update.message;
   const text = message && typeof message.text === "string" ? message.text.trim() : "";
-  const command = text.split(/\\s+/, 1)[0];
-  if (!message || !message.chat || !message.chat.id || !/^\\/start(?:@[^\\s]+)?$/.test(command)) {
+  const command = text.split(/\s+/, 1)[0];
+  if (!message || !message.chat || !message.chat.id || !/^\/start(?:@[^\s]+)?$/.test(command)) {
     return new Response("OK", { status: 200 });
   }
 
@@ -661,7 +661,7 @@ async function handleTelegramWebhook(request, env) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       chat_id: message.chat.id,
-      text: "👋 Добро пожаловать в Peptide Tracker!\\n\\nТвой персональный помощник для учёта приёма, самочувствия и отслеживания динамики.\\n\\n💉 Записи и история\\n📅 Планирование и напоминания\\n📊 Графики и статистика\\n📚 Справочник с научными источниками\\n\\nНажми кнопку ниже, чтобы начать работу.\\n\\n📢 Новости и обновления: https://t.me/+HZvVvDs5bfs2NTky\\n\\n⚠️ Приложение предназначено для учёта информации и не заменяет медицинскую консультацию.",
+      text: "👋 Добро пожаловать в Peptide Tracker!\n\nТвой персональный помощник для учёта приёма, самочувствия и отслеживания динамики.\n\n💉 Записи и история\n📅 Планирование и напоминания\n📊 Графики и статистика\n📚 Справочник с научными источниками\n\nНажми кнопку ниже, чтобы начать работу.\n\n📢 Новости и обновления: https://t.me/+HZvVvDs5bfs2NTky\n\n⚠️ Приложение предназначено для учёта информации и не заменяет медицинскую консультацию.",
       reply_markup: { inline_keyboard: keyboard }
     })
   });
