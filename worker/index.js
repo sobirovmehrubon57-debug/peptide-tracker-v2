@@ -321,8 +321,12 @@ async function handleWebAuthExchange(request, env, origin, allowedOrigin) {
   if (!env.DB) return jsonResponse({ error: "database_binding_missing" }, 503, origin, allowedOrigin);
   if (String(request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase() !== "application/json")
     return jsonResponse({ error: "application_json_required" }, 415, origin, allowedOrigin);
+  const declaredLength = Number(request.headers.get("Content-Length"));
+  if (Number.isFinite(declaredLength) && declaredLength > 1024) return jsonResponse({ error: "payload_too_large" }, 413, origin, allowedOrigin);
+  const rawBody = await request.text();
+  if (TEXT_ENCODER.encode(rawBody).byteLength > 1024) return jsonResponse({ error: "payload_too_large" }, 413, origin, allowedOrigin);
   let input;
-  try { input = await request.json(); } catch { return jsonResponse({ error: "invalid_json" }, 400, origin, allowedOrigin); }
+  try { input = JSON.parse(rawBody); } catch { return jsonResponse({ error: "invalid_json" }, 400, origin, allowedOrigin); }
   const session = await exchangeWebHandoffTicket(env.DB, input && input.ticket);
   if (!session) return jsonResponse({ error: "handoff_invalid_expired_or_used" }, 401, origin, allowedOrigin);
   const response = jsonResponse({ ok: true, expiresAt: session.expiresAt }, 200, origin, allowedOrigin);
