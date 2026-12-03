@@ -1,0 +1,15 @@
+{
+  "id": "/peptide-tracker-v2/",
+  "name": "Peptide Tracker",
+  "short_name": "Peptide Tracker",
+  "description": "Личный журнал и справочник Peptide Tracker",
+  "start_url": "/peptide-tracker-v2/",
+  "scope": "/peptide-tracker-v2/",
+  "display": "standalone",
+  "background_color": "#0f1115",
+  "theme_color": "#0f1115",
+  "icons": [
+    { "src": "/peptide-tracker-v2/icons/icon-192.svg", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/peptide-tracker-v2/icons/icon-512.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
