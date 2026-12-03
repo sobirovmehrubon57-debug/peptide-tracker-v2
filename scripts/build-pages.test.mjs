@@ -30,7 +30,7 @@ test('production artifact retains the exact previous production Worker origin', 
   } finally { rmSync(output, { recursive: true, force: true }); }
 });
 
-test('staging artifact contains only staging API origin, root PWA scope and permanent staging marker', () => {
+test('staging artifact calls only its same-origin frontend proxy, with root PWA scope and staging marker', () => {
   const output = temporaryOutput();
   try {
     const built = buildStagingFrontend({ outputDir: output, buildVersion: 'staging-test-sha' });
