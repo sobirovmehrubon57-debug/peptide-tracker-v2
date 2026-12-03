@@ -19,31 +19,31 @@ const workflows = Object.fromEntries(workflowPaths.map(path => [
 
 test("all maintained workflows use current Node 24-compatible checkout/setup-node actions", () => {
   for (const [path, content] of Object.entries(workflows)) {
-    assert.match(content, /uses: actions\\/checkout@v7\\b/, path + " checkout");
-    assert.match(content, /uses: actions\\/setup-node@v7\\b/, path + " setup-node");
-    assert.doesNotMatch(content, /uses: actions\\/(?:checkout|setup-node)@v[1-6]\\b/, path + " old action major");
-    assert.match(content, /node-version: 22\\s+package-manager-cache: false/, path + " explicit Node version and no implicit cache");
+    assert.match(content, /uses: actions\/checkout@v7\b/, path + " checkout");
+    assert.match(content, /uses: actions\/setup-node@v7\b/, path + " setup-node");
+    assert.doesNotMatch(content, /uses: actions\/(?:checkout|setup-node)@v[1-6]\b/, path + " old action major");
+    assert.match(content, /node-version: 22\s+package-manager-cache: false/, path + " explicit Node version and no implicit cache");
     assert.doesNotMatch(content, /pull_request_target|workflow_run/, path + " privileged fork trigger");
   }
 });
 
 test("Pages workflow uses current official Pages actions", () => {
   const pages = workflows[".github/workflows/pages.yml"];
-  assert.match(pages, /uses: actions\\/configure-pages@v6\\b/);
-  assert.match(pages, /uses: actions\\/upload-pages-artifact@v5\\b/);
-  assert.match(pages, /uses: actions\\/deploy-pages@v5\\b/);
-  assert.doesNotMatch(pages, /uses: actions\\/(?:configure-pages|upload-pages-artifact|deploy-pages)@v[1-4]\\b/);
+  assert.match(pages, /uses: actions\/configure-pages@v6\b/);
+  assert.match(pages, /uses: actions\/upload-pages-artifact@v5\b/);
+  assert.match(pages, /uses: actions\/deploy-pages@v5\b/);
+  assert.doesNotMatch(pages, /uses: actions\/(?:configure-pages|upload-pages-artifact|deploy-pages)@v[1-4]\b/);
 });
 
 test("Pages artifact explicitly retains .nojekyll and all PWA assets", () => {
   const pages = workflows[".github/workflows/pages.yml"];
-  assert.match(pages, /cp index\\.html _site\\/index\\.html/);
-  assert.match(pages, /cp -R css js icons _site\\//);
-  assert.match(pages, /cp manifest\\.json sw\\.js _site\\//);
-  assert.match(pages, /node scripts\\/generate-pwa-icons\\.mjs icons/);
-  assert.match(pages, /node scripts\\/generate-pwa-icons\\.mjs _site\\/icons/);
-  assert.match(pages, /node scripts\\/version-pwa-sw\\.mjs _site\\/sw\\.js/);
-  assert.match(pages, /touch _site\\/\\.nojekyll/);
+  assert.match(pages, /cp index\.html _site\/index\.html/);
+  assert.match(pages, /cp -R css js icons _site\//);
+  assert.match(pages, /cp manifest\.json sw\.js _site\//);
+  assert.match(pages, /node scripts\/generate-pwa-icons\.mjs icons/);
+  assert.match(pages, /node scripts\/generate-pwa-icons\.mjs _site\/icons/);
+  assert.match(pages, /node scripts\/version-pwa-sw\.mjs _site\/sw\.js/);
+  assert.match(pages, /touch _site\/\.nojekyll/);
   const uploadStep = pages.slice(pages.indexOf("- name: Upload Pages artifact"));
   assert.match(uploadStep, /path: _site/);
   assert.match(uploadStep, /include-hidden-files: true/);
@@ -53,9 +53,9 @@ test("production Worker deployment is manual-only and explicitly confirmed", () 
   const production = workflows[".github/workflows/deploy-worker.yml"];
   assert.match(production, /workflow_dispatch:/);
   assert.doesNotMatch(production, /^  push:/m);
-  assert.match(production, /confirm_production:[\\s\\S]*?type: boolean[\\s\\S]*?default: false/);
-  assert.match(production, /github\\.ref == 'refs\\/heads\\/main'/);
-  assert.match(production, /inputs\\.confirm_production == true/);
+  assert.match(production, /confirm_production:[\s\S]*?type: boolean[\s\S]*?default: false/);
+  assert.match(production, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(production, /inputs\.confirm_production == true/);
   assert.match(production, /environment: production/);
   const bookmarkIndex = production.indexOf("- name: Capture production D1 Time Travel bookmark");
   const migrationIndex = production.indexOf("- name: Apply production D1 migrations");
@@ -69,26 +69,27 @@ test("staging workflow is manual-only, isolated, and supports opt-in migrations"
   const staging = workflows[".github/workflows/deploy-worker-staging.yml"];
   assert.match(staging, /workflow_dispatch:/);
   assert.doesNotMatch(staging, /^  push:/m);
-  assert.doesNotMatch(staging, /github\\.ref == 'refs\\/heads\\/main'/);
-  assert.match(staging, /apply_migrations:[\\s\\S]*?type: boolean[\\s\\S]*?default: false/);
-  assert.match(staging, /if: inputs\\.apply_migrations == true[\\s\\S]*?command: d1 migrations apply peptide-tracker-staging-db --remote --env staging/);
-  assert.match(staging, /apiToken: \\$\\{\\{ secrets\\.CLOUDFLARE_API_TOKEN_STAGING \\}\\}/);
-  assert.doesNotMatch(staging, /secrets\\.CLOUDFLARE_API_TOKEN\\b/);
+  assert.doesNotMatch(staging, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(staging, /apply_migrations:[\s\S]*?type: boolean[\s\S]*?default: false/);
+  assert.match(staging, /if: inputs\.apply_migrations == true[\s\S]*?command: d1 migrations apply peptide-tracker-staging-db --remote --env staging/);
+  assert.match(staging, /apiToken: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN_STAGING \}\}/);
+  assert.doesNotMatch(staging, /secrets\.CLOUDFLARE_API_TOKEN\b/);
   assert.match(staging, /command: deploy --env staging/);
   assert.match(staging, /command: secret bulk .*--env staging/);
   assert.ok(staging.indexOf("command: deploy --env staging") < staging.indexOf("command: secret bulk"), "Worker deploy must precede secret upload");
-  assert.match(staging, /if: always\\(\\)[\\s\\S]*?rm -f/);
-  assert.match(staging, /if: inputs\\.configure_webhook == true/);
+  assert.match(staging, /if: always\(\)[\s\S]*?rm -f/);
+  assert.match(staging, /if: inputs\.configure_webhook == true/);
 });
 
 test("staging Wrangler environment uses its own D1 and explicitly disables cron", () => {
   const config = readFileSync(resolve(root, "wrangler.toml"), "utf8");
-  const staging = config.split(/^\\[env\\.staging\\]\\s*$/m)[1] || "";
+  const start = config.indexOf("[env.staging]");
+  const staging = start < 0 ? "" : config.slice(start);
   assert.match(staging, /name = "peptide-tracker-api-staging"/);
   assert.match(staging, /database_name = "peptide-tracker-staging-db"/);
   assert.match(staging, /database_id = "3c5c934a-5484-4f5f-8280-b94e30ce1308"/);
   assert.doesNotMatch(staging, /d7321b58-7f66-4fe6-9f5c-81c64766f56a/);
-  assert.match(staging, /APP_ORIGIN = "https:\\/\\/staging-frontend-not-created\\.invalid"/);
-  assert.match(staging, /MINI_APP_URL = "https:\\/\\/staging-frontend-not-created\\.invalid"/);
-  assert.match(staging, /\\[env\\.staging\\.triggers\\]\\s*crons = \\[\\]/);
+  assert.match(staging, /APP_ORIGIN = "https:\/\/staging-frontend-not-created\.invalid"/);
+  assert.match(staging, /MINI_APP_URL = "https:\/\/staging-frontend-not-created\.invalid"/);
+  assert.match(staging, /\[env\.staging\.triggers\]\s*crons = \[\]/);
 });
