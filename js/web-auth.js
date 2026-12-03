@@ -48,7 +48,7 @@
       if (!response.ok) return false;
       const result = await response.json();
       return result && result.authenticated === true;
-    } catch (_) {
+    } catch {
       return false;
     }
   }
