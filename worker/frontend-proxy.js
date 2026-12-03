@@ -22,7 +22,6 @@ export default {
 
     const target = new URL(incoming.pathname + incoming.search, apiOrigin);
     const headers = new Headers(request.headers);
-    headers.set("Host", apiOrigin.host);
     const init = {
       method: request.method,
       headers,
