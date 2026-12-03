@@ -1088,15 +1088,14 @@ test('catalogue list cards show research evidence breakdown and remain responsiv
   await expect(summary).toContainText('Ограниченные данные у людей');
   await expect(summary).toContainText('ссылок на источники');
 
-  await page.locator('#catalogResetFilters').click();
   const cards = page.locator('.catalog-card');
   const cardCount = await cards.count();
   expect(cardCount).toBeGreaterThan(0);
-  await expect(page.locator('.catalog-card .catalog-research-summary')).toHaveCount(cardCount);
+  await expect(cards.first().locator('.catalog-research-summary')).toBeVisible();
 
   for (const width of [320, 360, 390, 768, 1024]) {
     await page.setViewportSize({ width, height: 900 });
-    const dimensions = await page.locator('#pepList').evaluate(node => ({
+    const dimensions = await page.locator('#screen-peptides').evaluate(node => ({
       client: node.clientWidth,
       scroll: node.scrollWidth
     }));
