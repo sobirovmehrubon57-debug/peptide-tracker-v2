@@ -896,3 +896,45 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
   .catalog-summary-tile span{font-size:11px}
   .catalog-summary-tile b{margin-top:0;text-align:right;font-size:12px}
 }
+
+
+/* ====== Today dashboard: compact, accessible daily overview ====== */
+.today-heading .screen-title{margin-bottom:2px}
+.today-subtitle{margin:0 0 12px}
+.today-overview{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;margin:0 0 14px}
+.today-metric-card{min-width:0;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.today-metric-main{background:linear-gradient(145deg,rgba(77,163,255,.13),var(--panel) 72%)}
+.today-metric-label{font-size:12px;color:var(--muted);font-weight:600}
+.today-metric-value{font-size:28px;line-height:1.15;font-weight:750;font-variant-numeric:tabular-nums;margin-top:5px}
+.today-metric-total{font-size:16px;color:var(--muted);font-weight:550}
+.today-metric-caption{font-size:11px;line-height:1.4;color:var(--muted);margin-top:5px;overflow-wrap:anywhere}
+.today-progress{height:5px;border-radius:99px;background:var(--panel2);overflow:hidden;margin-top:12px}
+.today-progress span{display:block;height:100%;border-radius:inherit;background:var(--ok);transition:width .2s ease}
+.today-quick-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 20px}
+.today-action{min-width:0;min-height:74px;padding:10px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);border-radius:14px;background:var(--panel);font-size:11px;line-height:1.25;font-weight:650;text-align:center}
+.today-action span:first-child{font-size:21px;line-height:1}
+.today-action-primary{border-color:rgba(77,163,255,.45);background:rgba(77,163,255,.12)}
+.today-section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:4px 0 8px}
+.today-section-heading h3{font-size:15px;margin:0;font-weight:700}
+.today-section-heading .muted{font-size:11px}
+.today-template-button{width:100%;margin:8px 0 18px}
+.today-journal-heading{margin-top:18px}
+.today-empty-diary,.today-diary-card{display:flex;flex-direction:column;gap:10px}
+.today-diary-date{font-size:12px;color:var(--muted)}
+.today-diary-details{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.today-empty-diary .btn,.today-diary-card .btn{align-self:flex-start;min-height:40px}
+@media(max-width:390px){
+  .today-overview{gap:7px}
+  .today-metric-card{padding:11px;border-radius:13px}
+  .today-metric-value{font-size:25px}
+  .today-quick-actions{gap:6px}
+  .today-action{min-height:70px;font-size:10px;padding:8px 3px}
+}
+@media(min-width:700px){
+  #screen-today{max-width:760px;margin-inline:auto}
+  .today-overview{gap:14px}
+  .today-metric-card{padding:18px}
+  .today-quick-actions{gap:12px}
+  .today-action{min-height:82px;font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.today-progress span{transition:none}}
