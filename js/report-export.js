@@ -129,56 +129,176 @@
 
   var telegramWebApp = root.Telegram && root.Telegram.WebApp;
   var isTelegram = !!(telegramWebApp && telegramWebApp.platform && telegramWebApp.platform !== 'unknown');
+  var confirmButton = root.document.getElementById('btnReportConfirm');
+  var pendingReport = null;
+  var reportModulePromise = root.PTReportPdfPromise || null;
+  var reportError = root.document.getElementById('reportError');
+  var previewSummary = root.document.getElementById('reportPreviewSummary');
+  var previewOther = root.document.getElementById('reportPreviewOther');
+  var previewStatus = root.document.getElementById('reportPreviewStatus');
+  var reportModal = root.document.getElementById('mReportPreview');
+  var REPORT_SEND_URL = 'https://peptide-tracker-api.sobirovmehrubon57.workers.dev/api/v1/report/send';
 
-  if (isTelegram) {
-    button.textContent = 'PDF-отчёт (скоро)';
-    button.onclick = function () {
-      var message = 'Отправка PDF-отчёта временно недоступна. Функция находится в разработке.';
-      if (typeof telegramWebApp.showAlert === 'function') {
-        telegramWebApp.showAlert(message);
-      } else if (typeof toast === 'function') {
-        toast(message);
-      }
-    };
-    return;
+  function setText(element, value) {
+    if (element) element.textContent = String(value == null ? '' : value);
   }
 
-  button.onclick = function () {
+  function showMessage(message) {
+    if (isTelegram && typeof telegramWebApp.showAlert === 'function') {
+      telegramWebApp.showAlert(message);
+    } else if (typeof toast === 'function') {
+      toast(message);
+    }
+  }
+
+  function setReportError(message) {
+    setText(reportError, message);
+    if (reportError && reportError.classList) reportError.classList.toggle('show', !!message);
+    if (message) showMessage(message);
+  }
+
+  function getReportInput() {
+    return {
+      peptides: typeof peptides !== 'undefined' && Array.isArray(peptides) ? peptides : [],
+      injections: typeof injections !== 'undefined' && Array.isArray(injections) ? injections : [],
+      diary: typeof diary !== 'undefined' && Array.isArray(diary) ? diary : []
+    };
+  }
+
+  function getReportModule() {
+    if (reportModulePromise) return reportModulePromise;
+    reportModulePromise = import('./report-pdf.bundle.mjs');
+    return reportModulePromise;
+  }
+
+  function openReportPreview() {
+    if (typeof openModal === 'function') openModal('mReportPreview', button);
+    else if (reportModal) {
+      reportModal.classList.add('open');
+      reportModal.setAttribute('aria-hidden', 'false');
+    }
+  }
+
+  function closeReportPreview() {
+    if (typeof closeModal === 'function') closeModal(reportModal);
+    else if (reportModal) {
+      reportModal.classList.remove('open');
+      reportModal.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function renderPreview(report) {
+    var from = report.period.from.split('-').reverse().join('.');
+    var to = report.period.to.split('-').reverse().join('.');
+    setText(previewSummary,
+      'Период: ' + from + ' — ' + to + '\nЧасовой пояс: ' + report.period.timezone +
+      '\nДней с записями: ' + report.days.length +
+      '\nИнъекций: ' + report.injections.length +
+      '\nЗаписей дневника: ' + report.diary.length +
+      '\nФормулировок побочных эффектов: ' + report.effects.length
+    );
+    if (previewOther) {
+      var rows = Array.isArray(report.customEffects) ? report.customEffects : [];
+      previewOther.innerHTML = '<b>Свободные записи «Другое»</b>' +
+        (rows.length
+          ? '<ul>' + rows.map(function (item) {
+              return '<li>' + escapeHtml(item.name) + ' — ' + Number(item.count || 0) + '</li>';
+            }).join('') + '</ul>'
+          : '<p class="muted small">Свободных записей «Другое» нет.</p>');
+    }
+    setText(previewStatus, 'Проверьте формулировки выше. PDF будет отправлен только после подтверждения.');
+    if (confirmButton) {
+      confirmButton.textContent = isTelegram ? 'Отправить PDF как есть' : 'Скачать PDF';
+      confirmButton.disabled = false;
+    }
+  }
+
+  button.textContent = 'Сформировать PDF-отчёт';
+  button.onclick = async function () {
+    setReportError('');
+    var fromInput = root.document.getElementById('reportFrom');
+    var toInput = root.document.getElementById('reportTo');
+    var from = fromInput ? fromInput.value : '';
+    var to = toInput ? toInput.value : '';
+    if (!from || !to) {
+      setReportError('Выберите дату начала и дату окончания отчёта.');
+      return;
+    }
+    if (from > to) {
+      setReportError('Дата начала не может быть позже даты окончания.');
+      return;
+    }
+    if (isTelegram && (!telegramWebApp.initData || typeof telegramWebApp.initData !== 'string')) {
+      setReportError('Сессия Telegram недействительна. Перезапустите приложение через бота.');
+      return;
+    }
     try {
-      if (typeof renderStats === 'function') renderStats();
-      var chart = root.document.getElementById('weightCanvas');
-      var chartData = null;
-      try { if (chart && chart.width && chart.height) chartData = chart.toDataURL('image/png'); } catch (ignore) { chartData = null; }
-      var html = buildReportHtml({
-        peptides: typeof peptides !== 'undefined' ? peptides : [],
-        injections: typeof injections !== 'undefined' ? injections : [],
-        diary: typeof diary !== 'undefined' ? diary : []
-      }, Date.now(), chartData);
-      var printWindow = root.open('', '_blank');
-      if (printWindow && printWindow.document) {
-        printWindow.document.open();
-        printWindow.document.write(html);
-        printWindow.document.close();
-        root.setTimeout(function () {
-          try { printWindow.focus(); printWindow.print(); } catch (ignore) { /* print UI may be blocked by the host */ }
-        }, 350);
-        return;
-      }
-      var frame = root.document.createElement('iframe');
-      frame.setAttribute('aria-hidden', 'true');
-      frame.style.cssText = 'position:fixed;width:1px;height:1px;right:0;bottom:0;border:0;opacity:0;';
-      root.document.body.appendChild(frame);
-      var frameDoc = frame.contentDocument;
-      frameDoc.open();
-      frameDoc.write(html);
-      frameDoc.close();
-      frame.onload = function () {
-        frame.contentWindow.focus();
-        frame.contentWindow.print();
-        root.setTimeout(function () { frame.remove(); }, 1000);
-      };
+      button.disabled = true;
+      button.textContent = 'Проверяем записи…';
+      var module = await getReportModule();
+      var timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      var input = getReportInput();
+      var options = { from: from, to: to, tz: timezone, now: Date.now() };
+      var report = module.prepareDoctorReportData(input, options);
+      pendingReport = { module: module, input: input, options: options };
+      renderPreview(report);
+      openReportPreview();
     } catch (error) {
-      if (typeof toast === 'function') toast('Не удалось сформировать отчёт: ' + (error && error.message ? error.message : 'ошибка'));
+      setReportError('Не удалось подготовить отчёт: ' + (error && error.message ? error.message : 'ошибка данных'));
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Сформировать PDF-отчёт';
+    }
+  };
+
+  if (confirmButton) confirmButton.onclick = async function () {
+    if (!pendingReport) return;
+    confirmButton.disabled = true;
+    setText(previewStatus, 'Формируем PDF…');
+    try {
+      var generated = await pendingReport.module.generateDoctorReportPdf(pendingReport.input, pendingReport.options);
+      if (!generated || !generated.bytes || !generated.bytes.length) throw new Error('PDF-файл пустой');
+      if (isTelegram) {
+        setText(previewStatus, 'Отправляем PDF в Telegram…');
+        var response = await root.fetch(REPORT_SEND_URL, {
+          method: 'POST',
+          headers: {
+            Authorization: 'tma ' + telegramWebApp.initData,
+            'Content-Type': 'application/pdf'
+          },
+          body: generated.bytes,
+          cache: 'no-store',
+          credentials: 'omit'
+        });
+        var result = {};
+        try { result = await response.json(); } catch (ignore) { result = {}; }
+        if (!response.ok || result.ok !== true) {
+          throw new Error(result.error === 'telegram_send_failed'
+            ? 'Telegram не смог отправить документ. Попробуйте ещё раз.'
+            : 'Не удалось отправить PDF. Проверьте соединение и повторите попытку.');
+        }
+        pendingReport = null;
+        closeReportPreview();
+        showMessage('PDF-отчёт отправлен в чат с ботом.');
+      } else {
+        var blob = new Blob([generated.bytes], { type: 'application/pdf' });
+        var objectUrl = root.URL.createObjectURL(blob);
+        var anchor = root.document.createElement('a');
+        anchor.href = objectUrl;
+        anchor.download = 'peptide-tracker-report-' + pendingReport.options.from + '-' + pendingReport.options.to + '.pdf';
+        anchor.style.display = 'none';
+        root.document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        if (typeof root.setTimeout === 'function') root.setTimeout(function () { root.URL.revokeObjectURL(objectUrl); }, 1000);
+        else root.URL.revokeObjectURL(objectUrl);
+        pendingReport = null;
+        closeReportPreview();
+        showMessage('PDF-отчёт сформирован и скачан.');
+      }
+    } catch (error) {
+      setText(previewStatus, error && error.message ? error.message : 'Не удалось сформировать PDF.');
+      confirmButton.disabled = false;
     }
   };
 })(typeof window !== 'undefined' ? window : globalThis);
