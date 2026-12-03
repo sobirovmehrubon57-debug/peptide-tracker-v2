@@ -34,6 +34,8 @@ test("catalogue records have stable unique identifiers and required display fiel
 test("scientific education entries map to catalogue records and use labelled evidence levels", () => {
   const allowedLevels = new Set(Object.keys(education.effectLevelLabels));
   for (const [id, info] of Object.entries(education.entries)) {
+    // Imported user-owned entries can have education metadata without belonging to the built-in catalogue.
+    if (id.startsWith("user_")) continue;
     assert.ok(recordIds.has(id), `education entry ${id} has no catalogue record`);
     assert.ok(info.useContext && info.evidence && info.safety, `education context/evidence/safety missing for ${id}`);
     for (const effect of info.effects || []) {
@@ -69,4 +71,18 @@ test("catalogue search resolves Russian aliases, brand names and compact identif
   assert.ok(context.PT_CATALOG_UX.searchScore(exenatide, "Byetta") > 0);
   assert.ok(context.PT_CATALOG_UX.searchScore(exenatide, "эксенатид") > 0);
   assert.ok(context.PT_CATALOG_UX.searchScore(knt, "KNT0919") > 0);
+});
+
+test("research summaries distinguish human, animal and cell evidence without inventing study counts", () => {
+  const human = education.summarize("d14");
+  assert.equal(human.available, true);
+  assert.ok(human.categories.some(label => label.includes("людей")));
+  assert.ok(human.sourceCount > 0);
+  assert.equal(typeof human.effectCount, "number");
+  assert.deepEqual(Array.from(education.summarize("user_missing").categories), []);
+  assert.equal(education.summarize("user_missing").available, false);
+  const preclinical = education.summarize("user_5_amino_1mq");
+  assert.ok(preclinical.categories.includes("Животные модели"));
+  assert.ok(preclinical.categories.includes("Клетки и ткани"));
+  assert.ok(!preclinical.categories.includes("Клинические данные у людей"));
 });
