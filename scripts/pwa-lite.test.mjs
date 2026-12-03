@@ -70,8 +70,9 @@ test("install UI is hidden in Telegram and uses browser-native install affordanc
   const source = readFileSync(resolve(root, "js/pwa-lite.js"), "utf8");
   assert.match(source, /telegram\.platform\s*!==\s*'unknown'/);
   assert.match(source, /beforeinstallprompt/);
-  assert.match(source, /Share|Поделиться/);
-  assert.match(source, /Add to Home Screen|На экран Домой/);
+  const html = readFileSync(resolve(root, "index.html"), "utf8");
+  assert.match(html, /Поделиться/);
+  assert.match(html, /На экран Домой/);
   assert.match(source, /localStorage\.setItem\(DISMISSED_KEY/);
   assert.match(source, /telegram\.openLink\(url\)/);
 });
