@@ -110,16 +110,19 @@ export function prepareDoctorReportData(input, options) {
 
   const dayRows = [...days.values()].sort((a, b) => a.date.localeCompare(b.date)).map(day => {
     const diaryRows = day.diaryEntries;
-    const firstValue = key => {
-      const row = diaryRows.find(item => item[key] !== "" && item[key] != null && Number.isFinite(Number(item[key])));
-      return row ? Number(row[key]) : null;
-    };
-    const moods = diaryRows.map(item => Number(item.mood)).filter(value => Number.isInteger(value) && value >= 1 && value <= 5);
+    const valuesFor = key => diaryRows
+      .filter(item => item[key] !== "" && item[key] != null && Number.isFinite(Number(item[key])))
+      .map(item => Number(item[key]));
+    const weights = valuesFor("weight");
+    const sleeps = valuesFor("sleep");
+    const moods = valuesFor("mood").filter(value => Number.isInteger(value) && value >= 1 && value <= 5);
     return {
       ...day,
-      weight: firstValue("weight"),
-      sleep: firstValue("sleep"),
+      weight: weights.length ? weights[0] : null,
+      sleep: sleeps.length ? sleeps[0] : null,
       mood: moods.length ? moods[moods.length - 1] : null,
+      weightValues: weights,
+      sleepValues: sleeps,
       moodValues: moods
     };
   });
