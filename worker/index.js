@@ -636,8 +636,8 @@ async function handleTelegramWebhook(request, env) {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         chat_id: chat.id,
-        text: "🔐 Ваша персональная ссылка для веб-версии готова. Она действует 3 минуты и работает только один раз. Не пересылайте её другим людям.",
-        reply_markup: { inline_keyboard: [[{ text: "Открыть веб-версию", url: handoffUrl }]] }
+        text: "🔐 Ссылка для подключения готова. Она действует 3 минуты и работает только один раз. Откройте приложение, затем нажмите «Открыть в браузере», чтобы продолжить в Safari или Chrome.",
+        reply_markup: { inline_keyboard: [[{ text: "Продолжить подключение", web_app: { url: handoffUrl } }]] }
       })
     });
     return new Response("OK", { status: 200 });
