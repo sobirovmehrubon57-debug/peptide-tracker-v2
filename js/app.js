@@ -1512,6 +1512,59 @@ function renderToday(){
     }
     diaryPreview.querySelectorAll('[data-today-diary-open]').forEach(button => button.onclick = () => openTodayDiary());
   }
+  const nextPanel = $('#todayNextEvent');
+  if (nextPanel) {
+    if (nextItem) {
+      const remainingMinutes = Math.max(0, Math.ceil((new Date(nextItem.datetimeISO).getTime() - now.getTime()) / MIN));
+      const remainingLabel = remainingMinutes >= 60
+        ? Math.floor(remainingMinutes / 60) + ' ч' + (remainingMinutes % 60 ? ' ' + (remainingMinutes % 60) + ' мин' : '')
+        : remainingMinutes + ' мин';
+      nextPanel.innerHTML = '<div class="today-next-card">' +
+        '<div class="today-next-top"><span class="today-eyebrow">Следующее событие</span><span class="today-next-countdown">через ' + remainingLabel + '</span></div>' +
+        '<div class="today-next-name">' + esc(pepName(nextItem.peptideId)) + '</div>' +
+        '<div class="today-next-meta">' + fmtTime(new Date(nextItem.datetimeISO).getTime()) + ' · ' + esc(recordedDoseLabel(nextItem)) + '</div>' +
+        (overdueCount ? '<div class="today-inline-warning">' + overdueCount + ' просрочено — проверьте план ниже</div>' : '') +
+        '<button type="button" class="today-text-action" data-today-show-history>Открыть мои записи</button></div>';
+    } else if (overdueCount) {
+      nextPanel.innerHTML = '<div class="today-next-card today-next-card-warning"><span class="today-eyebrow">Требует внимания</span><div class="today-next-name">Есть просроченные события</div><div class="today-next-meta">' + overdueCount + ' ' + (overdueCount === 1 ? 'событие ожидает' : 'события ожидают') + ' вашей отметки</div><button type="button" class="today-text-action" data-today-show-history>Проверить записи</button></div>';
+    } else if (list.length && doneCount + skippedCount === list.length) {
+      nextPanel.innerHTML = '<div class="today-next-card today-next-card-complete"><span class="today-eyebrow">План на сегодня</span><div class="today-next-name">На сегодня всё отмечено</div><div class="today-next-meta">' + doneCount + ' выполнено · ' + skippedCount + ' пропущено</div></div>';
+    } else {
+      nextPanel.innerHTML = '<div class="today-next-card"><span class="today-eyebrow">План на сегодня</span><div class="today-next-name">Пока нет ближайших событий</div><div class="today-next-meta">Добавленные записи появятся здесь</div></div>';
+    }
+    nextPanel.querySelectorAll('[data-today-show-history]').forEach(button => button.onclick = () => show('history'));
+  }
+  const timeline = $('#todayTimeline');
+  if (timeline) {
+    const timelineItems = list.slice(0, 6);
+    timeline.innerHTML = list.length
+      ? '<div class="today-timeline-card"><div class="today-section-heading"><h3>Шкала дня</h3><span class="muted small">' + list.length + ' событий</span></div><ol class="today-timeline-list">' +
+        timelineItems.map(item => {
+          const overdue = item.status === 'pending' && isPast(item);
+          const state = item.status === 'done' ? 'done' : item.status === 'skipped' ? 'skipped' : overdue ? 'overdue' : 'pending';
+          const stateLabel = state === 'done' ? 'Выполнено' : state === 'skipped' ? 'Пропущено' : state === 'overdue' ? 'Просрочено' : 'Ожидает';
+          return '<li class="today-timeline-item is-' + state + '"><span class="today-timeline-dot" aria-hidden="true"></span><span class="today-timeline-time">' + fmtTime(new Date(item.datetimeISO).getTime()) + '</span><span class="today-timeline-name">' + esc(pepName(item.peptideId)) + '</span><span class="today-timeline-state">' + stateLabel + '</span></li>';
+        }).join('') +
+        (list.length > 6 ? '<li class="today-timeline-more">И ещё ' + (list.length - 6) + ' событий — полный список ниже</li>' : '') +
+        '</ol></div>'
+      : '';
+  }
+  const wellbeing = $('#todayWellbeing');
+  if (wellbeing) {
+    const sortedDiary = diary.slice().filter(entry => entry && entry.date).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const lastWeight = sortedDiary.find(entry => Number(entry.weight) > 0);
+    const previousWeight = lastWeight ? sortedDiary.find(entry => entry !== lastWeight && String(entry.date) < String(lastWeight.date) && Number(entry.weight) > 0) : null;
+    const lastSleep = sortedDiary.find(entry => Number(entry.sleep) > 0);
+    const weightDelta = lastWeight && previousWeight ? Number(lastWeight.weight) - Number(previousWeight.weight) : null;
+    const weightTrend = weightDelta == null ? '' : ' · ' + (weightDelta > 0 ? '+' : '') + (Math.round(weightDelta * 10) / 10) + ' кг к прошлой записи';
+    const stateParts = [];
+    if (lastWeight) stateParts.push('<div class="today-state-metric"><span>Вес</span><strong>' + esc(lastWeight.weight) + ' кг</strong><small>' + esc(fmtDay(new Date(lastWeight.date + 'T00:00:00').getTime())) + esc(weightTrend) + '</small></div>');
+    if (lastSleep) stateParts.push('<div class="today-state-metric"><span>Сон</span><strong>' + esc(lastSleep.sleep) + ' ч</strong><small>' + esc(fmtDay(new Date(lastSleep.date + 'T00:00:00').getTime())) + '</small></div>');
+    wellbeing.innerHTML = stateParts.length
+      ? '<div class="card today-state-card"><div class="today-section-heading"><h3>Моё состояние</h3><span class="muted small">по последним записям</span></div><div class="today-state-grid">' + stateParts.join('') + '</div></div>'
+      : '<div class="card today-state-empty"><span class="muted small">Здесь появятся последние вес и сон, если вы решите их записывать</span><button type="button" class="btn" data-today-open-diary>Открыть дневник</button></div>';
+    wellbeing.querySelectorAll('[data-today-open-diary]').forEach(button => button.onclick = () => openTodayDiary());
+  }
   const el = $('#todayList'); el.innerHTML = '';
   if (!list.length){
     el.innerHTML = '<div class="card muted" style="text-align:center; padding:28px 14px">На сегодня записей нет.<br>Добавьте инъекцию кнопкой ниже.</div>';
