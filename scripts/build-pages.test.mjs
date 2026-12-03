@@ -4,8 +4,8 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { buildSite, PRODUCTION_API_ORIGIN, resolveApiOrigin } from './build-pages.mjs';
+import { buildStagingFrontend, STAGING_API_ORIGIN } from './build-staging-frontend.mjs';
 
-const STAGING_API_ORIGIN = 'https://peptide-tracker-api-staging.sobirovmehrubon57.workers.dev';
 
 function filesUnder(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
@@ -33,7 +33,7 @@ test('production artifact retains the exact previous production Worker origin', 
 test('staging artifact contains only staging API origin, root PWA scope and permanent staging marker', () => {
   const output = temporaryOutput();
   try {
-    const built = buildSite({ outputDir: output, environment: 'staging', apiOrigin: STAGING_API_ORIGIN, buildVersion: 'staging-test-sha' });
+    const built = buildStagingFrontend({ outputDir: output, buildVersion: 'staging-test-sha' });
     assert.equal(built.apiOrigin, STAGING_API_ORIGIN);
     const all = outputText(output);
     assert.match(all, /peptide-tracker-api-staging\.sobirovmehrubon57\.workers\.dev/);
