@@ -9,7 +9,7 @@
     if (candidate.protocol === 'https:' && candidate.origin === candidate.href.replace(/\\/$/, '')) {
       apiOrigin = candidate.origin;
     }
-  } catch (_) {}
+  } catch {}
 
   async function initializeWebAuth() {
     if (!apiOrigin || typeof fetch !== 'function') return false;
@@ -32,7 +32,7 @@
           window.PT_WEB_AUTH_ERROR = 'ticket_invalid_or_expired';
           return false;
         }
-      } catch (_) {
+      } catch {
         window.PT_WEB_AUTH_ERROR = 'connection_failed';
         return false;
       }
