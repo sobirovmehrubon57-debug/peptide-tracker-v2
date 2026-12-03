@@ -1217,6 +1217,36 @@ test('today plan shows the nearest future course event when today has no injecti
 });
 
 
+
+test('today compact plan keeps an overdue pending event visible for action', async ({ page }) => {
+  const fixture = await page.evaluate(() => {
+    const date = new Date();
+    date.setHours(0, 1, 0, 0);
+    if (date.getTime() >= Date.now()) date.setTime(Date.now() - 60 * 1000);
+    const datetimeISO = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' +
+      String(date.getDate()).padStart(2, '0') + 'T' + String(date.getHours()).padStart(2, '0') + ':' +
+      String(date.getMinutes()).padStart(2, '0') + ':00';
+    return {
+      injections: [{ id: 'overdue-plan-event', peptideId: 'bpc157', dose: 250, unit: 'мкг', datetimeISO, status: 'pending' }],
+      courses: []
+    };
+  });
+  await page.evaluate(data => {
+    localStorage.setItem('pt_injections', JSON.stringify(data.injections));
+    localStorage.setItem('pt_courses', JSON.stringify(data.courses));
+  }, fixture);
+  await page.reload();
+  await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
+  await page.locator('#nav button[data-screen="today"]').click();
+
+  const plan = page.locator('#todayNextEvent');
+  await expect(plan).toContainText('BPC-157');
+  await expect(plan).toContainText('Просрочено');
+  await expect(plan.locator('[data-plan-status="done"]')).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pt_injections') || '[]'));
+  expect(saved).toEqual(fixture.injections);
+});
+
 test('today compact plan keeps all ten previously saved future course events without duplicates', async ({ page }) => {
   const fixture = await page.evaluate(() => {
     const injections = Array.from({ length: 10 }, (_, index) => {
