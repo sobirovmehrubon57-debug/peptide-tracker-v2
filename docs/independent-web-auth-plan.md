@@ -71,9 +71,30 @@ Status: discovery / architecture gate. This document does not change runtime beh
 - Verify staging isolation and CI before proposing production deployment.
 - Production migration/deployment remains a separate approval gate.
 
-## Open product decision
+## Preferred sign-in UX: Telegram-issued one-time browser handoff
 
-The simplest first-party user experience is passwordless email sign-in with a one-time verification code or magic link. This requires choosing/configuring an email delivery provider. No provider or credentials are assumed to exist. Do not implement email delivery or ask for secrets until the provider is selected.
+The user has an existing Telegram bot and wants the lowest-friction web onboarding, without typing codes, passwords, or email addresses. Prefer a Telegram-assisted handoff over email OTP.
+
+Proposed user journey:
+1. In the authenticated private bot chat, the user taps an explicit "Connect web version" / "Open web version" action.
+2. The Worker creates a cryptographically random, high-entropy, short-lived, single-use handoff ticket bound to that Telegram user ID. Store only a hash of the ticket, with expiry and consumed state.
+3. The bot sends a link to the standalone web origin containing the opaque ticket. Do not put Telegram IDs, bot tokens, D1 identifiers, or signed user data in the URL.
+4. The web app exchanges the ticket server-side. The exchange must atomically consume it and create a revocable web session associated with the existing Telegram identity.
+5. The browser receives only an opaque Secure, HttpOnly, SameSite session cookie. The raw handoff ticket must be removed from the visible URL immediately after exchange and never sent to analytics, logs, referrers, or third-party assets.
+6. Existing Telegram-keyed state remains the source of truth initially. No copy, re-key, merge, or destructive migration occurs during handoff.
+7. Subsequent visits use the web session until expiry/revocation. Provide an obvious "Log out" and "Disconnect web session" control.
+
+Security requirements:
+- Only issue a ticket from a verified private Telegram chat interaction; validate Telegram webhook authenticity and bind the ticket to the verified sender, not user-supplied IDs.
+- Ticket must be high entropy, short-lived (e.g. 2–5 minutes), single-use, stored hashed, rate-limited, and atomically consumed. A replay or expired ticket must fail closed.
+- Do not use a permanent token, Telegram initData copied into a URL, or a token that can be exchanged repeatedly.
+- Use HTTPS only, strict Origin checks, CSRF protections for cookie-authenticated mutations, session rotation/revocation, and no permissive credentialed CORS.
+- Avoid third-party scripts/resources on the handoff page so the ticket cannot leak through referrers or analytics.
+- If the user opens the link in a different browser/device, the handoff still works by possession of the one-time private-chat link; warn that anyone who obtains the link before expiry could claim it, so it must be single-use and very short-lived.
+- Do not auto-link by email, display name, or browser local data.
+- Preserve Telegram auth and all existing data paths until web session support is fully verified.
+
+No email provider is required for this first version. If later adding account recovery independent of Telegram, choose and review a recovery method separately.
 
 ## Definition of done
 
