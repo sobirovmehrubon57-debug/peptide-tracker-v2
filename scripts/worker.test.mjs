@@ -310,7 +310,7 @@ test("Telegram webhook replies to /start with the existing Mini App URL", async 
         },
         body: JSON.stringify({
           update_id: 1,
-          message: { text: "/start@my_peptide_tracker_bot", chat: { id: 123456 } }
+          message: { text: "/start@my_peptide_tracker_bot", chat: { id: 123456, type: "private" } }
         })
       }),
       {
