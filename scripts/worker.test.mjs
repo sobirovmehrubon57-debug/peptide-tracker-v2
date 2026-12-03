@@ -315,7 +315,8 @@ test("Telegram webhook replies to /start with the existing Mini App URL", async 
       }),
       {
         TELEGRAM_BOT_TOKEN: BOT_TOKEN,
-        TELEGRAM_WEBHOOK_SECRET: "test-webhook-secret"
+        TELEGRAM_WEBHOOK_SECRET: "test-webhook-secret",
+        WEB_APP_ENTRY_ENABLED: "true"
       }
     );
 
@@ -1298,6 +1299,7 @@ test("Telegram private-chat callback creates a one-time web link in the URL frag
       {
         TELEGRAM_BOT_TOKEN: BOT_TOKEN,
         TELEGRAM_WEBHOOK_SECRET: "test-webhook-secret",
+        WEB_APP_ENTRY_ENABLED: "true",
         WEB_APP_URL: "https://peptide-tracker-frontend-staging.example.workers.dev/",
         DB: db
       }
