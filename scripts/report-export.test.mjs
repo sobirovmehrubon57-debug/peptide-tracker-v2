@@ -94,6 +94,7 @@ function createReportTestEnvironment(options = {}) {
       })
     } : undefined,
     PTReportPdfPromise: Promise.resolve(module),
+    PT_RUNTIME_CONFIG: { apiOrigin: Object.prototype.hasOwnProperty.call(options, "apiOrigin") ? options.apiOrigin : "https://peptide-tracker-api.sobirovmehrubon57.workers.dev" },
     URL: {
       createObjectURL(blob) { calls.blobType = blob.type; return "blob:report"; },
       revokeObjectURL() {}
@@ -132,6 +133,7 @@ function createReportTestEnvironment(options = {}) {
     globalThis: root,
     Intl,
     Date,
+    URL,
     Map,
     Number,
     String,
@@ -190,6 +192,17 @@ test("Telegram report falls back to toast when showAlert is unavailable", async 
   await button.onclick();
   assert.match(calls.toast[0], /Сессия Telegram недействительна/);
   assert.equal(calls.fetch, 0);
+});
+
+test("Telegram PDF sending fails closed when the build has no valid API origin", async () => {
+  const { button, confirmButton, calls, previewStatus } = createReportTestEnvironment({
+    apiOrigin: "",
+    telegram: { platform: "ios", initData: "signed-test-initdata", showAlert() {} }
+  });
+  await button.onclick();
+  await confirmButton.onclick();
+  assert.equal(calls.fetch, 0);
+  assert.match(previewStatus.textContent, /Серверная отправка PDF не настроена/);
 });
 
 test("ordinary browser downloads a real PDF after the preview is confirmed", async () => {
