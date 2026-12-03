@@ -1465,17 +1465,27 @@ const STATUS_LABEL = { pending:'Ожидает', done:'Сделано', skipped:
 function renderToday(){
   const now = new Date();
   const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const dayEnd = dayStart + 24 * HOUR;
+  const dayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+  const todayKey = dayKey(now.getTime());
+  const tomorrowKey = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime());
   $('#todayTitle').textContent = fmtDay(now.getTime());
-  const list = injections
-    .filter(i => { const course = i.courseId ? byId(courses, i.courseId) : null; return !(i.status === 'pending' && course && course.paused); })
-    .filter(i => { const ts = new Date(i.datetimeISO).getTime(); return ts >= dayStart && ts < dayEnd; })
+
+  const activeInjections = injections.filter(item => {
+    const course = item.courseId ? byId(courses, item.courseId) : null;
+    return !(item.status === 'pending' && course && course.paused);
+  });
+  const list = activeInjections
+    .filter(item => { const ts = new Date(item.datetimeISO).getTime(); return ts >= dayStart && ts < dayEnd; })
     .sort((a, b) => new Date(a.datetimeISO) - new Date(b.datetimeISO));
+  const futureItems = activeInjections
+    .filter(item => item.status === 'pending' && new Date(item.datetimeISO).getTime() >= dayEnd)
+    .sort((a, b) => new Date(a.datetimeISO) - new Date(b.datetimeISO));
+  const planItems = list.concat(futureItems).sort((a, b) => new Date(a.datetimeISO) - new Date(b.datetimeISO));
   const doneCount = list.filter(item => item.status === 'done').length;
   const pendingCount = list.filter(item => item.status === 'pending').length;
   const skippedCount = list.filter(item => item.status === 'skipped').length;
-  const nextItem = list.find(item => item.status === 'pending' && new Date(item.datetimeISO).getTime() >= now.getTime());
   const overdueCount = list.filter(item => item.status === 'pending' && isPast(item)).length;
+  const nextItem = planItems.find(item => item.status === 'pending' && new Date(item.datetimeISO).getTime() >= now.getTime());
   const overview = $('#todayOverview');
   if (overview) {
     const total = list.length;
@@ -1489,17 +1499,17 @@ function renderToday(){
       '<div class="today-metric-card"><div class="today-metric-label">Выполнено</div><div class="today-metric-value">' + doneCount + '<span class="today-metric-total">' + (total ? ' / ' + total : '') + '</span></div>' +
       '<div class="today-metric-caption">' + (overdueCount ? overdueCount + ' просрочено' : skippedCount ? skippedCount + ' пропущено' : total ? 'По вашим отметкам' : 'Появится после добавления плана') + '</div></div>';
   }
-  const planCount = $('#todayPlanCount');
-  if (planCount) planCount.textContent = list.length ? list.length + ' ' + (list.length === 1 ? 'запись' : list.length < 5 ? 'записи' : 'записей') : 'Нет событий';
+
   const nextSubtitle = $('#todaySubtitle');
   if (nextSubtitle) nextSubtitle.textContent = nextItem
-    ? 'Ближайшее · ' + pepName(nextItem.peptideId) + ' · ' + fmtTime(new Date(nextItem.datetimeISO).getTime())
-    : list.length ? 'План на сегодня обновлён' : 'Добавьте запись или отметьте самочувствие';
+    ? 'Ближайшее · ' + pepName(nextItem.peptideId) + ' · ' + (dayKey(new Date(nextItem.datetimeISO).getTime()) === todayKey ? fmtTime(new Date(nextItem.datetimeISO).getTime()) : fmtDay(new Date(nextItem.datetimeISO).getTime()) + ' · ' + fmtTime(new Date(nextItem.datetimeISO).getTime()))
+    : list.length ? 'План на сегодня обновлён' : futureItems.length ? 'Ближайшее событие запланировано на будущую дату' : 'Добавьте запись или отметьте самочувствие';
+
   const latestDiary = diary.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
   const diaryPreview = $('#todayDiaryPreview');
   if (diaryPreview) {
     if (!latestDiary) {
-      diaryPreview.innerHTML = '<div class="card today-empty-diary"><div class="muted small">Записей пока нет. Можно сохранить только вес, сон или заметку — необязательно заполнять всё.</div><button type="button" class="btn" data-today-diary-open>Открыть дневник</button></div>';
+      diaryPreview.innerHTML = '<div class="card today-empty-diary"><div class="muted small">Записей пока нет. Можно сохранить только вес, сон или заметку — необязательно заполнять всё.</div></div>';
     } else {
       const details = [
         Number(latestDiary.weight) > 0 ? '⚖ ' + esc(latestDiary.weight) + ' кг' : '',
@@ -1507,48 +1517,91 @@ function renderToday(){
         latestDiary.symptom ? esc(latestDiary.symptom) : ''
       ].filter(Boolean);
       diaryPreview.innerHTML = '<div class="card today-diary-card"><div class="today-diary-date">' + esc(fmtDay(new Date(latestDiary.date + 'T00:00:00').getTime())) + '</div>' +
-        '<div class="today-diary-details">' + (details.length ? details.join(' · ') : 'Запись без дополнительных показателей') + '</div>' +
-        '<button type="button" class="btn" data-today-diary-open>Открыть дневник</button></div>';
+        '<div class="today-diary-details">' + (details.length ? details.join(' · ') : 'Запись без дополнительных показателей') + '</div></div>';
     }
-    diaryPreview.querySelectorAll('[data-today-diary-open]').forEach(button => button.onclick = () => openTodayDiary());
   }
+
   const nextPanel = $('#todayNextEvent');
   if (nextPanel) {
-    if (nextItem) {
-      const remainingMinutes = Math.max(0, Math.ceil((new Date(nextItem.datetimeISO).getTime() - now.getTime()) / MIN));
+    const dateLabel = timestamp => {
+      const key = dayKey(timestamp);
+      if (key === todayKey) return 'Сегодня';
+      if (key === tomorrowKey) return 'Завтра';
+      return fmtDay(timestamp);
+    };
+    const statusLabel = item => {
+      const overdue = item.status === 'pending' && new Date(item.datetimeISO).getTime() < now.getTime();
+      return item.status === 'done' ? 'Выполнено' : item.status === 'skipped' ? 'Пропущено' : overdue ? 'Просрочено' : 'Ожидает';
+    };
+    const statusClass = item => {
+      const label = statusLabel(item);
+      return label === 'Выполнено' ? 'done' : label === 'Просрочено' ? 'overdue' : label === 'Пропущено' ? 'skipped' : 'pending';
+    };
+    const renderPlanRow = item => {
+      const ts = new Date(item.datetimeISO).getTime();
+      const actions = item.status === 'pending'
+        ? '<span class="today-plan-actions"><button type="button" class="btn" data-plan-status="done" data-plan-id="' + esc(item.id) + '">Сделано</button><button type="button" class="btn" data-plan-status="skipped" data-plan-id="' + esc(item.id) + '">Пропустить</button></span>'
+        : '';
+      return '<li class="today-plan-row is-' + statusClass(item) + '">' +
+        '<span class="today-plan-row-time">' + fmtTime(ts) + '</span>' +
+        '<span class="today-plan-row-copy"><b>' + esc(pepName(item.peptideId)) + '</b><small>' + esc(recordedDoseLabel(item)) + '</small></span>' +
+        '<span class="today-plan-row-state">' + statusLabel(item) + '</span>' + actions + '</li>';
+    };
+    let primary = nextItem || list.slice().reverse().find(item => item.status === 'done' || item.status === 'skipped') || null;
+    if (primary) {
+      const ts = new Date(primary.datetimeISO).getTime();
+      const isFutureDate = ts >= dayEnd;
+      const isOverdue = primary.status === 'pending' && ts < now.getTime();
+      const remainingMinutes = Math.max(0, Math.ceil((ts - now.getTime()) / MIN));
       const remainingLabel = remainingMinutes >= 60
         ? Math.floor(remainingMinutes / 60) + ' ч' + (remainingMinutes % 60 ? ' ' + (remainingMinutes % 60) + ' мин' : '')
         : remainingMinutes + ' мин';
-      nextPanel.innerHTML = '<div class="today-next-card">' +
-        '<div class="today-next-top"><span class="today-eyebrow">Следующее событие</span><span class="today-next-countdown">через ' + remainingLabel + '</span></div>' +
-        '<div class="today-next-name">' + esc(pepName(nextItem.peptideId)) + '</div>' +
-        '<div class="today-next-meta">' + fmtTime(new Date(nextItem.datetimeISO).getTime()) + ' · ' + esc(recordedDoseLabel(nextItem)) + '</div>' +
-        (overdueCount ? '<div class="today-inline-warning">' + overdueCount + ' просрочено — проверьте план ниже</div>' : '') +
-        '<button type="button" class="today-text-action" data-today-show-history>Открыть мои записи</button></div>';
-    } else if (overdueCount) {
-      nextPanel.innerHTML = '<div class="today-next-card today-next-card-warning"><span class="today-eyebrow">Требует внимания</span><div class="today-next-name">Есть просроченные события</div><div class="today-next-meta">' + overdueCount + ' ' + (overdueCount === 1 ? 'событие ожидает' : 'события ожидают') + ' вашей отметки</div><button type="button" class="today-text-action" data-today-show-history>Проверить записи</button></div>';
-    } else if (list.length && doneCount + skippedCount === list.length) {
-      nextPanel.innerHTML = '<div class="today-next-card today-next-card-complete"><span class="today-eyebrow">План на сегодня</span><div class="today-next-name">На сегодня всё отмечено</div><div class="today-next-meta">' + doneCount + ' выполнено · ' + skippedCount + ' пропущено</div></div>';
+      const badgeLabel = statusLabel(primary);
+      const badgeClass = statusClass(primary);
+      const primaryActions = primary.status === 'pending'
+        ? '<div class="today-plan-primary-actions"><button type="button" class="btn btn-primary" data-plan-status="done" data-plan-id="' + esc(primary.id) + '">Отметить выполненным</button><button type="button" class="btn" data-plan-status="skipped" data-plan-id="' + esc(primary.id) + '">Пропустить</button></div>'
+        : '';
+      const countdown = primary.status !== 'pending' ? '' : isOverdue
+        ? '<span class="today-next-countdown">Нужно отметить</span>'
+        : '<span class="today-next-countdown">' + (isFutureDate ? 'Запланировано' : 'через ' + remainingLabel) + '</span>';
+      const primaryLabel = isFutureDate ? dateLabel(ts) + ' · ' + fmtTime(ts) : 'Сегодня · ' + fmtTime(ts);
+      const others = planItems.filter(item => item.id !== primary.id);
+      const grouped = new Map();
+      others.forEach(item => {
+        const key = dayKey(new Date(item.datetimeISO).getTime());
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key).push(item);
+      });
+      const groupsHtml = Array.from(grouped.entries()).map(([key, items]) => {
+        const groupTs = new Date(items[0].datetimeISO).getTime();
+        const label = key === todayKey ? 'Сегодня' : key === tomorrowKey ? 'Завтра' : fmtDay(groupTs);
+        return '<li class="today-plan-date-group"><b>' + esc(label) + '</b><ol>' + items.map(renderPlanRow).join('') + '</ol></li>';
+      }).join('');
+      nextPanel.innerHTML = '<section class="today-next-card today-plan-card">' +
+        '<div class="today-next-top"><span class="today-eyebrow">План</span>' + countdown + '</div>' +
+        '<div class="today-plan-primary-date">' + esc(primaryLabel) + '</div>' +
+        '<div class="today-next-name">' + esc(pepName(primary.peptideId)) + '</div>' +
+        '<div class="today-next-meta">' + esc(recordedDoseLabel(primary)) + '</div>' +
+        '<span class="today-plan-status is-' + badgeClass + '">' + badgeLabel + '</span>' +
+        (overdueCount ? '<div class="today-inline-warning">' + overdueCount + ' просрочено — проверьте отметки в плане</div>' : '') +
+        primaryActions +
+        (groupsHtml ? '<details class="today-plan-details"><summary>Показать весь план <span>' + others.length + '</span></summary><ul class="today-plan-groups">' + groupsHtml + '</ul></details>' : '') +
+        '</section>';
     } else {
-      nextPanel.innerHTML = '<div class="today-next-card"><span class="today-eyebrow">План на сегодня</span><div class="today-next-name">Пока нет ближайших событий</div><div class="today-next-meta">Добавленные записи появятся здесь</div></div>';
+      const allMarked = list.length > 0 && list.every(item => item.status === 'done' || item.status === 'skipped');
+      nextPanel.innerHTML = '<section class="today-next-card today-plan-card' + (allMarked ? ' today-next-card-complete' : '') + '">' +
+        '<div class="today-next-top"><span class="today-eyebrow">План</span>' +
+        (futureItems.length ? '<span class="today-next-countdown">' + futureItems.length + ' впереди</span>' : '') + '</div>' +
+        '<div class="today-next-name">' + (allMarked ? 'На сегодня всё отмечено' : 'Пока нет ближайших событий') + '</div>' +
+        '<div class="today-next-meta">' + (allMarked ? doneCount + ' выполнено · ' + skippedCount + ' пропущено' : futureItems.length ? 'Следующие события появятся в полном плане' : 'Запланированные события появятся здесь') + '</div>' +
+        (planItems.length ? '<details class="today-plan-details"><summary>Показать весь план <span>' + planItems.length + '</span></summary><ul class="today-plan-groups"><li class="today-plan-date-group"><b>Сегодня</b><ol>' + list.map(renderPlanRow).join('') + '</ol></li></ul></details>' : '') +
+        '</section>';
     }
-    nextPanel.querySelectorAll('[data-today-show-history]').forEach(button => button.onclick = () => show('history'));
+    nextPanel.querySelectorAll('[data-plan-status]').forEach(button => {
+      button.onclick = () => setStatus(button.dataset.planId, button.dataset.planStatus);
+    });
   }
-  const timeline = $('#todayTimeline');
-  if (timeline) {
-    const timelineItems = list.slice(0, 6);
-    timeline.innerHTML = list.length
-      ? '<div class="today-timeline-card"><div class="today-section-heading"><h3>Шкала дня</h3><span class="muted small">' + list.length + ' событий</span></div><ol class="today-timeline-list">' +
-        timelineItems.map(item => {
-          const overdue = item.status === 'pending' && isPast(item);
-          const state = item.status === 'done' ? 'done' : item.status === 'skipped' ? 'skipped' : overdue ? 'overdue' : 'pending';
-          const stateLabel = state === 'done' ? 'Выполнено' : state === 'skipped' ? 'Пропущено' : state === 'overdue' ? 'Просрочено' : 'Ожидает';
-          return '<li class="today-timeline-item is-' + state + '"><span class="today-timeline-dot" aria-hidden="true"></span><span class="today-timeline-time">' + fmtTime(new Date(item.datetimeISO).getTime()) + '</span><span class="today-timeline-name">' + esc(pepName(item.peptideId)) + '</span><span class="today-timeline-state">' + stateLabel + '</span></li>';
-        }).join('') +
-        (list.length > 6 ? '<li class="today-timeline-more">И ещё ' + (list.length - 6) + ' событий — полный список ниже</li>' : '') +
-        '</ol></div>'
-      : '';
-  }
+
   const wellbeing = $('#todayWellbeing');
   if (wellbeing) {
     const sortedDiary = diary.slice().filter(entry => entry && entry.date).sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -1562,31 +1615,8 @@ function renderToday(){
     if (lastSleep) stateParts.push('<div class="today-state-metric"><span>Сон</span><strong>' + esc(lastSleep.sleep) + ' ч</strong><small>' + esc(fmtDay(new Date(lastSleep.date + 'T00:00:00').getTime())) + '</small></div>');
     wellbeing.innerHTML = stateParts.length
       ? '<div class="card today-state-card"><div class="today-section-heading"><h3>Моё состояние</h3><span class="muted small">по последним записям</span></div><div class="today-state-grid">' + stateParts.join('') + '</div></div>'
-      : '<div class="card today-state-empty"><span class="muted small">Здесь появятся последние вес и сон, если вы решите их записывать</span><button type="button" class="btn" data-today-open-diary>Открыть дневник</button></div>';
-    wellbeing.querySelectorAll('[data-today-open-diary]').forEach(button => button.onclick = () => openTodayDiary());
+      : '<div class="card today-state-empty"><span class="muted small">Здесь появятся последние вес и сон, если вы решите их записывать</span></div>';
   }
-  const el = $('#todayList'); el.innerHTML = '';
-  if (!list.length){
-    el.innerHTML = '<div class="card muted" style="text-align:center; padding:28px 14px">На сегодня записей нет.<br>Добавьте инъекцию кнопкой ниже.</div>';
-    return;
-  }
-  list.forEach(i => {
-    const ts = new Date(i.datetimeISO).getTime();
-    const due = isPast(i);
-    const chipCls = i.status === 'done' ? 'chip done' : i.status === 'skipped' ? 'chip skipped' : (due ? 'chip bad' : 'chip');
-    const div = document.createElement('div'); div.className = 'card';
-    div.innerHTML =
-      '<div class="row"><div class="grow"><b>' + esc(pepName(i.peptideId)) + '</b>' +
-      '<div class="muted small">' + fmtTime(ts) + ' · ' + recordedDoseLabel(i) + (i.site ? ' · ' + esc(i.site) : '') + (i.note ? ' · ' + esc(i.note) : '') + '</div>' + fxLine(i) + consumablesLine(i) + '</div>' +
-      '<span class="' + chipCls + '">' + (due ? 'Пора!' : STATUS_LABEL[i.status] || '') + '</span></div>' +
-      '<div class="btn-row">' +
-      (i.status === 'pending'
-        ? '<button class="btn" data-act="done">Сделано</button><button class="btn" data-act="skipped">Пропустить</button>'
-        : (canScheduleCompound(byId(peptides,i.peptideId)) ? '<button class="btn" data-act="pending">Вернуть в ожидание</button>' : '')) +
-      '</div>';
-    div.querySelectorAll('[data-act]').forEach(b => b.onclick = () => setStatus(i.id, b.dataset.act));
-    el.appendChild(div);
-  });
 }
 // Смена статуса инъекции
 function setStatus(id, status, silent){
@@ -5345,7 +5375,6 @@ function openTodayDiary(fieldId){
   }
 }
 $('#btnTodayWeight').onclick = () => openTodayDiary('d-w');
-$('#btnTodayDiary').onclick = () => openTodayDiary('d-symptom');
 $('#btnTodayHistory').onclick = () => show('history');
 // Баннер просрочки: открыть историю только с просроченными инъекциями
 $('#overdueBanner').onclick = () => { overdueOnly = true; setHistRange('all'); $('#histFilter').value = ''; show('history'); };
