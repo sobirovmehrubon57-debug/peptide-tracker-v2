@@ -1172,9 +1172,10 @@ test('today plan includes future course injections in one compact expandable blo
     return {
       injections: [
         { id: 'plan-tomorrow', peptideId: 'd1', dose: 300, unit: 'мкг', datetimeISO: dateAt(1), status: 'pending', courseId: 'course-plan' },
+        { id: 'plan-next-day', peptideId: 'd1', dose: 325, unit: 'мкг', datetimeISO: dateAt(2), status: 'pending', courseId: 'course-plan' },
         { id: 'plan-later', peptideId: 'd1', dose: 350, unit: 'мкг', datetimeISO: dateAt(3), status: 'pending', courseId: 'course-plan' }
       ],
-      courses: [{ id: 'course-plan', name: 'BPC-157 · расписание · 2 событий', paused: false, schedule: { pattern: 'interval' } }]
+      courses: [{ id: 'course-plan', name: 'BPC-157 · расписание · 3 событий', paused: false, schedule: { pattern: 'interval' } }]
     };
   });
   await page.evaluate(({ injections, courses }) => {
@@ -1258,7 +1259,8 @@ test('today compact plan keeps an overdue pending event visible for action', asy
   await expect(plan).toContainText('Просрочено');
   await expect(plan.locator('[data-plan-status="done"]')).toBeVisible();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pt_injections') || '[]'));
-  expect(saved).toEqual(fixture.injections);
+  // Reminder bookkeeping is internal; user-entered injection fields must remain unchanged.
+  expect(saved.map(({ remindedAt, ...record }) => record)).toEqual(fixture.injections);
 });
 
 test('today compact plan keeps all ten previously saved future course events without duplicates', async ({ page }) => {
