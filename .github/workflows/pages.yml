@@ -84,7 +84,7 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html _site/index.html
-          cp -R css js _site/
+          cp -R css js icons _site/\n          cp manifest.json sw.js _site/
           npx esbuild js/report-pdf.mjs --bundle --format=esm --target=es2022 --loader:.woff=dataurl --outfile=_site/js/report-pdf.bundle.mjs
           node scripts/cache-bust.mjs _site/index.html "$GITHUB_SHA"
           touch _site/.nojekyll
