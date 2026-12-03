@@ -2129,6 +2129,18 @@ function catalogEducationMarkup(item){
    '</section>';
 }
 
+function catalogQuickSummaryMarkup(item, status, pk, sourceCount){
+  const hasHumanPK=hasValidatedHumanPK(item);
+  const education=CatalogEducation.get(item.id);
+  const count=Number(sourceCount)||0;
+  const sourceLabel=count===1?'1 проверенный источник':count+' источников';
+  return '<section class="catalog-quick-summary" aria-label="Краткая сводка">' +
+    '<div class="catalog-summary-tile"><span>Статус</span><b>'+esc(status)+'</b></div>' +
+    '<div class="catalog-summary-tile"><span>Период полувыведения у людей</span><b>'+esc(hasHumanPK?pk:'Нет подтверждённых данных')+'</b></div>' +
+    '<div class="catalog-summary-tile"><span>Научные материалы</span><b>'+esc(education?sourceLabel:'Обзор пока не добавлен')+'</b></div>' +
+    '</section>';
+}
+
 function openPepCard(id, trigger){
   const p = byId(peptides, id); if (!p) return;
   CatalogUX.addRecent(id,catalogStorage());
@@ -2147,6 +2159,7 @@ function openPepCard(id, trigger){
   $('#pepCardBody').innerHTML =
     '<h2>' + esc(p.name) + '</h2>' +
     '<div><span class="chip">' + esc(kind) + '</span><span class="chip">' + esc(status) + '</span>' + (p.isCustom ? '<span class="chip">личная запись</span>' : '') + '</div>' +
+    catalogQuickSummaryMarkup(p,status,pk,sourceMap.size) +
     '<div class="kvbox">' +
     kv('Регуляторный / исследовательский статус', p.regulatoryStatus || 'Не проверен') +
     (p.recordOrigin === 'user_submitted' ? kv('Примечание к импорту', p.catalogNote || 'Данные не проверены') : '') +
