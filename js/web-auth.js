@@ -12,7 +12,7 @@
   } catch {}
 
   async function initializeWebAuth() {
-    if (!apiOrigin || typeof fetch !== 'function') return false;
+    if (config.webAuthEnabled !== true || !apiOrigin || typeof fetch !== 'function') return false;
 
     const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     const ticket = fragment.get('pt_ticket');
