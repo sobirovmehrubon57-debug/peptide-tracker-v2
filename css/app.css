@@ -30,6 +30,14 @@ header h1{font-size:19px; margin:0; flex:1}
   background:rgba(229,165,75,.15); color:var(--warn); font-size:12.5px; border:1px solid rgba(229,165,75,.35);
 }
 #badge.show{display:block}
+#environmentBanner{
+  display:none; position:fixed; top:0; left:0; right:0; z-index:30;
+  padding:7px 12px; text-align:center; font-size:12px; font-weight:800;
+  letter-spacing:.08em; color:#fff; background:#9b342e;
+  border-bottom:1px solid rgba(255,255,255,.25);
+}
+html[data-environment="staging"] #environmentBanner{display:block}
+html[data-environment="staging"] body{padding-top:32px}
 
 /* ====== Экраны ====== */
 main{padding:4px 16px}
