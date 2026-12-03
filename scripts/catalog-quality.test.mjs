@@ -15,7 +15,7 @@ vm.runInNewContext(readFileSync(resolve(root, "js/catalog-enhancements.js"), "ut
 
 const catalog = context.PT_CATALOG;
 const education = context.PT_CATALOG_EDUCATION;
-const records = [...catalog.DEFAULT_PEPTIDES, ...catalog.DEFAULT_COMPOUNDS];
+const records = catalog.mergeCatalogDefaults([]);
 const recordIds = new Set(records.map(item => item.id));
 
 test("catalogue records have stable unique identifiers and required display fields", () => {
