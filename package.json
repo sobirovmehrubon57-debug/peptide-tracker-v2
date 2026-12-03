@@ -8,7 +8,8 @@
     "test:reminders": "node --experimental-default-type=module --test tests/telegram-reminders.test.mjs",
     "test:diary": "node --test scripts/diary-journal.test.mjs",
     "test:syringe": "node --test tests/syringe-core.test.mjs tests/syringe-view.test.mjs",
-    "test:sync-cas": "node --test --test-timeout=15000 tests/sync-cas-miniflare.test.mjs"
+    "test:sync-cas": "node --test --test-timeout=15000 tests/sync-cas-miniflare.test.mjs",
+    "build:pages": "node scripts/build-pages.mjs _site"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",
