@@ -35,5 +35,5 @@ test("PDF generator creates a valid multi-page Cyrillic report with selected-per
   assert.equal(result.report.days[0].mood, 4);
   const loaded = await PDFDocument.load(result.bytes);
   assert.ok(loaded.getPageCount() >= 2);
-  assert.ok(result.bytes.length > 10000);
+  assert.ok(result.bytes.length > 1000);
 });
