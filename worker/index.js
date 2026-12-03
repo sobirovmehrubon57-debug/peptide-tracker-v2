@@ -265,6 +265,7 @@ export async function sendDueReminders(env, nowMs = Date.now()) {
     }
 
     const appUrl = env.MINI_APP_URL || "https://sobirovmehrubon57-debug.github.io/peptide-tracker-v2/";
+    const replyMarkup = buildReminderReplyMarkup(env, appUrl);
     let response, result;
     try {
       response = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
@@ -273,9 +274,7 @@ export async function sendDueReminders(env, nowMs = Date.now()) {
         body: JSON.stringify({
           chat_id: row.telegram_user_id,
           text: formatReminderMessage(injection),
-          ...(buildReminderReplyMarkup(env, appUrl)
-            ? { reply_markup: buildReminderReplyMarkup(env, appUrl) }
-            : {})
+          ...(replyMarkup ? { reply_markup: replyMarkup } : {})
         })
       });
       result = await response.json().catch(() => null);
@@ -676,14 +675,14 @@ async function handleTelegramWebhook(request, env) {
   const appUrl = env.MINI_APP_URL || "https://sobirovmehrubon57-debug.github.io/peptide-tracker-v2/";
   const keyboard = buildTelegramStartKeyboard(env, message.chat.type, appUrl);
   const startInstruction = webEntryEnabled(env)
-    ? "" + startInstruction + ""
+    ? "Нажми кнопку ниже, чтобы начать работу."
     : "Веб-версия временно отключена. Бот и твои данные продолжают работать.";
   const telegramResponse = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       chat_id: message.chat.id,
-      text: "👋 Добро пожаловать в Peptide Tracker!\n\nТвой персональный помощник для учёта приёма, самочувствия и отслеживания динамики.\n\n💉 Записи и история\n📅 Планирование и напоминания\n📊 Графики и статистика\n📚 Справочник с научными источниками\n\nНажми кнопку ниже, чтобы начать работу.\n\n📢 Новости и обновления: https://t.me/+HZvVvDs5bfs2NTky\n\n⚠️ Приложение предназначено для учёта информации и не заменяет медицинскую консультацию.",
+      text: "👋 Добро пожаловать в Peptide Tracker!\n\nТвой персональный помощник для учёта приёма, самочувствия и отслеживания динамики.\n\n💉 Записи и история\n📅 Планирование и напоминания\n📊 Графики и статистика\n📚 Справочник с научными источниками\n\n" + startInstruction + "\n\n📢 Новости и обновления: https://t.me/+HZvVvDs5bfs2NTky\n\n⚠️ Приложение предназначено для учёта информации и не заменяет медицинскую консультацию.",
       reply_markup: { inline_keyboard: keyboard }
     })
   });
