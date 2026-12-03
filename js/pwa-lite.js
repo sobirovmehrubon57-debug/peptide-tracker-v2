@@ -7,6 +7,7 @@
   const telegram = window.Telegram && window.Telegram.WebApp;
   const isTelegram = Boolean(telegram && telegram.platform && telegram.platform !== 'unknown');
   const root = document.getElementById('pwaTools');
+  const offlineStatus = document.getElementById('pwaOfflineStatus');
   if (!root) return;
 
   const installButton = document.getElementById('pwaInstallButton');
@@ -16,6 +17,7 @@
   const updateButton = document.getElementById('pwaUpdateButton');
   let deferredInstallPrompt = null;
   let registration = null;
+  let updateAccepted = false;
 
   function dismissed() {
     try { return window.localStorage.getItem(DISMISSED_KEY) === '1'; } catch { return false; }
@@ -25,13 +27,21 @@
     try { window.localStorage.setItem(DISMISSED_KEY, '1'); } catch { /* storage may be unavailable */ }
   }
   function isStandalone() {
-    return window.matchMedia('(display-mode: standalone)').matches ||
-      window.navigator.standalone === true;
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   }
-  function isIOS() {
-    return /iPad|iPhone|iPod/.test(window.navigator.userAgent) ||
+  function isIOSSafari() {
+    const ua = window.navigator.userAgent;
+    const ios = /iPad|iPhone|iPod/.test(ua) ||
       (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
+    return ios && /Safari/i.test(ua) && !/(CriOS|FxiOS|EdgiOS|OPiOS)/i.test(ua);
   }
+
+  function updateOnlineStatus() {
+    if (offlineStatus) offlineStatus.hidden = window.navigator.onLine;
+  }
+  window.addEventListener('online', updateOnlineStatus);
+  window.addEventListener('offline', updateOnlineStatus);
+  updateOnlineStatus();
 
   if (isTelegram) {
     root.hidden = false;
@@ -39,16 +49,15 @@
     if (openBrowserButton) {
       openBrowserButton.hidden = false;
       openBrowserButton.addEventListener('click', function () {
-        const url = BASE_URL;
-        if (telegram && typeof telegram.openLink === 'function') telegram.openLink(url);
-        else window.open(url, '_blank', 'noopener,noreferrer');
+        if (typeof telegram.openLink === 'function') telegram.openLink(BASE_URL);
+        else window.open(BASE_URL, '_blank', 'noopener,noreferrer');
       });
     }
   } else {
     if (openBrowserButton) openBrowserButton.hidden = true;
     if (isStandalone() || dismissed()) {
       root.hidden = true;
-    } else if (isIOS()) {
+    } else if (isIOSSafari()) {
       root.hidden = false;
       if (iosHelp) iosHelp.hidden = false;
       if (dismissButton) dismissButton.hidden = false;
@@ -63,6 +72,10 @@
       if (installButton) installButton.hidden = false;
       if (dismissButton) dismissButton.hidden = false;
     });
+    window.addEventListener('appinstalled', function () {
+      hideInstall();
+      deferredInstallPrompt = null;
+    });
   }
 
   if (installButton) {
@@ -76,7 +89,8 @@
   }
   if (dismissButton) dismissButton.addEventListener('click', hideInstall);
 
-  if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+  // The Telegram WebView keeps its existing lifecycle and is not controlled by this PWA worker.
+  if (!isTelegram && 'serviceWorker' in navigator && window.location.protocol === 'https:') {
     window.addEventListener('load', async function () {
       try {
         registration = await navigator.serviceWorker.register('/peptide-tracker-v2/sw.js', {
@@ -97,17 +111,16 @@
         }
         if (updateButton) {
           updateButton.addEventListener('click', function () {
-            if (registration && registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+            if (!registration || !registration.waiting) return;
+            if (!window.confirm('Обновить приложение сейчас? Перед обновлением сохраните введённые данные.')) return;
+            updateAccepted = true;
+            registration.waiting.postMessage({ type: 'SKIP_WAITING' });
           });
         }
-        let reloading = false;
         navigator.serviceWorker.addEventListener('controllerchange', function () {
-          if (reloading) return;
-          reloading = true;
-          window.location.reload();
+          if (updateAccepted) window.location.reload();
         });
       } catch (error) {
-        // PWA support is progressive enhancement; the existing app remains usable.
         console.warn('PWA service worker unavailable', error);
       }
     });
