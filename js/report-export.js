@@ -131,7 +131,7 @@
   var isTelegram = !!(telegramWebApp && telegramWebApp.platform && telegramWebApp.platform !== 'unknown');
   var confirmButton = root.document.getElementById('btnReportConfirm');
   var pendingReport = null;
-  var reportModulePromise = root.PTReportPdfPromise || null;
+  var reportModulePromise = null;
   var reportError = root.document.getElementById('reportError');
   var previewSummary = root.document.getElementById('reportPreviewSummary');
   var previewOther = root.document.getElementById('reportPreviewOther');
@@ -166,8 +166,7 @@
   }
 
   function getReportModule() {
-    if (reportModulePromise) return reportModulePromise;
-    reportModulePromise = import('./report-pdf.bundle.mjs');
+    if (!reportModulePromise) reportModulePromise = root.PTReportPdfPromise || import('./report-pdf.bundle.mjs?v=20261203-real-pdf-v1');
     return reportModulePromise;
   }
 
