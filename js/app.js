@@ -252,7 +252,9 @@ function renderBadge(){
   badge.classList.toggle('show', !isTG);
   if (!isTG) badge.textContent = window.PT_WEB_SESSION
     ? 'Веб-версия · облачная синхронизация подключена'
-    : 'Открыто вне Telegram — данные только локально';
+    : 'Открыто вне Telegram — подключите данные через бота';
+  const webSessionCard = document.getElementById('webSessionCard');
+  if (webSessionCard) webSessionCard.hidden = isTG || !window.PT_WEB_SESSION;
 }
 
 /* ================= Утилиты ================= */
@@ -5178,5 +5180,28 @@ const initialTelegramRestore = !localStorage.getItem(LS.i) ? cloudRestore(true) 
 initialTelegramRestore.then(() => initializeServerSync()).then(() => { renderBadge(); return probeAdminAccess(); });
 $('#btnCloudRestore').onclick = () => cloudRestore(false);
 $('#btnSyncRetry').onclick = retrySyncNow;
+$('#btnWebLogout').onclick = async () => {
+  if (!window.PT_WEB_SESSION || !runtimeApiOrigin) return;
+  const button = $('#btnWebLogout');
+  button.disabled = true;
+  try {
+    const response = await fetch(runtimeApiOrigin + '/api/v1/web-auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store'
+    });
+    if (!response.ok) throw new Error('logout_failed');
+    window.PT_WEB_SESSION = false;
+    serverSyncReady = false;
+    serverSyncPaused = true;
+    setSyncStatus('local');
+    renderBadge();
+    toast('Вы вышли из веб-версии. Записи на сервере сохранены.');
+  } catch(error) {
+    toast('Не удалось завершить веб-сессию. Попробуйте ещё раз.');
+  } finally {
+    button.disabled = false;
+  }
+};
 if (settings.pinHash) lockShow('unlock');
 $('#btnOverdueAll').onclick = () => askConfirm('Отметить все?', 'Все просроченные инъекции будут отмечены как сделанные.', () => { injections.filter(isOverdue).forEach(i => setStatus(i.id, 'done', true)); toast('Отмечено'); });
