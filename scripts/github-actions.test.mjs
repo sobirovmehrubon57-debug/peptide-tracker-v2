@@ -101,7 +101,7 @@ test("staging frontend Worker uses a dedicated static-assets-only Wrangler confi
   assert.match(config, /^not_found_handling = "single-page-application"$/m);
   assert.doesNotMatch(config, /^main\s*=|^\[\[?d1_databases\]?\]|^\[triggers\]/m);
   assert.doesNotMatch(config, /peptide-tracker-api(?:-staging)?\.sobirovmehrubon57\.workers\.dev|d7321b58-7f66-4fe6-9f5c-81c64766f56a|3c5c934a-5484-4f5f-8280-b94e30ce1308/);
-  assert.match(builder, /environment:\s*"staging"/);
+  assert.match(builder, /environment:\\s*['\"]staging['\"]/);
   assert.match(builder, /https:\/\/peptide-tracker-api-staging\.sobirovmehrubon57\.workers\.dev/);
   assert.doesNotMatch(builder, /peptide-tracker-api\.sobirovmehrubon57\.workers\.dev/);
 });
