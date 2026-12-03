@@ -81,3 +81,24 @@ test("doctor report requires an explicit valid date range and IANA timezone", ()
   assert.throws(() => prepareDoctorReportData(empty, { from: "2026-05-02", to: "2026-05-01", tz: "UTC", now }), /корректный период/);
   assert.throws(() => prepareDoctorReportData(empty, { from: "2026-05-01", to: "2026-05-02", tz: "UTC+03:00", now }), /IANA/);
 });
+
+
+test("invalid future-completed records are excluded from report counts", () => {
+  const result = prepareDoctorReportData({
+    peptides: [{ id: "p1", name: "Соединение" }],
+    injections: [{
+      id: "future-done",
+      peptideId: "p1",
+      datetimeISO: "2026-05-05T10:00:00Z",
+      status: "done",
+      dose: 5,
+      unit: "мг",
+      effects: ["Тошнота"]
+    }],
+    diary: []
+  }, { from: "2026-05-05", to: "2026-05-05", tz: "UTC", now });
+  assert.equal(result.injections.length, 0);
+  assert.equal(result.medications.length, 0);
+  assert.equal(result.adherence, null);
+  assert.equal(result.effects.length, 0);
+});
