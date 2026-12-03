@@ -37,9 +37,9 @@ test("Pages workflow uses current official Pages actions", () => {
 
 test("Pages artifact build explicitly selects the production API origin", () => {
   const pages = workflows[".github/workflows/pages.yml"];
-  assert.match(pages, /node scripts\\/build-pages\\.mjs _site/);
-  assert.match(pages, /PT_DEPLOY_ENV: production/);
-  assert.match(pages, /PT_API_ORIGIN: https:\\/\\/peptide-tracker-api\\.sobirovmehrubon57\\.workers\\.dev/);
+  assert.ok(pages.includes("node scripts/build-pages.mjs _site"));
+  assert.ok(pages.includes("PT_DEPLOY_ENV: production"));
+  assert.ok(pages.includes("PT_API_ORIGIN: https://peptide-tracker-api.sobirovmehrubon57.workers.dev"));
   const uploadStep = pages.slice(pages.indexOf("- name: Upload Pages artifact"));
   assert.match(uploadStep, /path: _site/);
   assert.match(uploadStep, /include-hidden-files: true/);
