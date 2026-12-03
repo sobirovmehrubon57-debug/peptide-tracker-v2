@@ -36,3 +36,9 @@ test("catalogue shortcuts remain horizontally scrollable and keyboard visible on
   assert.match(css, /\.catalog-category-chip:focus-visible/);
   assert.match(css, /\.catalog-filter-details/);
 });
+
+
+test("catalogue E2E keeps the expandable filter controls discoverable", () => {
+  assert.match(html, /<details[^>]*id="catalogFilterDetails"/);
+  assert.match(html, /<summary[^>]*>[\s\S]*Фильтры и уточнение/);
+});
