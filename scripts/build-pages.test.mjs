@@ -38,7 +38,7 @@ test('staging artifact calls only its same-origin frontend proxy, with root PWA 
     const all = outputText(output);
     assert.match(all, /peptide-tracker-frontend-staging\.sobirovmehrubon57\.workers\.dev/);
     assert.doesNotMatch(all, /peptide-tracker-api\.sobirovmehrubon57\.workers\.dev/);
-    assert.match(all, /STAGING · ТЕСТОВАЯ СРЕДА/);
+    assert.match(all, /STAGING · ТЕСТОВАЯ СРЕДА/);\n    assert.match(all, /webAuthEnabled: true/);
     assert.equal(JSON.parse(readFileSync(resolve(output, 'manifest.json'), 'utf8')).start_url, '/');
     const serviceWorker = readFileSync(resolve(output, 'sw.js'), 'utf8');
     assert.match(serviceWorker, /const APP_BASE = "\/";/);
