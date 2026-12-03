@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { computeStage1, RED_FLAGS } from "../worker/report-stage1.mjs";
+import { computeStage1, RED_FLAGS, calendarDateInTimezone, normalizeInjectionStatus } from "../worker/report-stage1.mjs";
 
 const options = { from: "2026-05-01", to: "2026-05-31", tz: "Europe/Moscow", now: "2026-06-01T00:00:00.000Z" };
 const basePayload = () => ({ peptides: [], injections: [], diary: [] });
@@ -169,4 +169,16 @@ test("period boundaries include first-day midnight and last-day final second in 
   const result = computeStage1(payload, { ...options, tz: "Asia/Tokyo", now: "2026-06-01T00:00:00+09:00" });
   assert.equal(result.injections.planned, 2);
   assert.equal(result.injections.done, 2);
+});
+
+
+test("shared timezone helper maps late UTC events to the user's local calendar day", () => {
+  assert.equal(calendarDateInTimezone("2026-05-01T23:30:00Z", "Europe/Moscow"), "2026-05-02");
+  assert.equal(calendarDateInTimezone("2026-05-01T23:30:00Z", "Asia/Tokyo"), "2026-05-02");
+});
+
+test("shared injection status helper excludes future pending records from due counts", () => {
+  const now = Date.parse("2026-05-01T12:00:00Z");
+  assert.equal(normalizeInjectionStatus({ status: "pending", datetimeISO: "2026-05-02T12:00:00Z" }, "2026-05-02", now), "upcoming");
+  assert.equal(normalizeInjectionStatus({ status: "pending", datetimeISO: "2026-05-01T11:00:00Z" }, "2026-05-01", now), "overdue");
 });
