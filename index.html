@@ -29,6 +29,21 @@
 
 <div id="syncStatus" class="sync-status" data-state="checking" role="status" aria-live="polite">◌ Проверка синхронизации…</div>
 
+<div id="pwaOfflineStatus" class="pwa-offline-status" role="status" aria-live="polite" hidden>Нет подключения к интернету. Серверная синхронизация недоступна; изменения не отправлены на сервер.</div>
+<section id="pwaTools" class="pwa-tools" hidden aria-label="Установка приложения">
+  <div class="pwa-tools-copy">
+    <strong>Peptide Tracker</strong>
+    <p id="pwaIosHelp" class="muted small" hidden>Чтобы установить: 1. Нажмите «Поделиться» в Safari. 2. Выберите «На экран Домой». 3. Нажмите «Добавить».</p>
+    <p class="muted small pwa-telegram-note">Для полного режима откройте приложение в браузере. Вне Telegram вход и облачная синхронизация по-прежнему недоступны.</p>
+  </div>
+  <div class="pwa-tools-actions">
+    <button id="pwaInstallButton" class="btn btn-primary" type="button" hidden>Установить</button>
+    <button id="pwaOpenBrowserButton" class="btn" type="button" hidden>Открыть в браузере</button>
+    <button id="pwaUpdateButton" class="btn" type="button" hidden>Обновить приложение</button>
+    <button id="pwaDismissButton" class="btn" type="button" hidden>Не сейчас</button>
+  </div>
+</section>
+
 <!-- Бейдж для случая, когда открыто не в Telegram -->
 <div id="badge">Открыто вне Telegram — данные только локально</div>
 <button id="overdueBanner" type="button"></button>
@@ -846,20 +861,6 @@
   </div>
 </div>
 
-<div id="pwaOfflineStatus" class="pwa-offline-status" role="status" aria-live="polite" hidden>Нет подключения к интернету. Серверная синхронизация недоступна; изменения не отправлены на сервер.</div>
-<section id="pwaTools" class="pwa-tools" hidden aria-label="Установка приложения">
-  <div class="pwa-tools-copy">
-    <strong>Peptide Tracker</strong>
-    <p id="pwaIosHelp" class="muted small" hidden>Чтобы установить: 1. Нажмите «Поделиться» в Safari. 2. Выберите «На экран Домой». 3. Нажмите «Добавить».</p>
-    <p class="muted small pwa-telegram-note">Для полного режима откройте приложение в браузере. Вне Telegram вход и облачная синхронизация по-прежнему недоступны.</p>
-  </div>
-  <div class="pwa-tools-actions">
-    <button id="pwaInstallButton" class="btn btn-primary" type="button" hidden>Установить</button>
-    <button id="pwaOpenBrowserButton" class="btn" type="button" hidden>Открыть в браузере</button>
-    <button id="pwaUpdateButton" class="btn" type="button" hidden>Обновить приложение</button>
-    <button id="pwaDismissButton" class="btn" type="button" hidden>Не сейчас</button>
-  </div>
-</section>
 
 <div id="toast" style="position:fixed; left:50%; bottom:96px; transform:translateX(-50%); background:var(--panel2); border:1px solid var(--line); color:var(--text); padding:10px 16px; border-radius:12px; font-size:14px; z-index:60; opacity:0; transition:opacity .25s; pointer-events:none; max-width:90%; text-align:center"></div>
 
