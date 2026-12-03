@@ -2728,7 +2728,7 @@ function renderAdminOverview(data){
   const sectionsByDay=new Map();
   sections.forEach(item=>{
     const day=String(item.day||'');
-    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day))return;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return;
     if(!sectionsByDay.has(day))sectionsByDay.set(day,[]);
     sectionsByDay.get(day).push(item);
   });
