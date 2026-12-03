@@ -45,41 +45,85 @@ test('PDF print document contains real journal rows and escapes user content', (
 
 
 function createReportTestEnvironment(options = {}) {
-  const calls = { open: 0, createElement: 0, alert: [], toast: [], print: 0, writtenHtml: '' };
-  const button = { textContent: '🖨 Печать / сохранить отчёт в PDF', onclick: null };
-  const printDocument = {
-    open() {},
-    write(html) { calls.writtenHtml = html; },
-    close() {}
+  const calls = {
+    alert: [], toast: [], openModal: 0, closeModal: 0, fetch: 0,
+    fetchUrl: "", fetchOptions: null, downloaded: false, downloadName: "",
+    blobType: "", prepared: null, generated: 0
   };
-  const printWindow = {
-    document: printDocument,
-    focus() {},
-    print() { calls.print += 1; }
+  const button = { textContent: "Сформировать PDF-отчёт", onclick: null, disabled: false };
+  const confirmButton = { textContent: "", onclick: null, disabled: false };
+  const reportFrom = { value: "2026-11-01" };
+  const reportTo = { value: "2026-11-30" };
+  const reportError = { textContent: "", classList: { toggle() {} } };
+  const previewSummary = { textContent: "" };
+  const previewOther = { innerHTML: "" };
+  const previewStatus = { textContent: "" };
+  const reportModal = {
+    classList: { add() {}, remove() {} },
+    setAttribute() {}
+  };
+  const report = {
+    period: { from: "2026-11-01", to: "2026-11-30", timezone: "Europe/Moscow" },
+    days: [{ date: "2026-11-02" }],
+    injections: [{ id: "i1" }],
+    diary: [{ date: "2026-11-02" }],
+    effects: [{ name: "Другое: тестовая формулировка", count: 1 }],
+    customEffects: [{ name: "Другое: тестовая формулировка", count: 1 }]
+  };
+  const module = {
+    prepareDoctorReportData(input, opts) {
+      calls.prepared = { input, options: opts };
+      return report;
+    },
+    async generateDoctorReportPdf(input, opts) {
+      calls.generated += 1;
+      return { bytes: new Uint8Array([37, 80, 68, 70, 45, 49]), report };
+    }
+  };
+  const anchor = {
+    style: {},
+    click() { calls.downloaded = true; },
+    remove() {}
   };
   const root = {
     Telegram: options.telegram ? {
       WebApp: Object.assign({}, options.telegram, {
-        showAlert: typeof options.telegram.showAlert === 'function'
+        showAlert: typeof options.telegram.showAlert === "function"
           ? function (message) { calls.alert.push(message); }
           : options.telegram.showAlert
       })
     } : undefined,
+    PTReportPdfPromise: Promise.resolve(module),
+    URL: {
+      createObjectURL(blob) { calls.blobType = blob.type; return "blob:report"; },
+      revokeObjectURL() {}
+    },
+    fetch: async (url, fetchOptions) => {
+      calls.fetch += 1;
+      calls.fetchUrl = url;
+      calls.fetchOptions = fetchOptions;
+      return { ok: true, json: async () => ({ ok: true }) };
+    },
     document: {
       getElementById(id) {
-        if (id === 'btnPrintReport') return button;
-        if (id === 'weightCanvas') return null;
-        return null;
+        return ({
+          btnPrintReport: button,
+          btnReportConfirm: confirmButton,
+          reportFrom,
+          reportTo,
+          reportError,
+          reportPreviewSummary: previewSummary,
+          reportPreviewOther: previewOther,
+          reportPreviewStatus: previewStatus,
+          mReportPreview: reportModal,
+          weightCanvas: null
+        })[id] || null;
       },
-      createElement() {
-        calls.createElement += 1;
-        throw new Error('iframe must not be created in this test');
+      createElement(tag) {
+        if (tag === "a") return anchor;
+        throw new Error("unexpected element " + tag);
       },
       body: { appendChild() {} }
-    },
-    open() {
-      calls.open += 1;
-      return printWindow;
     },
     setTimeout(callback) { callback(); }
   };
@@ -92,47 +136,72 @@ function createReportTestEnvironment(options = {}) {
     Number,
     String,
     Array,
+    Promise,
+    Blob,
+    Uint8Array,
     renderStats() {},
-    peptides: [],
+    peptides: [{ id: "p1", name: "Test" }],
     injections: [],
     diary: [],
+    openModal() { calls.openModal += 1; },
+    closeModal() { calls.closeModal += 1; },
     toast(message) { calls.toast.push(message); }
   };
   vm.runInNewContext(source, context);
-  return { button, calls };
+  return { button, confirmButton, calls, previewOther, previewStatus, reportError };
 }
 
-test('Telegram Mini App shows a notice instead of opening a blank print window even when initData is empty', () => {
-  const { button, calls } = createReportTestEnvironment({
-    telegram: { platform: 'ios', initData: '', showAlert() {} }
+test("Telegram report preview shows exact free-text effects and requires confirmation before send", async () => {
+  const { button, confirmButton, calls, previewOther } = createReportTestEnvironment({
+    telegram: { platform: "ios", initData: "signed-test-initdata", showAlert() {} }
   });
-  assert.equal(button.textContent, 'PDF-отчёт (скоро)');
-  button.onclick();
-  assert.equal(calls.alert.length, 1);
-  assert.match(calls.alert[0], /Отправка PDF-отчёта временно недоступна/);
-  assert.equal(calls.open, 0);
-  assert.equal(calls.createElement, 0);
+  assert.equal(button.textContent, "Сформировать PDF-отчёт");
+  await button.onclick();
+  assert.equal(calls.fetch, 0);
+  assert.equal(calls.openModal, 1);
+  assert.match(previewOther.innerHTML, /Другое: тестовая формулировка/);
+  assert.equal(confirmButton.textContent, "Отправить PDF как есть");
+  await confirmButton.onclick();
+  assert.equal(calls.generated, 1);
+  assert.equal(calls.fetch, 1);
+  assert.equal(calls.fetchUrl, "https://peptide-tracker-api.sobirovmehrubon57.workers.dev/api/v1/report/send");
+  assert.equal(calls.fetchOptions.headers.Authorization, "tma signed-test-initdata");
+  assert.equal(calls.fetchOptions.headers["Content-Type"], "application/pdf");
+  assert.equal(calls.fetchOptions.body[0], 37);
+  assert.equal(calls.closeModal, 1);
+  assert.equal(calls.alert[0], "PDF-отчёт отправлен в чат с ботом.");
 });
 
-test('Telegram Mini App falls back to toast when showAlert is unavailable', () => {
-  const { button, calls } = createReportTestEnvironment({
-    telegram: { platform: 'android', initData: '', showAlert: undefined }
+test("Telegram report refuses to send when initData is empty", async () => {
+  const { button, calls, reportError } = createReportTestEnvironment({
+    telegram: { platform: "android", initData: "", showAlert() {} }
   });
-  button.onclick();
-  assert.equal(calls.toast.length, 1);
-  assert.match(calls.toast[0], /Функция находится в разработке/);
-  assert.equal(calls.open, 0);
-  assert.equal(calls.createElement, 0);
+  await button.onclick();
+  assert.match(reportError.textContent, /Сессия Telegram недействительна/);
+  assert.equal(calls.fetch, 0);
+  assert.equal(calls.generated, 0);
+  assert.match(calls.alert[0], /Сессия Telegram недействительна/);
 });
 
-test('ordinary browser keeps the existing print flow and original button label', () => {
+test("Telegram report falls back to toast when showAlert is unavailable", async () => {
   const { button, calls } = createReportTestEnvironment({
-    telegram: { platform: 'unknown', initData: '' }
+    telegram: { platform: "android", initData: "", showAlert: undefined }
   });
-  assert.equal(button.textContent, '🖨 Печать / сохранить отчёт в PDF');
-  button.onclick();
-  assert.equal(calls.open, 1);
-  assert.equal(calls.createElement, 0);
-  assert.equal(calls.print, 1);
-  assert.match(calls.writtenHtml, /Peptide Tracker — персональный отчёт/);
+  await button.onclick();
+  assert.match(calls.toast[0], /Сессия Telegram недействительна/);
+  assert.equal(calls.fetch, 0);
+});
+
+test("ordinary browser downloads a real PDF after the preview is confirmed", async () => {
+  const { button, confirmButton, calls } = createReportTestEnvironment();
+  await button.onclick();
+  assert.equal(calls.openModal, 1);
+  assert.equal(confirmButton.textContent, "Скачать PDF");
+  await confirmButton.onclick();
+  assert.equal(calls.generated, 1);
+  assert.equal(calls.downloaded, true);
+  assert.equal(calls.blobType, "application/pdf");
+  assert.equal(calls.fetch, 0);
+  assert.equal(calls.closeModal, 1);
+  assert.match(calls.toast[0], /PDF-отчёт сформирован и скачан/);
 });
