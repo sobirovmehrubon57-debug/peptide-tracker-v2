@@ -70,22 +70,22 @@ jobs:
         if: inputs.apply_migrations == true
         uses: cloudflare/wrangler-action@v3
         with:
-          apiToken: \${{ secrets.CLOUDFLARE_API_TOKEN_STAGING }}
-          accountId: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN_STAGING }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "4"
           command: d1 migrations apply peptide-tracker-staging-db --remote --env staging
       - name: Deploy staging Worker
         uses: cloudflare/wrangler-action@v3
         with:
-          apiToken: \${{ secrets.CLOUDFLARE_API_TOKEN_STAGING }}
-          accountId: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN_STAGING }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "4"
           command: deploy --env staging
       - name: Create temporary staging secrets file
         shell: bash
         env:
-          TELEGRAM_BOT_TOKEN_STAGING: \${{ secrets.TELEGRAM_BOT_TOKEN_STAGING }}
-          TELEGRAM_WEBHOOK_SECRET_STAGING: \${{ secrets.TELEGRAM_WEBHOOK_SECRET_STAGING }}
+          TELEGRAM_BOT_TOKEN_STAGING: ${{ secrets.TELEGRAM_BOT_TOKEN_STAGING }}
+          TELEGRAM_WEBHOOK_SECRET_STAGING: ${{ secrets.TELEGRAM_WEBHOOK_SECRET_STAGING }}
         run: |
           node --input-type=commonjs <<'NODE'
           const fs = require("node:fs");
@@ -104,20 +104,20 @@ jobs:
       - name: Apply staging Worker secrets
         uses: cloudflare/wrangler-action@v3
         with:
-          apiToken: \${{ secrets.CLOUDFLARE_API_TOKEN_STAGING }}
-          accountId: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN_STAGING }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "4"
-          command: secret bulk \${{ runner.temp }}/staging-worker-secrets.json --env staging
+          command: secret bulk ${{ runner.temp }}/staging-worker-secrets.json --env staging
       - name: Remove temporary staging secrets file
         if: always()
         shell: bash
-        run: rm -f "\${{ runner.temp }}/staging-worker-secrets.json"
+        run: rm -f "${{ runner.temp }}/staging-worker-secrets.json"
       - name: Register staging Telegram webhook (optional)
         if: inputs.configure_webhook == true
         shell: bash
         env:
-          STAGING_WORKER_URL: \${{ inputs.staging_worker_url }}
-          TELEGRAM_WEBHOOK_SECRET_STAGING: \${{ secrets.TELEGRAM_WEBHOOK_SECRET_STAGING }}
+          STAGING_WORKER_URL: ${{ inputs.staging_worker_url }}
+          TELEGRAM_WEBHOOK_SECRET_STAGING: ${{ secrets.TELEGRAM_WEBHOOK_SECRET_STAGING }}
         run: |
           node --input-type=commonjs <<'NODE'
           const raw = process.env.STAGING_WORKER_URL;
