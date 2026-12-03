@@ -1127,9 +1127,9 @@ test('today dashboard shows the next event, day timeline and dated wellbeing val
   await expect(page.locator('#todayNextEvent')).toContainText('Следующее событие');
   await expect(page.locator('#todayNextEvent')).toContainText('через 1 ч');
   await expect(page.locator('#todayNextEvent')).toContainText('просрочено');
-  await expect(page.locator('#todayTimeline')).toContainText('Шкала дня');
-  await expect(page.locator('#todayTimeline')).toContainText('Просрочено');
-  await expect(page.locator('#todayTimeline')).toContainText('Выполнено');
+  await expect(page.locator('#todayNextEvent')).toContainText('План');
+  await expect(page.locator('#todayNextEvent')).toContainText('Просрочено');
+  await expect(page.locator('#todayNextEvent')).toContainText('Выполнено');
   await expect(page.locator('#todayWellbeing')).toContainText('Моё состояние');
   await expect(page.locator('#todayWellbeing')).toContainText('80 кг');
   await expect(page.locator('#todayWellbeing')).toContainText('+1 кг к прошлой записи');
@@ -1143,6 +1143,47 @@ test('today dashboard shows the next event, day timeline and dated wellbeing val
   // verify that all user-entered injection fields and diary entries remain intact.
   expect(saved.injections.map(({ remindedAt, ...record }) => record)).toEqual(fixtures.injections);
   expect(saved.diary).toEqual(fixtures.diary);
+});
+
+
+test('today plan includes future scheduled injections in one compact expandable block', async ({ page }) => {
+  const fixtures = [
+    { id: 'plan-today', peptideId: 'bpc157', dose: 250, unit: 'мкг', datetimeISO: '2026-11-30T14:00:00', status: 'pending' },
+    { id: 'plan-tomorrow', peptideId: 'bpc157', dose: 300, unit: 'мкг', datetimeISO: '2026-12-01T09:30:00', status: 'pending' },
+    { id: 'plan-later', peptideId: 'bpc157', dose: 350, unit: 'мкг', datetimeISO: '2026-12-03T18:00:00', status: 'pending' }
+  ];
+  await page.evaluate(entries => localStorage.setItem('pt_injections', JSON.stringify(entries)), fixtures);
+  await page.reload();
+  await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
+  await page.locator('#nav button[data-screen="today"]').click();
+
+  const plan = page.locator('#todayNextEvent');
+  await expect(plan).toContainText('Следующее событие');
+  await expect(plan).toContainText('BPC-157');
+  await expect(plan).toContainText('Показать весь план');
+  await expect(plan).not.toContainText('Пока нет ближайших событий');
+  await expect(page.locator('#courseList')).toHaveCount(0);
+  await plan.locator('details.today-plan-details > summary').click();
+  await expect(plan.locator('.today-plan-date-group')).toHaveCount(2);
+  await expect(plan).toContainText('Завтра');
+  await expect(plan).toContainText('03.12.2026');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pt_injections') || '[]'));
+  expect(saved).toEqual(fixtures);
+});
+
+test('today plan keeps future events out of today counts when there are no events today', async ({ page }) => {
+  const future = [
+    { id: 'future-only', peptideId: 'bpc157', dose: 250, unit: 'мкг', datetimeISO: '2026-12-01T09:30:00', status: 'pending' }
+  ];
+  await page.evaluate(entries => localStorage.setItem('pt_injections', JSON.stringify(entries)), future);
+  await page.reload();
+  await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
+  await page.locator('#nav button[data-screen="today"]').click();
+  await expect(page.locator('#todayOverview')).toContainText('Пока нет запланированных записей');
+  await expect(page.locator('#todayNextEvent')).toContainText('Завтра');
+  await expect(page.locator('#todayNextEvent')).toContainText('BPC-157');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pt_injections') || '[]'));
+  expect(saved).toEqual(future);
 });
 
 test('today dashboard remains within the viewport and quick actions work across device widths', async ({ page }) => {
@@ -1159,9 +1200,16 @@ test('today dashboard remains within the viewport and quick actions work across 
     expect(dimensions.screen, `today screen overflow at ${width}px`).toBeLessThanOrEqual(dimensions.client + 1);
     await expect(page.locator('#btnAddToday')).toBeVisible();
     await expect(page.locator('#btnTodayWeight')).toBeVisible();
-    await expect(page.locator('#btnTodayDiary')).toBeVisible();
+    await expect(page.locator('#btnTodayDiary')).toHaveCount(0);
     await expect(page.locator('#btnTodayHistory')).toBeVisible();
   }
+  await expect(page.locator('#todayNextEvent')).toBeVisible();
+  await expect(page.locator('#todayList')).toHaveCount(0);
+  await expect(page.locator('#todayTimeline')).toHaveCount(0);
+  await expect(page.locator('#todayNextEvent [data-today-diary-open]')).toHaveCount(0);
+  await expect(page.locator('#todayDiaryPreview [data-today-diary-open]')).toHaveCount(0);
+  await expect(page.locator('#todayWellbeing [data-today-open-diary]')).toHaveCount(0);
   await page.locator('#btnTodayHistory').click();
   await expect(page.locator('#screen-history')).toHaveClass(/active/);
+  await expect(page.locator('#courseList')).toBeAttached();
 });
