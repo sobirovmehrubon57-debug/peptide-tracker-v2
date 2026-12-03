@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatReminderMessage, sendDueReminders } from "../worker/index.js";
+import { readFile } from "node:fs/promises";
+import { buildReminderReplyMarkup, buildTelegramStartKeyboard, formatReminderMessage, sendDueReminders, webEntryEnabled } from "../worker/index.js";
 
 test("reminder message contains the planned item, dose and local scheduled time", () => {
   const message = formatReminderMessage({
@@ -113,4 +114,30 @@ test("scheduled delivery discards records no longer pending", async () => {
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+test("production bot web entry is disabled while staging entry remains enabled", async () => {
+  const config = await readFile(new URL("../wrangler.toml", import.meta.url), "utf8");
+  const productionVars = config.split("[env.staging]")[0];
+  const stagingVars = config.split("[env.staging.vars]")[1]?.split("[[env.staging.d1_databases]]")[0] || "";
+
+  assert.match(productionVars, /WEB_APP_ENTRY_ENABLED = "false"/);
+  assert.match(stagingVars, /WEB_APP_ENTRY_ENABLED = "true"/);
+  assert.equal(webEntryEnabled({ WEB_APP_ENTRY_ENABLED: "false" }), false);
+  assert.equal(webEntryEnabled({ WEB_APP_ENTRY_ENABLED: "true" }), true);
+});
+
+test("disabled production /start keyboard has no web-app or handoff entry", () => {
+  const keyboard = buildTelegramStartKeyboard({ WEB_APP_ENTRY_ENABLED: "false" }, "private", "https://example.test/");
+  assert.deepEqual(keyboard, [[{ text: "📢 Наш канал", url: "https://t.me/+HZvVvDs5bfs2NTky" }]]);
+  assert.equal(buildReminderReplyMarkup({ WEB_APP_ENTRY_ENABLED: "false" }, "https://example.test/"), null);
+});
+
+test("enabled staging /start keyboard retains Mini App and browser handoff", () => {
+  const keyboard = buildTelegramStartKeyboard({ WEB_APP_ENTRY_ENABLED: "true" }, "private", "https://staging.example.test/");
+  assert.equal(keyboard.length, 3);
+  assert.deepEqual(keyboard[0][0], { text: "Открыть Peptide Tracker", web_app: { url: "https://staging.example.test/" } });
+  assert.deepEqual(keyboard[1][0], { text: "🌐 Подключить веб-версию", callback_data: "connect_web" });
+  assert.ok(buildReminderReplyMarkup({ WEB_APP_ENTRY_ENABLED: "true" }, "https://staging.example.test/"));
 });
