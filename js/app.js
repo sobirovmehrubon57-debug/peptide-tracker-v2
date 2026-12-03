@@ -1777,7 +1777,7 @@ function renderPeptides(){
       (p.isCustom ? ' <span class="chip">личная запись</span>' : '') +
       (p.catalogFeatured ? ' <span class="catalog-chip featured-chip">Популярное / новое</span>' : '') +
       '<div style="margin-top:4px"><span class="catalog-chip">' + esc(kind) + '</span><span class="catalog-chip">' + esc(statusLabel) + '</span><span class="catalog-chip">' + esc(p.actionClassLabel || 'Класс не указан') + '</span>' + focusTags + importChip + '</div>' +
-      '<div class="muted small">' + esc((p.target || 'Мишень не указана')) + ' · ' + esc(pkLabel) + '</div></div>' +
+      '<div class="muted small">' + esc((p.target || 'Мишень не указана')) + ' · ' + esc(pkLabel) + '</div>' + catalogResearchListSummaryMarkup(p) + '</div>' +
       '<div class="catalog-card-actions"><button type="button" class="catalog-fav-btn" aria-label="' + (favorite ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + (favorite ? 'true' : 'false') + '">' + (favorite ? '★' : '☆') + '</button>' +
       '<button type="button" class="catalog-compare-btn" aria-label="' + (compareSelected ? 'Убрать из сравнения' : 'Добавить в сравнение') + '" aria-pressed="' + (compareSelected ? 'true' : 'false') + '">' + (compareSelected ? '✓' : '⇄') + '</button></div></div>';
     div.querySelector('.catalog-open-btn').onclick = event => openPepCard(p.id, event.currentTarget);
@@ -2129,6 +2129,33 @@ function catalogEducationMarkup(item){
    '</section>';
 }
 
+function catalogResearchListSummaryMarkup(item){
+  const summary=CatalogEducation.summarize(item.id);
+  if(!summary.available){
+    return '<div class="catalog-research-summary is-empty"><b>Научная сводка не добавлена</b><span>Структурированная сводка пока не внесена</span></div>';
+  }
+  const categories=summary.categories.map(label=>'<span class="catalog-research-tag">'+esc(label)+'</span>').join('');
+  const sources=summary.sourceCount
+    ? summary.sourceCount+' ссылок на источники'
+    : 'Ссылки на публикации не внесены';
+  return '<div class="catalog-research-summary" aria-label="Сводка исследований">'+
+    '<div class="catalog-research-heading"><b>Исследования</b><span>'+esc(sources)+'</span></div>'+
+    '<div class="catalog-research-tags">'+categories+'</div>'+
+    '</div>';
+}
+
+function catalogQuickSummaryMarkup(item, status, pk, sourceCount){
+  const hasHumanPK=hasValidatedHumanPK(item);
+  const education=CatalogEducation.get(item.id);
+  const count=Number(sourceCount)||0;
+  const sourceLabel=count===1?'1 ссылка на источник':count+' ссылок на источники';
+  return '<section class="catalog-quick-summary" aria-label="Краткая сводка">' +
+    '<div class="catalog-summary-tile"><span>Статус</span><b>'+esc(status)+'</b></div>' +
+    '<div class="catalog-summary-tile"><span>Период полувыведения у людей</span><b>'+esc(hasHumanPK?pk:'Нет подтверждённых данных')+'</b></div>' +
+    '<div class="catalog-summary-tile"><span>Научные материалы</span><b>'+esc(education?sourceLabel:'Обзор пока не добавлен')+'</b></div>' +
+    '</section>';
+}
+
 function openPepCard(id, trigger){
   const p = byId(peptides, id); if (!p) return;
   CatalogUX.addRecent(id,catalogStorage());
@@ -2147,6 +2174,7 @@ function openPepCard(id, trigger){
   $('#pepCardBody').innerHTML =
     '<h2>' + esc(p.name) + '</h2>' +
     '<div><span class="chip">' + esc(kind) + '</span><span class="chip">' + esc(status) + '</span>' + (p.isCustom ? '<span class="chip">личная запись</span>' : '') + '</div>' +
+    catalogQuickSummaryMarkup(p,status,pk,sourceMap.size) +
     '<div class="kvbox">' +
     kv('Регуляторный / исследовательский статус', p.regulatoryStatus || 'Не проверен') +
     (p.recordOrigin === 'user_submitted' ? kv('Примечание к импорту', p.catalogNote || 'Данные не проверены') : '') +

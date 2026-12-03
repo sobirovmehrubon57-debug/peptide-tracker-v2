@@ -1011,10 +1011,32 @@
   });
 
   const ids = Object.keys(E);
+  function summarize(id) {
+    const info = E[id];
+    if (!info) return { available: false, categories: [], sourceCount: 0 };
+    const effects = Array.isArray(info.effects) ? info.effects : [];
+    const levels = new Set(effects.map(effect => effect && effect.level).filter(Boolean));
+    const categories = [];
+    if (levels.has('approved') || levels.has('human_trial')) categories.push('Клинические данные у людей');
+    if (levels.has('limited_human') || levels.has('human_pharm')) categories.push('Ограниченные данные у людей');
+    if (levels.has('animal')) categories.push('Животные модели');
+    if (levels.has('cell')) categories.push('Клетки и ткани');
+    if (levels.has('hypothesis')) categories.push('Гипотезы');
+    if (!categories.length) categories.push(effects.length ? 'Типы данных не классифицированы' : 'Исследования не размечены');
+    const urls = new Set();
+    (info.sources || []).forEach(source => {
+      if (source && typeof source.url === 'string' && /^https:\/\//.test(source.url)) urls.add(source.url);
+    });
+    effects.forEach(effect => {
+      if (effect && typeof effect.sourceUrl === 'string' && /^https:\/\//.test(effect.sourceUrl)) urls.add(effect.sourceUrl);
+    });
+    return { available: true, categories, sourceCount: urls.size, effectCount: effects.length };
+  }
   root.PT_CATALOG_EDUCATION = Object.freeze({
     entries: Object.freeze(E),
     ids: Object.freeze(ids),
     get(id) { return E[id] || null; },
+    summarize,
     count: ids.length,
     effectLevelLabels: EFFECT_LEVELS
   });
