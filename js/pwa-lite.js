@@ -2,7 +2,8 @@
 (function () {
   'use strict';
 
-  const BASE_URL = 'https://sobirovmehrubon57-debug.github.io/peptide-tracker-v2/';
+  const APP_BASE_URL = new URL('./', window.location.href);
+  const BASE_URL = APP_BASE_URL.href;
   const DISMISSED_KEY = 'pt_pwa_install_dismissed_v1';
   const telegram = window.Telegram && window.Telegram.WebApp;
   const isTelegram = Boolean(telegram && telegram.platform && telegram.platform !== 'unknown');
@@ -93,8 +94,8 @@
   if (!isTelegram && 'serviceWorker' in navigator && window.location.protocol === 'https:') {
     window.addEventListener('load', async function () {
       try {
-        registration = await navigator.serviceWorker.register('/peptide-tracker-v2/sw.js', {
-          scope: '/peptide-tracker-v2/'
+        registration = await navigator.serviceWorker.register(new URL('sw.js', APP_BASE_URL).pathname, {
+          scope: APP_BASE_URL.pathname
         });
         registration.addEventListener('updatefound', function () {
           const installing = registration.installing;
