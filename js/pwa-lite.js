@@ -7,8 +7,13 @@
   const telegram = window.Telegram && window.Telegram.WebApp;
   const isTelegram = Boolean(telegram && telegram.platform && telegram.platform !== 'unknown');
   const root = document.getElementById('pwaTools');
+  const runtimeConfig = window.PT_RUNTIME_CONFIG || {};
   const offlineStatus = document.getElementById('pwaOfflineStatus');
   if (!root) return;
+  const telegramNote = root.querySelector('.pwa-telegram-note');
+  if (telegramNote) telegramNote.textContent = runtimeConfig.webAuthEnabled === true
+    ? 'Для полного режима откройте приложение в браузере. Чтобы подключить существующие данные, нажмите «Подключить веб-версию» в боте и откройте полученную ссылку.'
+    : 'Для полного режима откройте приложение в браузере. Вне Telegram записи пока сохраняются только на этом устройстве.';
 
   const installButton = document.getElementById('pwaInstallButton');
   const iosHelp = document.getElementById('pwaIosHelp');
