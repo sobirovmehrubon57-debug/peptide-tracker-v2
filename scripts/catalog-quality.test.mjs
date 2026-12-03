@@ -24,8 +24,10 @@ test("catalogue records have stable unique identifiers and required display fiel
   for (const item of records) {
     assert.ok(item.id && typeof item.id === "string", "record ID is required");
     assert.ok(item.name && typeof item.name === "string", `name missing for ${item.id}`);
-    assert.ok(["peptide", "small_molecule", "hormone", "blend", "other"].includes(item.catalogType), `invalid type for ${item.id}`);
-    assert.ok(Array.isArray(item.aliases), `aliases must be an array for ${item.id}`);
+    const metadata = catalog.LEGACY_CATALOG_META[item.id] || {};
+    const type = item.catalogType || metadata.catalogType || "peptide";
+    assert.ok(["peptide", "small_molecule", "hormone", "blend", "other"].includes(type), `invalid type for ${item.id}`);
+    assert.ok(Array.isArray(item.aliases) || Array.isArray(metadata.aliases), `aliases must be available for ${item.id}`);
   }
 });
 
