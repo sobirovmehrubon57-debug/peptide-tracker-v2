@@ -62,6 +62,50 @@ test("service worker caches only explicit same-origin static GET assets", () => 
   }
 });
 
+test("all local HTML scripts and styles are included in the offline app-shell allowlist", () => {
+  const html = readFileSync(resolve(root, "index.html"), "utf8");
+  const refs = [
+    ...[...html.matchAll(/<script\\b[^>]*\\bsrc=["']([^"']+)["']/gi)].map(match => match[1]),
+    ...[...html.matchAll(/<link\\b[^>]*\\brel=["']stylesheet["'][^>]*\\bhref=["']([^"']+)["']/gi)].map(match => match[1])
+  ];
+  for (const ref of refs) {
+    if (/^(https?:)?\\/\\//i.test(ref)) continue;
+    const path = ref.split(/[?#]/)[0].replace(/^\\.\\//, "");
+    assert.ok(sw.STATIC_ASSETS.includes(sw.APP_BASE + path), "missing offline cache entry: " + ref);
+  }
+  assert.ok(sw.STATIC_ASSETS.includes(sw.APP_BASE + "js/report-pdf.bundle.mjs"));
+});
+
+test("API and health fetch events are not intercepted by the service worker", () => {
+  const listeners = {};
+  let workerFetchCalls = 0;
+  const context = {
+    URL,
+    caches: {},
+    fetch: async () => { workerFetchCalls++; return new Response("unexpected"); },
+    self: {
+      location: { origin: "https://example.test" },
+      addEventListener: (name, callback) => { listeners[name] = callback; }
+    },
+    Promise,
+    Response
+  };
+  vm.runInNewContext(readFileSync(resolve(root, "sw.js"), "utf8"), context);
+  for (const url of [
+    "https://example.test/peptide-tracker-v2/api/sync",
+    "https://example.test/health",
+    "https://worker.example.test/api/sync"
+  ]) {
+    let intercepted = false;
+    listeners.fetch({
+      request: { method: "GET", url },
+      respondWith: () => { intercepted = true; }
+    });
+    assert.equal(intercepted, false, url);
+  }
+  assert.equal(workerFetchCalls, 0);
+});
+
 test("service worker activation deletes only stale ptr-cache versions", async () => {
   const listeners = {};
   const deleted = [];
