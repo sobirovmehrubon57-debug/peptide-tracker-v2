@@ -6,7 +6,7 @@ import {
   exchangeWebHandoffTicket,
   resolveWebSession,
   revokeWebSession
-} from "../worker/web-auth.js";
+} from "../worker/web-auth.mjs";
 
 const USER_ID = "987654321";
 const MIGRATION = [
