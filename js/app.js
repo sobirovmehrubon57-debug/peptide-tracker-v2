@@ -247,7 +247,13 @@ function renderBanner(){
   if (n) b.textContent = '🚨 У вас есть просроченные инъекции (' + n + ')! Нажмите, чтобы отметить';
 }
 // Бейдж в шапке: только если открыто вне Telegram
-function renderBadge(){ $('#badge').classList.toggle('show', !isTG); }
+function renderBadge(){
+  const badge = $('#badge');
+  badge.classList.toggle('show', !isTG);
+  if (!isTG) badge.textContent = window.PT_WEB_SESSION
+    ? 'Веб-версия · облачная синхронизация подключена'
+    : 'Открыто вне Telegram — данные только локально';
+}
 
 /* ================= Утилиты ================= */
 const $ = s => document.querySelector(s);
@@ -3076,7 +3082,7 @@ function reportServerSyncError(error){
     serverSyncNoticeShown = true;
     const message = error && error.status === 413
       ? 'Данные больше лимита сервера. Локальная копия сохранена; экспортируйте резервную копию.'
-      : 'Сервер временно недоступен. Записи пока остаются на устройстве и в облаке Telegram.';
+      : 'Сервер временно недоступен. Записи пока остаются на устройстве и в локальной копии.';
     toast(message);
   }
 }
