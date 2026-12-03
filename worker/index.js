@@ -1,5 +1,6 @@
 const TEXT_ENCODER = new TextEncoder();
 const MAX_BODY_BYTES = 512 * 1024;
+const MAX_REPORT_BYTES = 10 * 1024 * 1024;
 const DEFAULT_INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60;
 
 function jsonResponse(body, status, origin, allowedOrigin) {
@@ -625,6 +626,75 @@ async function handleAnalyticsEvent(request, env, origin, allowedOrigin) {
 }
 
 
+async function readLimitedRequestBody(request, maxBytes) {
+  const reader = request.body && request.body.getReader ? request.body.getReader() : null;
+  if (!reader) return new Uint8Array();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      try { await reader.cancel(); } catch { /* stream already closed */ }
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
+async function handleReportSend(request, env, origin, allowedOrigin) {
+  if (request.method !== "POST") {
+    return jsonResponse({ error: "method_not_allowed" }, 405, origin, allowedOrigin);
+  }
+  const identity = await authenticatedTelegramUser(request, env, DEFAULT_INIT_DATA_MAX_AGE_SECONDS);
+  if (!identity) {
+    return jsonResponse({ error: "invalid_or_expired_telegram_init_data" }, 401, origin, allowedOrigin);
+  }
+  if (!env.TELEGRAM_BOT_TOKEN) {
+    return jsonResponse({ error: "telegram_not_configured" }, 503, origin, allowedOrigin);
+  }
+  const contentType = String(request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+  if (contentType !== "application/pdf") {
+    return jsonResponse({ error: "pdf_content_type_required" }, 415, origin, allowedOrigin);
+  }
+  const declaredLength = Number(request.headers.get("Content-Length"));
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_REPORT_BYTES) {
+    return jsonResponse({ error: "report_too_large" }, 413, origin, allowedOrigin);
+  }
+  const bytes = await readLimitedRequestBody(request, MAX_REPORT_BYTES);
+  if (!bytes) return jsonResponse({ error: "report_too_large" }, 413, origin, allowedOrigin);
+  if (bytes.length < 5 || String.fromCharCode(...bytes.slice(0, 5)) !== "%PDF-") {
+    return jsonResponse({ error: "invalid_pdf_file" }, 415, origin, allowedOrigin);
+  }
+
+  const form = new FormData();
+  form.set("chat_id", identity.userId);
+  form.set("document", new Blob([bytes], { type: "application/pdf" }), "peptide-tracker-report.pdf");
+  let telegramResponse;
+  try {
+    telegramResponse = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendDocument", {
+      method: "POST",
+      body: form
+    });
+  } catch {
+    return jsonResponse({ error: "telegram_send_failed" }, 502, origin, allowedOrigin);
+  }
+  let telegramResult = null;
+  try { telegramResult = await telegramResponse.json(); } catch { telegramResult = null; }
+  if (!telegramResponse.ok || !telegramResult || telegramResult.ok !== true) {
+    return jsonResponse({ error: "telegram_send_failed" }, 502, origin, allowedOrigin);
+  }
+  return jsonResponse({ ok: true }, 200, origin, allowedOrigin);
+}
+
 
 const CLOUDFLARE_GRAPHQL_ENDPOINT = "https://api.cloudflare.com/client/v4/graphql";
 const CLOUDFLARE_FREE_LIMITS = Object.freeze({
@@ -1205,6 +1275,13 @@ export default {
       catch (error) {
         console.error("Analytics event failed:", error);
         return jsonResponse({ error: "internal_error" }, 500, origin, allowedOrigin);
+      }
+    }
+
+    if (url.pathname === "/api/v1/report/send") {
+      try { return await handleReportSend(request, env, origin, allowedOrigin); }
+      catch {
+        return jsonResponse({ error: "report_send_failed" }, 502, origin, allowedOrigin);
       }
     }
 
