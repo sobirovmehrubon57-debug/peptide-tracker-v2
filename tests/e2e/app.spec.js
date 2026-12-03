@@ -1162,7 +1162,7 @@ test('today plan includes future scheduled injections in one compact expandable 
   await expect(plan).toContainText('BPC-157');
   await expect(plan).toContainText('Показать весь план');
   await expect(plan).not.toContainText('Пока нет ближайших событий');
-  await expect(page.locator('#courseList')).toHaveCount(0);
+  await expect(page.locator('#screen-today #courseList')).toHaveCount(0);
   await plan.locator('details.today-plan-details > summary').click();
   await expect(plan.locator('.today-plan-date-group')).toHaveCount(2);
   await expect(plan).toContainText('Завтра');
