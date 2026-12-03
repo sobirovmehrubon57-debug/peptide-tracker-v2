@@ -176,15 +176,17 @@ function calculateResidualMg(item, records, timestamp){
 }
 
 /* ================= Telegram ================= */
-const TG = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-const isTG = !!(TG && TG.initData);
+const telegramWebApp = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+const isTG = !!(telegramWebApp && telegramWebApp.initData);
+const TG = telegramWebApp;
+document.documentElement.classList.toggle('standalone-browser', !isTG);
 function syncAppViewport(){
  const stableHeight = (TG && (TG.viewportStableHeight || TG.viewportHeight)) || window.innerHeight;
  const visibleHeight = window.visualViewport && Number(window.visualViewport.height);
  const height = visibleHeight > 0 ? Math.min(Number(stableHeight) || visibleHeight, visibleHeight) : stableHeight;
  document.documentElement.style.setProperty('--app-height', Math.max(1, Math.round(height)) + 'px');
 }
-if (TG) {
+if (isTG) {
  TG.ready();TG.expand();
 }
 syncAppViewport();
@@ -431,16 +433,16 @@ function openModal(id, trigger){
   if (sheet) sheet.setAttribute('tabindex','-1');
   const first = modal.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])');
   (first || sheet || modal).focus();
-  if (TG && TG.BackButton){ TG.BackButton.show(); TG.BackButton.onClick(closeTopModal); }
+  if (isTG && TG.BackButton){ TG.BackButton.show(); TG.BackButton.onClick(closeTopModal); }
 }
 function closeModal(el){
   if (!el) return;
   el.classList.remove('open');
   el.setAttribute('aria-hidden','true');
   if (!document.querySelector('.modal.open')) unlockPageScrollAfterModal();
-  if (el.id === 'mInj' && TG && TG.MainButton) TG.MainButton.hide();
-  if (TG && TG.MainButton) TG.MainButton.offClick(saveInjection);
-  if (TG && TG.BackButton){ TG.BackButton.offClick(closeTopModal); TG.BackButton.hide(); }
+  if (el.id === 'mInj' && isTG && TG.MainButton) TG.MainButton.hide();
+  if (isTG && TG.MainButton) TG.MainButton.offClick(saveInjection);
+  if (isTG && TG.BackButton){ TG.BackButton.offClick(closeTopModal); TG.BackButton.hide(); }
   const triggerToRestore = lastModalTrigger;
   const triggerLabelToRestore = lastModalTriggerLabel;
   lastModalTrigger = null;
@@ -1204,8 +1206,14 @@ function openInjection(id){
   updateHistoryDraftNotice();
   openModal('mInj');
   // Кнопка «Сохранить» на MainButton в Telegram; в обычном браузере — кнопка в форме
-  if (TG && TG.MainButton){ TG.MainButton.setText('Сохранить'); TG.MainButton.show(); TG.MainButton.onClick(saveInjection); }
-  else $('#f-save').style.display = 'flex';
+  if (isTG && TG.MainButton){
+    $('#f-save').hidden = true;
+    $('#f-save').style.display = 'none';
+    TG.MainButton.setText('Сохранить'); TG.MainButton.show(); TG.MainButton.onClick(saveInjection);
+  } else {
+    $('#f-save').hidden = false;
+    $('#f-save').style.display = 'flex';
+  }
 }
 $('#f-save').onclick = saveInjection;
 updateHistoryDraftNotice();
@@ -2459,7 +2467,7 @@ $('#fileBackup').onchange = e => {
 };
 
 /* ================= Облако Telegram и сервер D1 ================= */
-const CS = TG && TG.CloudStorage;
+const CS = isTG && TG && TG.CloudStorage;
 const runtimeApiOrigin = (() => {
   try {
     const configured = window.PT_RUNTIME_CONFIG && window.PT_RUNTIME_CONFIG.apiOrigin;
@@ -5181,7 +5189,7 @@ openCompoundDeepLink();
 checkReminders();
 trackAnalyticsEvent('app_open');
 trackAnalyticsEvent('screen_today');
-const initialTelegramRestore = !localStorage.getItem(LS.i) ? cloudRestore(true) : Promise.resolve(false);
+const initialTelegramRestore = isTG && !localStorage.getItem(LS.i) ? cloudRestore(true) : Promise.resolve(false);
 initialTelegramRestore.then(() => initializeServerSync()).then(() => { renderBadge(); return probeAdminAccess(); });
 $('#btnCloudRestore').onclick = () => cloudRestore(false);
 $('#btnSyncRetry').onclick = retrySyncNow;

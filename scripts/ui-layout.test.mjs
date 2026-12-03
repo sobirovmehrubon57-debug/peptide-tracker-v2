@@ -31,3 +31,15 @@ test('stock calculator form keeps its existing field IDs and data model hooks', 
     assert.equal((html.match(new RegExp('id="' + id + '"', 'g')) || []).length, 1, id + ' must remain unique');
   }
 });
+
+
+test('standalone browser exposes the in-form save button and never waits on Telegram CloudStorage', () => {
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /const TG = telegramWebApp/);
+  assert.match(app, /if \(isTG && TG\.MainButton\)/);
+  assert.match(app, /\$\('#f-save'\)\.hidden = false/);
+  assert.match(app, /const CS = isTG && TG && TG\.CloudStorage/);
+  assert.match(app, /const initialTelegramRestore = isTG && !localStorage\.getItem\(LS\.i\)/);
+  assert.match(app, /classList\.toggle\('standalone-browser', !isTG\)/);
+  assert.match(css, /html\.standalone-browser #mInj \.sheet>\.btn-row:last-child\{position:sticky/);
+});
