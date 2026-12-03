@@ -88,7 +88,7 @@ export function prepareDoctorReportData(input, options) {
       if (status === "skipped" || status === "overdue") medication.missed += 1;
     }
 
-    const effects = Array.isArray(item.effects) ? item.effects : [];
+    const effects = status === "done" && Array.isArray(item.effects) ? item.effects : [];
     for (const rawEffect of effects) {
       if (typeof rawEffect !== "string" || !rawEffect.trim()) continue;
       day.effects.push(rawEffect);
