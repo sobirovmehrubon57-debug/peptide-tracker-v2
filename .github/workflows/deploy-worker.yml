@@ -1,15 +1,13 @@
 name: Deploy Peptide Tracker API
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'worker/**'
-      - 'wrangler.toml'
-      - 'migrations/**'
-      - '.github/workflows/deploy-worker.yml'
   workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "Подтверждаю production migrations и deploy"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,7 +19,9 @@ concurrency:
 jobs:
   deploy:
     name: Apply D1 migrations and deploy Worker
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_production == true
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -30,6 +30,13 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
+      - name: Capture production D1 Time Travel bookmark
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
+          command: d1 time-travel info peptide-tracker-db
       - name: Apply production D1 migrations
         uses: cloudflare/wrangler-action@v3
         with:

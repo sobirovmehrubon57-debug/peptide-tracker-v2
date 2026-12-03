@@ -9,7 +9,8 @@ const workflowPaths = [
   ".github/workflows/pages.yml",
   ".github/workflows/e2e.yml",
   ".github/workflows/data-audit.yml",
-  ".github/workflows/deploy-worker.yml"
+  ".github/workflows/deploy-worker.yml",
+  ".github/workflows/deploy-worker-staging.yml"
 ];
 const workflows = Object.fromEntries(workflowPaths.map(path => [
   path,
@@ -46,4 +47,49 @@ test("Pages artifact explicitly retains .nojekyll and all PWA assets", () => {
   const uploadStep = pages.slice(pages.indexOf("- name: Upload Pages artifact"));
   assert.match(uploadStep, /path: _site/);
   assert.match(uploadStep, /include-hidden-files: true/);
+});
+
+test("production Worker deployment is manual-only and explicitly confirmed", () => {
+  const production = workflows[".github/workflows/deploy-worker.yml"];
+  assert.match(production, /workflow_dispatch:/);
+  assert.doesNotMatch(production, /^  push:/m);
+  assert.match(production, /confirm_production:[\s\S]*?type: boolean[\s\S]*?default: false/);
+  assert.match(production, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(production, /inputs\.confirm_production == true/);
+  assert.match(production, /environment: production/);
+  const bookmarkIndex = production.indexOf("- name: Capture production D1 Time Travel bookmark");
+  const migrationIndex = production.indexOf("- name: Apply production D1 migrations");
+  assert.ok(bookmarkIndex >= 0 && migrationIndex > bookmarkIndex, "Time Travel bookmark step must precede migrations");
+  const bookmarkStep = production.slice(bookmarkIndex, migrationIndex);
+  assert.match(bookmarkStep, /command: d1 time-travel info peptide-tracker-db/);
+  assert.doesNotMatch(production.slice(migrationIndex), /Capture production D1 Time Travel bookmark/);
+});
+
+test("staging workflow is manual-only, isolated, and supports opt-in migrations", () => {
+  const staging = workflows[".github/workflows/deploy-worker-staging.yml"];
+  assert.match(staging, /workflow_dispatch:/);
+  assert.doesNotMatch(staging, /^  push:/m);
+  assert.doesNotMatch(staging, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(staging, /apply_migrations:[\s\S]*?type: boolean[\s\S]*?default: false/);
+  assert.match(staging, /if: inputs\.apply_migrations == true[\s\S]*?command: d1 migrations apply peptide-tracker-staging-db --remote --env staging/);
+  assert.match(staging, /apiToken: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN_STAGING \}\}/);
+  assert.doesNotMatch(staging, /secrets\.CLOUDFLARE_API_TOKEN\b/);
+  assert.match(staging, /command: deploy --env staging/);
+  assert.match(staging, /command: secret bulk .*--env staging/);
+  assert.ok(staging.indexOf("command: deploy --env staging") < staging.indexOf("command: secret bulk"), "Worker deploy must precede secret upload");
+  assert.match(staging, /if: always\(\)[\s\S]*?rm -f/);
+  assert.match(staging, /if: inputs\.configure_webhook == true/);
+});
+
+test("staging Wrangler environment uses its own D1 and explicitly disables cron", () => {
+  const config = readFileSync(resolve(root, "wrangler.toml"), "utf8");
+  const start = config.indexOf("[env.staging]");
+  const staging = start < 0 ? "" : config.slice(start);
+  assert.match(staging, /name = "peptide-tracker-api-staging"/);
+  assert.match(staging, /database_name = "peptide-tracker-staging-db"/);
+  assert.match(staging, /database_id = "3c5c934a-5484-4f5f-8280-b94e30ce1308"/);
+  assert.doesNotMatch(staging, /d7321b58-7f66-4fe6-9f5c-81c64766f56a/);
+  assert.match(staging, /APP_ORIGIN = "https:\/\/staging-frontend-not-created\.invalid"/);
+  assert.match(staging, /MINI_APP_URL = "https:\/\/staging-frontend-not-created\.invalid"/);
+  assert.match(staging, /\[env\.staging\.triggers\]\s*crons = \[\]/);
 });

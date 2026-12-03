@@ -1,0 +1,139 @@
+name: Deploy Peptide Tracker API (staging)
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply_migrations:
+        description: "Применить миграции к staging D1 перед deploy"
+        required: true
+        type: boolean
+        default: false
+      configure_webhook:
+        description: "Зарегистрировать webhook тестового Telegram-бота после deploy"
+        required: true
+        type: boolean
+        default: false
+      staging_worker_url:
+        description: "Полный workers.dev URL staging Worker (нужен только для webhook)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-worker-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy staging Worker
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Validate isolated staging configuration
+        shell: bash
+        run: |
+          node --input-type=commonjs <<'NODE'
+          const fs = require("node:fs");
+          const config = fs.readFileSync("wrangler.toml", "utf8");
+          const start = config.indexOf("[env.staging]");
+          if (start < 0) throw new Error("Missing [env.staging] configuration");
+          const staging = config.slice(start);
+          const productionId = "d7321b58-7f66-4fe6-9f5c-81c64766f56a";
+          const checks = [
+            ["staging Worker name", 'name = "peptide-tracker-api-staging"'],
+            ["staging D1 name", 'database_name = "peptide-tracker-staging-db"'],
+            ["staging D1 ID", 'database_id = "3c5c934a-5484-4f5f-8280-b94e30ce1308"'],
+            ["placeholder APP_ORIGIN", 'APP_ORIGIN = "https://staging-frontend-not-created.invalid"'],
+            ["placeholder MINI_APP_URL", 'MINI_APP_URL = "https://staging-frontend-not-created.invalid"'],
+            ["explicit empty staging cron", "[env.staging.triggers]\ncrons = []"]
+          ];
+          for (const [label, expected] of checks) {
+            if (!staging.includes(expected)) throw new Error("Missing or invalid " + label);
+          }
+          if (staging.includes(productionId)) throw new Error("Production D1 ID found in staging config");
+          if (staging.includes('database_name = "peptide-tracker-db"')) {
+            throw new Error("Production D1 name found in staging config");
+          }
+          console.log("Staging config isolation checks passed");
+          NODE
+      - name: Apply staging D1 migrations (optional)
+        if: inputs.apply_migrations == true
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN_STAGING }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
+          command: d1 migrations apply peptide-tracker-staging-db --remote --env staging
+      - name: Deploy staging Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN_STAGING }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
+          command: deploy --env staging
+      - name: Create temporary staging secrets file
+        shell: bash
+        env:
+          TELEGRAM_BOT_TOKEN_STAGING: ${{ secrets.TELEGRAM_BOT_TOKEN_STAGING }}
+          TELEGRAM_WEBHOOK_SECRET_STAGING: ${{ secrets.TELEGRAM_WEBHOOK_SECRET_STAGING }}
+        run: |
+          node --input-type=commonjs <<'NODE'
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const target = path.join(process.env.RUNNER_TEMP, "staging-worker-secrets.json");
+          const token = process.env.TELEGRAM_BOT_TOKEN_STAGING;
+          const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET_STAGING;
+          if (!token || !webhookSecret) throw new Error("Required staging Telegram secrets are not configured");
+          fs.writeFileSync(target, JSON.stringify({
+            TELEGRAM_BOT_TOKEN: token,
+            TELEGRAM_WEBHOOK_SECRET: webhookSecret
+          }), { mode: 0o600, flag: "w" });
+          fs.chmodSync(target, 0o600);
+          console.log("Temporary staging secrets file created");
+          NODE
+      - name: Apply staging Worker secrets
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN_STAGING }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
+          command: secret bulk ${{ runner.temp }}/staging-worker-secrets.json --env staging
+      - name: Remove temporary staging secrets file
+        if: always()
+        shell: bash
+        run: rm -f "${{ runner.temp }}/staging-worker-secrets.json"
+      - name: Register staging Telegram webhook (optional)
+        if: inputs.configure_webhook == true
+        shell: bash
+        env:
+          STAGING_WORKER_URL: ${{ inputs.staging_worker_url }}
+          TELEGRAM_WEBHOOK_SECRET_STAGING: ${{ secrets.TELEGRAM_WEBHOOK_SECRET_STAGING }}
+        run: |
+          node --input-type=commonjs <<'NODE'
+          const raw = process.env.STAGING_WORKER_URL;
+          if (!raw) throw new Error("staging_worker_url is required when configure_webhook is enabled");
+          const url = new URL(raw);
+          if (url.protocol !== "https:" ||
+              !/^peptide-tracker-api-staging\.[a-z0-9-]+\.workers\.dev$/i.test(url.hostname) ||
+              url.pathname !== "/" || url.search || url.hash) {
+            throw new Error("staging_worker_url must be the HTTPS origin of the staging Worker");
+          }
+          if (!process.env.TELEGRAM_WEBHOOK_SECRET_STAGING) {
+            throw new Error("TELEGRAM_WEBHOOK_SECRET_STAGING is not configured");
+          }
+          NODE
+          curl --fail-with-body --silent --show-error --max-time 30 \
+            -X POST "${STAGING_WORKER_URL%/}/telegram/setup" \
+            -H "X-Telegram-Setup-Secret: ${TELEGRAM_WEBHOOK_SECRET_STAGING}" \
+            -H "Content-Type: application/json" \
+            --data '{}'
