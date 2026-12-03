@@ -63,7 +63,7 @@ export function prepareDoctorReportData(input, options) {
     const localDate = calendarDateInTimezone(item.datetimeISO, tz);
     if (!localDate || localDate < from || localDate > to) continue;
     const status = normalizeInjectionStatus(item, localDate, nowMs);
-    if (!status) continue;
+    if (!status || (status === "done" && Date.parse(item.datetimeISO) > nowMs)) continue;
     const name = peptideNames.get(item.peptideId) || "Удалённая запись";
     const row = { ...item, localDate, status, name, doseLabel: doseLabel(item) };
     reportInjections.push(row);
