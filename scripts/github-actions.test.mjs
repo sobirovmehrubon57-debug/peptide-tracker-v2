@@ -85,13 +85,14 @@ test("staging Wrangler environment uses its own D1 and explicitly disables cron"
   assert.match(staging, /database_name = "peptide-tracker-staging-db"/);
   assert.match(staging, /database_id = "3c5c934a-5484-4f5f-8280-b94e30ce1308"/);
   assert.doesNotMatch(staging, /d7321b58-7f66-4fe6-9f5c-81c64766f56a/);
-  assert.match(staging, /APP_ORIGIN = "https:\/\/staging-frontend-not-created\.invalid"/);
-  assert.match(staging, /MINI_APP_URL = "https:\/\/staging-frontend-not-created\.invalid"/);
+  assert.match(staging, /APP_ORIGIN = "https:\/\/peptide-tracker-frontend-staging\.sobirovmehrubon57\.workers\.dev"/);
+  assert.match(staging, /MINI_APP_URL = "https:\/\/peptide-tracker-frontend-staging\.sobirovmehrubon57\.workers\.dev\//);
+  assert.match(staging, /WEB_APP_URL = "https:\/\/peptide-tracker-frontend-staging\.sobirovmehrubon57\.workers\.dev\//);
   assert.match(staging, /\[env\.staging\.triggers\]\s*crons = \[\]/);
 });
 
 
-test("staging frontend Worker uses a dedicated static-assets-only Wrangler config", () => {
+test("staging frontend Worker serves static assets and proxies API on the same origin", () => {
   const config = readFileSync(resolve(root, "wrangler.frontend-staging.toml"), "utf8");
   const builder = readFileSync(resolve(root, "scripts/build-staging-frontend.mjs"), "utf8");
   assert.match(config, /^name = "peptide-tracker-frontend-staging"$/m);
@@ -99,9 +100,12 @@ test("staging frontend Worker uses a dedicated static-assets-only Wrangler confi
   assert.match(config, /^workers_dev = true$/m);
   assert.match(config, /^directory = "\.\/_site"$/m);
   assert.match(config, /^not_found_handling = "single-page-application"$/m);
-  assert.doesNotMatch(config, /^main\s*=|^\[\[?d1_databases\]?\]|^\[triggers\]/m);
-  assert.doesNotMatch(config, /peptide-tracker-api(?:-staging)?\.sobirovmehrubon57\.workers\.dev|d7321b58-7f66-4fe6-9f5c-81c64766f56a|3c5c934a-5484-4f5f-8280-b94e30ce1308/);
+  assert.match(config, /^main = "worker\/frontend-proxy\.js"$/m);
+  assert.match(config, /^API_ORIGIN = "https:\/\/peptide-tracker-api-staging\.sobirovmehrubon57\.workers\.dev"$/m);
+  assert.match(config, /^binding = "ASSETS"$/m);
+  assert.match(config, /^run_worker_first = \["\/api\/\*", "\/health"\]$/m);
+  assert.doesNotMatch(config, /peptide-tracker-api\.sobirovmehrubon57\.workers\.dev|d7321b58-7f66-4fe6-9f5c-81c64766f56a|3c5c934a-5484-4f5f-8280-b94e30ce1308/);
   assert.match(builder, /environment:\s*['\"]staging['\"]/);
-  assert.match(builder, /https:\/\/peptide-tracker-api-staging\.sobirovmehrubon57\.workers\.dev/);
-  assert.doesNotMatch(builder, /peptide-tracker-api\.sobirovmehrubon57\.workers\.dev/);
+  assert.match(builder, /https:\/\/peptide-tracker-frontend-staging\.sobirovmehrubon57\.workers\.dev/);
+  assert.doesNotMatch(builder, /peptide-tracker-api(?:-staging)?\.sobirovmehrubon57\.workers\.dev/);
 });

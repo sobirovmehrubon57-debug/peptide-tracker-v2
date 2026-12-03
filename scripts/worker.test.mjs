@@ -310,7 +310,7 @@ test("Telegram webhook replies to /start with the existing Mini App URL", async 
         },
         body: JSON.stringify({
           update_id: 1,
-          message: { text: "/start@my_peptide_tracker_bot", chat: { id: 123456 } }
+          message: { text: "/start@my_peptide_tracker_bot", chat: { id: 123456, type: "private" } }
         })
       }),
       {
@@ -332,7 +332,7 @@ test("Telegram webhook replies to /start with the existing Mini App URL", async 
       payload.reply_markup.inline_keyboard[0][0].web_app.url,
       "https://sobirovmehrubon57-debug.github.io/peptide-tracker-v2/"
     );
-    assert.deepEqual(payload.reply_markup.inline_keyboard[1][0], {
+    assert.deepEqual(payload.reply_markup.inline_keyboard[2][0], {
       text: "📢 Наш канал",
       url: "https://t.me/+HZvVvDs5bfs2NTky"
     });
@@ -416,7 +416,7 @@ test("Telegram setup registers the webhook using the configured Telegram secret"
     const payload = JSON.parse(telegramRequest.options.body);
     assert.equal(payload.url, "https://peptide-tracker-api.example.workers.dev/telegram/webhook");
     assert.equal(payload.secret_token, "test-webhook-secret");
-    assert.deepEqual(payload.allowed_updates, ["message"]);
+    assert.deepEqual(payload.allowed_updates, ["message", "callback_query"]);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -1250,4 +1250,71 @@ test("report send endpoint rejects unauthenticated, non-PDF and oversized upload
     env
   );
   assert.equal(tooLarge.status, 413);
+});
+
+
+test("Telegram private-chat callback creates a one-time web link in the URL fragment", async () => {
+  const originalFetch = globalThis.fetch;
+  const telegramRequests = [];
+  globalThis.fetch = async (url, options) => {
+    telegramRequests.push({ url: String(url), body: JSON.parse(options.body) });
+    return new Response(JSON.stringify({ ok: true, result: true }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
+  };
+  const db = {
+    prepare(sql) {
+      return {
+        bind() {
+          return {
+            async run() {
+              return { meta: { changes: sql.includes("INSERT INTO web_handoff_tickets") ? 1 : 0 } };
+            }
+          };
+        }
+      };
+    }
+  };
+
+  try {
+    const response = await Worker.fetch(
+      new Request("https://example.workers.dev/telegram/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret"
+        },
+        body: JSON.stringify({
+          update_id: 2,
+          callback_query: {
+            id: "callback-web-link-1",
+            data: "connect_web",
+            from: { id: 987654321 },
+            message: { chat: { id: 987654321, type: "private" } }
+          }
+        })
+      }),
+      {
+        TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+        TELEGRAM_WEBHOOK_SECRET: "test-webhook-secret",
+        WEB_APP_URL: "https://peptide-tracker-frontend-staging.example.workers.dev/",
+        DB: db
+      }
+    );
+
+    assert.equal(response.status, 200);
+    assert.equal(telegramRequests.length, 2, "answer callback and send the link");
+    assert.match(telegramRequests[0].url, /answerCallbackQuery$/);
+    assert.match(telegramRequests[1].url, /sendMessage$/);
+    assert.equal(telegramRequests[1].body.chat_id, 987654321);
+    const link = telegramRequests[1].body.reply_markup.inline_keyboard[0][0].web_app.url;
+    const parsed = new URL(link);
+    assert.equal(parsed.origin, "https://peptide-tracker-frontend-staging.example.workers.dev");
+    assert.equal(parsed.searchParams.has("pt_ticket"), false, "ticket must not be sent in the HTTP query string");
+    assert.match(parsed.hash, /^#pt_ticket=[A-Za-z0-9_-]{43}$/);
+    assert.match(telegramRequests[1].body.text, /3 минуты/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

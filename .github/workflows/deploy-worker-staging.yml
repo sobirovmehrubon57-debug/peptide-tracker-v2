@@ -53,8 +53,9 @@ jobs:
             ["staging Worker name", 'name = "peptide-tracker-api-staging"'],
             ["staging D1 name", 'database_name = "peptide-tracker-staging-db"'],
             ["staging D1 ID", 'database_id = "3c5c934a-5484-4f5f-8280-b94e30ce1308"'],
-            ["placeholder APP_ORIGIN", 'APP_ORIGIN = "https://staging-frontend-not-created.invalid"'],
-            ["placeholder MINI_APP_URL", 'MINI_APP_URL = "https://staging-frontend-not-created.invalid"'],
+            ["staging APP_ORIGIN", 'APP_ORIGIN = "https://peptide-tracker-frontend-staging.sobirovmehrubon57.workers.dev"'],
+            ["staging MINI_APP_URL", 'MINI_APP_URL = "https://peptide-tracker-frontend-staging.sobirovmehrubon57.workers.dev/"'],
+            ["staging WEB_APP_URL", 'WEB_APP_URL = "https://peptide-tracker-frontend-staging.sobirovmehrubon57.workers.dev/"'],
             ["explicit empty staging cron", "[env.staging.triggers]\ncrons = []"]
           ];
           for (const [label, expected] of checks) {

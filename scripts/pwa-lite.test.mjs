@@ -147,7 +147,7 @@ test("install affordances are Telegram-aware, dismissible and offline-explicit",
   assert.match(source, /telegram\.platform\s*!==\s*'unknown'/);
   assert.match(source, /beforeinstallprompt/);
   assert.match(source, /localStorage\.setItem\(DISMISSED_KEY/);
-  assert.match(source, /telegram\.openLink\(BASE_URL\)/);
+  assert.match(source, /telegram\.openLink\(handoffUrl\)/);
   assert.match(source, /new URL\('\.\/', window\.location\.href\)/);
   assert.match(source, /new URL\('sw\.js', APP_BASE_URL\)/);
   assert.match(source, /!isTelegram && 'serviceWorker' in navigator/);

@@ -247,7 +247,18 @@ function renderBanner(){
   if (n) b.textContent = '🚨 У вас есть просроченные инъекции (' + n + ')! Нажмите, чтобы отметить';
 }
 // Бейдж в шапке: только если открыто вне Telegram
-function renderBadge(){ $('#badge').classList.toggle('show', !isTG); }
+function renderBadge(){
+  const badge = $('#badge');
+  badge.classList.toggle('show', !isTG);
+  if (!isTG) {
+    const webAuthEnabled = window.PT_RUNTIME_CONFIG && window.PT_RUNTIME_CONFIG.webAuthEnabled === true;
+    badge.textContent = window.PT_WEB_SESSION
+      ? 'Веб-версия · облачная синхронизация подключена'
+      : webAuthEnabled ? 'Открыто вне Telegram — подключите данные через бота' : 'Открыто вне Telegram — данные пока локальные';
+  }
+  const webSessionCard = document.getElementById('webSessionCard');
+  if (webSessionCard) webSessionCard.hidden = isTG || !window.PT_WEB_SESSION;
+}
 
 /* ================= Утилиты ================= */
 const $ = s => document.querySelector(s);
@@ -2966,7 +2977,8 @@ function setSyncStatus(state, message){
   syncServerState = state;
   const el=document.getElementById('syncStatus');
   if(el){
-    const labels={checking:'◌ Проверка синхронизации…',syncing:'↻ Синхронизация…',synced:'✓ Данные синхронизированы с сервером',error:'! Нет связи с сервером — данные сохранены на устройстве',paused:'! Синхронизация приостановлена',local:'Локальный режим — откройте приложение через Telegram'};
+    const webAuthEnabled = window.PT_RUNTIME_CONFIG && window.PT_RUNTIME_CONFIG.webAuthEnabled === true;
+  const labels={checking:'◌ Проверка синхронизации…',syncing:'↻ Синхронизация…',synced:'✓ Данные синхронизированы с сервером',error:'! Нет связи с сервером — данные сохранены на устройстве',paused:'! Синхронизация приостановлена',local:webAuthEnabled ? 'Локальный режим — подключите веб-версию через бота' : 'Локальный режим — откройте приложение через Telegram'};
     el.dataset.state=state; el.textContent=message||labels[state]||labels.checking;
   }
   renderSyncDiagnostics();
@@ -2982,8 +2994,9 @@ function rememberServerSync(revision, hash){
 }
 async function serverRequest(method, body){
   if (!API_SYNC_URL) throw new Error('server_api_not_configured');
-  const headers = { Authorization: 'tma ' + TG.initData };
-  const options = { method, headers, cache: 'no-store' };
+  const headers = {};
+  const options = { method, headers, cache: 'no-store', credentials: isTG ? 'omit' : 'include' };
+  if (isTG && TG && TG.initData) headers.Authorization = 'tma ' + TG.initData;
   if (body) {
     headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(body);
@@ -3065,7 +3078,7 @@ function reportServerSyncError(error){
   if (error && error.status === 401) {
     serverSyncPaused = true;
     setSyncStatus("paused");
-    toast('Telegram не подтвердил вход. Закройте и заново откройте Mini App из бота.');
+    toast(isTG ? 'Telegram не подтвердил вход. Закройте и заново откройте Mini App из бота.' : 'Сессия веб-версии завершилась. Подключите её повторно через бота.');
     return;
   }
   setSyncStatus("error");
@@ -3074,7 +3087,7 @@ function reportServerSyncError(error){
     serverSyncNoticeShown = true;
     const message = error && error.status === 413
       ? 'Данные больше лимита сервера. Локальная копия сохранена; экспортируйте резервную копию.'
-      : 'Сервер временно недоступен. Записи пока остаются на устройстве и в облаке Telegram.';
+      : 'Сервер временно недоступен. Записи пока остаются на устройстве и в локальной копии.';
     toast(message);
   }
 }
@@ -3153,7 +3166,9 @@ async function initializeServerSync(){
   }
 }
 async function initializeServerSyncFlow(){
-  if (!isTG || !TG.initData || typeof fetch !== 'function' || !crypto || !crypto.subtle) { setSyncStatus("local"); return; }
+  const webSession = !isTG && window.PT_WEB_AUTH_READY ? await window.PT_WEB_AUTH_READY : false;
+  if ((!isTG || !TG.initData) && !webSession) { setSyncStatus("local"); return; }
+  if (typeof fetch !== 'function' || !crypto || !crypto.subtle) { setSyncStatus("local"); return; }
   setSyncStatus("checking");
   let remote;
   try {
@@ -3332,8 +3347,9 @@ async function retrySyncNow(){
     return;
   }
   await checkServerHealth();
-  if (!isTG || !TG.initData) {
-    toast('Проверка завершена. Синхронизация аккаунта доступна при открытии Mini App через Telegram.');
+  if ((!isTG || !TG.initData) && !window.PT_WEB_SESSION) {
+    const webAuthEnabled = window.PT_RUNTIME_CONFIG && window.PT_RUNTIME_CONFIG.webAuthEnabled === true;
+    toast(webAuthEnabled ? 'Подключите веб-версию через кнопку в Telegram-боте, чтобы включить облачную синхронизацию.' : 'Облачная синхронизация доступна при открытии приложения через Telegram.');
     return;
   }
   if (syncServerFailureType === 'auth') {
@@ -5151,7 +5167,7 @@ $('#btnAddToday').onclick = () => openInjection();
 $('#overdueBanner').onclick = () => { overdueOnly = true; setHistRange('all'); $('#histFilter').value = ''; show('history'); };
 renderAll();
 renderBadge();
-setSyncStatus(isTG ? "checking" : "local");
+setSyncStatus(isTG || window.PT_WEB_SESSION ? "checking" : "local");
 function openCompoundDeepLink(){
   const params = new URLSearchParams(window.location.search);
   const fromQuery = params.get('compound');
@@ -5166,8 +5182,33 @@ checkReminders();
 trackAnalyticsEvent('app_open');
 trackAnalyticsEvent('screen_today');
 const initialTelegramRestore = !localStorage.getItem(LS.i) ? cloudRestore(true) : Promise.resolve(false);
-initialTelegramRestore.then(() => initializeServerSync()).then(() => probeAdminAccess());
+initialTelegramRestore.then(() => initializeServerSync()).then(() => { renderBadge(); return probeAdminAccess(); });
 $('#btnCloudRestore').onclick = () => cloudRestore(false);
 $('#btnSyncRetry').onclick = retrySyncNow;
+$('#btnWebLogout').onclick = async () => {
+  if (!window.PT_WEB_SESSION || !runtimeApiOrigin) return;
+  const button = $('#btnWebLogout');
+  button.disabled = true;
+  try {
+    const response = await fetch(runtimeApiOrigin + '/api/v1/web-auth/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+      credentials: 'include',
+      cache: 'no-store'
+    });
+    if (!response.ok) throw new Error('logout_failed');
+    window.PT_WEB_SESSION = false;
+    serverSyncReady = false;
+    serverSyncPaused = true;
+    setSyncStatus('local');
+    renderBadge();
+    toast('Вы вышли из веб-версии. Записи на сервере сохранены.');
+  } catch(error) {
+    toast('Не удалось завершить веб-сессию. Попробуйте ещё раз.');
+  } finally {
+    button.disabled = false;
+  }
+};
 if (settings.pinHash) lockShow('unlock');
 $('#btnOverdueAll').onclick = () => askConfirm('Отметить все?', 'Все просроченные инъекции будут отмечены как сделанные.', () => { injections.filter(isOverdue).forEach(i => setStatus(i.id, 'done', true)); toast('Отмечено'); });

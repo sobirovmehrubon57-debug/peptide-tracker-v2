@@ -39,6 +39,8 @@ jobs:
           node --test scripts/report-pdf.test.mjs
       - name: Test Worker sync CAS and reminder queue isolation with Miniflare D1
         run: npm run test:sync-cas
+      - name: Test Telegram handoff tickets and web session lifecycle
+        run: npm run test:web-auth
       - name: Validate HTML and local assets
         run: node scripts/validate.mjs
       - name: Test PWA manifest, service-worker cache boundaries, install UI and isolated build artifacts
