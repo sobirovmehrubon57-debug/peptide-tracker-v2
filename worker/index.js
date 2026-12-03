@@ -351,6 +351,9 @@ async function handleSync(request, env, origin, allowedOrigin) {
     ? await verifyTelegramInitData(match[1], env.TELEGRAM_BOT_TOKEN, undefined, maxAge)
     : await authenticatedWebUser(request, env);
   if (!identity) return jsonResponse({ error: "authentication_required" }, 401, origin, allowedOrigin);
+  if (!match && request.method !== "GET" && !requireExactWebOrigin(request, allowedOrigin)) {
+    return jsonResponse({ error: "origin_not_allowed" }, 403, origin, allowedOrigin);
+  }
   if (!env.DB) {
     return jsonResponse({ error: "database_binding_missing" }, 503, origin, allowedOrigin);
   }
