@@ -1049,6 +1049,8 @@ test('catalogue detail presents evidence, safety context and usable source links
   const dialog = page.locator('#mPepCard');
   const body = dialog.locator('#pepCardBody');
   await expect(dialog).toBeVisible();
+  await expect(body.locator('.catalog-quick-summary')).toBeVisible();
+  await expect(body.locator('.catalog-summary-tile')).toHaveCount(3);
   await expect(body.locator('.catalog-education-panel')).toBeVisible();
   await expect(body.locator('.catalog-education-panel')).toContainText('Что известно об эффективности');
   await expect(body.locator('.catalog-education-panel')).toContainText('Безопасность и ограничения');
