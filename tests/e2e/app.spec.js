@@ -1077,3 +1077,29 @@ test('catalogue detail presents evidence, safety context and usable source links
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 });
+
+
+test('catalogue list cards show research evidence breakdown and remain responsive', async ({ page }) => {
+  await page.locator('#catalogSearch').fill('BPC-157');
+  const firstCard = page.locator('.catalog-card').first();
+  const summary = firstCard.locator('.catalog-research-summary');
+  await expect(summary).toBeVisible();
+  await expect(summary).toContainText('Животные модели');
+  await expect(summary).toContainText('Ограниченные данные у людей');
+  await expect(summary).toContainText('ссылок на источники');
+
+  await page.locator('#catalogResetFilters').click();
+  const cards = page.locator('.catalog-card');
+  const cardCount = await cards.count();
+  expect(cardCount).toBeGreaterThan(0);
+  await expect(page.locator('.catalog-card .catalog-research-summary')).toHaveCount(cardCount);
+
+  for (const width of [320, 360, 390, 768, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dimensions = await page.locator('#pepList').evaluate(node => ({
+      client: node.clientWidth,
+      scroll: node.scrollWidth
+    }));
+    expect(dimensions.scroll, `catalogue list overflow at ${width}px`).toBeLessThanOrEqual(dimensions.client + 1);
+  }
+});
