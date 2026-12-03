@@ -65,8 +65,47 @@ test('settings show a compact save status and keep technical diagnostics collaps
 
 
 
+test('catalog search resolves alternate names, Russian aliases and compact identifiers', async ({ page }) => {
+  const search = page.locator('#catalogSearch');
+  const results = page.locator('.catalog-card');
+
+  await search.fill('Byetta');
+  await expect(results.filter({ hasText: 'Exenatide' }).first()).toBeVisible();
+
+  await search.fill('эксенатид');
+  await expect(results.filter({ hasText: 'Exenatide' }).first()).toBeVisible();
+
+  await search.fill('KNT0919');
+  await expect(results.filter({ hasText: 'KNT-0919' }).first()).toBeVisible();
+
+  await search.fill('no-such-catalogue-alias-xyz');
+  await expect(results).toHaveCount(0);
+  await expect(page.locator('#catalogCount')).toContainText('Найдено: 0');
+});
+
+test('catalog layout stays usable from narrow phones through desktop widths', async ({ page }) => {
+  for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+      search: document.querySelector('#catalogSearch').getBoundingClientRect().width,
+      main: document.querySelector('#screen-peptides').getBoundingClientRect().width
+    }));
+    expect(dimensions.document, `document overflow at ${width}px`).toBeLessThanOrEqual(dimensions.viewport + 1);
+    expect(dimensions.body, `body overflow at ${width}px`).toBeLessThanOrEqual(dimensions.viewport + 1);
+    expect(dimensions.search, `search field collapsed at ${width}px`).toBeGreaterThan(180);
+    expect(dimensions.main, `catalog screen collapsed at ${width}px`).toBeGreaterThan(240);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+});
+
 test('catalog filters, search and card detail work', async ({ page }) => {
+  const details = page.locator('#catalogFilterDetails');
+  await details.locator('summary').click();
   const category = page.locator('#catalogCategory');
+  await expect(category).toBeVisible();
   for (const value of ['peptide', 'small_molecule', 'hormone', 'blend', 'other', 'all']) {
     await category.selectOption(value);
     await expect(page.locator('#catalogCount')).toContainText('Найдено:');
