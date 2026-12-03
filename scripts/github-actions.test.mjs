@@ -41,8 +41,7 @@ test("Pages artifact explicitly retains .nojekyll while publishing only the stat
   assert.match(pages, /cp manifest\.json sw\.js _site\//);
   assert.match(pages, /node scripts\/generate-pwa-icons\.mjs icons/);
   assert.match(pages, /touch _site\/\.nojekyll/);
-  const uploadStep = pages.match(/- name: Upload Pages artifact[\s\S]*?(?=
-      - name:|$)/)?.[0] || "";
+  const uploadStep = pages.slice(pages.indexOf("- name: Upload Pages artifact"));
   assert.match(uploadStep, /path: _site/);
   assert.match(uploadStep, /include-hidden-files: true/);
 });
