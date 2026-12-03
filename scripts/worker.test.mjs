@@ -713,7 +713,7 @@ test("admin overview returns aggregate metrics only to the allowlisted Telegram 
     ["screen_history", 1, 1],
     ["screen_settings", 1, 1]
   ]);
-  assert.ok(result.sectionDailySeries.every(item => /^\\d{4}-\\d{2}-\\d{2}$/.test(item.day)));
+  assert.ok(result.sectionDailySeries.every(item => /^\d{4}-\d{2}-\d{2}$/.test(item.day)));
   assert.equal(result.dailySeries.length, 30);
   assert.ok(result.dailySeries.every(point => typeof point.activeUsers === "number" && typeof point.newUsers === "number"));
   assert.deepEqual(result.retention.day1, { eligible: 1, retained: 1, rate: 100 });
