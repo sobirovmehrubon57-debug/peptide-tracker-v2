@@ -33,7 +33,7 @@ test("Pages workflow uses current official Pages actions", () => {
   assert.match(pages, /uses: actions\/configure-pages@v6\b/);
   assert.match(pages, /uses: actions\/upload-pages-artifact@v5\b/);
   assert.match(pages, /uses: actions\/deploy-pages@v5\b/);
-  assert.doesNotMatch(pages, /uses: actions\/(?:configure-pages|upload-pages-artifact|deploy-pages)@v[1-4]\b/);
+  assert.doesNotMatch(pages, /github-pages-\$\{\{/);
 });
 
 test("Pages artifact build explicitly selects the production API origin", () => {
@@ -41,9 +41,14 @@ test("Pages artifact build explicitly selects the production API origin", () => 
   assert.ok(pages.includes("node scripts/build-pages.mjs _site"));
   assert.ok(pages.includes("PT_DEPLOY_ENV: production"));
   assert.ok(pages.includes("PT_API_ORIGIN: https://peptide-tracker-api.sobirovmehrubon57.workers.dev"));
-  const uploadStep = pages.slice(pages.indexOf("- name: Upload Pages artifact"));
+  const uploadStep = pages.slice(pages.indexOf("- name: Upload Pages artifact"), pages.indexOf("- name: Deploy Pages"));
+  const deployStep = pages.slice(pages.indexOf("- name: Deploy Pages"));
   assert.match(uploadStep, /path: _site/);
   assert.match(uploadStep, /include-hidden-files: true/);
+  assert.doesNotMatch(uploadStep, /^\s+name:/m, "Pages upload must use the standard github-pages artifact name");
+  assert.match(deployStep, /uses: actions\/deploy-pages@v5\b/);
+  assert.doesNotMatch(deployStep, /^\s+with:/m, "deploy-pages must use its default github-pages artifact name without an empty input block");
+  assert.doesNotMatch(pages, /github-pages-\$\{\{/);
 });
 
 test("production Worker deployment is manual-only and explicitly confirmed", () => {
