@@ -148,8 +148,8 @@ test("browser handoff is available only in the staging Telegram Mini App", () =>
   assert.match(source, /if \(browserEntryEnabled\) \{/);
   assert.match(source, /root\.hidden = true;[\s\S]*openBrowserButton\.hidden = true;/);
   const build = readFileSync(resolve(root, "scripts/build-pages.mjs"), "utf8");
-  assert.match(build, /environment: ' \\+ JSON\\.stringify\\(environment\\)/);
-  assert.match(build, /webAuthEnabled: ' \\+ JSON\\.stringify\\(environment === 'staging'\\)/);
+  assert.match(build, /environment: ' \+ JSON\.stringify\(environment\)/);
+  assert.match(build, /webAuthEnabled: ' \+ JSON\.stringify\(environment === 'staging'\)/);
 });
 
 test("install affordances are Telegram-aware, dismissible and offline-explicit", () => {
