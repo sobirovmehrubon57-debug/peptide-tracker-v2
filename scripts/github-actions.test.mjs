@@ -34,13 +34,14 @@ test("Pages workflow uses current official Pages actions", () => {
   assert.doesNotMatch(pages, /uses: actions\/(?:configure-pages|upload-pages-artifact|deploy-pages)@v[1-4]\b/);
 });
 
-test("Pages artifact explicitly retains .nojekyll while publishing only the static site directory", () => {
+test("Pages artifact explicitly retains .nojekyll and all PWA assets", () => {
   const pages = workflows[".github/workflows/pages.yml"];
   assert.match(pages, /cp index\.html _site\/index\.html/);
   assert.match(pages, /cp -R css js icons _site\//);
   assert.match(pages, /cp manifest\.json sw\.js _site\//);
-  assert.match(pages, /node scripts\/generate-pwa-icons\.mjs _site\/icons/);\n  assert.match(pages, /node scripts\/version-pwa-sw\.mjs _site\/sw\.js/);
   assert.match(pages, /node scripts\/generate-pwa-icons\.mjs icons/);
+  assert.match(pages, /node scripts\/generate-pwa-icons\.mjs _site\/icons/);
+  assert.match(pages, /node scripts\/version-pwa-sw\.mjs _site\/sw\.js/);
   assert.match(pages, /touch _site\/\.nojekyll/);
   const uploadStep = pages.slice(pages.indexOf("- name: Upload Pages artifact"));
   assert.match(uploadStep, /path: _site/);
