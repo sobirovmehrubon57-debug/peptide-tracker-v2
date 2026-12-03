@@ -782,3 +782,6 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .pwa-tools-actions .btn{flex:1 1 140px;min-width:0}
 .pwa-telegram-note{display:none}
 .pwa-tools.pwa-telegram .pwa-telegram-note{display:block}
+
+.pwa-offline-status{margin:10px 12px;padding:10px 12px;border:1px solid var(--warn);border-radius:10px;background:var(--panel2);color:var(--text);font-size:13px;line-height:1.4}
+.pwa-offline-status[hidden]{display:none}
