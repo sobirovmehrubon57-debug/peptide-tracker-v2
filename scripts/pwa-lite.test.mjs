@@ -1,16 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
 import vm from "node:vm";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const sw = require("../sw.js");
 
-test("PWA manifest has the required standalone scope and existing icon assets", () => {
+test("PWA manifest has the required standalone scope and PNG icon declarations", () => {
   const manifest = JSON.parse(readFileSync(resolve(root, "manifest.json"), "utf8"));
   assert.equal(manifest.display, "standalone");
   assert.equal(manifest.start_url, "/peptide-tracker-v2/");
@@ -19,11 +21,28 @@ test("PWA manifest has the required standalone scope and existing icon assets", 
   assert.equal(manifest.short_name, "Peptide Tracker");
   assert.equal(manifest.theme_color, "#0f1115");
   assert.equal(manifest.background_color, "#0f1115");
+  assert.deepEqual(manifest.icons.map(icon => icon.sizes), ["192x192", "512x512"]);
   for (const icon of manifest.icons) {
-    assert.ok(icon.sizes === "192x192" || icon.sizes === "512x512");
-    assert.ok(existsSync(resolve(root, icon.src.replace("/peptide-tracker-v2/", ""))), icon.src);
+    assert.equal(icon.type, "image/png");
+    assert.ok(icon.src.startsWith("/peptide-tracker-v2/icons/"));
+    assert.ok(icon.src.endsWith(".png"));
   }
-  assert.ok(existsSync(resolve(root, "icons/apple-touch-icon.svg")));
+});
+
+test("build generates real 192, 512 and Apple 180 PNG icons", () => {
+  const output = mkdtempSync(resolve(tmpdir(), "ptr-pwa-icons-"));
+  try {
+    const run = spawnSync(process.execPath, [resolve(root, "scripts/generate-pwa-icons.mjs"), output], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr || run.stdout);
+    for (const [name, size] of [["icon-192.png",192],["icon-512.png",512],["apple-touch-icon.png",180]]) {
+      const png = readFileSync(resolve(output, name));
+      assert.deepEqual([...png.subarray(0,8)], [137,80,78,71,13,10,26,10]);
+      assert.equal(png.readUInt32BE(16), size);
+      assert.equal(png.readUInt32BE(20), size);
+    }
+  } finally {
+    rmSync(output, { recursive: true, force: true });
+  }
 });
 
 test("service worker caches only explicit same-origin static GET assets", () => {
@@ -66,13 +85,16 @@ test("service worker activation deletes only stale ptr-cache versions", async ()
   assert.deepEqual(deleted, ["ptr-cache-v0"]);
 });
 
-test("install UI is hidden in Telegram and uses browser-native install affordances", () => {
+test("install affordances are Telegram-aware, dismissible and offline-explicit", () => {
   const source = readFileSync(resolve(root, "js/pwa-lite.js"), "utf8");
   assert.match(source, /telegram\.platform\s*!==\s*'unknown'/);
   assert.match(source, /beforeinstallprompt/);
+  assert.match(source, /localStorage\.setItem\(DISMISSED_KEY/);
+  assert.match(source, /telegram\.openLink\(BASE_URL\)/);
+  assert.match(source, /!isTelegram && 'serviceWorker' in navigator/);
+  assert.match(source, /pwaOfflineStatus/);
   const html = readFileSync(resolve(root, "index.html"), "utf8");
   assert.match(html, /Поделиться/);
   assert.match(html, /На экран Домой/);
-  assert.match(source, /localStorage\.setItem\(DISMISSED_KEY/);
-  assert.match(source, /telegram\.openLink\(url\)/);
+  assert.match(html, /apple-touch-icon\.png/);
 });
