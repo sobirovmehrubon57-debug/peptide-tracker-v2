@@ -57,7 +57,7 @@ function consecutiveRuns(dates) {
   }
   return runs;
 }
-function normalizeStatus(item, date, nowMs) {
+export function normalizeInjectionStatus(item, date, nowMs) {
   const raw = typeof item.status === "string" ? item.status.trim().toLowerCase() : "";
   if (["done", "completed", "выполнено"].includes(raw)) return "done";
   if (["skipped", "пропущено"].includes(raw)) return "skipped";
@@ -96,7 +96,7 @@ export function computeStage1(payload, options) {
       invalidRecords.injections.push({ index, reason: "bad_status" });
       return;
     }
-    const status = normalizeStatus(entry, date, nowMs);
+    const status = normalizeInjectionStatus(entry, date, nowMs);
     if (status === "done" && Date.parse(entry.datetimeISO) > nowMs) {
       invalidRecords.injections.push({ index, reason: "done_in_future" });
     }
