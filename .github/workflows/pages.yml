@@ -28,8 +28,12 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - name: Install Miniflare for local D1 integration tests
+      - name: Install Miniflare and report build dependencies
         run: npm install --no-save --no-package-lock miniflare@4.20260730.0
+      - name: Bundle and test real PDF generator
+        run: |
+          npx esbuild js/report-pdf.mjs --bundle --format=esm --target=es2022 --loader:.woff2=dataurl --outfile=js/report-pdf.bundle.mjs
+          node --test scripts/report-pdf.test.mjs
       - name: Test Worker sync CAS and reminder queue isolation with Miniflare D1
         run: npm run test:sync-cas
       - name: Validate HTML and local assets
@@ -47,9 +51,9 @@ jobs:
       - name: Test GitHub Actions workflow safety and Pages artifact contents
         run: node --test scripts/github-actions.test.mjs
       - name: Test catalogue schema, brand search, comparison, PK evidence, device inventory, catalogue UX, chart rendering and cache busting
-        run: node --test scripts/report-stage1.test.mjs scripts/catalog.test.mjs scripts/catalog-schema.test.mjs scripts/catalog-education.test.mjs scripts/catalog-compare.test.mjs scripts/device-inventory.test.mjs scripts/catalog-enhancements.test.mjs scripts/chart-rendering.test.mjs scripts/pk-model.test.mjs scripts/data-audit.test.mjs scripts/report-export.test.mjs scripts/cache-bust.test.mjs scripts/worker.test.mjs scripts/journal-timeline.test.mjs scripts/backup-validation.test.mjs scripts/historical-entry.test.mjs scripts/remote-erasure.test.mjs scripts/sync-diagnostics.test.mjs scripts/schedule-builder.test.mjs tests/pk-math.test.mjs
+        run: node --test scripts/report-stage1.test.mjs scripts/report-data.test.mjs scripts/catalog.test.mjs scripts/catalog-schema.test.mjs scripts/catalog-education.test.mjs scripts/catalog-compare.test.mjs scripts/device-inventory.test.mjs scripts/catalog-enhancements.test.mjs scripts/chart-rendering.test.mjs scripts/pk-model.test.mjs scripts/data-audit.test.mjs scripts/report-export.test.mjs scripts/cache-bust.test.mjs scripts/worker.test.mjs scripts/journal-timeline.test.mjs scripts/backup-validation.test.mjs scripts/historical-entry.test.mjs scripts/remote-erasure.test.mjs scripts/sync-diagnostics.test.mjs scripts/schedule-builder.test.mjs tests/pk-math.test.mjs
       - name: Run ESLint
-        run: npx --yes eslint@10.16.0 --config eslint.config.mjs "js/**/*.js" "scripts/**/*.mjs"
+        run: npx --yes eslint@10.16.0 --config eslint.config.mjs "js/**/*.js" "js/**/*.mjs" "scripts/**/*.mjs"
 
   deploy:
     name: Publish to GitHub Pages
@@ -66,6 +70,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+      - name: Install report build dependencies
+        run: npm install --no-save --no-package-lock
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
       - name: Prepare static site
@@ -73,7 +79,7 @@ jobs:
           mkdir -p _site
           cp index.html _site/index.html
           cp -R css js _site/
-          npx esbuild js/report-pdf.mjs --bundle --format=esm --target=es2022 --loader:.woff2=dataurl --outfile=_site/js/report-pdf.bundle.js
+          npx esbuild js/report-pdf.mjs --bundle --format=esm --target=es2022 --loader:.woff2=dataurl --outfile=_site/js/report-pdf.bundle.mjs
           node scripts/cache-bust.mjs _site/index.html "$GITHUB_SHA"
           touch _site/.nojekyll
       - name: Upload Pages artifact
