@@ -40,7 +40,7 @@ export function buildSite({ outputDir, environment, apiOrigin, buildVersion = 'l
     '/* Generated at build time. Do not edit in the deployed artifact. */',
     '(function () {',
     "  'use strict';",
-    '  const config = Object.freeze({ environment: ' + JSON.stringify(environment) + ', apiOrigin: ' + JSON.stringify(resolvedOrigin) + ' });',
+    '  const config = Object.freeze({ environment: ' + JSON.stringify(environment) + ', apiOrigin: ' + JSON.stringify(resolvedOrigin) + ', webAuthEnabled: ' + JSON.stringify(environment === 'staging') + ' });',
     '  window.PT_RUNTIME_CONFIG = config;',
     "  if (config.environment === 'staging') document.documentElement.dataset.environment = 'staging';",
     '})();',
