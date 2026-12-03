@@ -1,4 +1,4 @@
-import { createWebHandoffTicket, exchangeWebHandoffTicket, resolveWebSession, revokeWebSession, WEB_SESSION_MAX_AGE_SECONDS } from "./web-auth.js";
+import { createWebHandoffTicket, exchangeWebHandoffTicket, resolveWebSession, revokeWebSession, WEB_SESSION_MAX_AGE_SECONDS } from "./web-auth.mjs";
 
 const TEXT_ENCODER = new TextEncoder();
 const MAX_BODY_BYTES = 512 * 1024;
