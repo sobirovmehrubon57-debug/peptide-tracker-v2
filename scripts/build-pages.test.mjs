@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
-import { buildSite, PRODUCTION_API_ORIGIN, STAGING_API_ORIGIN, resolveApiOrigin } from './build-pages.mjs';
+import { buildSite, PRODUCTION_API_ORIGIN, resolveApiOrigin } from './build-pages.mjs';
+
+const STAGING_API_ORIGIN = 'https://peptide-tracker-api-staging.sobirovmehrubon57.workers.dev';
 
 function filesUnder(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
