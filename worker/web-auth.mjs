@@ -59,7 +59,7 @@ export async function exchangeWebHandoffTicket(db, ticket, nowMs = Date.now()) {
   const ticketRow = await db.prepare(
     "SELECT telegram_user_id FROM web_handoff_tickets WHERE ticket_hash = ?1 AND consumed_at_ms = ?2"
   ).bind(ticketHash, nowMs).first();
-  if (!ticketRow || !/^\\d{1,20}$/.test(String(ticketRow.telegram_user_id || ""))) return null;
+  if (!ticketRow || !/^\d{1,20}$/.test(String(ticketRow.telegram_user_id || ""))) return null;
 
   const sessionToken = randomToken();
   const sessionHash = await hashToken(sessionToken);
