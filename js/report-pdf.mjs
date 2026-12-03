@@ -154,13 +154,11 @@ export async function generateDoctorReportPdf(input, options) {
   pdf.setSubject("Сводка и журнал за выбранный период");
   pdf.setCreator("Peptide Tracker");
   const fonts = await loadFonts(pdf);
-  const pages = [];
   let page;
   let cursorY;
 
   function addPage() {
     page = pdf.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
-    pages.push(page);
     cursorY = PAGE_HEIGHT - MARGIN;
   }
 
