@@ -1471,6 +1471,47 @@ function renderToday(){
     .filter(i => { const course = i.courseId ? byId(courses, i.courseId) : null; return !(i.status === 'pending' && course && course.paused); })
     .filter(i => { const ts = new Date(i.datetimeISO).getTime(); return ts >= dayStart && ts < dayEnd; })
     .sort((a, b) => new Date(a.datetimeISO) - new Date(b.datetimeISO));
+  const doneCount = list.filter(item => item.status === 'done').length;
+  const pendingCount = list.filter(item => item.status === 'pending').length;
+  const skippedCount = list.filter(item => item.status === 'skipped').length;
+  const nextItem = list.find(item => item.status === 'pending' && new Date(item.datetimeISO).getTime() >= now.getTime());
+  const overdueCount = list.filter(item => item.status === 'pending' && isPast(item)).length;
+  const overview = $('#todayOverview');
+  if (overview) {
+    const total = list.length;
+    const progress = total ? Math.round(doneCount / total * 100) : 0;
+    overview.innerHTML =
+      '<div class="today-metric-card today-metric-main">' +
+        '<div class="today-metric-label">План на сегодня</div><div class="today-metric-value">' + total + '</div>' +
+        '<div class="today-metric-caption">' + (total ? doneCount + ' выполнено' + (pendingCount ? ' · ' + pendingCount + ' ожидает' : '') : 'Пока нет запланированных записей') + '</div>' +
+        '<div class="today-progress" role="progressbar" aria-label="Выполнение плана на сегодня" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + progress + '"><span style="width:' + progress + '%"></span></div>' +
+      '</div>' +
+      '<div class="today-metric-card"><div class="today-metric-label">Выполнено</div><div class="today-metric-value">' + doneCount + '<span class="today-metric-total">' + (total ? ' / ' + total : '') + '</span></div>' +
+      '<div class="today-metric-caption">' + (overdueCount ? overdueCount + ' просрочено' : skippedCount ? skippedCount + ' пропущено' : total ? 'По вашим отметкам' : 'Появится после добавления плана') + '</div></div>';
+  }
+  const planCount = $('#todayPlanCount');
+  if (planCount) planCount.textContent = list.length ? list.length + ' ' + (list.length === 1 ? 'запись' : list.length < 5 ? 'записи' : 'записей') : 'Нет событий';
+  const nextSubtitle = $('#todaySubtitle');
+  if (nextSubtitle) nextSubtitle.textContent = nextItem
+    ? 'Ближайшее событие · ' + fmtTime(new Date(nextItem.datetimeISO).getTime())
+    : list.length ? 'План на сегодня обновлён' : 'Добавьте запись или отметьте самочувствие';
+  const latestDiary = diary.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+  const diaryPreview = $('#todayDiaryPreview');
+  if (diaryPreview) {
+    if (!latestDiary) {
+      diaryPreview.innerHTML = '<div class="card today-empty-diary"><div class="muted small">Записей пока нет. Можно сохранить только вес, сон или заметку — необязательно заполнять всё.</div><button type="button" class="btn" data-today-diary-open>Открыть дневник</button></div>';
+    } else {
+      const details = [
+        Number(latestDiary.weight) > 0 ? '⚖ ' + esc(latestDiary.weight) + ' кг' : '',
+        Number(latestDiary.sleep) > 0 ? 'Сон ' + esc(latestDiary.sleep) + ' ч' : '',
+        latestDiary.symptom ? esc(latestDiary.symptom) : ''
+      ].filter(Boolean);
+      diaryPreview.innerHTML = '<div class="card today-diary-card"><div class="today-diary-date">' + esc(fmtDay(new Date(latestDiary.date + 'T00:00:00').getTime())) + '</div>' +
+        '<div class="today-diary-details">' + (details.length ? details.join(' · ') : 'Запись без дополнительных показателей') + '</div>' +
+        '<button type="button" class="btn" data-today-diary-open>Открыть дневник</button></div>';
+    }
+    diaryPreview.querySelectorAll('[data-today-diary-open]').forEach(button => button.onclick = () => openTodayDiary());
+  }
   const el = $('#todayList'); el.innerHTML = '';
   if (!list.length){
     el.innerHTML = '<div class="card muted" style="text-align:center; padding:28px 14px">На сегодня записей нет.<br>Добавьте инъекцию кнопкой ниже.</div>';
@@ -5240,6 +5281,19 @@ function renderAll(){
   if ($('#screen-stats').classList.contains('active')) renderStats();
 }
 $('#btnAddToday').onclick = () => openInjection();
+function openTodayDiary(fieldId){
+  show('stats');
+  const field = fieldId ? $('#' + fieldId) : $('#d-symptom');
+  if (field) {
+    window.setTimeout(() => {
+      field.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      field.focus({ preventScroll: true });
+    }, 60);
+  }
+}
+$('#btnTodayWeight').onclick = () => openTodayDiary('d-w');
+$('#btnTodayDiary').onclick = () => openTodayDiary('d-symptom');
+$('#btnTodayHistory').onclick = () => show('history');
 // Баннер просрочки: открыть историю только с просроченными инъекциями
 $('#overdueBanner').onclick = () => { overdueOnly = true; setHistRange('all'); $('#histFilter').value = ''; show('history'); };
 renderAll();
