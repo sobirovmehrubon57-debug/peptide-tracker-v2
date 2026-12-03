@@ -73,6 +73,7 @@ jobs:
           mkdir -p _site
           cp index.html _site/index.html
           cp -R css js _site/
+          npx esbuild js/report-pdf.mjs --bundle --format=esm --target=es2022 --loader:.woff2=dataurl --outfile=_site/js/report-pdf.bundle.js
           node scripts/cache-bust.mjs _site/index.html "$GITHUB_SHA"
           touch _site/.nojekyll
       - name: Upload Pages artifact
