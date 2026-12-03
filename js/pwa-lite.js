@@ -3,7 +3,6 @@
   'use strict';
 
   const APP_BASE_URL = new URL('./', window.location.href);
-  const BASE_URL = APP_BASE_URL.href;
   const DISMISSED_KEY = 'pt_pwa_install_dismissed_v1';
   const telegram = window.Telegram && window.Telegram.WebApp;
   const isTelegram = Boolean(telegram && telegram.platform && telegram.platform !== 'unknown');
@@ -50,8 +49,9 @@
     if (openBrowserButton) {
       openBrowserButton.hidden = false;
       openBrowserButton.addEventListener('click', function () {
-        if (typeof telegram.openLink === 'function') telegram.openLink(BASE_URL);
-        else window.open(BASE_URL, '_blank', 'noopener,noreferrer');
+        const handoffUrl = window.location.href;
+        if (typeof telegram.openLink === 'function') telegram.openLink(handoffUrl);
+        else window.open(handoffUrl, '_blank', 'noopener,noreferrer');
       });
     }
   } else {
