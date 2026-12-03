@@ -37,9 +37,12 @@ test("Pages workflow uses current official Pages actions", () => {
 test("Pages artifact explicitly retains .nojekyll while publishing only the static site directory", () => {
   const pages = workflows[".github/workflows/pages.yml"];
   assert.match(pages, /cp index\.html _site\/index\.html/);
-  assert.match(pages, /cp -R css js icons _site\//);\n  assert.match(pages, /cp manifest\\.json sw\\.js _site\\//);\n  assert.match(pages, /node scripts\\/generate-pwa-icons\\.mjs icons/);
+  assert.match(pages, /cp -R css js icons _site\//);
+  assert.match(pages, /cp manifest\.json sw\.js _site\//);
+  assert.match(pages, /node scripts\/generate-pwa-icons\.mjs icons/);
   assert.match(pages, /touch _site\/\.nojekyll/);
-  const uploadStep = pages.match(/- name: Upload Pages artifact[\s\S]*?(?=\n      - name:|$)/)?.[0] || "";
+  const uploadStep = pages.match(/- name: Upload Pages artifact[\s\S]*?(?=
+      - name:|$)/)?.[0] || "";
   assert.match(uploadStep, /path: _site/);
   assert.match(uploadStep, /include-hidden-files: true/);
 });
