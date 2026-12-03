@@ -2674,7 +2674,7 @@ let adminSectionDailyData=[];
 let adminSelectedSectionDay='';
 const ADMIN_SECTION_LABELS={screen_today:'Сегодня',screen_history:'Мои записи',screen_catalog:'Каталог',screen_chart:'График',screen_inventory:'Запасы',screen_schedule:'Расписание',screen_diary:'Дневник',screen_stats:'Статистика',screen_settings:'Настройки'};
 function renderAdminSectionPopularity(source){
-  adminSectionDailyData=Array.isArray(source)?source.filter(item=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(item.day||''))):[];
+  adminSectionDailyData=Array.isArray(source)?source.filter(item=>/^\d{4}-\d{2}-\d{2}$/.test(String(item.day||''))):[];
   const picker=$('#adminSectionDay');
   const today=new Date().toISOString().slice(0,10);
   const earliest=new Date(Date.now()-29*86400000).toISOString().slice(0,10);
