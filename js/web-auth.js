@@ -16,6 +16,13 @@
 
     const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     const ticket = fragment.get('pt_ticket');
+    const telegramWebApp = window.Telegram && window.Telegram.WebApp;
+    if (ticket && telegramWebApp && telegramWebApp.initData) {
+      // Keep the ticket intact inside Telegram. The user must explicitly open
+      // this same URL in Safari/Chrome before the ticket is consumed.
+      window.PT_WEB_AUTH_PENDING_EXTERNAL = true;
+      return false;
+    }
     if (ticket) {
       // Remove the one-time credential before any app analytics or navigation runs.
       window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
@@ -54,6 +61,7 @@
   }
 
   window.PT_WEB_SESSION = false;
+  window.PT_WEB_AUTH_PENDING_EXTERNAL = false;
   window.PT_WEB_AUTH_READY = initializeWebAuth().then(function (authenticated) {
     window.PT_WEB_SESSION = authenticated;
     return authenticated;
