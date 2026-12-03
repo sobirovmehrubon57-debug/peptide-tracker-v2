@@ -5,11 +5,11 @@ import vm from "node:vm";
 
 const source = readFileSync(new URL("../js/web-auth.js", import.meta.url), "utf8");
 
-async function boot({ hash = "", telegramInitData = "", fetchImpl }) {
+async function boot({ hash = "", telegramInitData = "", fetchImpl, webAuthEnabled = true }) {
   const calls = [];
   const location = { hash, pathname: "/index.html", search: "?source=bot" };
   const window = {
-    PT_RUNTIME_CONFIG: { apiOrigin: "https://frontend.example", webAuthEnabled: true },
+    PT_RUNTIME_CONFIG: { apiOrigin: "https://frontend.example", webAuthEnabled },
     location,
     Telegram: { WebApp: { initData: telegramInitData } },
     history: {
@@ -79,9 +79,9 @@ test("standalone browser restores an existing session without requiring another 
 test("production build with web handoff disabled makes no auth network requests", async () => {
   const result = await boot({
     hash: "#pt_ticket=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG",
+    webAuthEnabled: false,
     fetchImpl: async () => { throw new Error("disabled handoff must not call API"); }
   });
-  result.window.PT_RUNTIME_CONFIG.webAuthEnabled = false;
   assert.equal(result.authenticated, false);
   assert.equal(result.calls.length, 0);
 });
