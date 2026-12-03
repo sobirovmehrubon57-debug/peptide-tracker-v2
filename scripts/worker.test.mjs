@@ -1308,7 +1308,7 @@ test("Telegram private-chat callback creates a one-time web link in the URL frag
     assert.match(telegramRequests[0].url, /answerCallbackQuery$/);
     assert.match(telegramRequests[1].url, /sendMessage$/);
     assert.equal(telegramRequests[1].body.chat_id, 987654321);
-    const link = telegramRequests[1].body.reply_markup.inline_keyboard[0][0].url;
+    const link = telegramRequests[1].body.reply_markup.inline_keyboard[0][0].web_app.url;
     const parsed = new URL(link);
     assert.equal(parsed.origin, "https://peptide-tracker-frontend-staging.example.workers.dev");
     assert.equal(parsed.searchParams.has("pt_ticket"), false, "ticket must not be sent in the HTTP query string");
