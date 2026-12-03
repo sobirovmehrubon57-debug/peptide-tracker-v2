@@ -105,11 +105,16 @@ export function prepareDoctorReportData(input, options) {
   const reportDiary = [];
   for (const entry of diary) {
     if (!entry || typeof entry !== "object" || !validPeriodDate(entry.date) || entry.date < from || entry.date > to) continue;
+    const hasContent = ["weight", "sleep", "mood", "symptom", "symptomSeverity", "note"].some(key =>
+      entry[key] !== "" && entry[key] != null && String(entry[key]).trim() !== ""
+    );
+    if (!hasContent) continue;
     const row = { ...entry };
     reportDiary.push(row);
     const day = addDay(days, entry.date);
     day.diaryEntries.push(row);
     if (typeof entry.symptom === "string" && entry.symptom.trim()) day.notes.push(entry.symptom);
+    if (typeof entry.note === "string" && entry.note.trim()) day.notes.push(entry.note);
     const mood = Number(entry.mood);
     if (Number.isInteger(mood) && mood >= 1 && mood <= 5 && entry.mood !== "") moodCounts[mood - 1] += 1;
   }
