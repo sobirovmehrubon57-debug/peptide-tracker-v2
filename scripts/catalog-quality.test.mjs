@@ -1,0 +1,70 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const context = { console };
+context.window = context;
+context.globalThis = context;
+vm.runInNewContext(readFileSync(resolve(root, "js/catalog-data.js"), "utf8"), context, { filename: "catalog-data.js" });
+vm.runInNewContext(readFileSync(resolve(root, "js/catalog-education.js"), "utf8"), context, { filename: "catalog-education.js" });
+vm.runInNewContext(readFileSync(resolve(root, "js/catalog-enhancements.js"), "utf8"), context, { filename: "catalog-enhancements.js" });
+
+const catalog = context.PT_CATALOG;
+const education = context.PT_CATALOG_EDUCATION;
+const records = [...catalog.DEFAULT_PEPTIDES, ...catalog.DEFAULT_COMPOUNDS];
+const recordIds = new Set(records.map(item => item.id));
+
+test("catalogue records have stable unique identifiers and required display fields", () => {
+  assert.ok(records.length >= 100, `expected a substantial catalogue, got ${records.length}`);
+  assert.equal(recordIds.size, records.length, "catalogue IDs must be unique");
+  for (const item of records) {
+    assert.ok(item.id && typeof item.id === "string", "record ID is required");
+    assert.ok(item.name && typeof item.name === "string", `name missing for ${item.id}`);
+    assert.ok(["peptide", "small_molecule", "hormone", "blend", "other"].includes(item.catalogType), `invalid type for ${item.id}`);
+    assert.ok(Array.isArray(item.aliases), `aliases must be an array for ${item.id}`);
+  }
+});
+
+test("scientific education entries map to catalogue records and use labelled evidence levels", () => {
+  const allowedLevels = new Set(Object.keys(education.effectLevelLabels));
+  for (const [id, info] of Object.entries(education.entries)) {
+    assert.ok(recordIds.has(id), `education entry ${id} has no catalogue record`);
+    assert.ok(info.useContext && info.evidence && info.safety, `education context/evidence/safety missing for ${id}`);
+    for (const effect of info.effects || []) {
+      assert.ok(effect.title && effect.detail, `effect text missing for ${id}`);
+      assert.ok(allowedLevels.has(effect.level), `unknown evidence level ${effect.level} for ${id}`);
+      if (effect.sourceUrl) assert.match(effect.sourceUrl, /^https:\/\//, `effect source must use HTTPS for ${id}`);
+    }
+    for (const source of info.sources || []) {
+      assert.ok(source.label && source.url, `source label or URL missing for ${id}`);
+      assert.match(source.url, /^https:\/\//, `source must use HTTPS for ${id}`);
+    }
+  }
+});
+
+test("catalogue and PK source links are HTTPS and PK graphs require validated human evidence", () => {
+  for (const item of records) {
+    for (const source of item.sources || []) {
+      assert.match(source.url || "", /^https:\/\//, `invalid source URL for ${item.id}`);
+    }
+    if (item.sourceUrl) assert.match(item.sourceUrl, /^https:\/\//, `invalid primary source URL for ${item.id}`);
+    const human = item.pkDetails && item.pkDetails.human;
+    if (catalog.hasValidatedHumanPK(item)) {
+      assert.equal(human.graphEligible, true, `validated PK must be graph eligible for ${item.id}`);
+      assert.ok(human.sourceUrl || item.sourceUrl, `validated PK source missing for ${item.id}`);
+    }
+  }
+});
+
+test("catalogue search resolves Russian aliases, brand names and compact identifiers", () => {
+  const exenatide = records.find(item => item.name.includes("Exenatide"));
+  const knt = records.find(item => item.name === "KNT-0919");
+  assert.ok(exenatide && knt, "search fixtures must exist");
+  assert.ok(context.PT_CATALOG_UX.searchScore(exenatide, "Byetta") > 0);
+  assert.ok(context.PT_CATALOG_UX.searchScore(exenatide, "эксенатид") > 0);
+  assert.ok(context.PT_CATALOG_UX.searchScore(knt, "KNT0919") > 0);
+});
