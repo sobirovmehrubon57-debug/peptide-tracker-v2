@@ -165,7 +165,8 @@ test("SQL splitter keeps the expected statement counts for D1 migrations", async
   const migrations = [
     ["migrations/0001_create_user_state.sql", 1],
     ["migrations/0002_add_user_state_deleted_at.sql", 1],
-    ["migrations/0004_create_reminder_queue.sql", 2]
+    ["migrations/0004_create_reminder_queue.sql", 2],
+    ["migrations/0005_create_web_auth.sql", 4]
   ];
 
   for (const [migration, expectedCount] of migrations) {
