@@ -2148,7 +2148,7 @@ function catalogQuickSummaryMarkup(item, status, pk, sourceCount){
   const hasHumanPK=hasValidatedHumanPK(item);
   const education=CatalogEducation.get(item.id);
   const count=Number(sourceCount)||0;
-  const sourceLabel=count===1?'1 проверенный источник':count+' источников';
+  const sourceLabel=count===1?'1 ссылка на источник':count+' ссылок на источники';
   return '<section class="catalog-quick-summary" aria-label="Краткая сводка">' +
     '<div class="catalog-summary-tile"><span>Статус</span><b>'+esc(status)+'</b></div>' +
     '<div class="catalog-summary-tile"><span>Период полувыведения у людей</span><b>'+esc(hasHumanPK?pk:'Нет подтверждённых данных')+'</b></div>' +
