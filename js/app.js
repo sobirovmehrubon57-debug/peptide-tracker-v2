@@ -178,6 +178,7 @@ function calculateResidualMg(item, records, timestamp){
 /* ================= Telegram ================= */
 const TG = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 const isTG = !!(TG && TG.initData);
+document.documentElement.classList.toggle('standalone-browser', !isTG);
 function syncAppViewport(){
  const stableHeight = (TG && (TG.viewportStableHeight || TG.viewportHeight)) || window.innerHeight;
  const visibleHeight = window.visualViewport && Number(window.visualViewport.height);
