@@ -190,6 +190,31 @@ export function reminderQueueSyncStatements(db, userId, nowMs, acceptedRevision,
   return [upsert, prune];
 }
 
+export function webEntryEnabled(env) {
+  return env && (env.WEB_APP_ENTRY_ENABLED === true || env.WEB_APP_ENTRY_ENABLED === "true");
+}
+
+export function buildTelegramStartKeyboard(env, chatType, appUrl) {
+  const keyboard = [];
+  if (webEntryEnabled(env)) {
+    keyboard.push([{ text: "Открыть Peptide Tracker", web_app: { url: appUrl } }]);
+    if (chatType === "private") {
+      keyboard.push([{ text: "🌐 Подключить веб-версию", callback_data: "connect_web" }]);
+    }
+  }
+  keyboard.push([{ text: "📢 Наш канал", url: "https://t.me/+HZvVvDs5bfs2NTky" }]);
+  return keyboard;
+}
+
+export function buildReminderReplyMarkup(env, appUrl) {
+  if (!webEntryEnabled(env)) return null;
+  return {
+    inline_keyboard: [[
+      { text: "Открыть Peptide Tracker", web_app: { url: appUrl } }
+    ]]
+  };
+}
+
 export async function sendDueReminders(env, nowMs = Date.now()) {
   if (!env.DB || !env.TELEGRAM_BOT_TOKEN) {
     console.error("Reminder worker is not configured");
@@ -248,11 +273,9 @@ export async function sendDueReminders(env, nowMs = Date.now()) {
         body: JSON.stringify({
           chat_id: row.telegram_user_id,
           text: formatReminderMessage(injection),
-          reply_markup: {
-            inline_keyboard: [[
-              { text: "Открыть Peptide Tracker", web_app: { url: appUrl } }
-            ]]
-          }
+          ...(buildReminderReplyMarkup(env, appUrl)
+            ? { reply_markup: buildReminderReplyMarkup(env, appUrl) }
+            : {})
         })
       });
       result = await response.json().catch(() => null);
@@ -603,7 +626,7 @@ async function handleTelegramWebhook(request, env) {
     const callbackMessage = callback.message;
     const senderId = callback.from && callback.from.id;
     const chat = callbackMessage && callbackMessage.chat;
-    if (callback.data !== "connect_web" || !senderId || !chat || chat.type !== "private" || String(chat.id) !== String(senderId)) {
+    if (!webEntryEnabled(env) || callback.data !== "connect_web" || !senderId || !chat || chat.type !== "private" || String(chat.id) !== String(senderId)) {
       return new Response("OK", { status: 200 });
     }
     await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/answerCallbackQuery", {
@@ -651,11 +674,10 @@ async function handleTelegramWebhook(request, env) {
   }
 
   const appUrl = env.MINI_APP_URL || "https://sobirovmehrubon57-debug.github.io/peptide-tracker-v2/";
-  const keyboard = [
-    [{ text: "Открыть Peptide Tracker", web_app: { url: appUrl } }],
-    ...(message.chat.type === "private" ? [[{ text: "🌐 Подключить веб-версию", callback_data: "connect_web" }]] : []),
-    [{ text: "📢 Наш канал", url: "https://t.me/+HZvVvDs5bfs2NTky" }]
-  ];
+  const keyboard = buildTelegramStartKeyboard(env, message.chat.type, appUrl);
+  const startInstruction = webEntryEnabled(env)
+    ? "" + startInstruction + ""
+    : "Веб-версия временно отключена. Бот и твои данные продолжают работать.";
   const telegramResponse = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
