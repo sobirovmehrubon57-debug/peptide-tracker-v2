@@ -140,3 +140,13 @@ test("curated bremelanotide uses the 2026 FDA VYLEESI label after curation is ap
   assert.match(item.pkDetails.human.tmax,/1 ч/);
   assert.match(item.pkDetails.human.note,/не переносить/);
 });
+
+
+test("catalogue detail prose keeps a readable full-width column beside source links", () => {
+  const css = readFileSync(resolve(root, "css/app.css"), "utf8");
+  assert.match(css, /#pepCardBody \.pk-field-row\s*\{[^}]*grid-template-columns:minmax\(0,1fr\) max-content/s);
+  assert.match(css, /#pepCardBody \.pk-field-row \.kv\s*\{[^}]*width:100%/s);
+  assert.match(css, /#pepCardBody \.catalog-education-row p,[\s\S]*?overflow-wrap:break-word/);
+  assert.match(css, /writing-mode:horizontal-tb/);
+  assert.match(css, /@media\(max-width:699px\)\s*\{[\s\S]*?#pepCardBody \.pk-field-row\s*\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
+});

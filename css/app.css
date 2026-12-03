@@ -1014,3 +1014,97 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .today-plan-row .today-plan-actions{grid-column:2 / -1;margin:0}
 .schedule-management-heading{margin-top:18px}
 @media(max-width:360px){.today-plan-card{padding:13px}.today-plan-row{grid-template-columns:38px minmax(0,1fr);gap:6px}.today-plan-row-state{grid-column:2;text-align:left}.today-plan-row .today-plan-actions{grid-column:2}}
+
+
+/* Catalogue detail layout hardening: keep prose readable beside source links on every device. */
+#mPepCard .sheet,
+#mPepCard #pepCardBody{
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+}
+#pepCardBody,
+#pepCardBody .kvbox,
+#pepCardBody .pk-panel,
+#pepCardBody .pk-grid,
+#pepCardBody .catalog-education-panel,
+#pepCardBody .catalog-effect-list,
+#pepCardBody .catalog-effect-row,
+#pepCardBody .catalog-education-row{
+  display:block;
+  min-width:0;
+  max-width:100%;
+}
+#pepCardBody .kv{
+  display:block;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+}
+#pepCardBody .kv span,
+#pepCardBody .kv b,
+#pepCardBody .catalog-education-row p,
+#pepCardBody .catalog-effect-row p,
+#pepCardBody .catalog-effect-heading>b,
+#pepCardBody .catalog-education-panel h3{
+  display:block;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  white-space:normal;
+  word-break:normal;
+  overflow-wrap:break-word;
+  writing-mode:horizontal-tb;
+}
+#pepCardBody .pk-field-row{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) max-content;
+  align-items:start;
+  gap:8px;
+  width:100%;
+  min-width:0;
+}
+#pepCardBody .pk-field-row .kv{
+  flex:initial;
+  width:100%;
+  min-width:0;
+}
+#pepCardBody .pk-field-source{
+  min-width:0;
+  max-width:min(42vw,190px);
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+#pepCardBody .catalog-education-sources>div{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:stretch;
+  min-width:0;
+}
+#pepCardBody .catalog-education-source,
+#pepCardBody .catalog-source{
+  min-width:0;
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+@media(max-width:699px){
+  #mPepCard .sheet{
+    left:0;
+    right:0;
+    width:100%;
+    max-width:100vw;
+    box-sizing:border-box;
+  }
+  #pepCardBody .pk-field-row{
+    grid-template-columns:minmax(0,1fr);
+    gap:2px;
+  }
+  #pepCardBody .pk-field-source{
+    grid-column:1;
+    justify-self:start;
+    max-width:100%;
+    min-height:36px;
+  }
+}
