@@ -651,19 +651,18 @@ async function handleTelegramWebhook(request, env) {
   }
 
   const appUrl = env.MINI_APP_URL || "https://sobirovmehrubon57-debug.github.io/peptide-tracker-v2/";
+  const keyboard = [
+    [{ text: "Открыть Peptide Tracker", web_app: { url: appUrl } }],
+    ...(message.chat.type === "private" ? [[{ text: "🌐 Подключить веб-версию", callback_data: "connect_web" }]] : []),
+    [{ text: "📢 Наш канал", url: "https://t.me/+HZvVvDs5bfs2NTky" }]
+  ];
   const telegramResponse = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       chat_id: message.chat.id,
       text: "👋 Добро пожаловать в Peptide Tracker!\\n\\nТвой персональный помощник для учёта приёма, самочувствия и отслеживания динамики.\\n\\n💉 Записи и история\\n📅 Планирование и напоминания\\n📊 Графики и статистика\\n📚 Справочник с научными источниками\\n\\nНажми кнопку ниже, чтобы начать работу.\\n\\n📢 Новости и обновления: https://t.me/+HZvVvDs5bfs2NTky\\n\\n⚠️ Приложение предназначено для учёта информации и не заменяет медицинскую консультацию.",
-      reply_markup: {
-        inline_keyboard: [
-          [{ text: "Открыть Peptide Tracker", web_app: { url: appUrl } }],
-          [{ text: "🌐 Подключить веб-версию", callback_data: "connect_web" }],
-          [{ text: "📢 Наш канал", url: "https://t.me/+HZvVvDs5bfs2NTky" }]
-        ]
-      }
+      reply_markup: { inline_keyboard: keyboard }
     })
   });
   if (!telegramResponse.ok) {
