@@ -36,7 +36,7 @@ test('staging artifact contains only staging API origin, root PWA scope and perm
     const built = buildStagingFrontend({ outputDir: output, buildVersion: 'staging-test-sha' });
     assert.equal(built.apiOrigin, STAGING_API_ORIGIN);
     const all = outputText(output);
-    assert.match(all, /peptide-tracker-api-staging\.sobirovmehrubon57\.workers\.dev/);
+    assert.match(all, /peptide-tracker-frontend-staging\.sobirovmehrubon57\.workers\.dev/);
     assert.doesNotMatch(all, /peptide-tracker-api\.sobirovmehrubon57\.workers\.dev/);
     assert.match(all, /STAGING · ТЕСТОВАЯ СРЕДА/);
     assert.equal(JSON.parse(readFileSync(resolve(output, 'manifest.json'), 'utf8')).start_url, '/');
