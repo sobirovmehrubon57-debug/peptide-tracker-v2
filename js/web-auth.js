@@ -6,7 +6,7 @@
   let apiOrigin = '';
   try {
     const candidate = new URL(typeof config.apiOrigin === 'string' ? config.apiOrigin : '');
-    if (candidate.protocol === 'https:' && candidate.origin === candidate.href.replace(/\\/$/, '')) {
+    if (candidate.protocol === 'https:' && candidate.origin === candidate.href.replace(/\/$/, '')) {
       apiOrigin = candidate.origin;
     }
   } catch {}
