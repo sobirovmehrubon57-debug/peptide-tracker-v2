@@ -39,7 +39,7 @@ test("expired or denied admin sessions revoke access and hide the panel", () => 
 
 
 test("admin section popularity is rendered as separate daily groups", () => {
-  assert.match(app, /data\\.sectionDailySeries/);
+  assert.match(app, /data\.sectionDailySeries/);
   assert.match(app, /sectionsByDay/);
-  assert.doesNotMatch(app, /data\\.topSections/);
+  assert.doesNotMatch(app, /data\.topSections/);
 });
