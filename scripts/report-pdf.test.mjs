@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { PDFDocument } from "pdf-lib";
 import { generateDoctorReportPdf } from "../js/report-pdf.bundle.mjs";
 
