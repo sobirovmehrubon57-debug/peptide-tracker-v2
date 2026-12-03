@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PDFDocument } from "pdf-lib";
-import { generateDoctorReportPdf } from "../js/report-pdf.bundle.mjs";
+import { generateDoctorReportPdf } from "../.build/report-pdf.bundle.mjs";
 
 test("PDF generator creates a valid multi-page Cyrillic report with selected-period data", async () => {
   const result = await generateDoctorReportPdf({
