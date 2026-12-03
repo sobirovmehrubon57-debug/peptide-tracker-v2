@@ -412,8 +412,10 @@
 
       <div class="card">
         <h3>Популярность разделов по дням</h3>
-        <p class="muted small">Открытия и уникальные пользователи отдельно за каждый день UTC за последние 30 дней; запуски приложения не учитываются</p>
-        <div id="adminEvents" class="admin-events"></div>
+        <p class="muted small">Выбери дату — покажу открытия и уникальных пользователей по каждому разделу за этот день. Доступны последние 30 дней по UTC.</p>
+        <label class="admin-day-picker-label" for="adminSectionDay">День статистики</label>
+        <input id="adminSectionDay" class="admin-day-picker" type="date" aria-label="Выбрать день статистики популярности разделов">
+        <div id="adminEvents" class="admin-events" aria-live="polite"></div>
       </div>
 
       <div class="card admin-cloudflare-card">

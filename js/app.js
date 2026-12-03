@@ -2670,6 +2670,37 @@ function renderCloudflareResourceUsage(usage){
     (d1.latestStorageDate?" · последний замер размера D1: "+d1.latestStorageDate:"")+
     " · аналитика Cloudflare может запаздывать";
 }
+let adminSectionDailyData=[];
+let adminSelectedSectionDay='';
+const ADMIN_SECTION_LABELS={screen_today:'Сегодня',screen_history:'Мои записи',screen_catalog:'Каталог',screen_chart:'График',screen_inventory:'Запасы',screen_schedule:'Расписание',screen_diary:'Дневник',screen_stats:'Статистика',screen_settings:'Настройки'};
+function renderAdminSectionPopularity(source){
+  adminSectionDailyData=Array.isArray(source)?source.filter(item=>/^\d{4}-\d{2}-\d{2}$/.test(String(item.day||''))):[];
+  const picker=$('#adminSectionDay');
+  const today=new Date().toISOString().slice(0,10);
+  const earliest=new Date(Date.now()-29*86400000).toISOString().slice(0,10);
+  picker.min=earliest;
+  picker.max=today;
+  const previous=picker.value||adminSelectedSectionDay;
+  const selected=previous&&previous>=earliest&&previous<=today?previous:today;
+  picker.value=selected;
+  adminSelectedSectionDay=selected;
+  const items=adminSectionDailyData.filter(item=>item.day===selected);
+  if(!items.length){
+    $('#adminEvents').innerHTML='<div class="muted small">За выбранный день нет переходов по разделам.</div>';
+    return;
+  }
+  const peak=Math.max(1,...items.map(item=>Number(item.count)||0));
+  $('#adminEvents').innerHTML=items.map(item=>{
+    const count=Math.max(0,Number(item.count)||0);
+    const people=Math.max(0,Number(item.users)||0);
+    return '<div class="admin-event"><div class="admin-event-label"><span>'+esc(ADMIN_SECTION_LABELS[item.event_name]||'Другой раздел')+'</span><span class="admin-event-count"><b>'+count.toLocaleString('ru-RU')+'</b><small class="muted">'+people.toLocaleString('ru-RU')+' польз.</small></span></div><div class="admin-event-track"><i style="width:'+Math.round(count/peak*100)+'%"></i></div></div>';
+  }).join('');
+}
+const adminSectionDayPicker=$('#adminSectionDay');
+if(adminSectionDayPicker)adminSectionDayPicker.addEventListener('change',()=>{
+  adminSelectedSectionDay=adminSectionDayPicker.value;
+  renderAdminSectionPopularity(adminSectionDailyData);
+});
 function renderAdminOverview(data){
   const users=data && data.users ? data.users : {};
   const metrics=[
@@ -2723,25 +2754,7 @@ function renderAdminOverview(data){
   renderReturningVisits('#adminReturning7','#adminReturning7Meta',returningVisits.last7Days);
   renderReturningVisits('#adminReturning30','#adminReturning30Meta',returningVisits.last30Days);
 
-  const sections=Array.isArray(data.sectionDailySeries)?data.sectionDailySeries:[];
-  const labels={screen_today:'Сегодня',screen_history:'Мои записи',screen_catalog:'Каталог',screen_chart:'График',screen_inventory:'Запасы',screen_schedule:'Расписание',screen_diary:'Дневник',screen_stats:'Статистика',screen_settings:'Настройки'};
-  const sectionsByDay=new Map();
-  sections.forEach(item=>{
-    const day=String(item.day||'');
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return;
-    if(!sectionsByDay.has(day))sectionsByDay.set(day,[]);
-    sectionsByDay.get(day).push(item);
-  });
-  $('#adminEvents').innerHTML=sectionsByDay.size?Array.from(sectionsByDay.entries()).map(([day,items])=>{
-    const peak=Math.max(1,...items.map(item=>Number(item.count)||0));
-    const dayLabel=day.split('-').reverse().join('.');
-    const rows=items.map(item=>{
-      const count=Math.max(0,Number(item.count)||0);
-      const people=Math.max(0,Number(item.users)||0);
-      return '<div class="admin-event"><div class="admin-event-label"><span>'+esc(labels[item.event_name]||'Другой раздел')+'</span><span class="admin-event-count"><b>'+count.toLocaleString('ru-RU')+'</b><small class="muted">'+people.toLocaleString('ru-RU')+' польз.</small></span></div><div class="admin-event-track"><i style="width:'+Math.round(count/peak*100)+'%"></i></div></div>';
-    }).join('');
-    return '<div class="admin-event-day" style="margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--line)"><b class="muted small">'+esc(dayLabel)+' · UTC</b>'+rows+'</div>';
-  }).join(''):'<div class="muted small">Пока нет переходов по разделам. Дневные счётчики начнут заполняться после открытия разделов.</div>';
+  renderAdminSectionPopularity(data.sectionDailySeries);
 
   const system=data.system||{};
   const eventCount=Math.max(0,Number(system.analyticsEvents)||0);
