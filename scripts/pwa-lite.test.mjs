@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -40,6 +40,19 @@ test("build generates real 192, 512 and Apple 180 PNG icons", () => {
       assert.equal(png.readUInt32BE(16), size);
       assert.equal(png.readUInt32BE(20), size);
     }
+  } finally {
+    rmSync(output, { recursive: true, force: true });
+  }
+});
+
+test("each Pages build changes the service-worker cache version", () => {
+  const output = mkdtempSync(resolve(tmpdir(), "ptr-pwa-sw-"));
+  const target = resolve(output, "sw.js");
+  try {
+    writeFileSync(target, readFileSync(resolve(root, "sw.js"), "utf8"));
+    const run = spawnSync(process.execPath, [resolve(root, "scripts/version-pwa-sw.mjs"), target, "abcdef1234567890"], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr || run.stdout);
+    assert.match(readFileSync(target, "utf8"), /const CACHE_NAME = 'ptr-cache-vabcdef123456';/);
   } finally {
     rmSync(output, { recursive: true, force: true });
   }
