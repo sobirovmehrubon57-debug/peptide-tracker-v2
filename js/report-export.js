@@ -137,7 +137,16 @@
   var previewOther = root.document.getElementById('reportPreviewOther');
   var previewStatus = root.document.getElementById('reportPreviewStatus');
   var reportModal = root.document.getElementById('mReportPreview');
-  var REPORT_SEND_URL = 'https://peptide-tracker-api.sobirovmehrubon57.workers.dev/api/v1/report/send';
+  var REPORT_SEND_URL = (function () {
+    try {
+      var configured = root.PT_RUNTIME_CONFIG && root.PT_RUNTIME_CONFIG.apiOrigin;
+      var url = new URL(typeof configured === 'string' ? configured : '');
+      if (url.protocol !== 'https:' || url.origin !== url.href.replace(/\/$/, '')) return '';
+      return url.origin + '/api/v1/report/send';
+    } catch (error) {
+      return '';
+    }
+  })();
 
   function setText(element, value) {
     if (element) element.textContent = String(value == null ? '' : value);
@@ -255,6 +264,7 @@
     confirmButton.disabled = true;
     setText(previewStatus, 'Формируем PDF…');
     try {
+      if (isTelegram && !REPORT_SEND_URL) throw new Error('Серверная отправка PDF не настроена для этой сборки. Отчёт не отправлен.');
       var generated = await pendingReport.module.generateDoctorReportPdf(pendingReport.input, pendingReport.options);
       if (!generated || !generated.bytes || !generated.bytes.length) throw new Error('PDF-файл пустой');
       if (isTelegram) {
