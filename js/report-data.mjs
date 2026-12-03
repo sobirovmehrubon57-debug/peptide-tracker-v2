@@ -51,7 +51,13 @@ export function prepareDoctorReportData(input, options) {
   const injections = Array.isArray(input.injections) ? input.injections : [];
   const diary = Array.isArray(input.diary) ? input.diary : [];
   const peptideNames = new Map(peptides.map(item => [item.id, item.name || "Без названия"]));
-  const stage1 = computeStage1({ injections, diary }, { from, to, tz, now: nowMs });
+  const stage1Injections = injections.filter(item => !(
+    item && typeof item === "object" &&
+    normalizeInjectionStatus(item, "", nowMs) === "done" &&
+    Number.isFinite(Date.parse(item.datetimeISO)) &&
+    Date.parse(item.datetimeISO) > nowMs
+  ));
+  const stage1 = computeStage1({ injections: stage1Injections, diary }, { from, to, tz, now: nowMs });
   const days = new Map();
   const medicationMap = new Map();
   const effectMap = new Map();
