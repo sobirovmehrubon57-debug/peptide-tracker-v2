@@ -7,7 +7,7 @@ Status: discovery / architecture gate. This document does not change runtime beh
 - The Worker sync endpoint authenticates with Telegram Web App `initData` using the `tma` Authorization scheme.
 - The current `user_state` table is keyed by `telegram_user_id`; the full application snapshot is stored in `payload_json` with a monotonically increasing `revision`, `updated_at`, and a deletion tombstone.
 - The snapshot contains the app's collections (peptides, injections, settings, vials, courses, templates, diary).
-- The browser stores a local copy in localStorage. Outside Telegram, current code deliberately reports local-only mode and does not initialize cloud sync.
+- The browser stores a local copy in localStorage. Outside Telegram, current code reports local-only mode unless a separate web session is established.
 - Reminder delivery and several auxiliary endpoints use Telegram identity directly. These consumers must be included in any identity redesign; changing only `/api/v1/sync` would be incomplete.
 - Existing migrations create the Telegram-keyed state table and related analytics/reminder tables. No production migration is part of this discovery work.
 
@@ -33,13 +33,13 @@ Status: discovery / architecture gate. This document does not change runtime beh
 - Map reminder queue, PDF/report delivery, analytics, remote erasure, admin functions, and sync diagnostics to their identity requirements.
 - Add tests that prove existing Telegram sync behavior and data shape remain unchanged.
 
-### Phase 1 — web authentication, without data migration
+### Phase 1 — Telegram handoff and web session, without data migration
 
-- Select an email verification provider and delivery method before implementing account creation.
-- Use short-lived, single-use verification challenges with attempt limits and expiry.
-- Use opaque, revocable server sessions in Secure, HttpOnly, SameSite cookies; validate Origin/CSRF protections on state-changing requests.
-- Add rate limits, generic auth responses, session rotation, logout/revocation, and audit-safe logging.
-- Do not expose account existence or store passwords unless a separate security review approves that design.
+- Issue high-entropy, short-lived, single-use tickets only from verified private-chat callback interactions.
+- Exchange the ticket once for an opaque, revocable Secure/HttpOnly/SameSite browser session.
+- Use a same-origin frontend Worker proxy for API calls so browser cookie restrictions do not break iOS Safari.
+- Validate exact Origin on state-changing requests; rate-limit issuance and reject expired/replayed tickets.
+- Keep Telegram initData auth unchanged and preserve the existing Telegram-keyed state row.
 
 ### Phase 2 — explicit Telegram-to-web account linking
 
@@ -99,9 +99,9 @@ No email provider is required for this first version. If later adding account re
 ## Definition of done
 
 - Existing Telegram users can continue using the bot with unchanged data.
-- A user can create a web account without Telegram.
-- A user can deliberately link their Telegram identity and access the same cloud data from both clients.
-- Web-only accounts work without Telegram identifiers or Telegram side effects.
+- An existing Telegram user can establish a browser session from the bot without typing a code or password.
+- The user can access the same cloud data from Telegram and the standalone web app; first-time access never copies or re-keys the existing row.
+- Web sessions can access the existing Telegram-owned state without requiring Telegram initData on subsequent browser visits.
 - Sync conflicts never silently discard either side.
 - PWA works as a standalone app on supported iOS and Android browsers.
 - Staging acceptance tests pass, and production changes are separately reviewed and approved.
