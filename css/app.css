@@ -818,3 +818,44 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 @media(min-width:900px){
   #screen-peptides{width:100%;max-width:920px;margin-inline:auto}
 }
+
+
+/* Catalogue detail polish: predictable wrapping, touch targets and narrow-screen reading. */
+.catalog-education-panel,
+.catalog-effect-row,
+.catalog-education-row,
+.catalog-education-sources{min-width:0}
+.catalog-education-row p,
+.catalog-effect-row p,
+.catalog-effect-heading>b,
+.catalog-education-panel h3{overflow-wrap:anywhere}
+.catalog-education-source,
+.catalog-source,
+.pk-field-source{min-height:40px;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+.catalog-education-sources>div{align-items:stretch}
+.catalog-education-source{line-height:1.4;white-space:normal}
+#pepCardBody{min-width:0}
+#pepCardBody .kvbox,
+#pepCardBody .catalog-education-panel{width:100%;min-width:0}
+#pepCardBody .kv{min-width:0}
+#pepCardBody .kv b,
+#pepCardBody .kv span{overflow-wrap:anywhere}
+#pepCardBody a:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+@media(max-width:430px){
+  .catalog-education-panel{padding:11px;border-radius:12px}
+  .catalog-education-row{padding:8px 0}
+  .catalog-education-row p{font-size:13px;line-height:1.6}
+  .catalog-effect-row{padding:9px 0}
+  .catalog-education-sources>div{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+  .catalog-education-source{width:100%;padding:8px 10px}
+  #pepCardBody .kv{align-items:flex-start}
+}
+@media(min-width:700px){
+  #mPepCard .modal-box{width:min(760px,calc(100vw - 32px));max-width:760px}
+  #pepCardBody .catalog-education-panel{padding:16px}
+}
+@media(prefers-reduced-motion:reduce){
+  .catalog-card,
+  .catalog-category-chip,
+  .catalog-open-btn{transition:none!important}
+}
