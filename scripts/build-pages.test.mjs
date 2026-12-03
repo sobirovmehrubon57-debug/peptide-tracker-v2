@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { buildSite, PRODUCTION_API_ORIGIN, resolveApiOrigin } from './build-pages.mjs';
-import { buildStagingFrontend, STAGING_API_ORIGIN } from './build-staging-frontend.mjs';
+import { buildStagingFrontend, STAGING_FRONTEND_ORIGIN } from './build-staging-frontend.mjs';
 
 
 function filesUnder(dir) {
@@ -34,7 +34,7 @@ test('staging artifact contains only staging API origin, root PWA scope and perm
   const output = temporaryOutput();
   try {
     const built = buildStagingFrontend({ outputDir: output, buildVersion: 'staging-test-sha' });
-    assert.equal(built.apiOrigin, STAGING_API_ORIGIN);
+    assert.equal(built.apiOrigin, STAGING_FRONTEND_ORIGIN);
     const all = outputText(output);
     assert.match(all, /peptide-tracker-frontend-staging\.sobirovmehrubon57\.workers\.dev/);
     assert.doesNotMatch(all, /peptide-tracker-api\.sobirovmehrubon57\.workers\.dev/);
