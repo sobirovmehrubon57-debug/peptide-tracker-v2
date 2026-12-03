@@ -17,3 +17,23 @@ migrations_dir = "migrations"
 
 [triggers]
 crons = ["* * * * *"]
+
+[env.staging]
+name = "peptide-tracker-api-staging"
+workers_dev = true
+
+[env.staging.vars]
+APP_ORIGIN = "https://staging-frontend-not-created.invalid"
+MINI_APP_URL = "https://staging-frontend-not-created.invalid"
+CLOUDFLARE_ACCOUNT_ID = "eea9300c87e50c5d71d7fd441cfa6172"
+CLOUDFLARE_D1_DATABASE_ID = "3c5c934a-5484-4f5f-8280-b94e30ce1308"
+CLOUDFLARE_WORKER_SCRIPT_NAME = "peptide-tracker-api-staging"
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "peptide-tracker-staging-db"
+database_id = "3c5c934a-5484-4f5f-8280-b94e30ce1308"
+migrations_dir = "migrations"
+
+[env.staging.triggers]
+crons = []
