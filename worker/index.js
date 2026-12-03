@@ -1059,11 +1059,11 @@ async function handleAdminOverview(request, env, origin, allowedOrigin) {
     "FROM analytics_events current WHERE current.event_name = 'app_open' " +
     "AND current.created_at >= ?1 AND current.created_at < ?2 " +
     "AND EXISTS (SELECT 1 FROM analytics_events prior WHERE prior.user_hash = current.user_hash " +
-    "AND prior.event_name = 'app_open' AND prior.created_at < ?1)"
+    "AND prior.event_name = 'app_open' AND date(prior.created_at, 'unixepoch') < date(current.created_at, 'unixepoch'))"
   ).bind(windowStart, windowEnd);
 
   const [
-    total, day, week, month, newWeek, newMonth, sectionUsage,
+    total, day, week, month, newWeek, newMonth, sectionDailyUsage,
     activeDays, newDays, day1, day7, returning7, returning30, system
   ] = await Promise.all([
     env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users").first(),
@@ -1072,7 +1072,7 @@ async function handleAdminOverview(request, env, origin, allowedOrigin) {
     env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users WHERE last_seen >= ?1").bind(now - 30 * 86400).first(),
     env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users WHERE first_seen >= ?1").bind(now - 7 * 86400).first(),
     env.DB.prepare("SELECT COUNT(*) AS count FROM analytics_users WHERE first_seen >= ?1").bind(now - 30 * 86400).first(),
-    env.DB.prepare("SELECT event_name, COUNT(*) AS count, COUNT(DISTINCT user_hash) AS users FROM analytics_events WHERE created_at >= ?1 AND event_name LIKE 'screen_%' GROUP BY event_name ORDER BY count DESC LIMIT 10").bind(seriesStart).all(),
+    env.DB.prepare("SELECT date(created_at, 'unixepoch') AS day, event_name, COUNT(*) AS count, COUNT(DISTINCT user_hash) AS users FROM analytics_events WHERE created_at >= ?1 AND event_name LIKE 'screen_%' GROUP BY date(created_at, 'unixepoch'), event_name ORDER BY day DESC, count DESC").bind(seriesStart).all(),
     env.DB.prepare("SELECT date(created_at, 'unixepoch') AS day, COUNT(DISTINCT user_hash) AS active_users FROM analytics_events WHERE event_name = 'app_open' AND created_at >= ?1 GROUP BY date(created_at, 'unixepoch') ORDER BY day ASC").bind(seriesStart).all(),
     env.DB.prepare("SELECT date(first_seen, 'unixepoch') AS day, COUNT(*) AS new_users FROM analytics_users WHERE first_seen >= ?1 GROUP BY date(first_seen, 'unixepoch') ORDER BY day ASC").bind(seriesStart).all(),
     retentionQuery(86400, 2 * 86400).first(),
@@ -1123,7 +1123,7 @@ async function handleAdminOverview(request, env, origin, allowedOrigin) {
       newLast7Days: Number(newWeek && newWeek.count) || 0,
       newLast30Days: Number(newMonth && newMonth.count) || 0
     },
-    topSections: sectionUsage && Array.isArray(sectionUsage.results) ? sectionUsage.results : [],
+    sectionDailySeries: sectionDailyUsage && Array.isArray(sectionDailyUsage.results) ? sectionDailyUsage.results : [],
     dailySeries,
     retention: {
       day1: formatRetention(day1),
