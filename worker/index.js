@@ -1,3 +1,5 @@
+import { createWebHandoffTicket, exchangeWebHandoffTicket, resolveWebSession, revokeWebSession, WEB_SESSION_MAX_AGE_SECONDS } from "./web-auth.js";
+
 const TEXT_ENCODER = new TextEncoder();
 const MAX_BODY_BYTES = 512 * 1024;
 const MAX_REPORT_BYTES = 10 * 1024 * 1024;
@@ -15,6 +17,7 @@ function jsonResponse(body, status, origin, allowedOrigin) {
     headers.set("Access-Control-Allow-Origin", allowedOrigin);
     headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
     headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    headers.set("Access-Control-Allow-Credentials", "true");
     headers.set("Access-Control-Max-Age", "86400");
     headers.set("Vary", "Origin");
   }
@@ -290,18 +293,64 @@ export async function sendDueReminders(env, nowMs = Date.now()) {
   return { sent, failed, skipped };
 }
 
+
+const WEB_SESSION_COOKIE = "pt_web_session";
+function readCookie(request, name) {
+  const header = request.headers.get("Cookie") || "";
+  for (const part of header.split(";")) {
+    const separator = part.indexOf("=");
+    if (separator >= 0 && part.slice(0, separator).trim() === name) return part.slice(separator + 1).trim();
+  }
+  return "";
+}
+function webSessionCookie(token, maxAge = WEB_SESSION_MAX_AGE_SECONDS) {
+  return WEB_SESSION_COOKIE + "=" + token + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=" + maxAge;
+}
+function clearedWebSessionCookie() {
+  return WEB_SESSION_COOKIE + "=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
+}
+async function authenticatedWebUser(request, env) {
+  return env.DB ? resolveWebSession(env.DB, readCookie(request, WEB_SESSION_COOKIE)) : null;
+}
+function requireExactWebOrigin(request, allowedOrigin) {
+  return Boolean(allowedOrigin && request.headers.get("Origin") === allowedOrigin);
+}
+async function handleWebAuthExchange(request, env, origin, allowedOrigin) {
+  if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405, origin, allowedOrigin);
+  if (!requireExactWebOrigin(request, allowedOrigin)) return jsonResponse({ error: "origin_not_allowed" }, 403, origin, allowedOrigin);
+  if (!env.DB) return jsonResponse({ error: "database_binding_missing" }, 503, origin, allowedOrigin);
+  if (String(request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase() !== "application/json")
+    return jsonResponse({ error: "application_json_required" }, 415, origin, allowedOrigin);
+  let input;
+  try { input = await request.json(); } catch { return jsonResponse({ error: "invalid_json" }, 400, origin, allowedOrigin); }
+  const session = await exchangeWebHandoffTicket(env.DB, input && input.ticket);
+  if (!session) return jsonResponse({ error: "handoff_invalid_expired_or_used" }, 401, origin, allowedOrigin);
+  const response = jsonResponse({ ok: true, expiresAt: session.expiresAt }, 200, origin, allowedOrigin);
+  response.headers.append("Set-Cookie", webSessionCookie(session.sessionToken));
+  return response;
+}
+async function handleWebAuthSession(request, env, origin, allowedOrigin) {
+  if (request.method !== "GET") return jsonResponse({ error: "method_not_allowed" }, 405, origin, allowedOrigin);
+  const identity = await authenticatedWebUser(request, env);
+  return jsonResponse(identity ? { authenticated: true } : { authenticated: false }, 200, origin, allowedOrigin);
+}
+async function handleWebAuthLogout(request, env, origin, allowedOrigin) {
+  if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405, origin, allowedOrigin);
+  if (!requireExactWebOrigin(request, allowedOrigin)) return jsonResponse({ error: "origin_not_allowed" }, 403, origin, allowedOrigin);
+  if (env.DB) await revokeWebSession(env.DB, readCookie(request, WEB_SESSION_COOKIE));
+  const response = jsonResponse({ ok: true }, 200, origin, allowedOrigin);
+  response.headers.append("Set-Cookie", clearedWebSessionCookie());
+  return response;
+}
+
 async function handleSync(request, env, origin, allowedOrigin) {
   const authorization = request.headers.get("Authorization") || "";
   const match = authorization.match(/^tma (.+)$/);
-  if (!match) {
-    return jsonResponse({ error: "telegram_auth_required" }, 401, origin, allowedOrigin);
-  }
-
   const maxAge = Number(env.INIT_DATA_MAX_AGE_SECONDS) || DEFAULT_INIT_DATA_MAX_AGE_SECONDS;
-  const identity = await verifyTelegramInitData(match[1], env.TELEGRAM_BOT_TOKEN, undefined, maxAge);
-  if (!identity) {
-    return jsonResponse({ error: "invalid_or_expired_telegram_init_data" }, 401, origin, allowedOrigin);
-  }
+  const identity = match
+    ? await verifyTelegramInitData(match[1], env.TELEGRAM_BOT_TOKEN, undefined, maxAge)
+    : await authenticatedWebUser(request, env);
+  if (!identity) return jsonResponse({ error: "authentication_required" }, 401, origin, allowedOrigin);
   if (!env.DB) {
     return jsonResponse({ error: "database_binding_missing" }, 503, origin, allowedOrigin);
   }
@@ -491,7 +540,7 @@ async function handleTelegramSetup(request, env) {
     body: JSON.stringify({
       url: webhookUrl,
       secret_token: env.TELEGRAM_WEBHOOK_SECRET,
-      allowed_updates: ["message"]
+      allowed_updates: ["message", "callback_query"]
     })
   });
 
@@ -542,10 +591,55 @@ async function handleTelegramWebhook(request, env) {
     return new Response("Invalid JSON", { status: 400 });
   }
 
+  const callback = update && update.callback_query;
+  if (callback) {
+    const callbackMessage = callback.message;
+    const senderId = callback.from && callback.from.id;
+    const chat = callbackMessage && callbackMessage.chat;
+    if (callback.data !== "connect_web" || !senderId || !chat || chat.type !== "private" || String(chat.id) !== String(senderId)) {
+      return new Response("OK", { status: 200 });
+    }
+    await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/answerCallbackQuery", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ callback_query_id: callback.id, text: "Готовим защищённую ссылку…" })
+    }).catch(() => {});
+    const ticket = await createWebHandoffTicket(env.DB, senderId, callback.id);
+    if (!ticket.ok) {
+      const reason = ticket.reason === "rate_limited"
+        ? "Слишком много запросов. Попробуйте через 15 минут."
+        : "Не удалось создать ссылку. Нажмите кнопку ещё раз.";
+      await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chat.id, text: reason })
+      });
+      return new Response("OK", { status: 200 });
+    }
+    const configuredWebUrl = env.WEB_APP_URL || env.MINI_APP_URL || "https://sobirovmehrubon57-debug.github.io/peptide-tracker-v2/";
+    let handoffUrl;
+    try {
+      const parsed = new URL(configuredWebUrl);
+      if (parsed.protocol !== "https:") throw new Error("https_required");
+      parsed.searchParams.set("pt_ticket", ticket.token);
+      handoffUrl = parsed.toString();
+    } catch {
+      console.error("Web handoff URL is not configured as a valid HTTPS URL");
+      return new Response("Web handoff URL is not configured", { status: 503 });
+    }
+    await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: chat.id,
+        text: "🔐 Ваша персональная ссылка для веб-версии готова. Она действует 3 минуты и работает только один раз. Не пересылайте её другим людям.",
+        reply_markup: { inline_keyboard: [[{ text: "Открыть веб-версию", url: handoffUrl }]] }
+      })
+    });
+    return new Response("OK", { status: 200 });
+  }
+
   const message = update && update.message;
   const text = message && typeof message.text === "string" ? message.text.trim() : "";
-  const command = text.split(/\s+/, 1)[0];
-  if (!message || !message.chat || !message.chat.id || !/^\/start(?:@[^\s]+)?$/.test(command)) {
+  const command = text.split(/\\s+/, 1)[0];
+  if (!message || !message.chat || !message.chat.id || !/^\\/start(?:@[^\\s]+)?$/.test(command)) {
     return new Response("OK", { status: 200 });
   }
 
@@ -555,16 +649,16 @@ async function handleTelegramWebhook(request, env) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       chat_id: message.chat.id,
-      text: "👋 Добро пожаловать в Peptide Tracker!\n\nТвой персональный помощник для учёта приёма, самочувствия и отслеживания динамики.\n\n💉 Записи и история\n📅 Планирование и напоминания\n📊 Графики и статистика\n📚 Справочник с научными источниками\n\nНажми кнопку ниже, чтобы начать работу.\n\n📢 Новости и обновления: https://t.me/+HZvVvDs5bfs2NTky\n\n⚠️ Приложение предназначено для учёта информации и не заменяет медицинскую консультацию.",
+      text: "👋 Добро пожаловать в Peptide Tracker!\\n\\nТвой персональный помощник для учёта приёма, самочувствия и отслеживания динамики.\\n\\n💉 Записи и история\\n📅 Планирование и напоминания\\n📊 Графики и статистика\\n📚 Справочник с научными источниками\\n\\nНажми кнопку ниже, чтобы начать работу.\\n\\n📢 Новости и обновления: https://t.me/+HZvVvDs5bfs2NTky\\n\\n⚠️ Приложение предназначено для учёта информации и не заменяет медицинскую консультацию.",
       reply_markup: {
         inline_keyboard: [
           [{ text: "Открыть Peptide Tracker", web_app: { url: appUrl } }],
+          [{ text: "🌐 Подключить веб-версию", callback_data: "connect_web" }],
           [{ text: "📢 Наш канал", url: "https://t.me/+HZvVvDs5bfs2NTky" }]
         ]
       }
     })
   });
-
   if (!telegramResponse.ok) {
     console.error("Telegram sendMessage failed:", telegramResponse.status);
     return new Response("Telegram API error", { status: 502 });
@@ -1255,6 +1349,7 @@ export default {
           "Access-Control-Allow-Origin": origin === allowedOrigin ? allowedOrigin : "null",
           "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
           "Access-Control-Allow-Headers": "Authorization, Content-Type",
+          "Access-Control-Allow-Credentials": "true",
           "Access-Control-Max-Age": "86400",
           "Vary": "Origin"
         }
@@ -1267,6 +1362,28 @@ export default {
         return jsonResponse({ ok: true, service: "peptide-tracker-api", database: "connected" }, 200, origin, allowedOrigin);
       } catch {
         return jsonResponse({ ok: false, error: "database_unavailable" }, 503, origin, allowedOrigin);
+      }
+    }
+
+    if (url.pathname === "/api/v1/web-auth/exchange") {
+      try { return await handleWebAuthExchange(request, env, origin, allowedOrigin); }
+      catch (error) {
+        console.error("Web handoff exchange failed:", error);
+        return jsonResponse({ error: "web_auth_exchange_failed" }, 500, origin, allowedOrigin);
+      }
+    }
+    if (url.pathname === "/api/v1/web-auth/session") {
+      try { return await handleWebAuthSession(request, env, origin, allowedOrigin); }
+      catch (error) {
+        console.error("Web session check failed:", error);
+        return jsonResponse({ error: "web_auth_session_failed" }, 500, origin, allowedOrigin);
+      }
+    }
+    if (url.pathname === "/api/v1/web-auth/logout") {
+      try { return await handleWebAuthLogout(request, env, origin, allowedOrigin); }
+      catch (error) {
+        console.error("Web logout failed:", error);
+        return jsonResponse({ error: "web_auth_logout_failed" }, 500, origin, allowedOrigin);
       }
     }
 
