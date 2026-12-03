@@ -619,7 +619,7 @@ async function handleTelegramWebhook(request, env) {
     try {
       const parsed = new URL(configuredWebUrl);
       if (parsed.protocol !== "https:") throw new Error("https_required");
-      parsed.searchParams.set("pt_ticket", ticket.token);
+      parsed.hash = "pt_ticket=" + encodeURIComponent(ticket.token);
       handoffUrl = parsed.toString();
     } catch {
       console.error("Web handoff URL is not configured as a valid HTTPS URL");
