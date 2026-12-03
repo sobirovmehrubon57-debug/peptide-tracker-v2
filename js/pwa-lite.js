@@ -48,16 +48,24 @@
   window.addEventListener('offline', updateOnlineStatus);
   updateOnlineStatus();
 
+  const browserEntryEnabled = runtimeConfig.environment === 'staging';
+
   if (isTelegram) {
-    root.hidden = false;
-    root.classList.add('pwa-telegram');
-    if (openBrowserButton) {
-      openBrowserButton.hidden = false;
-      openBrowserButton.addEventListener('click', function () {
-        const handoffUrl = window.location.href;
-        if (typeof telegram.openLink === 'function') telegram.openLink(handoffUrl);
-        else window.open(handoffUrl, '_blank', 'noopener,noreferrer');
-      });
+    if (browserEntryEnabled) {
+      root.hidden = false;
+      root.classList.add('pwa-telegram');
+      if (openBrowserButton) {
+        openBrowserButton.hidden = false;
+        openBrowserButton.addEventListener('click', function () {
+          const handoffUrl = window.location.href;
+          if (typeof telegram.openLink === 'function') telegram.openLink(handoffUrl);
+          else window.open(handoffUrl, '_blank', 'noopener,noreferrer');
+        });
+      }
+    } else {
+      // Production Telegram users stay inside the Mini App; staging keeps the browser handoff for QA.
+      root.hidden = true;
+      if (openBrowserButton) openBrowserButton.hidden = true;
     }
   } else {
     if (openBrowserButton) openBrowserButton.hidden = true;
