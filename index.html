@@ -63,13 +63,8 @@
     <div class="today-quick-actions" aria-label="Быстрые действия">
       <button class="today-action today-action-primary" id="btnAddToday" type="button"><span aria-hidden="true">＋</span><span>Добавить запись</span></button>
       <button class="today-action" id="btnTodayWeight" type="button"><span aria-hidden="true">⚖</span><span>Записать вес</span></button>
-      <button class="today-action" id="btnTodayDiary" type="button"><span aria-hidden="true">✎</span><span>Дневник</span></button>
       <button class="today-action" id="btnTodayHistory" type="button"><span aria-hidden="true">↗</span><span>Мои записи</span></button>
     </div>
-    <div class="today-section-heading"><h3>План на сегодня</h3><span class="muted small" id="todayPlanCount"></span></div>
-    <div id="todayList"></div>
-    <div id="todayTimeline"></div>
-    <div id="courseList"></div>
     <button class="btn today-template-button" id="btnTpl" type="button">📋 Шаблоны и повтор вчерашнего</button>
     <div class="today-section-heading today-journal-heading"><h3>Последняя запись дневника</h3></div>
     <div id="todayDiaryPreview"></div>
@@ -94,6 +89,8 @@
     <label style="margin-top:0" for="histFilter">Фильтр по пептиду</label>
     <select id="histFilter"><option value="">Все пептиды</option></select>
     <div id="histList" style="margin-top:12px"></div>
+    <div class="today-section-heading schedule-management-heading"><h3>Мои расписания</h3><span class="muted small">Управление курсами</span></div>
+    <div id="courseList"></div>
   </section>
 
   <!-- ====== ЭКРАН «Пептиды» ====== -->

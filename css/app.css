@@ -984,3 +984,33 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 @media(prefers-reduced-motion:reduce){
   .today-next-card,.today-timeline-card{scroll-behavior:auto}
 }
+
+/* Compact unified plan on Today; schedule management lives in the journal. */
+.today-plan-card{padding:16px;margin:0 0 14px}
+.today-plan-primary-date{margin-top:8px;color:var(--muted);font-size:12px;font-weight:650}
+.today-plan-status{display:inline-flex;align-items:center;margin-top:10px;padding:4px 8px;border-radius:999px;background:var(--panel2);font-size:11px;font-weight:700}
+.today-plan-status.is-done{color:var(--ok)}
+.today-plan-status.is-overdue{color:var(--danger,#d97757)}
+.today-plan-status.is-pending{color:var(--accent)}
+.today-plan-status.is-skipped{color:var(--muted)}
+.today-plan-primary-actions,.today-plan-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.today-plan-primary-actions .btn,.today-plan-actions .btn{min-height:40px;padding:8px 11px;font-size:12px}
+.today-plan-details{margin-top:12px;border-top:1px solid var(--line);padding-top:9px}
+.today-plan-details>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;cursor:pointer;font-size:12px;font-weight:700;list-style:none}
+.today-plan-details>summary::-webkit-details-marker{display:none}
+.today-plan-details>summary::after{content:"⌄";font-size:17px;color:var(--muted)}
+.today-plan-details[open]>summary::after{content:"⌃"}
+.today-plan-details>summary span{margin-left:auto;color:var(--muted);font-weight:600}
+.today-plan-groups,.today-plan-date-group ol{list-style:none;padding:0;margin:0}
+.today-plan-date-group{padding-top:9px}
+.today-plan-date-group>b{display:block;margin-bottom:5px;color:var(--muted);font-size:11px}
+.today-plan-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:12px}
+.today-plan-row-time{font-variant-numeric:tabular-nums;color:var(--muted)}
+.today-plan-row-copy{min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.today-plan-row-copy small{color:var(--muted);font-size:10px}
+.today-plan-row-state{font-size:10px;color:var(--muted);text-align:right}
+.today-plan-row.is-done .today-plan-row-state{color:var(--ok)}
+.today-plan-row.is-overdue .today-plan-row-state{color:var(--danger,#d97757)}
+.today-plan-row .today-plan-actions{grid-column:2 / -1;margin:0}
+.schedule-management-heading{margin-top:18px}
+@media(max-width:360px){.today-plan-card{padding:13px}.today-plan-row{grid-template-columns:38px minmax(0,1fr);gap:6px}.today-plan-row-state{grid-column:2;text-align:left}.today-plan-row .today-plan-actions{grid-column:2}}

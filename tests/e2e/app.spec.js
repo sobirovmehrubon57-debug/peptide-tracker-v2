@@ -234,8 +234,8 @@ test('injection picker searches the full visible catalogue and filters by form a
   await expect(dialog.locator('#f-oral-dose-preview')).toContainText('6 мг');
   await dialog.locator('#f-status [data-v="done"]').click();
   await dialog.locator('#f-save').click();
-  await expect(page.locator('#todayList')).toContainText('2 табл. × 3 мг');
-  await expect(page.locator('#todayList')).toContainText('итого 6 мг');
+  await expect(page.locator('#todayNextEvent')).toContainText('2 табл. × 3 мг');
+  await expect(page.locator('#todayNextEvent')).toContainText('итого 6 мг');
 });
 
 test('injection picker can find and select a curated user-submitted catalogue record', async ({ page }) => {
@@ -910,6 +910,7 @@ test('schedule wizard creates interval events, shows a calendar, pauses and edit
   await schedule.locator('#c-gen').click();
   await expect(schedule).toBeHidden();
 
+  await page.locator('#nav button[data-screen="history"]').click();
   let course = page.locator('#courseList .card').filter({ hasText: 'Exenatide' }).first();
   await expect(course).toBeVisible();
   await course.locator('[data-a="calendar"]').click();
@@ -1105,17 +1106,30 @@ test('catalogue list cards show research evidence breakdown and remain responsiv
 
 
 test('today dashboard shows the next event, day timeline and dated wellbeing values without changing records', async ({ page }) => {
-  const fixtures = {
-    injections: [
-      { id: 'today-overdue', peptideId: 'bpc157', dose: 250, unit: 'мкг', datetimeISO: '2026-11-30T10:00:00', status: 'pending' },
-      { id: 'today-next', peptideId: 'bpc157', dose: 250, unit: 'мкг', datetimeISO: '2026-11-30T13:00:00', status: 'pending' },
-      { id: 'today-done', peptideId: 'bpc157', dose: 250, unit: 'мкг', datetimeISO: '2026-11-30T09:00:00', status: 'done' }
-    ],
-    diary: [
-      { id: 'diary-old', date: '2026-11-29', weight: 79, sleep: 6.5, symptom: '' },
-      { id: 'diary-new', date: '2026-11-30', weight: 80, sleep: 7.5, symptom: 'Небольшая заметка' }
-    ]
-  };
+  const fixtures = await page.evaluate(() => {
+    const now = new Date();
+    const at = offsetMinutes => {
+      const date = new Date(now.getTime() + offsetMinutes * 60 * 1000);
+      const pad = value => String(value).padStart(2, '0');
+      return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
+        'T' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':00';
+    };
+    const today = at(0).slice(0, 10);
+    const yesterday = new Date(now.getTime() - 86400000);
+    const yesterdayKey = yesterday.getFullYear() + '-' + String(yesterday.getMonth() + 1).padStart(2, '0') +
+      '-' + String(yesterday.getDate()).padStart(2, '0');
+    return {
+      injections: [
+        { id: 'today-overdue', peptideId: 'd1', dose: 250, unit: 'мкг', datetimeISO: at(-60), status: 'pending' },
+        { id: 'today-next', peptideId: 'd1', dose: 250, unit: 'мкг', datetimeISO: at(60), status: 'pending' },
+        { id: 'today-done', peptideId: 'd1', dose: 250, unit: 'мкг', datetimeISO: at(-120), status: 'done' }
+      ],
+      diary: [
+        { id: 'diary-old', date: yesterdayKey, weight: 79, sleep: 6.5, symptom: '' },
+        { id: 'diary-new', date: today, weight: 80, sleep: 7.5, symptom: 'Небольшая заметка' }
+      ]
+    };
+  });
   await page.evaluate(data => {
     localStorage.setItem('pt_injections', JSON.stringify(data.injections));
     localStorage.setItem('pt_diary', JSON.stringify(data.diary));
@@ -1124,12 +1138,12 @@ test('today dashboard shows the next event, day timeline and dated wellbeing val
   await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
   await page.locator('#nav button[data-screen="today"]').click();
 
-  await expect(page.locator('#todayNextEvent')).toContainText('Следующее событие');
-  await expect(page.locator('#todayNextEvent')).toContainText('через 1 ч');
-  await expect(page.locator('#todayNextEvent')).toContainText('просрочено');
-  await expect(page.locator('#todayTimeline')).toContainText('Шкала дня');
-  await expect(page.locator('#todayTimeline')).toContainText('Просрочено');
-  await expect(page.locator('#todayTimeline')).toContainText('Выполнено');
+  await expect(page.locator('#todayNextEvent')).toContainText('BPC-157');
+  await expect(page.locator('#todayNextEvent')).toContainText('через');
+  await expect(page.locator('#todayNextEvent')).toContainText('Просрочено');
+  await expect(page.locator('#todayNextEvent')).toContainText('План');
+  await expect(page.locator('#todayNextEvent')).toContainText('Просрочено');
+  await expect(page.locator('#todayNextEvent')).toContainText('Выполнено');
   await expect(page.locator('#todayWellbeing')).toContainText('Моё состояние');
   await expect(page.locator('#todayWellbeing')).toContainText('80 кг');
   await expect(page.locator('#todayWellbeing')).toContainText('+1 кг к прошлой записи');
@@ -1143,6 +1157,148 @@ test('today dashboard shows the next event, day timeline and dated wellbeing val
   // verify that all user-entered injection fields and diary entries remain intact.
   expect(saved.injections.map(({ remindedAt, ...record }) => record)).toEqual(fixtures.injections);
   expect(saved.diary).toEqual(fixtures.diary);
+});
+
+
+test('today plan includes future course injections in one compact expandable block', async ({ page }) => {
+  const fixtures = await page.evaluate(() => {
+    const dateAt = offset => {
+      const date = new Date();
+      date.setDate(date.getDate() + offset);
+      date.setHours(12, 0, 0, 0);
+      return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' +
+        String(date.getDate()).padStart(2, '0') + 'T12:00:00';
+    };
+    return {
+      injections: [
+        { id: 'plan-tomorrow', peptideId: 'd1', dose: 300, unit: 'мкг', datetimeISO: dateAt(1), status: 'pending', courseId: 'course-plan' },
+        { id: 'plan-next-day', peptideId: 'd1', dose: 325, unit: 'мкг', datetimeISO: dateAt(2), status: 'pending', courseId: 'course-plan' },
+        { id: 'plan-later', peptideId: 'd1', dose: 350, unit: 'мкг', datetimeISO: dateAt(3), status: 'pending', courseId: 'course-plan' }
+      ],
+      courses: [{ id: 'course-plan', name: 'BPC-157 · расписание · 3 событий', paused: false, schedule: { pattern: 'interval' } }]
+    };
+  });
+  await page.evaluate(({ injections, courses }) => {
+    localStorage.setItem('pt_injections', JSON.stringify(injections));
+    localStorage.setItem('pt_courses', JSON.stringify(courses));
+  }, fixtures);
+  await page.reload();
+  await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
+  await page.locator('#nav button[data-screen="today"]').click();
+
+  const plan = page.locator('#todayNextEvent');
+  await expect(plan).toContainText('План');
+  await expect(plan).toContainText('BPC-157');
+  await expect(plan).toContainText('Показать весь план');
+  await expect(plan).not.toContainText('Пока нет ближайших событий');
+  await expect(page.locator('#screen-today #courseList')).toHaveCount(0);
+  await plan.locator('details.today-plan-details > summary').click();
+  await expect(plan.locator('.today-plan-date-group')).toHaveCount(2);
+  await expect(plan).toContainText('Завтра');
+  const saved = await page.evaluate(() => ({
+    injections: JSON.parse(localStorage.getItem('pt_injections') || '[]'),
+    courses: JSON.parse(localStorage.getItem('pt_courses') || '[]')
+  }));
+  expect(saved).toEqual(fixtures);
+});
+
+test('today plan shows the nearest future course event when today has no injections', async ({ page }) => {
+  const fixture = await page.evaluate(() => {
+    const date = new Date();
+    date.setDate(date.getDate() + 1);
+    date.setHours(9, 30, 0, 0);
+    const datetimeISO = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' +
+      String(date.getDate()).padStart(2, '0') + 'T09:30:00';
+    return {
+      injections: [{ id: 'future-only', peptideId: 'd1', dose: 250, unit: 'мкг', datetimeISO, status: 'pending', courseId: 'course-future' }],
+      courses: [{ id: 'course-future', name: 'BPC-157 · расписание · 1 событие', paused: false, schedule: { pattern: 'interval' } }]
+    };
+  });
+  await page.evaluate(data => {
+    localStorage.setItem('pt_injections', JSON.stringify(data.injections));
+    localStorage.setItem('pt_courses', JSON.stringify(data.courses));
+  }, fixture);
+  await page.reload();
+  await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
+  await page.locator('#nav button[data-screen="today"]').click();
+  await expect(page.locator('#todayOverview')).toContainText('Пока нет запланированных записей');
+  await expect(page.locator('#todayNextEvent')).toContainText('Завтра');
+  await expect(page.locator('#todayNextEvent')).toContainText('BPC-157');
+  const saved = await page.evaluate(() => ({
+    injections: JSON.parse(localStorage.getItem('pt_injections') || '[]'),
+    courses: JSON.parse(localStorage.getItem('pt_courses') || '[]')
+  }));
+  expect(saved).toEqual(fixture);
+});
+
+
+
+test('today compact plan keeps an overdue pending event visible for action', async ({ page }) => {
+  const fixture = await page.evaluate(() => {
+    const date = new Date();
+    date.setHours(0, 1, 0, 0);
+    if (date.getTime() >= Date.now()) date.setTime(Date.now() - 60 * 1000);
+    const datetimeISO = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' +
+      String(date.getDate()).padStart(2, '0') + 'T' + String(date.getHours()).padStart(2, '0') + ':' +
+      String(date.getMinutes()).padStart(2, '0') + ':00';
+    return {
+      injections: [{ id: 'overdue-plan-event', peptideId: 'd1', dose: 250, unit: 'мкг', datetimeISO, status: 'pending' }],
+      courses: []
+    };
+  });
+  await page.evaluate(data => {
+    localStorage.setItem('pt_injections', JSON.stringify(data.injections));
+    localStorage.setItem('pt_courses', JSON.stringify(data.courses));
+  }, fixture);
+  await page.reload();
+  await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
+  await page.locator('#nav button[data-screen="today"]').click();
+
+  const plan = page.locator('#todayNextEvent');
+  await expect(plan).toContainText('BPC-157');
+  await expect(plan).toContainText('Просрочено');
+  await expect(plan.locator('[data-plan-status="done"]')).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pt_injections') || '[]'));
+  // Reminder bookkeeping is internal; user-entered injection fields must remain unchanged.
+  expect(saved.map(({ remindedAt, ...record }) => record)).toEqual(fixture.injections);
+});
+
+test('today compact plan keeps all ten previously saved future course events without duplicates', async ({ page }) => {
+  const fixture = await page.evaluate(() => {
+    const injections = Array.from({ length: 10 }, (_, index) => {
+      const date = new Date();
+      date.setDate(date.getDate() + index + 1);
+      date.setHours(9, 30, 0, 0);
+      const datetimeISO = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' +
+        String(date.getDate()).padStart(2, '0') + 'T09:30:00';
+      return { id: 'existing-future-' + index, peptideId: 'd1', dose: 250 + index, unit: 'мкг', datetimeISO, status: 'pending', courseId: 'existing-course' };
+    });
+    return {
+      injections,
+      courses: [{ id: 'existing-course', name: 'BPC-157 · расписание · 10 событий', paused: false, schedule: { pattern: 'interval', intervalDays: 1 } }]
+    };
+  });
+  await page.evaluate(data => {
+    localStorage.setItem('pt_injections', JSON.stringify(data.injections));
+    localStorage.setItem('pt_courses', JSON.stringify(data.courses));
+  }, fixture);
+  await page.reload();
+  await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
+  await page.locator('#nav button[data-screen="today"]').click();
+
+  const plan = page.locator('#todayNextEvent');
+  await expect(plan).toContainText('BPC-157');
+  await expect(plan.locator('.today-plan-details > summary')).toContainText('Показать весь план');
+  await expect(plan.locator('.today-plan-details > summary span')).toHaveText('9');
+  await plan.locator('.today-plan-details > summary').click();
+  await expect(plan.locator('.today-plan-row')).toHaveCount(9);
+  await expect(plan.locator('.today-plan-date-group')).toHaveCount(9);
+
+  const saved = await page.evaluate(() => ({
+    injections: JSON.parse(localStorage.getItem('pt_injections') || '[]'),
+    courses: JSON.parse(localStorage.getItem('pt_courses') || '[]')
+  }));
+  expect(saved).toEqual(fixture);
 });
 
 test('today dashboard remains within the viewport and quick actions work across device widths', async ({ page }) => {
@@ -1159,9 +1315,16 @@ test('today dashboard remains within the viewport and quick actions work across 
     expect(dimensions.screen, `today screen overflow at ${width}px`).toBeLessThanOrEqual(dimensions.client + 1);
     await expect(page.locator('#btnAddToday')).toBeVisible();
     await expect(page.locator('#btnTodayWeight')).toBeVisible();
-    await expect(page.locator('#btnTodayDiary')).toBeVisible();
+    await expect(page.locator('#btnTodayDiary')).toHaveCount(0);
     await expect(page.locator('#btnTodayHistory')).toBeVisible();
   }
+  await expect(page.locator('#todayNextEvent')).toBeVisible();
+  await expect(page.locator('#todayList')).toHaveCount(0);
+  await expect(page.locator('#todayTimeline')).toHaveCount(0);
+  await expect(page.locator('#todayNextEvent [data-today-diary-open]')).toHaveCount(0);
+  await expect(page.locator('#todayDiaryPreview [data-today-diary-open]')).toHaveCount(0);
+  await expect(page.locator('#todayWellbeing [data-today-open-diary]')).toHaveCount(0);
   await page.locator('#btnTodayHistory').click();
   await expect(page.locator('#screen-history')).toHaveClass(/active/);
+  await expect(page.locator('#courseList')).toBeAttached();
 });
