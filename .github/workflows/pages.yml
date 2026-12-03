@@ -100,11 +100,9 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: _site
-          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
           # Keep _site/.nojekyll; _site contains only the public static site files.
           include-hidden-files: true
       - name: Deploy Pages
         id: deployment
         uses: actions/deploy-pages@v5
         with:
-          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
