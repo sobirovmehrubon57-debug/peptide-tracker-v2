@@ -489,8 +489,11 @@ function createAnalyticsDb() {
             const activeUsers = new Set(events
               .filter(event => event.event_name === "app_open" && event.created_at >= windowStart && event.created_at < windowEnd)
               .map(event => event.user_hash));
-            const returningUsers = [...activeUsers].filter(userHash => events.some(event =>
-              event.user_hash === userHash && event.event_name === "app_open" && event.created_at < windowStart
+            const returningUsers = [...activeUsers].filter(userHash => events.some(current =>
+              current.user_hash === userHash && current.event_name === "app_open" &&
+              current.created_at >= windowStart && current.created_at < windowEnd &&
+              events.some(prior => prior.user_hash === userHash && prior.event_name === "app_open" &&
+                Math.floor(prior.created_at / 86400) < Math.floor(current.created_at / 86400))
             )).length;
             return { returning_users: returningUsers, active_users: activeUsers.size };
           }
@@ -526,6 +529,23 @@ function createAnalyticsDb() {
         },
         async all() {
           const cutoff = values[0];
+          if (sql.includes("GROUP BY date(created_at, 'unixepoch'), event_name")) {
+            const counts = new Map();
+            for (const event of events) {
+              if (event.created_at < cutoff || !event.event_name.startsWith("screen_")) continue;
+              const day = new Date(event.created_at * 1000).toISOString().slice(0, 10);
+              const key = day + "|" + event.event_name;
+              const current = counts.get(key) || { day, event_name: event.event_name, count: 0, users: new Set() };
+              current.count += 1;
+              current.users.add(event.user_hash);
+              counts.set(key, current);
+            }
+            return {
+              results: [...counts.values()]
+                .map(value => ({ day: value.day, event_name: value.event_name, count: value.count, users: value.users.size }))
+                .sort((a, b) => b.day.localeCompare(a.day) || b.count - a.count)
+            };
+          }
           if (sql.includes("GROUP BY date(created_at")) {
             const counts = new Map();
             for (const event of events) {
@@ -688,9 +708,12 @@ test("admin overview returns aggregate metrics only to the allowlisted Telegram 
   assert.equal(result.users.activeDay, 1);
   assert.equal(result.users.activeWeek, 2);
   assert.equal(result.users.activeMonth, 2);
-  assert.deepEqual(result.topSections.map(item => item.event_name), ["screen_catalog", "screen_history", "screen_settings"]);
-  assert.equal(result.topSections[0].count, 2);
-  assert.equal(result.topSections[0].users, 1);
+  assert.deepEqual(result.sectionDailySeries.map(item => [item.event_name, item.count, item.users]), [
+    ["screen_catalog", 2, 1],
+    ["screen_history", 1, 1],
+    ["screen_settings", 1, 1]
+  ]);
+  assert.ok(result.sectionDailySeries.every(item => /^\d{4}-\d{2}-\d{2}$/.test(item.day)));
   assert.equal(result.dailySeries.length, 30);
   assert.ok(result.dailySeries.every(point => typeof point.activeUsers === "number" && typeof point.newUsers === "number"));
   assert.deepEqual(result.retention.day1, { eligible: 1, retained: 1, rate: 100 });
@@ -704,6 +727,37 @@ test("admin overview returns aggregate metrics only to the allowlisted Telegram 
   assert.equal(JSON.stringify(result).includes("user_hash"), false);
 });
 
+test("returning visits count repeat opens on different days inside the current window", async () => {
+  const db = createAnalyticsDb();
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const firstSeen = nowSeconds - 3 * 86400;
+  db.users.set("recent-returner-hash", {
+    user_hash: "recent-returner-hash",
+    first_seen: firstSeen,
+    last_seen: nowSeconds - 86400
+  });
+  db.events.push(
+    { user_hash: "recent-returner-hash", event_name: "app_open", created_at: firstSeen },
+    { user_hash: "recent-returner-hash", event_name: "app_open", created_at: nowSeconds - 86400 }
+  );
+  const initData = await signedInitData({ id: 987654321 }, nowSeconds);
+  const response = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/admin/overview", {
+      headers: { Authorization: "tma " + initData }
+    }),
+    {
+      DB: db,
+      TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+      ADMIN_TELEGRAM_IDS: "987654321",
+      ANALYTICS_HASH_SECRET: "x".repeat(48),
+      APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io"
+    }
+  );
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.deepEqual(result.returningVisits.last7Days, { returningUsers: 1, activeUsers: 1, rate: 100 });
+  assert.deepEqual(result.returningVisits.last30Days, { returningUsers: 1, activeUsers: 1, rate: 100 });
+});
 
 test("admin overview accepts a valid Telegram session after normal app navigation delay", async () => {
   const db = createAnalyticsDb();
