@@ -53,21 +53,24 @@ export async function exchangeWebHandoffTicket(db, ticket, nowMs = Date.now()) {
   const ticketHash = await hashToken(ticket);
   const consumed = await db.prepare(
     "UPDATE web_handoff_tickets SET consumed_at_ms = ?1 " +
-    "WHERE ticket_hash = ?2 AND consumed_at_ms IS NULL AND expires_at_ms > ?1 " +
-    "RETURNING telegram_user_id"
-  ).bind(nowMs, ticketHash).first();
-  if (!consumed || !/^\d{1,20}$/.test(String(consumed.telegram_user_id || ""))) return null;
+    "WHERE ticket_hash = ?2 AND consumed_at_ms IS NULL AND expires_at_ms > ?1"
+  ).bind(nowMs, ticketHash).run();
+  if (!consumed || !consumed.meta || Number(consumed.meta.changes) !== 1) return null;
+  const ticketRow = await db.prepare(
+    "SELECT telegram_user_id FROM web_handoff_tickets WHERE ticket_hash = ?1 AND consumed_at_ms = ?2"
+  ).bind(ticketHash, nowMs).first();
+  if (!ticketRow || !/^\\d{1,20}$/.test(String(ticketRow.telegram_user_id || ""))) return null;
 
   const sessionToken = randomToken();
   const sessionHash = await hashToken(sessionToken);
   const expiresAt = nowMs + WEB_SESSION_TTL_MS;
   await db.prepare(
     "INSERT INTO web_sessions (session_hash, telegram_user_id, created_at_ms, expires_at_ms) VALUES (?1, ?2, ?3, ?4)"
-  ).bind(sessionHash, String(consumed.telegram_user_id), nowMs, expiresAt).run();
+  ).bind(sessionHash, String(ticketRow.telegram_user_id), nowMs, expiresAt).run();
 
   return {
     sessionToken,
-    telegramUserId: String(consumed.telegram_user_id),
+    telegramUserId: String(ticketRow.telegram_user_id),
     expiresAt
   };
 }
