@@ -23,27 +23,27 @@ export async function createWebHandoffTicket(db, telegramUserId, callbackQueryId
     return { ok: false, reason: "invalid_input" };
   }
 
-  const recent = await db.prepare(
-    "SELECT COUNT(*) AS count FROM web_handoff_tickets WHERE telegram_user_id = ?1 AND created_at_ms >= ?2"
-  ).bind(userId, nowMs - HANDOFF_RATE_WINDOW_MS).first();
-  if (Number(recent && recent.count) >= HANDOFF_MAX_PER_WINDOW) {
-    return { ok: false, reason: "rate_limited" };
-  }
+
 
   const token = randomToken();
   const ticketHash = await hashToken(token);
   try {
-    await db.prepare(
+    const inserted = await db.prepare(
       "INSERT INTO web_handoff_tickets (ticket_hash, telegram_user_id, callback_query_id, created_at_ms, expires_at_ms) " +
-      "VALUES (?1, ?2, ?3, ?4, ?5)"
-    ).bind(ticketHash, userId, callbackId, nowMs, nowMs + HANDOFF_TTL_MS).run();
+      "SELECT ?1, ?2, ?3, ?4, ?5 WHERE " +
+      "(SELECT COUNT(*) FROM web_handoff_tickets WHERE telegram_user_id = ?2 AND created_at_ms >= ?6) < ?7"
+    ).bind(ticketHash, userId, callbackId, nowMs, nowMs + HANDOFF_TTL_MS,
+      nowMs - HANDOFF_RATE_WINDOW_MS, HANDOFF_MAX_PER_WINDOW).run();
+    if (!inserted || !inserted.meta || Number(inserted.meta.changes) !== 1) {
+      return { ok: false, reason: "rate_limited" };
+    }
   } catch {
     // Telegram may redeliver the same callback update. A duplicate callback ID
     // must not mint another usable ticket.
     return { ok: false, reason: "duplicate_request" };
   }
 
-  await db.prepare("DELETE FROM web_handoff_tickets WHERE expires_at_ms < ?1 AND consumed_at_ms IS NOT NULL")
+  await db.prepare("DELETE FROM web_handoff_tickets WHERE expires_at_ms < ?1")
     .bind(nowMs - 24 * 60 * 60 * 1000).run().catch(() => {});
   return { ok: true, token, expiresAt: nowMs + HANDOFF_TTL_MS };
 }
