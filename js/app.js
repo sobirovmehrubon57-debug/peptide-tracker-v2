@@ -184,7 +184,7 @@ function syncAppViewport(){
  const height = visibleHeight > 0 ? Math.min(Number(stableHeight) || visibleHeight, visibleHeight) : stableHeight;
  document.documentElement.style.setProperty('--app-height', Math.max(1, Math.round(height)) + 'px');
 }
-if (TG) {
+if (isTG) {
  TG.ready();TG.expand();
 }
 syncAppViewport();
@@ -438,8 +438,8 @@ function closeModal(el){
   el.classList.remove('open');
   el.setAttribute('aria-hidden','true');
   if (!document.querySelector('.modal.open')) unlockPageScrollAfterModal();
-  if (el.id === 'mInj' && TG && TG.MainButton) TG.MainButton.hide();
-  if (TG && TG.MainButton) TG.MainButton.offClick(saveInjection);
+  if (el.id === 'mInj' && isTG && TG.MainButton) TG.MainButton.hide();
+  if (isTG && TG.MainButton) TG.MainButton.offClick(saveInjection);
   if (TG && TG.BackButton){ TG.BackButton.offClick(closeTopModal); TG.BackButton.hide(); }
   const triggerToRestore = lastModalTrigger;
   const triggerLabelToRestore = lastModalTriggerLabel;
@@ -1204,8 +1204,14 @@ function openInjection(id){
   updateHistoryDraftNotice();
   openModal('mInj');
   // Кнопка «Сохранить» на MainButton в Telegram; в обычном браузере — кнопка в форме
-  if (TG && TG.MainButton){ TG.MainButton.setText('Сохранить'); TG.MainButton.show(); TG.MainButton.onClick(saveInjection); }
-  else $('#f-save').style.display = 'flex';
+  if (isTG && TG.MainButton){
+    $('#f-save').hidden = true;
+    $('#f-save').style.display = 'none';
+    TG.MainButton.setText('Сохранить'); TG.MainButton.show(); TG.MainButton.onClick(saveInjection);
+  } else {
+    $('#f-save').hidden = false;
+    $('#f-save').style.display = 'flex';
+  }
 }
 $('#f-save').onclick = saveInjection;
 updateHistoryDraftNotice();
@@ -2459,7 +2465,7 @@ $('#fileBackup').onchange = e => {
 };
 
 /* ================= Облако Telegram и сервер D1 ================= */
-const CS = TG && TG.CloudStorage;
+const CS = isTG && TG && TG.CloudStorage;
 const runtimeApiOrigin = (() => {
   try {
     const configured = window.PT_RUNTIME_CONFIG && window.PT_RUNTIME_CONFIG.apiOrigin;
@@ -5181,7 +5187,7 @@ openCompoundDeepLink();
 checkReminders();
 trackAnalyticsEvent('app_open');
 trackAnalyticsEvent('screen_today');
-const initialTelegramRestore = !localStorage.getItem(LS.i) ? cloudRestore(true) : Promise.resolve(false);
+const initialTelegramRestore = isTG && !localStorage.getItem(LS.i) ? cloudRestore(true) : Promise.resolve(false);
 initialTelegramRestore.then(() => initializeServerSync()).then(() => { renderBadge(); return probeAdminAccess(); });
 $('#btnCloudRestore').onclick = () => cloudRestore(false);
 $('#btnSyncRetry').onclick = retrySyncNow;
