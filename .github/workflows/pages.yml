@@ -33,7 +33,7 @@ jobs:
       - name: Bundle and test real PDF generator
         run: |
           mkdir -p .build
-          npx esbuild js/report-pdf.mjs --bundle --format=esm --target=es2022 --loader:.woff2=dataurl --outfile=.build/report-pdf.bundle.mjs
+          npx esbuild js/report-pdf.mjs --bundle --format=esm --target=es2022 --loader:.woff=dataurl --outfile=.build/report-pdf.bundle.mjs
           node --test scripts/report-pdf.test.mjs
       - name: Test Worker sync CAS and reminder queue isolation with Miniflare D1
         run: npm run test:sync-cas
@@ -80,7 +80,7 @@ jobs:
           mkdir -p _site
           cp index.html _site/index.html
           cp -R css js _site/
-          npx esbuild js/report-pdf.mjs --bundle --format=esm --target=es2022 --loader:.woff2=dataurl --outfile=_site/js/report-pdf.bundle.mjs
+          npx esbuild js/report-pdf.mjs --bundle --format=esm --target=es2022 --loader:.woff=dataurl --outfile=_site/js/report-pdf.bundle.mjs
           node scripts/cache-bust.mjs _site/index.html "$GITHUB_SHA"
           touch _site/.nojekyll
       - name: Upload Pages artifact
