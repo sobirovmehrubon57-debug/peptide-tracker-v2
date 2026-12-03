@@ -92,6 +92,13 @@ test("web handoff creates a session without migrating or mutating Telegram data"
     assert.equal(emptyState.status, 200);
     assert.deepEqual(await emptyState.json(), { payload: null, revision: 0, updatedAt: null, deleted: false });
 
+    const csrfWrite = await mf.dispatchFetch("https://api.example/api/v1/sync", {
+      method: "PUT",
+      headers: { Cookie: cookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ revision: 0, payload: validPayload() })
+    });
+    assert.equal(csrfWrite.status, 403, "cookie-authenticated writes without the exact Origin must fail");
+
     const payload = validPayload();
     const write = await mf.dispatchFetch("https://api.example/api/v1/sync", {
       method: "PUT",
