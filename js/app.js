@@ -1777,7 +1777,7 @@ function renderPeptides(){
       (p.isCustom ? ' <span class="chip">личная запись</span>' : '') +
       (p.catalogFeatured ? ' <span class="catalog-chip featured-chip">Популярное / новое</span>' : '') +
       '<div style="margin-top:4px"><span class="catalog-chip">' + esc(kind) + '</span><span class="catalog-chip">' + esc(statusLabel) + '</span><span class="catalog-chip">' + esc(p.actionClassLabel || 'Класс не указан') + '</span>' + focusTags + importChip + '</div>' +
-      '<div class="muted small">' + esc((p.target || 'Мишень не указана')) + ' · ' + esc(pkLabel) + '</div></div>' +
+      '<div class="muted small">' + esc((p.target || 'Мишень не указана')) + ' · ' + esc(pkLabel) + '</div>' + catalogResearchListSummaryMarkup(p) + '</div>' +
       '<div class="catalog-card-actions"><button type="button" class="catalog-fav-btn" aria-label="' + (favorite ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + (favorite ? 'true' : 'false') + '">' + (favorite ? '★' : '☆') + '</button>' +
       '<button type="button" class="catalog-compare-btn" aria-label="' + (compareSelected ? 'Убрать из сравнения' : 'Добавить в сравнение') + '" aria-pressed="' + (compareSelected ? 'true' : 'false') + '">' + (compareSelected ? '✓' : '⇄') + '</button></div></div>';
     div.querySelector('.catalog-open-btn').onclick = event => openPepCard(p.id, event.currentTarget);
@@ -2127,6 +2127,21 @@ function catalogEducationMarkup(item){
    (sources?'<div class="catalog-education-sources"><b>Источники и материалы для проверки</b><div>'+sources+'</div></div>':'') +
    '<p class="muted small">Метка рядом с каждым эффектом показывает уровень доказательств. Эффекты из животных и клеточных моделей, а также теоретические гипотезы не означают доказанную эффективность у людей. Длительность исследования не является рекомендованным курсом лечения.</p>' +
    '</section>';
+}
+
+function catalogResearchListSummaryMarkup(item){
+  const summary=CatalogEducation.summarize(item.id);
+  if(!summary.available){
+    return '<div class="catalog-research-summary is-empty"><b>Научная сводка не добавлена</b><span>Проверенные данные пока отсутствуют</span></div>';
+  }
+  const categories=summary.categories.map(label=>'<span class="catalog-research-tag">'+esc(label)+'</span>').join('');
+  const sources=summary.sourceCount
+    ? summary.sourceCount+' ссылок на источники'
+    : 'Ссылки на публикации не внесены';
+  return '<div class="catalog-research-summary" aria-label="Сводка исследований">'+
+    '<div class="catalog-research-heading"><b>Исследования</b><span>'+esc(sources)+'</span></div>'+
+    '<div class="catalog-research-tags">'+categories+'</div>'+
+    '</div>';
 }
 
 function catalogQuickSummaryMarkup(item, status, pk, sourceCount){
