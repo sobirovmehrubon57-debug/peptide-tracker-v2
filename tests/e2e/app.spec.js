@@ -1102,3 +1102,64 @@ test('catalogue list cards show research evidence breakdown and remain responsiv
     expect(dimensions.scroll, `catalogue list overflow at ${width}px`).toBeLessThanOrEqual(dimensions.client + 1);
   }
 });
+
+
+test('today dashboard shows the next event, day timeline and dated wellbeing values without changing records', async ({ page }) => {
+  const fixtures = {
+    injections: [
+      { id: 'today-overdue', peptideId: 'bpc157', dose: 250, unit: 'мкг', datetimeISO: '2026-11-30T10:00:00', status: 'pending' },
+      { id: 'today-next', peptideId: 'bpc157', dose: 250, unit: 'мкг', datetimeISO: '2026-11-30T13:00:00', status: 'pending' },
+      { id: 'today-done', peptideId: 'bpc157', dose: 250, unit: 'мкг', datetimeISO: '2026-11-30T09:00:00', status: 'done' }
+    ],
+    diary: [
+      { id: 'diary-old', date: '2026-11-29', weight: 79, sleep: 6.5, symptom: '' },
+      { id: 'diary-new', date: '2026-11-30', weight: 80, sleep: 7.5, symptom: 'Небольшая заметка' }
+    ]
+  };
+  await page.evaluate(data => {
+    localStorage.setItem('pt_injections', JSON.stringify(data.injections));
+    localStorage.setItem('pt_diary', JSON.stringify(data.diary));
+  }, fixtures);
+  await page.reload();
+  await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
+  await page.locator('#nav button[data-screen="today"]').click();
+
+  await expect(page.locator('#todayNextEvent')).toContainText('Следующее событие');
+  await expect(page.locator('#todayNextEvent')).toContainText('через 1 ч');
+  await expect(page.locator('#todayNextEvent')).toContainText('просрочено');
+  await expect(page.locator('#todayTimeline')).toContainText('Шкала дня');
+  await expect(page.locator('#todayTimeline')).toContainText('Просрочено');
+  await expect(page.locator('#todayTimeline')).toContainText('Выполнено');
+  await expect(page.locator('#todayWellbeing')).toContainText('Моё состояние');
+  await expect(page.locator('#todayWellbeing')).toContainText('80 кг');
+  await expect(page.locator('#todayWellbeing')).toContainText('+1 кг к прошлой записи');
+  await expect(page.locator('#todayWellbeing')).toContainText('7.5 ч');
+
+  const saved = await page.evaluate(() => ({
+    injections: JSON.parse(localStorage.getItem('pt_injections') || '[]'),
+    diary: JSON.parse(localStorage.getItem('pt_diary') || '[]')
+  }));
+  expect(saved.injections).toEqual(fixtures.injections);
+  expect(saved.diary).toEqual(fixtures.diary);
+});
+
+test('today dashboard remains within the viewport and quick actions work across device widths', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+      screen: document.querySelector('#screen-today').scrollWidth,
+      client: document.querySelector('#screen-today').clientWidth
+    }));
+    expect(dimensions.document, `document overflow at ${width}px`).toBeLessThanOrEqual(dimensions.viewport + 1);
+    expect(dimensions.screen, `today screen overflow at ${width}px`).toBeLessThanOrEqual(dimensions.client + 1);
+    await expect(page.locator('#btnAddToday')).toBeVisible();
+    await expect(page.locator('#btnTodayWeight')).toBeVisible();
+    await expect(page.locator('#btnTodayDiary')).toBeVisible();
+    await expect(page.locator('#btnTodayHistory')).toBeVisible();
+  }
+  await page.locator('#btnTodayHistory').click();
+  await expect(page.locator('#screen-history')).toHaveClass(/active/);
+});
