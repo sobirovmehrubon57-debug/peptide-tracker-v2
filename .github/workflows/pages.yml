@@ -41,8 +41,8 @@ jobs:
         run: npm run test:sync-cas
       - name: Validate HTML and local assets
         run: node scripts/validate.mjs
-      - name: Test PWA manifest, service-worker cache boundaries and install UI
-        run: node --test scripts/pwa-lite.test.mjs
+      - name: Test PWA manifest, service-worker cache boundaries, install UI and isolated build artifacts
+        run: node --test scripts/pwa-lite.test.mjs scripts/build-pages.test.mjs
       - name: Run synthetic local D1 migration/export/restore drill
         run: python3 scripts/d1-sqlite-restore-drill.py
       - name: Test internal navigation and local anchors
