@@ -84,20 +84,9 @@
   <!-- ====== ЭКРАН «Пептиды» ====== -->
   <section id="screen-peptides" class="screen">
     <div class="screen-title" role="heading" aria-level="2">Общий каталог</div>
-    <label style="margin-top:0" for="catalogSearch">Поиск по общему справочнику: название, синоним, код, мишень или механизм</label>
-    <input id="catalogSearch" type="search" placeholder="Например: KK8398, BPC-157, FGFR3, GLP-1" autocomplete="off">
-    <label for="catalogFocusArea">Направление / цель поиска</label>
-    <select id="catalogFocusArea" aria-label="Фильтр по направлению">
-      <option value="all">Все направления</option>
-      <option value="weight_loss">Снижение веса</option>
-      <option value="recovery">Восстановление</option>
-      <option value="muscle_growth">Мышцы / ГР</option>
-      <option value="neuro">Нейро</option>
-      <option value="antiaging">Антивозраст</option>
-      <option value="immunity">Иммунитет</option>
-      <option value="skin">Кожа</option>
-      <option value="libido">Либидо</option>
-    </select>
+    <label style="margin-top:0" for="catalogSearch">Найдите соединение по названию, синониму, коду или мишени</label>
+    <input id="catalogSearch" type="search" placeholder="Например: BPC-157, семаглутид, GHK-Cu" autocomplete="off" enterkeyhint="search">
+    <div class="catalog-category-shortcuts" id="catalogCategoryShortcuts" aria-label="Быстрый выбор категории"></div>
     <div class="catalog-quick-actions">
       <button type="button" class="btn" id="catalogFavoritesToggle" aria-pressed="false">☆ Только избранное</button>
       <span class="muted small" id="catalogShortcutHint">Избранное и недавно открытые карточки хранятся на этом устройстве.</span>
@@ -120,7 +109,21 @@
         <li>Каталог поддерживает избранное, недавно открытые записи и ссылки на конкретные карточки.</li>
       </ul>
     </details>
-    <div class="row" style="gap:8px; margin-top:8px">
+    <details class="card catalog-filter-details" id="catalogFilterDetails">
+      <summary><b>Фильтры и уточнение</b><span class="muted small" id="catalogFilterSummary">Дополнительные фильтры</span></summary>
+      <label for="catalogFocusArea">Направление / область исследования</label>
+      <select id="catalogFocusArea" aria-label="Фильтр по направлению">
+        <option value="all">Все направления</option>
+        <option value="weight_loss">Снижение веса</option>
+        <option value="recovery">Восстановление</option>
+        <option value="muscle_growth">Мышцы / ГР</option>
+        <option value="neuro">Нейро</option>
+        <option value="antiaging">Антивозраст</option>
+        <option value="immunity">Иммунитет</option>
+        <option value="skin">Кожа</option>
+        <option value="libido">Либидо</option>
+      </select>
+      <div class="row" style="gap:8px; margin-top:8px">
       <select id="catalogCategory" aria-label="Категория каталога">
         <option value="all">Все категории</option>
         <option value="peptide">Пептиды</option>
@@ -140,8 +143,9 @@
         <option value="research">Исследовательское / статус ограничен</option>
       </select>
       <button type="button" class="btn" id="catalogResetFilters">Сбросить фильтры</button>
-    </div>
-        <div class="muted small" id="catalogCount" aria-live="polite" style="margin:8px 2px"></div>
+      </div>
+    </details>
+    <div class="muted small" id="catalogCount" aria-live="polite" style="margin:8px 2px"></div>
     <div id="pepList" aria-live="polite"></div>
     <button class="btn" id="btnAddPeptide" style="margin-top:6px">Добавить свой пептид</button>
     <p class="disclaimer">Приложение не является медицинским советом. Дозы и схемы согласовывайте с врачом. Информация носит справочный характер.</p>
