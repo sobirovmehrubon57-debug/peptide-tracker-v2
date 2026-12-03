@@ -32,7 +32,8 @@ jobs:
         run: npm install --no-save --no-package-lock miniflare@4.20260730.0
       - name: Bundle and test real PDF generator
         run: |
-          npx esbuild js/report-pdf.mjs --bundle --format=esm --target=es2022 --loader:.woff2=dataurl --outfile=js/report-pdf.bundle.mjs
+          mkdir -p .build
+          npx esbuild js/report-pdf.mjs --bundle --format=esm --target=es2022 --loader:.woff2=dataurl --outfile=.build/report-pdf.bundle.mjs
           node --test scripts/report-pdf.test.mjs
       - name: Test Worker sync CAS and reminder queue isolation with Miniflare D1
         run: npm run test:sync-cas
