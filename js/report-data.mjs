@@ -77,18 +77,18 @@ export function prepareDoctorReportData(input, options) {
     day.injections.push(row);
     if (typeof item.note === "string" && item.note.trim()) day.notes.push(item.note);
 
-    const medicationKey = [item.peptideId || name, item.dose == null ? "" : item.dose, item.unit || ""].join("|");
-    if (!medicationMap.has(medicationKey)) {
-      medicationMap.set(medicationKey, {
-        name,
-        dose: row.doseLabel,
-        planned: 0,
-        done: 0,
-        missed: 0
-      });
-    }
-    const medication = medicationMap.get(medicationKey);
     if (status !== "upcoming") {
+      const medicationKey = [item.peptideId || name, item.dose == null ? "" : item.dose, item.unit || ""].join("|");
+      if (!medicationMap.has(medicationKey)) {
+        medicationMap.set(medicationKey, {
+          name,
+          dose: row.doseLabel,
+          planned: 0,
+          done: 0,
+          missed: 0
+        });
+      }
+      const medication = medicationMap.get(medicationKey);
       medication.planned += 1;
       if (status === "done") medication.done += 1;
       if (status === "skipped" || status === "overdue") medication.missed += 1;
