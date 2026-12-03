@@ -2466,7 +2466,6 @@ const runtimeApiOrigin = (() => {
   }
 })();
 const API_SYNC_URL = runtimeApiOrigin ? runtimeApiOrigin + '/api/v1/sync' : '';
-const API_WEB_AUTH_URL = runtimeApiOrigin ? runtimeApiOrigin + '/api/v1/web-auth' : '';
 const API_ANALYTICS_URL = runtimeApiOrigin ? runtimeApiOrigin + '/api/v1/analytics/event' : '';
 const API_ADMIN_OVERVIEW_URL = runtimeApiOrigin ? runtimeApiOrigin + '/api/v1/admin/overview' : '';
 const ANALYTICS_SCREEN_EVENTS = { today:'screen_today', history:'screen_history', peptides:'screen_catalog', chart:'screen_chart', vials:'screen_inventory' };
