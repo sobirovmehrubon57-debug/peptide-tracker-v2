@@ -39,4 +39,6 @@ test('standalone browser exposes the in-form save button and never waits on Tele
   assert.match(app, /\$\('#f-save'\)\.hidden = false/);
   assert.match(app, /const CS = isTG && TG && TG\.CloudStorage/);
   assert.match(app, /const initialTelegramRestore = isTG && !localStorage\.getItem\(LS\.i\)/);
+  assert.match(app, /classList\.toggle\('standalone-browser', !isTG\)/);
+  assert.match(css, /html\.standalone-browser #mInj \.sheet>\.btn-row:last-child\{position:sticky/);
 });
