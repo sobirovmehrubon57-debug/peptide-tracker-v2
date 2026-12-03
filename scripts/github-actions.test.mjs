@@ -10,7 +10,8 @@ const workflowPaths = [
   ".github/workflows/e2e.yml",
   ".github/workflows/data-audit.yml",
   ".github/workflows/deploy-worker.yml",
-  ".github/workflows/deploy-worker-staging.yml"
+  ".github/workflows/deploy-worker-staging.yml",
+  ".github/workflows/deploy-frontend-staging.yml"
 ];
 const workflows = Object.fromEntries(workflowPaths.map(path => [
   path,
@@ -75,6 +76,17 @@ test("staging workflow is manual-only, isolated, and supports opt-in migrations"
   assert.ok(staging.indexOf("command: deploy --env staging") < staging.indexOf("command: secret bulk"), "Worker deploy must precede secret upload");
   assert.match(staging, /if: always\(\)[\s\S]*?rm -f/);
   assert.match(staging, /if: inputs\.configure_webhook == true/);
+});
+
+test("staging frontend deployment is manual-only and targets only its isolated Worker", () => {
+  const frontend = workflows[".github/workflows/deploy-frontend-staging.yml"];
+  assert.match(frontend, /workflow_dispatch:/);
+  assert.doesNotMatch(frontend, /^  push:/m);
+  assert.match(frontend, /npm run build:staging-frontend/);
+  assert.match(frontend, /command: deploy --config wrangler\.frontend-staging\.toml/);
+  assert.match(frontend, /secrets\.CLOUDFLARE_API_TOKEN_STAGING/);
+  assert.doesNotMatch(frontend, /secrets\.CLOUDFLARE_API_TOKEN\b|d1 migrations apply|secret bulk|telegram\/setup/);
+  assert.match(frontend, /concurrency:\s+group: cloudflare-frontend-staging/);
 });
 
 test("staging Wrangler environment uses its own D1 and explicitly disables cron", () => {
