@@ -35,7 +35,7 @@ test('stock calculator form keeps its existing field IDs and data model hooks', 
 
 test('standalone browser exposes the in-form save button and never waits on Telegram CloudStorage', () => {
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.match(app, /const TG = isTG \? telegramWebApp : null/);
+  assert.match(app, /const TG = telegramWebApp/);
   assert.match(app, /if \(isTG && TG\.MainButton\)/);
   assert.match(app, /\$\('#f-save'\)\.hidden = false/);
   assert.match(app, /const CS = isTG && TG && TG\.CloudStorage/);
