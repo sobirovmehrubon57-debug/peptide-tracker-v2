@@ -34,9 +34,9 @@ const STATIC_ASSETS = [
   APP_BASE + 'js/report-export.js',
   APP_BASE + 'js/report-pdf.bundle.mjs',
   APP_BASE + 'js/pwa-lite.js',
-  APP_BASE + 'icons/icon-192.svg',
-  APP_BASE + 'icons/icon-512.svg',
-  APP_BASE + 'icons/apple-touch-icon.svg'
+  APP_BASE + 'icons/icon-192.png',
+  APP_BASE + 'icons/icon-512.png',
+  APP_BASE + 'icons/apple-touch-icon.png'
 ];
 
 function isCacheableStaticRequest(request, location) {
