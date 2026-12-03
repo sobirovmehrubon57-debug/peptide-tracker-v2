@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { webcrypto } from "node:crypto";
 import { Miniflare } from "miniflare";
-import { createWebHandoffTicket } from "../worker/web-auth.js";
+import { createWebHandoffTicket } from "../worker/web-auth.mjs";
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
