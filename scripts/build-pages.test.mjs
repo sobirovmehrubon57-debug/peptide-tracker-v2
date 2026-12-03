@@ -38,6 +38,7 @@ test('staging artifact calls the isolated staging API Worker, with root PWA scop
     assert.equal(built.apiOrigin, STAGING_API_ORIGIN);
     const all = outputText(output);
     assert.match(all, /peptide-tracker-frontend-staging\.sobirovmehrubon57\.workers\.dev/);
+    assert.match(all, /peptide-tracker-api-staging\.sobirovmehrubon57\.workers\.dev/);
     assert.doesNotMatch(all, /peptide-tracker-api\.sobirovmehrubon57\.workers\.dev/);
     assert.match(all, /STAGING · ТЕСТОВАЯ СРЕДА/);
     assert.match(all, /webAuthEnabled: true/);
