@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const API_ORIGIN = 'https://peptide-tracker-api.sobirovmehrubon57.workers.dev';
+const API_ORIGIN = 'https://api.e2e.invalid';
 
 test('initial D1 sync retries automatically when connectivity returns', async ({ page }, testInfo) => {
 

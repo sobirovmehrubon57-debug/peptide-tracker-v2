@@ -29,6 +29,7 @@ const STATIC_ASSETS = [
   APP_BASE + 'js/remote-erasure.js',
   APP_BASE + 'js/sync-diagnostics.js',
   APP_BASE + 'js/app.js',
+  APP_BASE + 'js/runtime-config.js',
   APP_BASE + 'js/syringe-app.mjs',
   APP_BASE + 'js/report-pdf-loader.mjs',
   APP_BASE + 'js/report-export.js',

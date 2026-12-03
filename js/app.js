@@ -2449,18 +2449,28 @@ $('#fileBackup').onchange = e => {
 
 /* ================= Облако Telegram и сервер D1 ================= */
 const CS = TG && TG.CloudStorage;
-const API_SYNC_URL = 'https://peptide-tracker-api.sobirovmehrubon57.workers.dev/api/v1/sync';
-const API_ANALYTICS_URL = 'https://peptide-tracker-api.sobirovmehrubon57.workers.dev/api/v1/analytics/event';
-const API_ADMIN_OVERVIEW_URL = 'https://peptide-tracker-api.sobirovmehrubon57.workers.dev/api/v1/admin/overview';
+const runtimeApiOrigin = (() => {
+  try {
+    const configured = window.PT_RUNTIME_CONFIG && window.PT_RUNTIME_CONFIG.apiOrigin;
+    const url = new URL(typeof configured === 'string' ? configured : '');
+    if (url.protocol !== 'https:' || url.origin !== url.href.replace(/\/$/, '')) return '';
+    return url.origin;
+  } catch (error) {
+    return '';
+  }
+})();
+const API_SYNC_URL = runtimeApiOrigin ? runtimeApiOrigin + '/api/v1/sync' : '';
+const API_ANALYTICS_URL = runtimeApiOrigin ? runtimeApiOrigin + '/api/v1/analytics/event' : '';
+const API_ADMIN_OVERVIEW_URL = runtimeApiOrigin ? runtimeApiOrigin + '/api/v1/admin/overview' : '';
 const ANALYTICS_SCREEN_EVENTS = { today:'screen_today', history:'screen_history', peptides:'screen_catalog', chart:'screen_chart', vials:'screen_inventory' };
 let adminOverviewLoading = false;
 function trackAnalyticsEvent(eventName){
-  if (!isTG || !TG.initData || typeof fetch !== 'function') return;
+  if (!API_ANALYTICS_URL || !isTG || !TG.initData || typeof fetch !== 'function') return;
   fetch(API_ANALYTICS_URL, { method:'POST', headers:{ Authorization:'tma ' + TG.initData, 'Content-Type':'application/json' },
     body:JSON.stringify({ event:eventName }), cache:'no-store', credentials:'omit', keepalive:true }).catch(() => {});
 }
 async function requestAdminOverview(){
-  if (!isTG || !TG.initData || typeof fetch !== 'function') return null;
+  if (!API_ADMIN_OVERVIEW_URL || !isTG || !TG.initData || typeof fetch !== 'function') return null;
   const response = await fetch(API_ADMIN_OVERVIEW_URL, { method:'GET', headers:{ Authorization:'tma ' + TG.initData }, cache:'no-store', credentials:'omit' });
   if (!response.ok) {
     let code = '';
@@ -2971,6 +2981,7 @@ function rememberServerSync(revision, hash){
   renderSyncDiagnostics();
 }
 async function serverRequest(method, body){
+  if (!API_SYNC_URL) throw new Error('server_api_not_configured');
   const headers = { Authorization: 'tma ' + TG.initData };
   const options = { method, headers, cache: 'no-store' };
   if (body) {
@@ -3288,6 +3299,11 @@ function cloudSync(){
   refreshSyncDiagnostics();
 }
 async function checkServerHealth(){
+  if (!API_SYNC_URL) {
+    syncHealthState = 'error';
+    renderSyncDiagnostics();
+    return false;
+  }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     syncHealthState = 'error';
     renderSyncDiagnostics();

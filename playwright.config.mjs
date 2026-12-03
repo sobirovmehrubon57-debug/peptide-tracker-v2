@@ -16,7 +16,7 @@ export default defineConfig({
     { name: 'android-chrome', use: { ...devices['Pixel 7'] } }
   ],
   webServer: {
-    command: 'python3 -m http.server 4173 --bind 127.0.0.1',
+    command: 'node scripts/e2e-server.mjs',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 30_000

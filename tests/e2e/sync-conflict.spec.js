@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const API_ORIGIN = 'https://peptide-tracker-api.sobirovmehrubon57.workers.dev';
+const API_ORIGIN = 'https://api.e2e.invalid';
 
 test('reconnect does not auto-resolve or overwrite a D1 revision conflict', async ({ page }, testInfo) => {
 
