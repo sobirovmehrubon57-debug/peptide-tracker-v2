@@ -1,0 +1,86 @@
+# Independent web identity and data continuity plan
+
+Status: discovery / architecture gate. This document does not change runtime behavior or production data.
+
+## Verified current state
+
+- The Worker sync endpoint authenticates with Telegram Web App `initData` using the `tma` Authorization scheme.
+- The current `user_state` table is keyed by `telegram_user_id`; the full application snapshot is stored in `payload_json` with a monotonically increasing `revision`, `updated_at`, and a deletion tombstone.
+- The snapshot contains the app's collections (peptides, injections, settings, vials, courses, templates, diary).
+- The browser stores a local copy in localStorage. Outside Telegram, current code deliberately reports local-only mode and does not initialize cloud sync.
+- Reminder delivery and several auxiliary endpoints use Telegram identity directly. These consumers must be included in any identity redesign; changing only `/api/v1/sync` would be incomplete.
+- Existing migrations create the Telegram-keyed state table and related analytics/reminder tables. No production migration is part of this discovery work.
+
+## Non-negotiable safety invariants
+
+1. No existing Telegram row is deleted, overwritten, re-keyed, or copied during sign-in or account-link initiation.
+2. Telegram authentication remains supported throughout rollout.
+3. Linking requires proof of control of both the existing Telegram account and the new web account in the same deliberate flow. Never link by matching email, display name, or browser-local data.
+4. A link operation is idempotent and transactional. A retry must not duplicate records or attach one Telegram identity to two web accounts.
+5. Sync must retain optimistic concurrency/revision checks. A stale browser snapshot must never silently replace a newer server snapshot.
+6. If local and server data differ and there is no provably safe automatic merge, preserve both snapshots and stop for an explicit conflict-resolution step.
+7. Account deletion, unlinking, migration, and production schema changes are separate, explicitly approved operations.
+8. All new auth/session secrets are server-side only. Browser storage must not hold long-lived bearer credentials.
+9. Staging uses only the staging Worker and staging D1. No staging request or test may fall back to production.
+10. Rollout is additive and reversible until verified; production deployment and D1 migration require separate approval.
+
+## Implementation sequence
+
+### Phase 0 — finish the data and endpoint inventory
+
+- Enumerate every endpoint and every direct query that assumes `telegram_user_id`.
+- Inventory all payload fields and local-storage migration/import/export behavior.
+- Map reminder queue, PDF/report delivery, analytics, remote erasure, admin functions, and sync diagnostics to their identity requirements.
+- Add tests that prove existing Telegram sync behavior and data shape remain unchanged.
+
+### Phase 1 — web authentication, without data migration
+
+- Select an email verification provider and delivery method before implementing account creation.
+- Use short-lived, single-use verification challenges with attempt limits and expiry.
+- Use opaque, revocable server sessions in Secure, HttpOnly, SameSite cookies; validate Origin/CSRF protections on state-changing requests.
+- Add rate limits, generic auth responses, session rotation, logout/revocation, and audit-safe logging.
+- Do not expose account existence or store passwords unless a separate security review approves that design.
+
+### Phase 2 — explicit Telegram-to-web account linking
+
+- Require an authenticated web session and a fresh, valid Telegram proof in one linking flow.
+- Bind identities with uniqueness constraints and a transaction.
+- Before linking, compare server revision and local snapshot metadata. Do not copy or merge data as a side effect of merely logging in.
+- Show the user which Telegram account is being linked and require explicit confirmation.
+- Define unlink behavior before enabling linking.
+
+### Phase 3 — one canonical cloud state and bidirectional sync
+
+- Choose the storage/ownership migration only after Phase 0 proves every consumer can safely support it.
+- Preserve the original Telegram state and revision as a recoverable source until parity is proven.
+- Use an explicit migration marker and idempotent migration job; verify row counts, payload hashes, revisions, and ownership before any cutover.
+- Keep conflict handling revision-based; do not use last-write-wins for whole snapshots.
+- Support web-only accounts without inventing Telegram chat IDs or accidentally sending Telegram reminders to synthetic identities.
+
+### Phase 4 — standalone PWA experience
+
+- Add a dedicated web sign-in / account screen for non-Telegram users.
+- Keep Telegram Mini App behavior intact.
+- Verify install flow, standalone display, app icons, manifest, service-worker scope/update behavior, offline messaging, and sync recovery on iOS Safari and Android Chrome.
+- Clearly distinguish unsynced local changes from confirmed cloud-saved changes.
+
+### Phase 5 — staged rollout and acceptance
+
+- Test on staging with synthetic accounts and a copy of representative test payloads only.
+- Test Telegram-only, web-only, linked account, concurrent edits, offline edits, expired session, logout, duplicate link attempts, conflict recovery, deletion tombstones, reminders, and reinstall/restore.
+- Verify staging isolation and CI before proposing production deployment.
+- Production migration/deployment remains a separate approval gate.
+
+## Open product decision
+
+The simplest first-party user experience is passwordless email sign-in with a one-time verification code or magic link. This requires choosing/configuring an email delivery provider. No provider or credentials are assumed to exist. Do not implement email delivery or ask for secrets until the provider is selected.
+
+## Definition of done
+
+- Existing Telegram users can continue using the bot with unchanged data.
+- A user can create a web account without Telegram.
+- A user can deliberately link their Telegram identity and access the same cloud data from both clients.
+- Web-only accounts work without Telegram identifiers or Telegram side effects.
+- Sync conflicts never silently discard either side.
+- PWA works as a standalone app on supported iOS and Android browsers.
+- Staging acceptance tests pass, and production changes are separately reviewed and approved.
