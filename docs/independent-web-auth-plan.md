@@ -23,7 +23,7 @@ Status: implementation in progress on a feature branch. Runtime changes are stag
 8. All new auth/session secrets are server-side only. Browser storage must not hold long-lived bearer credentials.
 9. Staging uses only the staging Worker and staging D1. No staging request or test may fall back to production.
 10. The web-auth bootstrap is enabled only in staging builds in this phase. Production Pages remains disabled until a production same-origin frontend proxy and a separately approved rollout exist.
-10. Rollout is additive and reversible until verified; production deployment and D1 migration require separate approval.
+11. Rollout is additive and reversible until verified; production deployment and D1 migration require separate approval.
 
 ## Implementation sequence
 
