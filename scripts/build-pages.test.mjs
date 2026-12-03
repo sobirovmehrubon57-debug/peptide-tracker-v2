@@ -25,7 +25,7 @@ test('production artifact retains the exact previous production Worker origin', 
     const built = buildSite({ outputDir: output, environment: 'production', apiOrigin: PRODUCTION_API_ORIGIN, buildVersion: 'production-test-sha' });
     assert.equal(built.apiOrigin, 'https://peptide-tracker-api.sobirovmehrubon57.workers.dev');
     const config = readFileSync(resolve(output, 'js/runtime-config.js'), 'utf8');
-    assert.match(config, /https:\/\/peptide-tracker-api\.sobirovmehrubon57\.workers\.dev/);
+    assert.match(config, /https:\/\/peptide-tracker-api\.sobirovmehrubon57\.workers\.dev/);\n    assert.match(config, /webAuthEnabled: false/);
     assert.equal(JSON.parse(readFileSync(resolve(output, 'manifest.json'), 'utf8')).start_url, '/peptide-tracker-v2/');
   } finally { rmSync(output, { recursive: true, force: true }); }
 });
