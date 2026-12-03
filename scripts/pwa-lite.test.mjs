@@ -65,12 +65,12 @@ test("service worker caches only explicit same-origin static GET assets", () => 
 test("all local HTML scripts and styles are included in the offline app-shell allowlist", () => {
   const html = readFileSync(resolve(root, "index.html"), "utf8");
   const refs = [
-    ...[...html.matchAll(/<script\\b[^>]*\\bsrc=["']([^"']+)["']/gi)].map(match => match[1]),
-    ...[...html.matchAll(/<link\\b[^>]*\\brel=["']stylesheet["'][^>]*\\bhref=["']([^"']+)["']/gi)].map(match => match[1])
+    ...[...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)].map(match => match[1]),
+    ...[...html.matchAll(/<link\b[^>]*\brel=["']stylesheet["'][^>]*\bhref=["']([^"']+)["']/gi)].map(match => match[1])
   ];
   for (const ref of refs) {
-    if (/^(https?:)?\\/\\//i.test(ref)) continue;
-    const path = ref.split(/[?#]/)[0].replace(/^\\.\\//, "");
+    if (/^(https?:)?\/\//i.test(ref)) continue;
+    const path = ref.split(/[?#]/)[0].replace(/^\.\//, "");
     assert.ok(sw.STATIC_ASSETS.includes(sw.APP_BASE + path), "missing offline cache entry: " + ref);
   }
   assert.ok(sw.STATIC_ASSETS.includes(sw.APP_BASE + "js/report-pdf.bundle.mjs"));
