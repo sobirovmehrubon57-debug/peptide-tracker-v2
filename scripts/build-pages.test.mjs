@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { buildSite, PRODUCTION_API_ORIGIN, resolveApiOrigin } from './build-pages.mjs';
-import { buildStagingFrontend } from './build-staging-frontend.mjs';
+import { buildStagingFrontend, STAGING_API_ORIGIN } from './build-staging-frontend.mjs';
 
 
 function filesUnder(dir) {
