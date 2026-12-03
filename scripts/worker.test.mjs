@@ -332,7 +332,7 @@ test("Telegram webhook replies to /start with the existing Mini App URL", async 
       payload.reply_markup.inline_keyboard[0][0].web_app.url,
       "https://sobirovmehrubon57-debug.github.io/peptide-tracker-v2/"
     );
-    assert.deepEqual(payload.reply_markup.inline_keyboard[1][0], {
+    assert.deepEqual(payload.reply_markup.inline_keyboard[2][0], {
       text: "📢 Наш канал",
       url: "https://t.me/+HZvVvDs5bfs2NTky"
     });
@@ -416,7 +416,7 @@ test("Telegram setup registers the webhook using the configured Telegram secret"
     const payload = JSON.parse(telegramRequest.options.body);
     assert.equal(payload.url, "https://peptide-tracker-api.example.workers.dev/telegram/webhook");
     assert.equal(payload.secret_token, "test-webhook-secret");
-    assert.deepEqual(payload.allowed_updates, ["message"]);
+    assert.deepEqual(payload.allowed_updates, ["message", "callback_query"]);
   } finally {
     globalThis.fetch = originalFetch;
   }
