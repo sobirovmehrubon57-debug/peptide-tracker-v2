@@ -133,7 +133,7 @@ jobs:
           }
           NODE
           curl --fail-with-body --silent --show-error --max-time 30 \
-            -X POST "\${STAGING_WORKER_URL%/}/telegram/setup" \
-            -H "X-Telegram-Setup-Secret: \${TELEGRAM_WEBHOOK_SECRET_STAGING}" \
+            -X POST "${STAGING_WORKER_URL%/}/telegram/setup" \
+            -H "X-Telegram-Setup-Secret: ${TELEGRAM_WEBHOOK_SECRET_STAGING}" \
             -H "Content-Type: application/json" \
             --data '{}'
