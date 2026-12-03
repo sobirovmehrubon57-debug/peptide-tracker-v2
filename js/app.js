@@ -250,9 +250,12 @@ function renderBanner(){
 function renderBadge(){
   const badge = $('#badge');
   badge.classList.toggle('show', !isTG);
-  if (!isTG) badge.textContent = window.PT_WEB_SESSION
-    ? 'Веб-версия · облачная синхронизация подключена'
-    : 'Открыто вне Telegram — подключите данные через бота';
+  if (!isTG) {
+    const webAuthEnabled = window.PT_RUNTIME_CONFIG && window.PT_RUNTIME_CONFIG.webAuthEnabled === true;
+    badge.textContent = window.PT_WEB_SESSION
+      ? 'Веб-версия · облачная синхронизация подключена'
+      : webAuthEnabled ? 'Открыто вне Telegram — подключите данные через бота' : 'Открыто вне Telegram — данные пока локальные';
+  }
   const webSessionCard = document.getElementById('webSessionCard');
   if (webSessionCard) webSessionCard.hidden = isTG || !window.PT_WEB_SESSION;
 }
@@ -2974,7 +2977,8 @@ function setSyncStatus(state, message){
   syncServerState = state;
   const el=document.getElementById('syncStatus');
   if(el){
-    const labels={checking:'◌ Проверка синхронизации…',syncing:'↻ Синхронизация…',synced:'✓ Данные синхронизированы с сервером',error:'! Нет связи с сервером — данные сохранены на устройстве',paused:'! Синхронизация приостановлена',local:'Локальный режим — подключите веб-версию через бота'};
+    const webAuthEnabled = window.PT_RUNTIME_CONFIG && window.PT_RUNTIME_CONFIG.webAuthEnabled === true;
+  const labels={checking:'◌ Проверка синхронизации…',syncing:'↻ Синхронизация…',synced:'✓ Данные синхронизированы с сервером',error:'! Нет связи с сервером — данные сохранены на устройстве',paused:'! Синхронизация приостановлена',local:webAuthEnabled ? 'Локальный режим — подключите веб-версию через бота' : 'Локальный режим — откройте приложение через Telegram'};
     el.dataset.state=state; el.textContent=message||labels[state]||labels.checking;
   }
   renderSyncDiagnostics();
@@ -3344,7 +3348,8 @@ async function retrySyncNow(){
   }
   await checkServerHealth();
   if ((!isTG || !TG.initData) && !window.PT_WEB_SESSION) {
-    toast('Подключите веб-версию через кнопку в Telegram-боте, чтобы включить облачную синхронизацию.');
+    const webAuthEnabled = window.PT_RUNTIME_CONFIG && window.PT_RUNTIME_CONFIG.webAuthEnabled === true;
+    toast(webAuthEnabled ? 'Подключите веб-версию через кнопку в Telegram-боте, чтобы включить облачную синхронизацию.' : 'Облачная синхронизация доступна при открытии приложения через Telegram.');
     return;
   }
   if (syncServerFailureType === 'auth') {
