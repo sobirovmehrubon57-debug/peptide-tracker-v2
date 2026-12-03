@@ -22,7 +22,7 @@ async function setup() {
   const mf = new Miniflare({
     modules: true,
     scriptPath: path.resolve("worker/index.js"),
-    compatibilityDate: "2026-11-29",
+    compatibilityDate: "2026-08-06",
     d1Databases: { DB: "web-auth-worker-tests" },
     bindings: { APP_ORIGIN, TELEGRAM_BOT_TOKEN: "test-token" }
   });
