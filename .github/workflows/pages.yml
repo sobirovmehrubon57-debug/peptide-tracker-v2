@@ -30,7 +30,7 @@ jobs:
           package-manager-cache: false
       - name: Install Miniflare and report build dependencies
         run: npm install --no-save --no-package-lock miniflare@4.20260730.0
-      - name: Bundle and test real PDF generator
+      - name: Generate PWA PNG icons for validation and Pages\n        run: node scripts/generate-pwa-icons.mjs icons\n      - name: Bundle and test real PDF generator
         run: |
           mkdir -p .build
           npx esbuild js/report-pdf.mjs --bundle --format=esm --target=es2022 --loader:.woff=dataurl --outfile=.build/report-pdf.bundle.mjs
