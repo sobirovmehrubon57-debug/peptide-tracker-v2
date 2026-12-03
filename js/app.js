@@ -1671,8 +1671,43 @@ $('#btnOpenCompare').onclick = () => {
   $('#catalogComparePanel').scrollIntoView({behavior:'smooth', block:'start'});
 };
 $('#btnClearCompare').onclick = () => { catalogCompareIds = []; catalogCompareOpen = false; renderPeptides(); };
+function renderCatalogCategoryShortcuts(){
+  const host = $('#catalogCategoryShortcuts');
+  if (!host) return;
+  const visible = peptides.map(applyCatalogMetadata).filter(p => p.catalogVisible !== false);
+  const categories = [
+    {value:'all', label:'Все'},
+    {value:'peptide', label:'Пептиды'},
+    {value:'small_molecule', label:'Малые молекулы'},
+    {value:'hormone', label:'Гормоны и другие'},
+    {value:'blend', label:'Смеси'},
+    {value:'other', label:'Другие'}
+  ];
+  const selected = $('#catalogCategory') ? $('#catalogCategory').value : 'all';
+  host.innerHTML = '';
+  categories.forEach(category => {
+    const count = category.value === 'all'
+      ? visible.length
+      : visible.filter(item => item.catalogType === category.value).length;
+    if (category.value !== 'all' && count === 0) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'catalog-category-chip' + (selected === category.value ? ' active' : '');
+    button.dataset.catalogCategory = category.value;
+    button.setAttribute('aria-pressed', selected === category.value ? 'true' : 'false');
+    button.textContent = category.label + ' · ' + count;
+    host.appendChild(button);
+  });
+}
+$('#catalogCategoryShortcuts').onclick = event => {
+  const button = event.target.closest('button[data-catalog-category]');
+  if (!button) return;
+  $('#catalogCategory').value = button.dataset.catalogCategory;
+  renderPeptides();
+};
 function renderPeptides(){
   const el = $('#pepList'); el.innerHTML = '';
+  renderCatalogCategoryShortcuts();
   const q = $('#catalogSearch') ? $('#catalogSearch').value.trim() : '';
   const cat = $('#catalogCategory') ? $('#catalogCategory').value : 'all';
   const actionClass = $('#catalogActionClass') ? $('#catalogActionClass').value : 'all';
@@ -1697,8 +1732,12 @@ function renderPeptides(){
     catalogSearchScore(b,q) - catalogSearchScore(a,q) ||
     a.name.localeCompare(b.name, 'ru')
   );
-  $('#catalogCount').textContent = 'Найдено: ' + list.length + ' из ' + peptides.filter(p=>p.catalogVisible!==false).length +
-    ' видимых (' + peptides.length + ' всего, включая архивные записи) · поиск учитывает синонимы, транслитерацию, коды и мишени';
+  const visibleTotal = peptides.filter(p=>p.catalogVisible!==false).length;
+  $('#catalogCount').textContent = 'Найдено: ' + list.length + ' из ' + visibleTotal +
+    ' доступных · поиск по названиям, синонимам, кодам и мишеням';
+  const activeFilters = [cat !== 'all', actionClass !== 'all', status !== 'all', focusArea !== 'all'].filter(Boolean).length;
+  const filterSummary = $('#catalogFilterSummary');
+  if (filterSummary) filterSummary.textContent = activeFilters ? 'Активно фильтров: ' + activeFilters : 'Без дополнительных фильтров';
   const favToggle = $('#catalogFavoritesToggle');
   if (favToggle){
     favToggle.classList.toggle('on', catalogFavoritesOnly);
@@ -1779,6 +1818,8 @@ $('#catalogResetFilters').onclick = () => {
  $('#catalogStatus').value='all';
  $('#catalogFocusArea').value='all';
  catalogFavoritesOnly=false;
+ const filterDetails=$('#catalogFilterDetails');
+ if(filterDetails)filterDetails.open=false;
  renderPeptides();
 };
 function fillCatalogActionClasses(){
