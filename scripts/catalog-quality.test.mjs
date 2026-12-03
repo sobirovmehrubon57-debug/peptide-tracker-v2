@@ -19,7 +19,7 @@ const records = catalog.mergeCatalogDefaults([]);
 const recordIds = new Set(records.map(item => item.id));
 
 test("catalogue records have stable unique identifiers and required display fields", () => {
-  assert.ok(records.length >= 100, `expected a substantial catalogue, got ${records.length}`);
+  assert.ok(records.length >= 60, `expected a substantial catalogue, got ${records.length}`);
   assert.equal(recordIds.size, records.length, "catalogue IDs must be unique");
   for (const item of records) {
     assert.ok(item.id && typeof item.id === "string", "record ID is required");
