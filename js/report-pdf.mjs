@@ -53,7 +53,7 @@ function fontIndexForChar(char, fonts) {
       if (glyph && glyph.id !== 0) return index;
     } catch { /* try the next subset */ }
   }
-  return fonts.findIndex(item => item.name === "latin");
+  return -1;
 }
 
 function textRuns(value, fonts) {
@@ -198,14 +198,17 @@ export async function generateDoctorReportPdf(input, options) {
 
   function drawTable(headers, rows, widths, size = 8) {
     const lineHeight = size * 1.35;
-    const drawRow = (cells, isHeader = false) => {
-      const wrapped = cells.map((cell, index) => wrapText(cell, widths[index] - 10, size, fonts));
-      const rowHeight = Math.max(17, ...wrapped.map(lines => lines.length * lineHeight + 8));
-      ensureSpace(rowHeight);
+    const maxLinesPerRow = 40;
+    const wrapCells = cells => cells.map((cell, index) =>
+      wrapText(cell, widths[index] - 10, size, fonts)
+    );
+    const rowHeight = wrapped => Math.max(17, ...wrapped.map(lines => lines.length * lineHeight + 8));
+    const renderRow = (wrapped, isHeader = false) => {
+      const height = rowHeight(wrapped);
       if (isHeader) {
         page.drawRectangle({
-          x: MARGIN, y: cursorY - rowHeight + 1,
-          width: CONTENT_WIDTH, height: rowHeight - 1,
+          x: MARGIN, y: cursorY - height + 1,
+          width: CONTENT_WIDTH, height: height - 1,
           color: LIGHT
         });
       }
@@ -219,20 +222,33 @@ export async function generateDoctorReportPdf(input, options) {
         x += widths[index];
       }
       page.drawLine({
-        start: { x: MARGIN, y: cursorY - rowHeight },
-        end: { x: PAGE_WIDTH - MARGIN, y: cursorY - rowHeight },
+        start: { x: MARGIN, y: cursorY - height },
+        end: { x: PAGE_WIDTH - MARGIN, y: cursorY - height },
         thickness: 0.45,
         color: RULE
       });
-      cursorY -= rowHeight;
+      cursorY -= height;
     };
-    if (headers) drawRow(headers, true);
+    const headerCells = headers ? wrapCells(headers) : null;
+    const drawHeader = () => {
+      if (!headerCells) return;
+      const height = rowHeight(headerCells);
+      if (cursorY - height < MARGIN + 18) addPage();
+      renderRow(headerCells, true);
+    };
+    if (headerCells) drawHeader();
     for (const row of rows) {
-      if (cursorY - 30 < MARGIN + 18) {
-        addPage();
-        if (headers) drawRow(headers, true);
+      const wrapped = wrapCells(row.map(value => cleanText(value)));
+      const maxLines = Math.max(1, ...wrapped.map(lines => lines.length));
+      for (let offset = 0; offset < maxLines; offset += maxLinesPerRow) {
+        const chunk = wrapped.map(lines => lines.slice(offset, offset + maxLinesPerRow));
+        const height = rowHeight(chunk);
+        if (cursorY - height < MARGIN + 18) {
+          addPage();
+          if (headerCells) renderRow(headerCells, true);
+        }
+        renderRow(chunk, false);
       }
-      drawRow(row.map(value => cleanText(value)), false);
     }
     cursorY -= 8;
   }
