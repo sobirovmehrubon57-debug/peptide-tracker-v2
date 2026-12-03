@@ -5,8 +5,6 @@ import { spawnSync } from 'node:child_process';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const PRODUCTION_API_ORIGIN = 'https://peptide-tracker-api.sobirovmehrubon57.workers.dev';
-export const STAGING_API_ORIGIN = 'https://peptide-tracker-api-staging.sobirovmehrubon57.workers.dev';
-
 export function resolveApiOrigin(environment, rawOrigin) {
   if (environment === 'production') {
     if (rawOrigin !== PRODUCTION_API_ORIGIN) throw new Error('Production build requires the exact production API origin');
@@ -16,8 +14,10 @@ export function resolveApiOrigin(environment, rawOrigin) {
   if (typeof rawOrigin !== 'string' || !rawOrigin.trim()) return '';
   try {
     const parsed = new URL(rawOrigin.trim());
-    if (parsed.protocol !== 'https:' || parsed.origin !== STAGING_API_ORIGIN ||
-        parsed.href.replace(/\/$/, '') !== STAGING_API_ORIGIN) return '';
+    const workerName = parsed.hostname.split('.')[0];
+    if (parsed.protocol !== 'https:' || !parsed.hostname.endsWith('.workers.dev') ||
+        !workerName.endsWith('-staging') || parsed.origin !== 'https://' + parsed.hostname ||
+        parsed.href.replace(/\/$/, '') !== parsed.origin) return '';
     return parsed.origin;
   } catch { return ''; }
 }
