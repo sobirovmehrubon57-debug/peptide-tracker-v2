@@ -2132,7 +2132,7 @@ function catalogEducationMarkup(item){
 function catalogResearchListSummaryMarkup(item){
   const summary=CatalogEducation.summarize(item.id);
   if(!summary.available){
-    return '<div class="catalog-research-summary is-empty"><b>Научная сводка не добавлена</b><span>Проверенные данные пока отсутствуют</span></div>';
+    return '<div class="catalog-research-summary is-empty"><b>Научная сводка не добавлена</b><span>Структурированная сводка пока не внесена</span></div>';
   }
   const categories=summary.categories.map(label=>'<span class="catalog-research-tag">'+esc(label)+'</span>').join('');
   const sources=summary.sourceCount
