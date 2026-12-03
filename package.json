@@ -11,7 +11,7 @@
     "test:sync-cas": "node --test --test-timeout=15000 tests/sync-cas-miniflare.test.mjs",
     "build:pages": "node scripts/build-pages.mjs _site",
     "build:staging-frontend": "node scripts/build-staging-frontend.mjs _site",
-    "test:web-auth": "node --experimental-default-type=module --test tests/web-auth.test.mjs tests/web-auth-worker.test.mjs"
+    "test:web-auth": "node --experimental-default-type=module --test --test-timeout=15000 tests/web-auth.test.mjs tests/web-auth-worker.test.mjs tests/web-auth-bootstrap.test.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",
