@@ -43,6 +43,10 @@ jobs:
         run: node scripts/validate.mjs
       - name: Test PWA manifest, service-worker cache boundaries, install UI and isolated build artifacts
         run: node --test scripts/pwa-lite.test.mjs scripts/build-pages.test.mjs
+      - name: Build and dry-run isolated staging frontend Worker
+        run: |
+          npm run build:staging-frontend
+          npx --yes wrangler@4 deploy --dry-run --config wrangler.frontend-staging.toml
       - name: Run synthetic local D1 migration/export/restore drill
         run: python3 scripts/d1-sqlite-restore-drill.py
       - name: Test internal navigation and local anchors
