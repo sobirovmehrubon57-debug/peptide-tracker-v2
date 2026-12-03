@@ -1216,6 +1216,45 @@ test('today plan shows the nearest future course event when today has no injecti
   expect(saved).toEqual(fixture);
 });
 
+
+test('today compact plan keeps all ten previously saved future course events without duplicates', async ({ page }) => {
+  const fixture = await page.evaluate(() => {
+    const injections = Array.from({ length: 10 }, (_, index) => {
+      const date = new Date();
+      date.setDate(date.getDate() + index + 1);
+      date.setHours(9, 30, 0, 0);
+      const datetimeISO = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' +
+        String(date.getDate()).padStart(2, '0') + 'T09:30:00';
+      return { id: 'existing-future-' + index, peptideId: 'bpc157', dose: 250 + index, unit: 'мкг', datetimeISO, status: 'pending', courseId: 'existing-course' };
+    });
+    return {
+      injections,
+      courses: [{ id: 'existing-course', name: 'BPC-157 · расписание · 10 событий', paused: false, schedule: { pattern: 'interval', intervalDays: 1 } }]
+    };
+  });
+  await page.evaluate(data => {
+    localStorage.setItem('pt_injections', JSON.stringify(data.injections));
+    localStorage.setItem('pt_courses', JSON.stringify(data.courses));
+  }, fixture);
+  await page.reload();
+  await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
+  await page.locator('#nav button[data-screen="today"]').click();
+
+  const plan = page.locator('#todayNextEvent');
+  await expect(plan).toContainText('BPC-157');
+  await expect(plan.locator('.today-plan-details > summary')).toContainText('Показать весь план');
+  await expect(plan.locator('.today-plan-details > summary span')).toHaveText('9');
+  await plan.locator('.today-plan-details > summary').click();
+  await expect(plan.locator('.today-plan-row')).toHaveCount(9);
+  await expect(plan.locator('.today-plan-date-group')).toHaveCount(9);
+
+  const saved = await page.evaluate(() => ({
+    injections: JSON.parse(localStorage.getItem('pt_injections') || '[]'),
+    courses: JSON.parse(localStorage.getItem('pt_courses') || '[]')
+  }));
+  expect(saved).toEqual(fixture);
+});
+
 test('today dashboard remains within the viewport and quick actions work across device widths', async ({ page }) => {
   await page.locator('#nav button[data-screen="today"]').click();
   for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
