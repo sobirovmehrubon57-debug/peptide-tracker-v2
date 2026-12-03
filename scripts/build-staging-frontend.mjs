@@ -3,7 +3,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildSite } from './build-pages.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-export const STAGING_API_ORIGIN = 'https://peptide-tracker-api-staging.sobirovmehrubon57.workers.dev';
+export const STAGING_API_ORIGIN = 'https://peptide-tracker-frontend-staging.sobirovmehrubon57.workers.dev';
 
 export function buildStagingFrontend({
   outputDir = resolve(ROOT, '_site'),
