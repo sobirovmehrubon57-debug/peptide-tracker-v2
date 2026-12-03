@@ -663,19 +663,21 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 
 /* WCAG AA contrast fixes for the personal injection history screen.
    Keep the change scoped here so Telegram theme colors elsewhere are untouched. */
-#screen-history > .screen-title{color:#e9ecf1}
+#screen-history > .screen-title{color:#e9ecf1!important}
 #screen-history .muted,
 #screen-history .my-injection-summary,
 #screen-history label,
-#screen-history .my-injection-intro{color:#c3cad4}
-#screen-history .seg > button{color:#c3cad4}
+#screen-history .my-injection-intro{color:#c3cad4!important}
+#screen-history .seg > button,
+#screen-history #histRange > button{color:#c3cad4!important}
 #screen-history .seg > button.on,
-#screen-history button.on{
-  background-color:#145a9e;
-  border-color:#145a9e;
-  color:#fff;
+#screen-history button.on,
+#screen-history #histRange > button.on{
+  background-color:#145a9e!important;
+  border-color:#145a9e!important;
+  color:#fff!important;
 }
-#screen-history #histList > .card.muted{color:#c3cad4}
+#screen-history #histList > .card.muted{color:#c3cad4!important}
 
 
 /* Mobile layout fixes for historical entry controls and supplies calculator */
