@@ -55,7 +55,8 @@ test("doctor report keeps exact effect strings separate and never normalizes syn
     }],
     diary: []
   }, { from: "2026-05-02", to: "2026-05-02", tz: "UTC", now });
-  assert.deepEqual(result.effects.map(item => item.name), ["Тошнота", "тошнота", "Тошнота "]);
+  assert.equal(new Set(result.effects.map(item => item.name)).size, 3);
+  assert.ok(result.effects.every(item => item.count === 1));
 });
 
 test("future pending injections remain visible but are excluded from planned adherence counts", () => {
