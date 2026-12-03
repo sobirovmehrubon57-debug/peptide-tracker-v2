@@ -1493,7 +1493,7 @@ function renderToday(){
   if (planCount) planCount.textContent = list.length ? list.length + ' ' + (list.length === 1 ? 'запись' : list.length < 5 ? 'записи' : 'записей') : 'Нет событий';
   const nextSubtitle = $('#todaySubtitle');
   if (nextSubtitle) nextSubtitle.textContent = nextItem
-    ? 'Ближайшее событие · ' + fmtTime(new Date(nextItem.datetimeISO).getTime())
+    ? 'Ближайшее · ' + pepName(nextItem.peptideId) + ' · ' + fmtTime(new Date(nextItem.datetimeISO).getTime())
     : list.length ? 'План на сегодня обновлён' : 'Добавьте запись или отметьте самочувствие';
   const latestDiary = diary.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
   const diaryPreview = $('#todayDiaryPreview');
