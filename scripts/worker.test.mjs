@@ -1162,3 +1162,92 @@ test("daily quota forecasts are withheld when the latest Cloudflare sample is st
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("report send endpoint validates PDF and sends it only to the signed Telegram user", async () => {
+  const originalFetch = globalThis.fetch;
+  let capturedUrl = "";
+  let capturedOptions = null;
+  globalThis.fetch = async (url, options) => {
+    capturedUrl = String(url);
+    capturedOptions = options;
+    return new Response(JSON.stringify({ ok: true, result: { message_id: 123 } }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
+  };
+  try {
+    const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
+    const pdfBytes = new TextEncoder().encode("%PDF-1.7\n% test report");
+    const response = await Worker.fetch(
+      new Request("https://example.workers.dev/api/v1/report/send", {
+        method: "POST",
+        headers: { Authorization: "tma " + initData, "Content-Type": "application/pdf" },
+        body: pdfBytes
+      }),
+      {
+        TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+        APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io"
+      }
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true });
+    assert.match(capturedUrl, /\/sendDocument$/);
+    assert.equal(capturedOptions.method, "POST");
+    assert.ok(capturedOptions.body instanceof FormData);
+    assert.equal(capturedOptions.body.get("chat_id"), "987654321");
+    const file = capturedOptions.body.get("document");
+    assert.equal(file.type, "application/pdf");
+    assert.equal(file.name, "peptide-tracker-report.pdf");
+    assert.equal(new TextDecoder().decode(await file.arrayBuffer()), "%PDF-1.7\n% test report");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("report send endpoint rejects unauthenticated, non-PDF and oversized uploads", async () => {
+  const unauthenticated = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/report/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/pdf" },
+      body: "%PDF-1.7"
+    }),
+    { TELEGRAM_BOT_TOKEN: BOT_TOKEN }
+  );
+  assert.equal(unauthenticated.status, 401);
+
+  const initData = await signedInitData({ id: 987654321 }, Math.floor(Date.now() / 1000));
+  const env = {
+    TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+    APP_ORIGIN: "https://sobirovmehrubon57-debug.github.io"
+  };
+  const invalidType = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/report/send", {
+      method: "POST",
+      headers: { Authorization: "tma " + initData, "Content-Type": "text/plain" },
+      body: "not a pdf"
+    }),
+    env
+  );
+  assert.equal(invalidType.status, 415);
+
+  const invalidFile = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/report/send", {
+      method: "POST",
+      headers: { Authorization: "tma " + initData, "Content-Type": "application/pdf" },
+      body: "not a pdf"
+    }),
+    env
+  );
+  assert.equal(invalidFile.status, 415);
+
+  const tooLarge = await Worker.fetch(
+    new Request("https://example.workers.dev/api/v1/report/send", {
+      method: "POST",
+      headers: { Authorization: "tma " + initData, "Content-Type": "application/pdf" },
+      body: new Uint8Array(10 * 1024 * 1024 + 1)
+    }),
+    env
+  );
+  assert.equal(tooLarge.status, 413);
+});
