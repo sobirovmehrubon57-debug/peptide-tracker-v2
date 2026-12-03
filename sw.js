@@ -32,6 +32,7 @@ const STATIC_ASSETS = [
   APP_BASE + 'js/syringe-app.mjs',
   APP_BASE + 'js/report-pdf-loader.mjs',
   APP_BASE + 'js/report-export.js',
+  APP_BASE + 'js/report-pdf.bundle.mjs',
   APP_BASE + 'js/pwa-lite.js',
   APP_BASE + 'icons/icon-192.svg',
   APP_BASE + 'icons/icon-512.svg',
