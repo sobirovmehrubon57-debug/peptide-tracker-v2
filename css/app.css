@@ -772,3 +772,16 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 /* Compact day selector for admin section popularity */
 .admin-day-picker-label{display:block;margin:12px 0 6px;font-size:12px;color:var(--muted)}
 .admin-day-picker{display:block;width:100%;max-width:260px;min-height:42px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font:inherit;color-scheme:light dark}
+
+/* PWA-lite install and update controls */
+.pwa-tools{margin:10px 12px 14px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--panel);display:flex;flex-direction:column;gap:10px}
+.pwa-tools[hidden],.pwa-tools [hidden]{display:none!important}
+.pwa-tools-copy strong{font-size:14px}
+.pwa-tools-copy p{margin:5px 0 0;line-height:1.45}
+.pwa-tools-actions{display:flex;flex-wrap:wrap;gap:8px}
+.pwa-tools-actions .btn{flex:1 1 140px;min-width:0}
+.pwa-telegram-note{display:none}
+.pwa-tools.pwa-telegram .pwa-telegram-note{display:block}
+
+.pwa-offline-status{margin:10px 12px;padding:10px 12px;border:1px solid var(--warn);border-radius:10px;background:var(--panel2);color:var(--text);font-size:13px;line-height:1.4}
+.pwa-offline-status[hidden]{display:none}

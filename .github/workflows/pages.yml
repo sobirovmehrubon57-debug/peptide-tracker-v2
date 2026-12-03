@@ -30,6 +30,8 @@ jobs:
           package-manager-cache: false
       - name: Install Miniflare and report build dependencies
         run: npm install --no-save --no-package-lock miniflare@4.20260730.0
+      - name: Generate PWA PNG icons for validation and Pages
+        run: node scripts/generate-pwa-icons.mjs icons
       - name: Bundle and test real PDF generator
         run: |
           mkdir -p .build
@@ -39,6 +41,8 @@ jobs:
         run: npm run test:sync-cas
       - name: Validate HTML and local assets
         run: node scripts/validate.mjs
+      - name: Test PWA manifest, service-worker cache boundaries and install UI
+        run: node --test scripts/pwa-lite.test.mjs
       - name: Run synthetic local D1 migration/export/restore drill
         run: python3 scripts/d1-sqlite-restore-drill.py
       - name: Test internal navigation and local anchors
@@ -84,7 +88,10 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html _site/index.html
-          cp -R css js _site/
+          cp -R css js icons _site/
+          node scripts/generate-pwa-icons.mjs _site/icons
+          cp manifest.json sw.js _site/
+          node scripts/version-pwa-sw.mjs _site/sw.js "$GITHUB_SHA"
           npx esbuild js/report-pdf.mjs --bundle --format=esm --target=es2022 --loader:.woff=dataurl --outfile=_site/js/report-pdf.bundle.mjs
           node scripts/cache-bust.mjs _site/index.html "$GITHUB_SHA"
           touch _site/.nojekyll
