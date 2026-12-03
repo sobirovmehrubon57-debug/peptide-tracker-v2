@@ -1041,3 +1041,37 @@ test('wellbeing diary saves cleanly, edits by id and deletes only the selected e
   expect(records[0].id).toBe('older-diary-record');
   expect(records[0].legacyField).toBe('must-survive-edit');
 });
+
+
+test('catalogue detail presents evidence, safety context and usable source links on mobile and desktop', async ({ page }) => {
+  await page.locator('#catalogSearch').fill('BPC-157');
+  await page.locator('.catalog-open-btn').first().click();
+  const dialog = page.locator('#mPepCard');
+  const body = dialog.locator('#pepCardBody');
+  await expect(dialog).toBeVisible();
+  await expect(body.locator('.catalog-education-panel')).toBeVisible();
+  await expect(body.locator('.catalog-education-panel')).toContainText('Что известно об эффективности');
+  await expect(body.locator('.catalog-education-panel')).toContainText('Безопасность и ограничения');
+  const sources = body.locator('.catalog-education-source');
+  await expect(sources.first()).toBeVisible();
+  const sourceCount = await sources.count();
+  expect(sourceCount).toBeGreaterThan(0);
+  for (let i = 0; i < sourceCount; i++) {
+    await expect(sources.nth(i)).toHaveAttribute('href', /^https:\/\//);
+    await expect(sources.nth(i)).toHaveAttribute('rel', /noopener/);
+  }
+
+  for (const width of [320, 360, 390, 768, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dimensions = await body.evaluate(node => ({
+      client: node.clientWidth,
+      scroll: node.scrollWidth,
+      panel: node.querySelector('.catalog-education-panel').getBoundingClientRect().width
+    }));
+    expect(dimensions.scroll, `catalogue detail overflow at ${width}px`).toBeLessThanOrEqual(dimensions.client + 1);
+    expect(dimensions.panel, `education panel collapsed at ${width}px`).toBeGreaterThan(200);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
