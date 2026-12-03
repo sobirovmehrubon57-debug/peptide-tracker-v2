@@ -38,8 +38,12 @@ test("expired or denied admin sessions revoke access and hide the panel", () => 
 });
 
 
-test("admin section popularity is rendered as separate daily groups", () => {
-  assert.match(app, /data\.sectionDailySeries/);
-  assert.match(app, /sectionsByDay/);
+test("admin section popularity uses a date picker and renders only the selected day", () => {
+  assert.match(html, /id="adminSectionDay"[^>]*type="date"/);
+  assert.match(app, /function renderAdminSectionPopularity\(source\)/);
+  assert.match(app, /adminSectionDailyData\.filter\(item=>item\.day===selected\)/);
+  assert.match(app, /picker\.min=earliest/);
+  assert.match(app, /picker\.max=today/);
+  assert.doesNotMatch(app, /sectionsByDay/);
   assert.doesNotMatch(app, /data\.topSections/);
 });
