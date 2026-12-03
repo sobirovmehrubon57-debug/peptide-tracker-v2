@@ -142,6 +142,16 @@ test("service worker activation deletes only stale ptr-cache versions", async ()
   assert.deepEqual(deleted, ["ptr-cache-v0"]);
 });
 
+test("browser handoff is available only in the staging Telegram Mini App", () => {
+  const source = readFileSync(resolve(root, "js/pwa-lite.js"), "utf8");
+  assert.match(source, /runtimeConfig\\.environment === 'staging'/);
+  assert.match(source, /if \\(browserEntryEnabled\\) \\{/);
+  assert.match(source, /root\\.hidden = true;[\\s\\S]*openBrowserButton\\.hidden = true;/);
+  const build = readFileSync(resolve(root, "scripts/build-pages.mjs"), "utf8");
+  assert.match(build, /environment: ' \\+ JSON\\.stringify\\(environment\\)/);
+  assert.match(build, /webAuthEnabled: ' \\+ JSON\\.stringify\\(environment === 'staging'\\)/);
+});
+
 test("install affordances are Telegram-aware, dismissible and offline-explicit", () => {
   const source = readFileSync(resolve(root, "js/pwa-lite.js"), "utf8");
   assert.match(source, /telegram\.platform\s*!==\s*'unknown'/);
