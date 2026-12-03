@@ -12,7 +12,7 @@ export function buildStagingFrontend({
   return buildSite({
     outputDir,
     environment: 'staging',
-    apiOrigin: STAGING_FRONTEND_ORIGIN,
+    apiOrigin: STAGING_API_ORIGIN,
     buildVersion
   });
 }
