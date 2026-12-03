@@ -103,3 +103,29 @@ test("invalid future-completed records are excluded from report counts", () => {
   assert.equal(result.adherence, null);
   assert.equal(result.effects.length, 0);
 });
+
+
+test("empty diary rows are not emitted as journal days", () => {
+  const result = prepareDoctorReportData({
+    peptides: [],
+    injections: [],
+    diary: [{ date: "2026-05-02", weight: "", sleep: "", mood: "", symptom: "" }]
+  }, { from: "2026-05-02", to: "2026-05-02", tz: "UTC", now });
+  assert.equal(result.days.length, 0);
+  assert.equal(result.diary.length, 0);
+});
+
+test("effects from non-completed injections are not counted as side effects", () => {
+  const result = prepareDoctorReportData({
+    peptides: [],
+    injections: [{
+      id: "pending",
+      datetimeISO: "2026-05-02T10:00:00Z",
+      status: "pending",
+      effects: ["Тошнота"]
+    }],
+    diary: []
+  }, { from: "2026-05-02", to: "2026-05-02", tz: "UTC", now });
+  assert.equal(result.effects.length, 0);
+  assert.equal(result.days[0].effects.length, 0);
+});
