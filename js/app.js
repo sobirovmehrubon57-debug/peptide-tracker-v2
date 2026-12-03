@@ -431,7 +431,7 @@ function openModal(id, trigger){
   if (sheet) sheet.setAttribute('tabindex','-1');
   const first = modal.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])');
   (first || sheet || modal).focus();
-  if (TG && TG.BackButton){ TG.BackButton.show(); TG.BackButton.onClick(closeTopModal); }
+  if (isTG && TG.BackButton){ TG.BackButton.show(); TG.BackButton.onClick(closeTopModal); }
 }
 function closeModal(el){
   if (!el) return;
@@ -440,7 +440,7 @@ function closeModal(el){
   if (!document.querySelector('.modal.open')) unlockPageScrollAfterModal();
   if (el.id === 'mInj' && isTG && TG.MainButton) TG.MainButton.hide();
   if (isTG && TG.MainButton) TG.MainButton.offClick(saveInjection);
-  if (TG && TG.BackButton){ TG.BackButton.offClick(closeTopModal); TG.BackButton.hide(); }
+  if (isTG && TG.BackButton){ TG.BackButton.offClick(closeTopModal); TG.BackButton.hide(); }
   const triggerToRestore = lastModalTrigger;
   const triggerLabelToRestore = lastModalTriggerLabel;
   lastModalTrigger = null;
