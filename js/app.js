@@ -2460,6 +2460,7 @@ const runtimeApiOrigin = (() => {
   }
 })();
 const API_SYNC_URL = runtimeApiOrigin ? runtimeApiOrigin + '/api/v1/sync' : '';
+const API_WEB_AUTH_URL = runtimeApiOrigin ? runtimeApiOrigin + '/api/v1/web-auth' : '';
 const API_ANALYTICS_URL = runtimeApiOrigin ? runtimeApiOrigin + '/api/v1/analytics/event' : '';
 const API_ADMIN_OVERVIEW_URL = runtimeApiOrigin ? runtimeApiOrigin + '/api/v1/admin/overview' : '';
 const ANALYTICS_SCREEN_EVENTS = { today:'screen_today', history:'screen_history', peptides:'screen_catalog', chart:'screen_chart', vials:'screen_inventory' };
@@ -2966,7 +2967,7 @@ function setSyncStatus(state, message){
   syncServerState = state;
   const el=document.getElementById('syncStatus');
   if(el){
-    const labels={checking:'◌ Проверка синхронизации…',syncing:'↻ Синхронизация…',synced:'✓ Данные синхронизированы с сервером',error:'! Нет связи с сервером — данные сохранены на устройстве',paused:'! Синхронизация приостановлена',local:'Локальный режим — откройте приложение через Telegram'};
+    const labels={checking:'◌ Проверка синхронизации…',syncing:'↻ Синхронизация…',synced:'✓ Данные синхронизированы с сервером',error:'! Нет связи с сервером — данные сохранены на устройстве',paused:'! Синхронизация приостановлена',local:'Локальный режим — подключите веб-версию через бота'};
     el.dataset.state=state; el.textContent=message||labels[state]||labels.checking;
   }
   renderSyncDiagnostics();
@@ -2982,8 +2983,9 @@ function rememberServerSync(revision, hash){
 }
 async function serverRequest(method, body){
   if (!API_SYNC_URL) throw new Error('server_api_not_configured');
-  const headers = { Authorization: 'tma ' + TG.initData };
-  const options = { method, headers, cache: 'no-store' };
+  const headers = {};
+  const options = { method, headers, cache: 'no-store', credentials: isTG ? 'omit' : 'include' };
+  if (isTG && TG && TG.initData) headers.Authorization = 'tma ' + TG.initData;
   if (body) {
     headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(body);
@@ -3065,7 +3067,7 @@ function reportServerSyncError(error){
   if (error && error.status === 401) {
     serverSyncPaused = true;
     setSyncStatus("paused");
-    toast('Telegram не подтвердил вход. Закройте и заново откройте Mini App из бота.');
+    toast(isTG ? 'Telegram не подтвердил вход. Закройте и заново откройте Mini App из бота.' : 'Сессия веб-версии завершилась. Подключите её повторно через бота.');
     return;
   }
   setSyncStatus("error");
@@ -3153,7 +3155,9 @@ async function initializeServerSync(){
   }
 }
 async function initializeServerSyncFlow(){
-  if (!isTG || !TG.initData || typeof fetch !== 'function' || !crypto || !crypto.subtle) { setSyncStatus("local"); return; }
+  const webSession = !isTG && window.PT_WEB_AUTH_READY ? await window.PT_WEB_AUTH_READY : false;
+  if ((!isTG || !TG.initData) && !webSession) { setSyncStatus("local"); return; }
+  if (typeof fetch !== 'function' || !crypto || !crypto.subtle) { setSyncStatus("local"); return; }
   setSyncStatus("checking");
   let remote;
   try {
@@ -3332,8 +3336,8 @@ async function retrySyncNow(){
     return;
   }
   await checkServerHealth();
-  if (!isTG || !TG.initData) {
-    toast('Проверка завершена. Синхронизация аккаунта доступна при открытии Mini App через Telegram.');
+  if ((!isTG || !TG.initData) && !window.PT_WEB_SESSION) {
+    toast('Подключите веб-версию через кнопку в Telegram-боте, чтобы включить облачную синхронизацию.');
     return;
   }
   if (syncServerFailureType === 'auth') {
@@ -5151,7 +5155,7 @@ $('#btnAddToday').onclick = () => openInjection();
 $('#overdueBanner').onclick = () => { overdueOnly = true; setHistRange('all'); $('#histFilter').value = ''; show('history'); };
 renderAll();
 renderBadge();
-setSyncStatus(isTG ? "checking" : "local");
+setSyncStatus(isTG || window.PT_WEB_SESSION ? "checking" : "local");
 function openCompoundDeepLink(){
   const params = new URLSearchParams(window.location.search);
   const fromQuery = params.get('compound');
@@ -5166,7 +5170,7 @@ checkReminders();
 trackAnalyticsEvent('app_open');
 trackAnalyticsEvent('screen_today');
 const initialTelegramRestore = !localStorage.getItem(LS.i) ? cloudRestore(true) : Promise.resolve(false);
-initialTelegramRestore.then(() => initializeServerSync()).then(() => probeAdminAccess());
+initialTelegramRestore.then(() => initializeServerSync()).then(() => { renderBadge(); return probeAdminAccess(); });
 $('#btnCloudRestore').onclick = () => cloudRestore(false);
 $('#btnSyncRetry').onclick = retrySyncNow;
 if (settings.pinHash) lockShow('unlock');
