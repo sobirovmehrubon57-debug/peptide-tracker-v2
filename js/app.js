@@ -5187,6 +5187,8 @@ $('#btnWebLogout').onclick = async () => {
   try {
     const response = await fetch(runtimeApiOrigin + '/api/v1/web-auth/logout', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
       credentials: 'include',
       cache: 'no-store'
     });
