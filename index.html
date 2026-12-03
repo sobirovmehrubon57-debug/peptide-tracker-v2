@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0f1115">
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
@@ -36,7 +37,7 @@
   <div class="pwa-tools-copy">
     <strong>Peptide Tracker</strong>
     <p id="pwaIosHelp" class="muted small" hidden>Чтобы установить: 1. Нажмите «Поделиться» в Safari. 2. Выберите «На экран Домой». 3. Нажмите «Добавить».</p>
-    <p class="muted small pwa-telegram-note">Для полного режима откройте приложение в браузере. Вне Telegram вход и облачная синхронизация по-прежнему недоступны.</p>
+    <p class="muted small pwa-telegram-note">Для полного режима откройте приложение в браузере. Чтобы подключить существующие данные, нажмите «Подключить веб-версию» в боте и откройте полученную ссылку.</p>
   </div>
   <div class="pwa-tools-actions">
     <button id="pwaInstallButton" class="btn btn-primary" type="button" hidden>Установить</button>
@@ -881,7 +882,8 @@
 <script src="./js/diary-journal.js?v=20261201-safe-journal-v1"></script>
 <script src="./js/remote-erasure.js?v=20261130-data-erasure-v2"></script>
 <script src="./js/sync-diagnostics.js?v=20261130-save-status-language-v2"></script>
-<script src="./js/app.js?v=20261201-wellbeing-journal-v1"></script>
+<script src="./js/web-auth.js?v=20261203-telegram-handoff-v1"></script>
+<script src="./js/app.js?v=20261203-web-handoff-v1"></script>
 <script type="module" src="./js/syringe-app.mjs?v=20261201-syringe-v3"></script>
 <script type="module" src="./js/report-pdf-loader.mjs?v=20261203-real-pdf-v1"></script>
 <script src="./js/report-export.js?v=20261203-real-pdf-v1"></script>
