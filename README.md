@@ -55,7 +55,7 @@ Then open http://localhost:8000.
 Requires Node.js 22 or newer:
 
     node scripts/validate.mjs
-    node --test scripts/catalog.test.mjs scripts/catalog-schema.test.mjs scripts/device-inventory.test.mjs scripts/catalog-enhancements.test.mjs scripts/cache-bust.test.mjs
+    node --test scripts/catalog.test.mjs scripts/catalog-schema.test.mjs scripts/device-inventory.test.mjs scripts/catalog-enhancements.test.mjs scripts/catalog-discovery.test.mjs scripts/cache-bust.test.mjs
     npm run test:math
     npx --yes eslint@10.16.0 --config eslint.config.mjs "js/**/*.js" "scripts/**/*.mjs"
 
