@@ -9,7 +9,7 @@ async function boot({ hash = "", telegramInitData = "", fetchImpl }) {
   const calls = [];
   const location = { hash, pathname: "/index.html", search: "?source=bot" };
   const window = {
-    PT_RUNTIME_CONFIG: { apiOrigin: "https://frontend.example" },
+    PT_RUNTIME_CONFIG: { apiOrigin: "https://frontend.example", webAuthEnabled: true },
     location,
     Telegram: { WebApp: { initData: telegramInitData } },
     history: {
@@ -74,4 +74,14 @@ test("standalone browser restores an existing session without requiring another 
   assert.equal(result.authenticated, true);
   assert.equal(result.calls.length, 1);
   assert.equal(result.calls[0].url, "https://frontend.example/api/v1/web-auth/session");
+});
+
+test("production build with web handoff disabled makes no auth network requests", async () => {
+  const result = await boot({
+    hash: "#pt_ticket=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG",
+    fetchImpl: async () => { throw new Error("disabled handoff must not call API"); }
+  });
+  result.window.PT_RUNTIME_CONFIG.webAuthEnabled = false;
+  assert.equal(result.authenticated, false);
+  assert.equal(result.calls.length, 0);
 });
