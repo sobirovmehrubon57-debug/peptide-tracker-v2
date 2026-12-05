@@ -127,6 +127,21 @@ test("2025 thymosin alpha-1 evidence and repaired official source links stay cur
   }
 });
 
+test("Infigratinib status reflects Phase III results and FDA Priority Review, not approval", () => {
+  const item = records.find(record => record.id === "d31");
+  assert.ok(item);
+  assert.equal(item.catalogStatus, "regulatory_review");
+  assert.equal(item.sourceUrl, "https://jrct.mhlw.go.jp/en-latest-detail/jRCT2031240562");
+  assert.match(item.regulatoryStatus, /PDUFA — 04\.02\.2027/);
+  assert.match(item.regulatoryStatus, /одобрения.*ещё нет/i);
+  assert.match(education.entries.d31.evidence, /\+1\.74 см\/год/);
+  assert.ok(education.entries.d31.sources.some(source => source.url === "https://pubmed.ncbi.nlm.nih.gov/42370681/"));
+  assert.ok(education.entries.d31.sources.some(source => source.url.includes("FDA-Acceptance-and-Priority-Review")));
+  assert.ok(education.entries.d58.sources.some(source => source.url === "https://www.hpra.ie/find-a-medicine/for-human-use/authorised-medicines/details/39651"));
+  assert.ok(education.entries.d58.sources.some(source => source.url.includes("lanreotide-list-nationally-authorised-medicinal-products")));
+  assert.doesNotMatch(education.entries.user_lemon_bottle.safety, /swissmedic\.ch/i);
+});
+
 test("catalogue and PK source links are HTTPS and PK graphs require validated human evidence", () => {
   for (const item of records) {
     for (const source of item.sources || []) {
