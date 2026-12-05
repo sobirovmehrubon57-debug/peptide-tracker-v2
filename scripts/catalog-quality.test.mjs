@@ -110,6 +110,23 @@ test("Epitalon evidence separates synthetic AEDG, Epithalamin and absent human P
   assert.ok(education.entries.d12.sources.some(source => source.url === "https://www.fda.gov/media/193345/download#page=36"));
 });
 
+test("2025 thymosin alpha-1 evidence and repaired official source links stay current", () => {
+  const thymalfasin = records.find(record => record.id === "d13");
+  assert.ok(thymalfasin);
+  assert.doesNotMatch(thymalfasin.regulatoryStatus, /35\s*\+/i);
+  assert.match(education.entries.d13.evidence, /HR 0\.97/);
+  assert.match(education.entries.d13.evidence, /p=0\.82/);
+  assert.ok(education.entries.d13.sources.some(source => source.url === "https://www.bmj.com/content/389/bmj.r1098"));
+  const infigratinib = records.find(record => record.id === "d31");
+  assert.equal(infigratinib.sourceUrl, "https://jrct.mhlw.go.jp/en-latest-detail/jRCT2031240562");
+  assert.ok(education.entries.d48.sources.some(source => source.url === "https://www.accessdata.fda.gov/drugsatfda_docs/nda/2025/215244Orig1s000IntegratedR.pdf"));
+  assert.ok(education.entries.user_lemon_bottle.sources.some(source => source.url === "https://tukes.fi/en/-/fimea-and-tukes-warn-against-the-lemon-bottle-product-intended-for-dissolving-fat"));
+  for (const id of ["user_glow", "user_klow", "user_bpc_tb500_combo"]) {
+    assert.match(education.entries[id].safety, /30\.10\.2026/);
+    assert.doesNotMatch(education.entries[id].safety, /draft/i);
+  }
+});
+
 test("catalogue and PK source links are HTTPS and PK graphs require validated human evidence", () => {
   for (const item of records) {
     for (const source of item.sources || []) {
