@@ -1302,6 +1302,19 @@
     }
   });
 
+  const OFFICIAL_LABEL_SOURCES = {
+    d14: [['DailyMed: Egrifta SV (tesamorelin), updated 29 Jul 2026', 'https://dailymed-beta.nlm.nih.gov/dailymed/drugInfo.cfm?setid=3d783378-b02d-4f19-99dd-0fc91a042224'], ['FDA: Egrifta WR prescribing information', 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/022505s020lbl.pdf']],
+    d18: [['DailyMed: Mounjaro (tirzepatide), updated 16 Nov 2026', 'https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=d2d7da5d-ad07-4228-955f-cf7e355c8cc0'], ['DailyMed: Zepbound (tirzepatide), updated 16 Nov 2026', 'https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=487cd7e7-434c-4925-99fa-aa80b1cc776b']],
+    d20: [['DailyMed: Wegovy (semaglutide), updated 18 Jun 2026', 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ee06186f-2aa3-4990-a760-757579d8f77b'], ['FDA: Wegovy 2026 prescribing information', 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/215256s033lbl.pdf']]
+  };
+  Object.entries(OFFICIAL_LABEL_SOURCES).forEach(([id, sources]) => {
+    const entry = E[id];
+    if (!entry) throw new Error('Official label source target missing: ' + id);
+    sources.forEach(([label, url]) => {
+      if (!(entry.sources || []).some(source => source.url === url)) entry.sources.push({ label, url });
+    });
+  });
+
   const ids = Object.keys(E);
   function summarize(id) {
     const info = E[id];
