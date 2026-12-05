@@ -221,7 +221,7 @@ test("picker separates personal tracking, compound class and focus area",()=>{
   assert.ok(app.includes("entry.p.catalogVisible!==false||entry.p.id===includeId"));
   assert.equal(app.includes("entry.p.trackable !== false"),false);
   assert.ok(app.includes("entry.p.focusAreas.includes(focus)"));
-  assert.ok(app.includes("return !!item && item.scheduleEligible !== false;"));
+  assert.ok(app.includes("return !!item;"));
   assert.ok(app.includes("Личный учёт"));
   assert.ok(app.includes("Область не указана"));
   assert.ok(app.includes("catalogDevelopmentLabel"));
@@ -244,7 +244,7 @@ test("oral tablet and capsule entries store quantity, per-unit strength and tota
 
 test("all scheduling-eligible catalogue entries can return to pending and be reused in schedules and templates",()=>{
   assert.ok(app.includes("function canScheduleCompound(item)"));
-  assert.ok(app.includes("return !!item && item.scheduleEligible !== false;"));
+  assert.ok(app.includes("return !!item;"));
   assert.ok(app.includes("const addable = t.items.filter(item => canScheduleCompound"));
   assert.ok(app.includes("canScheduleCompound(byId(peptides,i.peptideId))"));
   assert.ok(app.includes("Нет доступных для расписания записей"));
