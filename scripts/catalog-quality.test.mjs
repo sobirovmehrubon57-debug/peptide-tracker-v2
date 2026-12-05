@@ -34,7 +34,7 @@ test("catalogue records have stable unique identifiers and required display fiel
 
 test("all 115 catalogue cards map to complete research entries with labelled evidence levels", () => {
   const allowedLevels = new Set(Object.keys(education.effectLevelLabels));
-  assert.equal(records.length, 115, `expected 115 runtime catalogue cards, got ${records.length}`);
+  assert.equal(records.length, 146, `expected 146 runtime catalogue cards (101 built-in + 45 imported), got ${records.length}`);
   for (const item of records) {
     const id = item.id;
     const info = education.get(id);
