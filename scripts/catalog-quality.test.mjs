@@ -67,6 +67,17 @@ test("approved tesamorelin, tirzepatide and semaglutide records cite current pro
   }
 });
 
+test("BPC-157 and TB-500 summaries preserve compound-specific 2026 evidence limits", () => {
+  const bpc = education.entries.d1;
+  assert.match(bpc.evidence, /n=30/);
+  assert.match(bpc.evidence, /очень низкая/i);
+  assert.ok(bpc.sources.some(source => source.url === "https://pubmed.ncbi.nlm.nih.gov/42885452/"));
+  const tb500 = education.entries.d2;
+  assert.match(tb500.evidence, /одну прямую работу с TB-500/i);
+  assert.ok(tb500.sources.some(source => source.url === "https://doi.org/10.3390/app16126202"));
+  assert.ok(tb500.sources.some(source => source.url === "https://pubmed.ncbi.nlm.nih.gov/42937313/"));
+});
+
 test("catalogue and PK source links are HTTPS and PK graphs require validated human evidence", () => {
   for (const item of records) {
     for (const source of item.sources || []) {
