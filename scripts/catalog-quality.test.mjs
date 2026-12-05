@@ -100,7 +100,7 @@ test("HHS 503A interim policy is represented only for its six exact catalogue su
     const item = records.find(record => record.id === id);
     assert.ok(item, `missing HHS policy catalogue record ${id}`);
     assert.match(item.regulatoryStatus, /HHS/);
-    assert.match(item.regulatoryStatus, /не одобр|не FDA approval|not FDA-approved/i);
+    assert.match(item.regulatoryStatus, /не одобр|не FDA(?:\/EMA)? approval|not FDA-approved/i);
     const entry = education.entries[id];
     assert.ok(entry && entry.sources.some(source => source.url === policyUrl), `HHS source missing for ${id}`);
   }
