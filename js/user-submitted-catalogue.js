@@ -471,20 +471,20 @@
     curationNote: 'Удалено неподтверждённое числовое 125 ч; новый первичный Phase 1 источник подтверждает PK study, но доступная аннотация не сообщает t½.'
   });
   curateRecord('d56', {
-    catalogStatus: 'approved',
-    regulatoryStatus: 'Одобрен NMPA в Китае для управления массой тела (2025) и сахарного диабета 2 типа (2025); FDA/EMA одобрение не заявляется.',
+    catalogStatus: 'jurisdiction_dependent',
+    regulatoryStatus: 'Mazdutide получил NMPA approval в Китае в июне 2025 для контроля массы тела; позднее получил китайское показание для диабета 2 типа. FDA/EMA approval не установлено. Китайская регистрация не переносится на другие страны.',
     target: 'GLP-1R and glucagon receptor (GCGR)',
     mechanism: 'Двойной агонист GLP-1R/GCGR.',
     route: 'subcutaneous',
     halfLifeHours: 192, halfLifeRangeHours: null, pkEvidence: 'human_study',
     sourceUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12515780/',
     sourceLabel: 'High-dose Phase 1 human study, 2025',
-    pkDetails: { human: pk('reported', '~192 ч (~8 суток) в Phase 1 исследовании 16 mg SC; label-derived 196.3 ч не подменяется этим значением.', 'SC', 'Число относится к исследованной дозовой когорте/форме Phase 1. Регуляторное одобрение в этом поле означает только Китай и конкретные показания.', {
+    pkDetails: { human: pk('reported', '~192 ч (~8 суток) в Phase 1 исследовании 16 mg SC; label-derived 196.3 ч не подменяется этим значением.', 'SC', 'Число относится к исследованной дозовой когорте/форме Phase 1. Китайская регистрация относится только к конкретному продукту и показаниям; FDA/EMA approval не установлено.', {
       sourceUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12515780/',
       confidence: 'moderate', confidenceLabel: 'Умеренный: опубликованное исследование у людей',
       population: 'Phase 1; 32 participants, PK analysis in 21', graphEligible: true, halfLifeType: 'terminal'
     }), nonclinical: [] },
-    curationNote: 'Исправлен статус clinical на approved только для Китая; число 192 ч остаётся привязано к первичному Phase 1, не выдается за label.'
+    curationNote: 'Статус изменён на jurisdiction_dependent: китайская регистрация не переносится на другие страны; число 192 ч остаётся привязано к первичному Phase 1, не выдаётся за label.'
   });
 
   // ACE-031: discontinued clinical candidate, but direct human SC PK is published.
