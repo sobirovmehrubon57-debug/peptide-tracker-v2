@@ -205,7 +205,9 @@ test("Mazdutide national approvals and Phase III obesity/T2D results are jurisdi
   const item = records.find(record => record.id === "d56");
   assert.ok(item);
   assert.equal(item.catalogStatus, "jurisdiction_dependent");
-  assert.deepEqual(item.halfLifeRangeHours, [150.9, 403.5]);
+  assert.equal(item.halfLifeHours, 192, 'the curated 2025 Phase 1 human terminal value is the active record');
+  assert.equal(item.halfLifeRangeHours, undefined, 'the superseded Phase 1b cohort range must not override the curated Phase 1 record');
+  assert.match(item.pkDetails.human.halfLifeText, /~192 ч/);
   assert.match(education.entries.d56.evidence, /610 китайских взрослых/);
   assert.match(education.entries.d56.evidence, /−14\.01%/);
   assert.match(education.entries.d56.evidence, /−16\.65%/);
@@ -267,6 +269,59 @@ test("catalogue search resolves Russian aliases, brand names and compact identif
   assert.ok(context.PT_CATALOG_UX.searchScore(exenatide, "Byetta") > 0);
   assert.ok(context.PT_CATALOG_UX.searchScore(exenatide, "эксенатид") > 0);
   assert.ok(context.PT_CATALOG_UX.searchScore(knt, "KNT0919") > 0);
+});
+
+test("imported records are assigned to source-grounded mechanistic subgroups where identity is clear", () => {
+  const expected = {
+    user_ace_031: "myostatin_activin",
+    user_aicar: "metabolic_enzyme",
+    user_bam15: "mitochondrial",
+    user_cerebrolysin: "neuroactive_peptides",
+    user_des_1_3_igf1: "igf_growth",
+    user_foxo4_dri: "cellular_senescence",
+    user_gonadorelin: "reproductive",
+    user_matrixyl: "extracellular_matrix",
+    user_melanotan_1: "melanocortin",
+    user_slu_pp_332: "nuclear_receptor_metabolism",
+    user_snap_8: "neurotransmitter_release",
+    user_tesofensine: "monoamine_transport",
+    user_thymalin: "immunomodulatory",
+    user_vip: "neuroactive_peptides",
+    user_bpc_tb500_combo: "combinations"
+  };
+  for (const [id, actionClass] of Object.entries(expected)) {
+    const item = records.find(record => record.id === id);
+    assert.ok(item, `missing imported record ${id}`);
+    assert.equal(item.actionClass, actionClass, `wrong subgroup for ${id}`);
+    assert.ok(catalog.ACTION_CLASSES[item.actionClass], `subgroup label missing for ${id}`);
+  }
+  for (const item of records.filter(record => record.recordOrigin === "user_submitted")) {
+    assert.ok(item.actionClass && catalog.ACTION_CLASSES[item.actionClass], `subgroup missing for ${item.id}`);
+    assert.ok(item.actionClassLabel, `subgroup label missing for ${item.id}`);
+  }
+});
+
+test("catalogue quick filters and regulatory status labels cover AAS and jurisdiction-specific records", () => {
+  const app = readFileSync(resolve(root, "js/app.js"), "utf8");
+  const html = readFileSync(resolve(root, "index.html"), "utf8");
+  assert.match(app, /value:'steroid', label:'ААС \/ стероиды'/);
+  assert.match(html, /option value="jurisdiction_dependent"/);
+  assert.match(html, /option value="regulatory_review"/);
+  assert.match(html, /option value="topical"/);
+  for (const status of ["jurisdiction_dependent", "regulatory_review", "topical"]) {
+    assert.ok(app.includes(status + ":"), `status label missing for ${status}`);
+  }
+  assert.match(app, /const groupedByAction = actionClass === 'all' && !q && !catalogFavoritesOnly/);
+});
+
+test("catalogue search also resolves compound composition, type labels and mechanistic subgroups", () => {
+  const cortagen = records.find(item => item.id === "user_cortagen");
+  const mazdutide = records.find(item => item.id === "d56");
+  const anabolic = records.find(item => item.id === "d73");
+  assert.ok(cortagen && mazdutide && anabolic);
+  assert.ok(context.PT_CATALOG_UX.searchScore(cortagen, "AEDP") > 0);
+  assert.ok(context.PT_CATALOG_UX.searchScore(mazdutide, "инкретиновая") > 0);
+  assert.ok(context.PT_CATALOG_UX.searchScore(anabolic, "анаболический") > 0);
 });
 
 test("research summaries distinguish human, animal and cell evidence without inventing study counts", () => {
