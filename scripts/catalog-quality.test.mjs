@@ -157,6 +157,19 @@ test("AOD-9604, LL-37 and growth-axis analogues are separated by exact human evi
   assert.ok(education.entries.d43.sources.some(source => source.url === "https://pubmed.ncbi.nlm.nih.gov/25322757/"));
   assert.match(education.entries.d44.evidence, /не выявлено опубликованных клинических исследований/i);
   assert.match(education.entries.d45.evidence, /human clinical studies PEG-MGF не выявлены/i);
+  const exactSources = {
+    d41: "https://www.fda.gov/media/183891/download#page=105",
+    d42: "https://pubmed.ncbi.nlm.nih.gov/34687253/",
+    d43: "https://pubmed.ncbi.nlm.nih.gov/25322757/",
+    d44: "https://pubmed.ncbi.nlm.nih.gov/42395176/",
+    d45: "https://pubmed.ncbi.nlm.nih.gov/42395176/"
+  };
+  for (const [id, sourceUrl] of Object.entries(exactSources)) {
+    const item = records.find(record => record.id === id);
+    assert.ok(item);
+    assert.equal(item.sourceUrl, sourceUrl);
+    assert.doesNotMatch(item.sourceUrl, /\?term=/);
+  }
   for (const id of ["d44", "d45"]) {
     const item = records.find(record => record.id === id);
     assert.ok(item);
