@@ -242,7 +242,7 @@ test("oral tablet and capsule entries store quantity, per-unit strength and tota
 });
 
 
-test("all visible catalogue entries can return to pending and be reused in schedules and templates",()=>{
+test("all scheduling-eligible catalogue entries can return to pending and be reused in schedules and templates",()=>{
   assert.ok(app.includes("function canScheduleCompound(item)"));
   assert.ok(app.includes("return !!item;"));
   assert.ok(app.includes("const addable = t.items.filter(item => canScheduleCompound"));

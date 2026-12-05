@@ -83,7 +83,7 @@ const DEFAULT_PEPTIDES = [
   pros:['Доказанная эффективность'],
   cons:['ЖКТ-побочки','Усталость'],
   notes:'Агонист GLP-1 (Ozempic/Wegovy). Период полувыведения около недели — равновесная концентрация достигается за 4–5 недель.'},
- {id:'d21', name:'Testosterone Enanthate', halfLifeHours:120, unit:'мг', isCustom:false,
+ {id:'d21', name:'Testosterone Enanthate', catalogType:'steroid', catalogStatus:'research', catalogVisible:true, catalogFeatured:true, aliases:['Testosterone enanthate','тестостерона энантат','тест энантат'], target:'Андрогенный рецептор (AR)', mechanism:'Эфир тестостерона; после гидролиза высвобождает тестостерон.', route:'intramuscular', halfLifeHours:null, unit:'мг', pkEvidence:'not_used', trackable:true, doseDefault:false, regulatoryStatus:'Инъекционная рецептурная форма в отдельных странах; текущие показания и доступность зависят от юрисдикции.', sourceUrl:'https://pubmed.ncbi.nlm.nih.gov/?term=testosterone+enanthate+human+clinical+pharmacology', sourceLabel:'PubMed — testosterone enanthate', pkDetails:{human:{status:'not_established',halfLifeText:'Не используется в PK-графике: совместимая человеческая модель для этой формы не добавлена.',graphEligible:false},nonclinical:[]},
   pros:['Рост мышц'],
   cons:['Подавление ГСПГ'],
   notes:'Эфиры тестостерона действуют долго, концентрация в крови — накопительная. Не пептид: добавлен для отслеживания инъекций.'}
@@ -120,6 +120,1722 @@ const DEFAULT_COMPOUNDS = [
  {id:'d46',name:'Pemigatinib',catalogType:'small_molecule',catalogStatus:'approved',regulatoryStatus:'Одобрен FDA/EMA для определённых взрослых пациентов с FGFR2 fusion/rearrangement-положительной холангиокарциномой; это не FGFR3-селективный препарат.',aliases:['Pemazyre','пемигатиниб','INCB054828'],target:'FGFR1, FGFR2, FGFR3',mechanism:'Пероральный ингибитор FGFR1–3 с клинически значимой активностью преимущественно по FGFR2',route:'oral',unit:'мг',halfLifeHours:15.4,pkEvidence:'label',absorptionLagHours:1.5,trackable:true,sourceUrl:'https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/213736s009lbl.pdf',sourceLabel:'FDA label PEMAZYRE'},
  {id:'d47',name:'Futibatinib',catalogType:'small_molecule',catalogStatus:'approved',regulatoryStatus:'Одобрен FDA для определённых взрослых пациентов с FGFR2 fusion/rearrangement-положительной холангиокарциномой; не является FGFR3-селективным препаратом.',aliases:['Lytgobi','футибатиниб','TAS-120'],target:'FGFR1, FGFR2, FGFR3, FGFR4',mechanism:'Ковалентный необратимый ингибитор FGFR1–4',route:'oral',unit:'мг',halfLifeHours:null,pkEvidence:'not_used',trackable:true,sourceUrl:'https://www.accessdata.fda.gov/drugsatfda_docs/label/2022/214801s000lbl.pdf',sourceLabel:'FDA label LYTGOBI'}
 ];
+const AAS_GH_RECORDS = [
+  {
+    "id": "d102",
+    "name": "Testosterone Cypionate",
+    "catalogType": "steroid",
+    "catalogStatus": "approved",
+    "catalogVisible": true,
+    "catalogFeatured": true,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Инъекционная лекарственная форма имеет одобренные медицинские показания в отдельных странах. Американская инструкция описывает заместительную терапию при подтверждённом дефиците тестостерона; показания и доступность зависят от страны.",
+    "aliases": [
+      "Depo-Testosterone",
+      "testosterone cypionate",
+      "тестостерона ципионат",
+      "тест ципионат"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Эфир тестостерона; после гидролиза высвобождает тестостерон.",
+    "route": "intramuscular",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://www.accessdata.fda.gov/drugsatfda_docs/label/2023/216318Orig1s000lbl.pdf",
+    "sourceLabel": "FDA label — testosterone cypionate",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Testosterone%20Cypionate"
+      },
+      {
+        "label": "FDA — инструкция testosterone cypionate",
+        "url": "https://www.accessdata.fda.gov/drugsatfda_docs/label/2023/216318Orig1s000lbl.pdf"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d103",
+    "name": "Testosterone Propionate",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Историческая инъекционная форма тестостерона; регистрация, наличие и утверждённые показания зависят от страны и конкретного продукта.",
+    "aliases": [
+      "Testoviron",
+      "testosterone propionate",
+      "тестостерона пропионат",
+      "тест пропионат"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Короткий эфир тестостерона; фармакология зависит от конкретной эфирной формы.",
+    "route": "intramuscular",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Testosterone%20Propionate%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Testosterone%20Propionate"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d73",
+    "name": "Testosterone Undecanoate (injectable)",
+    "catalogType": "steroid",
+    "catalogStatus": "approved",
+    "catalogVisible": true,
+    "catalogFeatured": true,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Длительно действующая инъекционная форма имеет одобренные показания для заместительной терапии в ряде стран. Не смешивать с пероральным тестостерона ундеканоатом: это отдельная лекарственная форма.",
+    "aliases": [
+      "Nebido",
+      "Aveed",
+      "Reandron",
+      "testosterone undecanoate injection",
+      "тестостерона ундеканоат",
+      "тест ундеканоат"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Эфир тестостерона; инъекционная депо-форма. PK этой формы не используется в журнале без отдельной проверенной модели.",
+    "route": "intramuscular",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Testosterone%20Undecanoate%20(injectable)%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Testosterone%20Undecanoate%20(injectable)"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d74",
+    "name": "Nandrolone Decanoate",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": true,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Историческая рецептурная форма, применявшаяся при отдельных медицинских показаниях в некоторых странах. Текущая регистрация и доступность не универсальны.",
+    "aliases": [
+      "Deca-Durabolin",
+      "Deca",
+      "nandrolone decanoate",
+      "нандролона деканоат",
+      "дека"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Эфир нандролона; синтетический анаболический андрогенный стероид.",
+    "route": "intramuscular",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Nandrolone%20Decanoate%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Nandrolone%20Decanoate"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d75",
+    "name": "Nandrolone Phenylpropionate",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Историческая инъекционная эфирная форма нандролона; современный статус и наличие зависят от страны.",
+    "aliases": [
+      "NPP",
+      "Durabolin",
+      "nandrolone phenylpropionate",
+      "нандролона фенилпропионат"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Эфир нандролона; отдельная молекулярная форма, не взаимозаменяемая по PK с деканоатом.",
+    "route": "intramuscular",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Nandrolone%20Phenylpropionate%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Nandrolone%20Phenylpropionate"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d76",
+    "name": "Boldenone Undecylenate",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": true,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Вещество известно прежде всего как ветеринарный препарат. Не является одобренным человеческим лекарством в США; ветеринарная регистрация не означает безопасность для человека.",
+    "aliases": [
+      "Equipoise",
+      "Boldenone",
+      "EQ",
+      "болденона ундециленат",
+      "болденон"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Синтетический андрогенный стероид; исторически используется в ветеринарных продуктах.",
+    "route": "intramuscular",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Boldenone%20Undecylenate%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Boldenone%20Undecylenate"
+      },
+      {
+        "label": "Zoetis — ветеринарная информация Equipoise",
+        "url": "https://www.zoetisus.com/content/_assets/docs/vmips/safety-data-sheets/equipoise.pdf"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d77",
+    "name": "Trenbolone Acetate",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": true,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Официальные продукты с тренболоном описаны FDA как импланты для животных, выращиваемых на мясо. Одобренной человеческой лекарственной формы нет; поле пути используется только для журнала фактически внесённой пользователем записи.",
+    "aliases": [
+      "Finaplix",
+      "trenbolone acetate",
+      "тренболона ацетат",
+      "трен ацетат",
+      "ацетат тренболона"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Синтетический андрогенный стероид. Данные ветеринарных имплантов не доказывают безопасность или эффективность у людей.",
+    "route": "intramuscular",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://www.fda.gov/animal-veterinary/product-safety-information/steroid-hormone-implants-used-growth-food-producing-animals",
+    "sourceLabel": "FDA — steroid hormone implants for food-producing animals",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Trenbolone%20Acetate"
+      },
+      {
+        "label": "FDA — ветеринарные гормональные импланты",
+        "url": "https://www.fda.gov/animal-veterinary/product-safety-information/steroid-hormone-implants-used-growth-food-producing-animals"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d78",
+    "name": "Trenbolone Enanthate",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Одобренная человеческая лекарственная форма не подтверждена. Коммерческие предложения под этим названием не следует считать свидетельством регистрации, качества или стерильности.",
+    "aliases": [
+      "Tren E",
+      "trenbolone enanthate",
+      "тренболона энантат",
+      "трен энантат"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Исследовательская эфирная форма тренболона; достоверные клинические сведения для человека ограничены.",
+    "route": "intramuscular",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Trenbolone%20Enanthate%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Trenbolone%20Enanthate"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d79",
+    "name": "Trenbolone Hexahydrobenzylcarbonate",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Историческое торговое наименование связано с отдельной эфирной формой тренболона. Наличие или упоминание исторического препарата не подтверждает текущую регистрацию.",
+    "aliases": [
+      "Parabolan",
+      "Hexabolan",
+      "trenbolone cyclohexylmethylcarbonate",
+      "тренболона гексагидробензилкарбонат"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Эфирная форма тренболона; не переносить PK и безопасность других эфиров.",
+    "route": "intramuscular",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Trenbolone%20Hexahydrobenzylcarbonate%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Trenbolone%20Hexahydrobenzylcarbonate"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d80",
+    "name": "Methenolone Enanthate",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": true,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Историческая рецептурная инъекционная форма; текущий регуляторный статус и доступность различаются между странами.",
+    "aliases": [
+      "Primobolan Depot",
+      "Primobolan",
+      "Primo E",
+      "methenolone enanthate",
+      "метенолона энантат",
+      "примоболан депо"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Эфир метенолона, производного дигидротестостерона.",
+    "route": "intramuscular",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Methenolone%20Enanthate%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Methenolone%20Enanthate"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d81",
+    "name": "Methenolone Acetate",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Историческая пероральная форма метенолона; статус и доступность зависят от страны и продукта.",
+    "aliases": [
+      "Primobolan tablets",
+      "Primobolan oral",
+      "methenolone acetate",
+      "метенолона ацетат",
+      "примоболан таблетки"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Пероральная эфирная форма метенолона; не считать эквивалентной инъекционной форме по PK.",
+    "route": "oral",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Methenolone%20Acetate%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Methenolone%20Acetate"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d82",
+    "name": "Drostanolone Propionate",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": true,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Историческая инъекционная форма; широкая доступность под этим названием не подтверждает современную регистрацию или качество продукта.",
+    "aliases": [
+      "Masteron",
+      "Masteril",
+      "drostanolone propionate",
+      "дростанолона пропионат",
+      "мастерон"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Синтетический андроген, производное дигидротестостерона.",
+    "route": "intramuscular",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Drostanolone%20Propionate%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Drostanolone%20Propionate"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d83",
+    "name": "Stanozolol (oral)",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Пероральная лекарственная форма исторически существовала в отдельных странах; регистрационный статус и доступность меняются по рынкам.",
+    "aliases": [
+      "Winstrol tablets",
+      "Stromba",
+      "stanozolol oral",
+      "станозолол таблетки",
+      "станозолол пероральный"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Синтетический производный андрогенный стероид.",
+    "route": "oral",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Stanozolol%20(oral)%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Stanozolol%20(oral)"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d84",
+    "name": "Stanozolol (injectable)",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Инъекционная суспензия описывалась в отдельных лекарственных рынках; наличие продукта не подтверждает действующую регистрацию в конкретной стране.",
+    "aliases": [
+      "Winstrol Depot",
+      "Winstrol injection",
+      "stanozolol injectable",
+      "станозолол инъекционный",
+      "станозолол суспензия"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Синтетический андрогенный стероид; инъекционная и пероральная формы не должны считаться PK-эквивалентными.",
+    "route": "intramuscular",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Stanozolol%20(injectable)%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Stanozolol%20(injectable)"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d85",
+    "name": "Methandienone",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Историческое торговое наименование Dianabol; регистрация и медицинские показания зависят от страны. Не является универсально одобренным препаратом.",
+    "aliases": [
+      "Methandrostenolone",
+      "Dianabol",
+      "D-bol",
+      "метандиенон",
+      "метандростенолон",
+      "метан"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Синтетический пероральный анаболический андрогенный стероид.",
+    "route": "oral",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Methandienone%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Methandienone"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d86",
+    "name": "Oxymetholone",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Исторически применялся по узким медицинским показаниям в отдельных юрисдикциях; актуальную инструкцию и регистрацию необходимо проверять по стране.",
+    "aliases": [
+      "Anadrol",
+      "Anapolon",
+      "oxymetholone",
+      "оксиметолон"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Синтетический пероральный анаболический андрогенный стероид.",
+    "route": "oral",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Oxymetholone%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Oxymetholone"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d87",
+    "name": "Oxandrolone",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Исторически имел лекарственные показания в некоторых странах. Регуляторный статус меняется по юрисдикциям; карточка не означает доступность или рекомендацию.",
+    "aliases": [
+      "Anavar",
+      "Oxandrin",
+      "oxandrolone",
+      "оксандролон"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Синтетический пероральный анаболический андрогенный стероид.",
+    "route": "oral",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Oxandrolone%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Oxandrolone"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d88",
+    "name": "Chlorodehydromethyltestosterone",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Не следует считать зарегистрированным лекарством для самостоятельного применения; источники описывают историческое и допинговое использование.",
+    "aliases": [
+      "Turinabol",
+      "Oral Turinabol",
+      "Tbol",
+      "туринабол",
+      "хлородегидрометилтестостерон"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Синтетический анаболический андрогенный стероид; включён в антидопинговые списки.",
+    "route": "oral",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Chlorodehydromethyltestosterone%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Chlorodehydromethyltestosterone"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d89",
+    "name": "Fluoxymesterone",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": true,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Halotestin — торговое название флуоксиместерона. Историческая рецептурная маркировка и текущая доступность различаются по странам; проверяйте конкретный зарегистрированный препарат.",
+    "aliases": [
+      "Halotestin",
+      "Halo",
+      "Halotest",
+      "Халотест",
+      "флуоксиместерон",
+      "флуоксиместерон таблетки"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Синтетический пероральный андрогенный стероид.",
+    "route": "oral",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Fluoxymesterone%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Fluoxymesterone"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d90",
+    "name": "Methyltestosterone",
+    "catalogType": "steroid",
+    "catalogStatus": "approved",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Имеет/имел регистрационные лекарственные формы для отдельных медицинских показаний в некоторых странах; текущая регистрация и формы зависят от юрисдикции.",
+    "aliases": [
+      "Android",
+      "Testred",
+      "Methitest",
+      "methyltestosterone",
+      "метилтестостерон"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Синтетический производный тестостерона; пероральная/буккальная форма зависит от продукта.",
+    "route": "oral",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Methyltestosterone%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Methyltestosterone"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d91",
+    "name": "Mesterolone",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Рецептурный андроген, зарегистрированный в некоторых странах; не одобрен FDA в США для использования как универсальное средство.",
+    "aliases": [
+      "Proviron",
+      "mesterolone",
+      "местеролон",
+      "провирон"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Пероральный андроген, производное дигидротестостерона.",
+    "route": "oral",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Mesterolone%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Mesterolone"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d92",
+    "name": "Metribolone (Methyltrienolone)",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": true,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Экспериментальное вещество, упоминаемое в антидопинговых справочниках; одобренная человеческая лекарственная форма не подтверждена. Данные для безопасного медицинского применения отсутствуют.",
+    "aliases": [
+      "M-Tren",
+      "M Tren",
+      "Methyl-Tren",
+      "Methyltrienolone",
+      "metribolone",
+      "метилтриенолон",
+      "метрибалон"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Синтетический андрогенный стероид; в каталоге представлен только для идентификации и личной исторической записи.",
+    "route": "oral",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Metribolone%20(Methyltrienolone)%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Metribolone%20(Methyltrienolone)"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d93",
+    "name": "Norethandrolone",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Историческое лекарственное вещество; современная регистрация и наличие не подтверждены во многих юрисдикциях.",
+    "aliases": [
+      "Nilevar",
+      "norethandrolone",
+      "норэтандролон"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Синтетический анаболический андрогенный стероид.",
+    "route": "oral",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Norethandrolone%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Norethandrolone"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d94",
+    "name": "Trestolone Acetate (MENT)",
+    "catalogType": "steroid",
+    "catalogStatus": "preclinical",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Исследовательский андроген; одобренная человеческая лекарственная форма не подтверждена. Данные разработки нельзя трактовать как разрешение для самостоятельного применения.",
+    "aliases": [
+      "MENT",
+      "7α-methyl-19-nortestosterone",
+      "trestolone acetate",
+      "тестолон ацетат",
+      "тренстолон"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Синтетический исследовательский андроген, изучавшийся в доклинических и ранних исследовательских контекстах.",
+    "route": "intramuscular",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Trestolone%20Acetate%20(MENT)%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Trestolone%20Acetate%20(MENT)"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d95",
+    "name": "Methasterone",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Не является одобренным лекарством; встречается в продуктах для бодибилдинга и может скрываться под неполной или недостоверной маркировкой.",
+    "aliases": [
+      "Superdrol",
+      "Methasterone",
+      "2α,17α-dimethyl-5α-androstan-3-one",
+      "метастерон",
+      "супердрол"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Синтетический андрогенный стероид; состав коммерческих продуктов может быть ненадёжным.",
+    "route": "oral",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Methasterone%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Methasterone"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d96",
+    "name": "Methyl-1-Testosterone",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Не имеет подтверждённой одобренной человеческой лекарственной формы; коммерческие продукты не следует считать лекарствами.",
+    "aliases": [
+      "M1T",
+      "Methyl-1-test",
+      "17α-methyl-5α-androst-1-en-17β-ol-3-one",
+      "метил-1-тестостерон"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Синтетический андрогенный стероид; клиническая доказательная база ограничена.",
+    "route": "oral",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Methyl-1-Testosterone%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Methyl-1-Testosterone"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d97",
+    "name": "Mibolerone",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Вещество связано преимущественно с ветеринарным/исследовательским контекстом; одобренное человеческое показание не подтверждено.",
+    "aliases": [
+      "Cheque Drops",
+      "Mibolerone",
+      "миболерон"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Синтетический андроген; профиль клинической безопасности у людей не установлен.",
+    "route": "oral",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Mibolerone%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Mibolerone"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d98",
+    "name": "Stenbolone",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": false,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Исторический анаболический стероид; актуальная регистрация человеческого лекарственного продукта не подтверждена.",
+    "aliases": [
+      "Anatrofin",
+      "Stenbolone",
+      "стенболон"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Синтетический андрогенный стероид; клиническая информация ограничена.",
+    "route": "intramuscular",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Stenbolone%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Stenbolone"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d101",
+    "name": "Sustanon (mixed testosterone esters)",
+    "catalogType": "steroid",
+    "catalogStatus": "research",
+    "catalogVisible": true,
+    "catalogFeatured": true,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Комбинация эфиров тестостерона; лекарственные продукты с таким названием зарегистрированы в отдельных странах. Точный состав, маркировка и статус проверяются по конкретному продукту.",
+    "aliases": [
+      "Sustanon 250",
+      "Sustanon",
+      "Omnadren",
+      "Сустанон",
+      "Омнадрен",
+      "testosterone ester blend"
+    ],
+    "target": "Андрогенный рецептор (AR)",
+    "mechanism": "Комбинированная эфирная форма тестостерона; это не отдельный новый гормон и не основание переносить PK между брендами.",
+    "route": "intramuscular",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=Sustanon%20(mixed%20testosterone%20esters)%20human%20clinical%20pharmacology",
+    "sourceLabel": "PubMed — подборка публикаций по веществу",
+    "sources": [
+      {
+        "label": "Merck Manual — анаболические андрогенные стероиды",
+        "url": "https://www.merckmanuals.com/professional/endocrine-and-metabolic-disorders/male-reproductive-endocrinology-and-related-disorders/anabolic-androgenic-steroids"
+      },
+      {
+        "label": "WADA — запрещённый список",
+        "url": "https://www.wada-ama.org/en/prohibited-list"
+      },
+      {
+        "label": "FDA — риски продуктов для бодибилдинга",
+        "url": "https://www.fda.gov/consumers/consumer-updates/caution-bodybuilding-products-can-be-risky"
+      },
+      {
+        "label": "PubMed — публикации по веществу",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Sustanon%20(mixed%20testosterone%20esters)"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "androgen"
+  },
+  {
+    "id": "d99",
+    "name": "Somatropin (recombinant human growth hormone)",
+    "catalogType": "hormone",
+    "catalogStatus": "approved",
+    "catalogVisible": true,
+    "catalogFeatured": true,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Рекомбинантный гормон роста с одобрением для отдельных эндокринологических и педиатрических показаний. Не одобрен как средство для спортивного улучшения или общего anti-aging; показания и бренды зависят от страны.",
+    "aliases": [
+      "HGH",
+      "hGH",
+      "Human Growth Hormone",
+      "Human growth hormone",
+      "Growth hormone",
+      "GH",
+      "Somatropin",
+      "Соматропин",
+      "Гормон роста",
+      "ГР",
+      "Humatrope",
+      "Genotropin",
+      "Norditropin",
+      "Omnitrope",
+      "Saizen",
+      "Serostim"
+    ],
+    "target": "Рецептор гормона роста (GHR); сигнальная ось GH–IGF-1",
+    "mechanism": "Рекомбинантный человеческий соматотропин; активирует рецептор гормона роста и влияет на продукцию IGF-1",
+    "route": "subcutaneous",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/019640s111lbl.pdf",
+    "sourceLabel": "FDA label — HUMATROPE (somatropin)",
+    "sources": [
+      {
+        "label": "FDA — HUMATROPE label",
+        "url": "https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/019640s111lbl.pdf"
+      },
+      {
+        "label": "FDA — GENOTROPIN label",
+        "url": "https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/020280s108lbl.pdf"
+      },
+      {
+        "label": "DailyMed — HUMATROPE",
+        "url": "https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=a774e1ae-3997-49ee-8b0e-99a2b315d409"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "growth_hormone_axis"
+  },
+  {
+    "id": "d100",
+    "name": "Mecasermin (recombinant IGF-1)",
+    "catalogType": "hormone",
+    "catalogStatus": "approved",
+    "catalogVisible": true,
+    "catalogFeatured": true,
+    "lastVerified": "2026-12-05",
+    "regulatoryStatus": "Рекомбинантный IGF-1 (Increlex) имеет узкое одобренное показание для детей с тяжёлым первичным дефицитом IGF-1 и отдельными случаями делеции гена GH с нейтрализующими антителами. Не является заменой соматропина при его показаниях.",
+    "aliases": [
+      "Increlex",
+      "IGF-1",
+      "IGF1",
+      "recombinant human IGF-1",
+      "Mecasermin",
+      "мекасермин",
+      "Инкрелекс"
+    ],
+    "target": "Рецептор IGF-1 (IGF1R)",
+    "mechanism": "Рекомбинантный аналог человеческого инсулиноподобного фактора роста-1",
+    "route": "subcutaneous",
+    "unit": "мг",
+    "halfLifeHours": null,
+    "pkEvidence": "not_used",
+    "trackable": true,
+    "doseDefault": false,
+    "sourceUrl": "https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/021839s033lbl.pdf",
+    "sourceLabel": "FDA label — INCRELEX (mecasermin)",
+    "sources": [
+      {
+        "label": "FDA — INCRELEX label",
+        "url": "https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/021839s033lbl.pdf"
+      },
+      {
+        "label": "DailyMed — INCRELEX",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=d5b2b0e1-c523-468d-9a0b-4ae4e4a8dbce"
+      }
+    ],
+    "pkDetails": {
+      "human": {
+        "status": "not_established",
+        "halfLifeText": "Не используется в PK-графике: совместимые валидированные человеческие параметры для этой конкретной молекулы, формы и пути введения не внесены.",
+        "graphEligible": false,
+        "note": "Запись предназначена для личной хронологии. Не подменять отсутствие проверенной PK-модели расчётами по другим эфирам, аналогам или ветеринарным формам."
+      },
+      "nonclinical": []
+    },
+    "actionClass": "igf_growth"
+  }
+];
+DEFAULT_COMPOUNDS.push(...AAS_GH_RECORDS);
+const d21 = DEFAULT_PEPTIDES.find(item => item.id === 'd21');
+if (d21) { d21.actionClass = 'androgen'; d21.lastVerified = '2026-12-05'; }
+
 const LEGACY_CATALOG_META = {
  d1:{aliases:['Body Protection Compound-157'],target:'Не установлена валидированная клиническая мишень',mechanism:'Исследовательский пептид; механизм у человека не установлен',catalogStatus:'research',regulatoryStatus:'Исследовательский продукт; надёжная доказательная база и клинический статус ограничены.',pkEvidence:'unverified'},
  d2:{aliases:['Thymosin beta-4 fragment'],target:'Актиновая регуляция / тканевые процессы (исследовательские данные)',mechanism:'Исследовательский фрагмент/производное тимозина β4',catalogStatus:'research',regulatoryStatus:'Не следует считать одобренным лекарством; человеческие PK-данные ограничены.',pkEvidence:'unverified'},
@@ -523,7 +2239,8 @@ const ACTION_CLASS_BY_ID={
  d49:"growth_hormone_axis",d50:"mitochondrial",d51:"reproductive",d52:"immunomodulatory",d53:"tissue_repair",d54:"amylin_satiety",
  d55:"incretin_metabolic",d56:"incretin_metabolic",d57:"somatostatin",d58:"somatostatin",d59:"somatostatin",d60:"gut_trophic",
  d61:"melanocortin",d62:"bone_mineral",d63:"skeletal_growth",d64:"bradykinin",d65:"antiplatelet",d66:"reproductive",
- d67:"fgfr_inhibitors",d68:"fgfr_inhibitors",d70:"fgfr_inhibitors"
+ d67:"fgfr_inhibitors",d68:"fgfr_inhibitors",d70:"fgfr_inhibitors",
+ d102:"androgen",d103:"androgen",d73:"androgen",d74:"androgen",d75:"androgen",d76:"androgen",d77:"androgen",d78:"androgen",d79:"androgen",d80:"androgen",d81:"androgen",d82:"androgen",d83:"androgen",d84:"androgen",d85:"androgen",d86:"androgen",d87:"androgen",d88:"androgen",d89:"androgen",d90:"androgen",d91:"androgen",d92:"androgen",d93:"androgen",d94:"androgen",d95:"androgen",d96:"androgen",d97:"androgen",d98:"androgen",d99:"growth_hormone_axis",d100:"igf_growth",d101:"androgen"
 };
 DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(item=>{
  item.actionClass=ACTION_CLASS_BY_ID[item.id]||"other_research";
@@ -532,10 +2249,10 @@ DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(item=>{
 const ARCHIVED_CATALOG_IDS = new Set([]);
 const FEATURED_CATALOG_IDS = new Set([
  "d1","d2","d3","d4","d6","d7","d8","d9","d10","d11","d13","d14","d15","d16","d18","d19","d20",
- "d21","d39","d40","d41","d42","d43","d44","d45","d48","d49","d50","d51","d52","d53","d54","d55","d56","d57","d58","d59","d60","d61","d62","d63","d64","d65","d66","d67","d68","d70"
+ "d21","d39","d40","d41","d42","d43","d44","d45","d48","d49","d50","d51","d52","d53","d54","d55","d56","d57","d58","d59","d60","d61","d62","d63","d64","d65","d66","d67","d68","d70","d102","d73","d74","d76","d77","d80","d82","d89","d92","d99","d100","d101"
 ]);
 DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(item=>{
- item.lastVerified=PK_VERIFIED_ON;
+ if(!item.lastVerified)item.lastVerified=PK_VERIFIED_ON;
  item.catalogVisible=!ARCHIVED_CATALOG_IDS.has(item.id);
  item.catalogFeatured=FEATURED_CATALOG_IDS.has(item.id);
  if(!item.pkDetails){
@@ -573,6 +2290,7 @@ const FOCUS_AREA_LABELS = Object.freeze({
 const FOCUS_LABELS = FOCUS_AREA_LABELS;
 const CATALOG_TYPE_LABELS = Object.freeze({
   peptide: "Пептид / белок",
+  steroid: "ААС / анаболический стероид",
   small_molecule: "Малая молекула",
   hormone: "Гормон / другое",
   blend: "Смесь / комплекс",
@@ -585,7 +2303,7 @@ function cloneCatalogRecord(record){return record==null?record:JSON.parse(JSON.s
 function mergeCatalogDefaults(saved){
  const source=Array.isArray(saved)?saved.filter(p=>p&&typeof p.id==="string"):[];
  const byId=new Map(source.map(p=>[p.id,p]));
- const keys=["name","catalogType","catalogStatus","catalogVisible","catalogFeatured","regulatoryStatus","aliases","target","mechanism","route","unit","halfLifeHours","halfLifeRangeHours","actionClass","actionClassLabel","pkEvidence","pkDetails","absorptionLagHours","trackable","sourceUrl","sourceLabel","sources","lastVerified","doseDefault","focusAreas","recordOrigin","catalogNote","userReportedTime","catalogCuration","mixture","componentIds","compositionNote"];
+ const keys=["name","catalogType","catalogStatus","catalogVisible","catalogFeatured","regulatoryStatus","aliases","target","mechanism","route","unit","halfLifeHours","halfLifeRangeHours","actionClass","actionClassLabel","pkEvidence","pkDetails","absorptionLagHours","trackable","sourceUrl","sourceLabel","sources","lastVerified","doseDefault","focusAreas","recordOrigin","catalogNote","userReportedTime","catalogCuration","mixture","componentIds","compositionNote","scheduleEligible"];
  DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(def=>{
   const old=byId.get(def.id);
   if(!old){byId.set(def.id,cloneCatalogRecord(def));return;}

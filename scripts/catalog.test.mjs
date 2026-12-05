@@ -156,7 +156,7 @@ test("device inventory module is loaded and calculator UI has persistence / copy
 });
 
 test("every catalogue record has a mechanism action class",()=>{for(const p of all){assert.ok(p.actionClass,p.name);assert.ok(p.actionClassLabel,p.name);}});
-test("new clinical peptide therapeutics are added to the catalogue",()=>{for(const id of ["d57","d58","d59","d60","d61","d62","d63","d64","d65","d66","d67","d68","d70"])assert.ok(get(id),id);assert.equal(get("d69"),undefined);assert.equal(all.length,70);});
+test("new clinical peptide therapeutics are added to the catalogue",()=>{for(const id of ["d57","d58","d59","d60","d61","d62","d63","d64","d65","d66","d67","d68","d70"])assert.ok(get(id),id);assert.equal(get("d69"),undefined);assert.equal(all.length,101);});
 test("range t½ is not coerced into a scalar residual-dose model",()=>{const p=get("d57");assert.equal(p.halfLifeHours,null);assert.deepEqual([...p.halfLifeRangeHours],[1.7,1.9]);assert.equal(ctx.snapshot.eligible(p),true);});
 test("legacy approved peptide medicines expose label-backed human PK fields",()=>{
   const exenatide=get("d22"),liraglutide=get("d23"),dulaglutide=get("d24"),lixisenatide=get("d25"),pramlintide=get("d26"),teriparatide=get("d27");
@@ -269,4 +269,41 @@ test("bremelanotide and abaloparatide cite current official labels with label-su
   assert.match(abaloparatide.pkDetails.human.volumeDistribution,/50 л/);
   assert.match(abaloparatide.pkDetails.human.proteinBinding,/70%/);
   assert.match(abaloparatide.pkDetails.human.note,/нет CL\/F/);
+});
+
+test("AAS, M-Tren, Halotestin, growth hormone and IGF-1 support the same personal scheduling as other catalogue entries",()=>{
+  const aasIds=["d102","d103","d73","d74","d75","d76","d77","d78","d79","d80","d81","d82","d83","d84","d85","d86","d87","d88","d89","d90","d91","d92","d93","d94","d95","d96","d97","d98","d101"];
+  for(const id of aasIds){
+    const item=get(id);assert.ok(item,id);assert.equal(item.catalogType,"steroid",item.name);
+    assert.equal(item.actionClass,"androgen",item.name);assert.equal(item.catalogVisible,true,item.name);
+    assert.equal(item.trackable,true,item.name);assert.notEqual(item.scheduleEligible,false,item.name);
+    assert.equal(item.doseDefault,false,item.name);assert.equal(item.halfLifeHours,null,item.name);
+    assert.equal(item.pkDetails.human.graphEligible,false,item.name);
+  }
+  assert.ok(get("d89").aliases.includes("Halotestin"));
+  assert.ok(get("d89").aliases.includes("Халотест"));
+  assert.ok(get("d92").aliases.includes("M-Tren"));
+  assert.ok(get("d92").aliases.includes("Methyltrienolone"));
+  for(const id of ["d99","d100"]){
+    const item=get(id);assert.ok(item,id);assert.equal(item.catalogType,"hormone");
+    assert.equal(item.trackable,true);assert.notEqual(item.scheduleEligible,false);
+    assert.equal(item.pkEvidence,"not_used");assert.equal(item.halfLifeHours,null);
+    assert.equal(item.pkDetails.human.graphEligible,false);
+  }
+  assert.match(get("d99").aliases.join(" "),/HGH/);
+  assert.match(get("d99").aliases.join(" "),/Гормон роста/);
+  assert.equal(get("d21").catalogType,"steroid");
+  const migrated=ctx.snapshot.merge([]);
+  for(const id of [...aasIds,"d99","d100"]){
+    const item=migrated.find(value=>value.id===id);assert.ok(item,id);
+    assert.notEqual(item.scheduleEligible,false,id);
+  }
+  assert.equal(schema.properties.scheduleEligible.type,"boolean");
+});
+test("AAS and GH use the shared administration and scheduling controls",()=>{
+  const app=readFileSync(resolve(root,"js/app.js"),"utf8");
+  assert.match(app,/return !!item;/);
+  assert.match(app,/Личный учёт и планирование доступны/);
+  assert.doesNotMatch(app,/scheduleEligible===false/);
+  assert.doesNotMatch(app,/Будущие записи отключены/);
 });
