@@ -14,7 +14,8 @@
     "unit",
     "halfLifeHours",
     "pkEvidence",
-    "pkDetails"
+    "pkDetails",
+    "regulatoryStatus"
   ],
   "properties": {
     "id": {
@@ -916,6 +917,11 @@
     "scheduleEligible": {
       "type": "boolean",
       "description": "False restricts this record to completed personal journal entries and disables future scheduling."
+    },
+    "regulatoryStatus": {
+      "type": "string",
+      "minLength": 20,
+      "description": "Explicit jurisdiction-aware approval/development status for this exact compound and formulation. State when status is unverified or varies by jurisdiction; do not imply approval from research evidence."
     }
   },
   "allOf": [
