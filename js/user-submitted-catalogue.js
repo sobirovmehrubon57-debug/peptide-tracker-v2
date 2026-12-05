@@ -1046,4 +1046,61 @@
   };
   Object.entries(REGULATORY_REVIEW).forEach(([id, fields]) => curateRecord(id, fields));
 
+  // Classify imported records only where the compound identity supports a meaningful
+  // mechanistic/navigation subgroup. Unresolved trade names and blends remain explicit.
+  const USER_ACTION_CLASS_BY_ID = Object.freeze({
+    user_5_amino_1mq: 'metabolic_enzyme',
+    user_ace_031: 'myostatin_activin',
+    user_adamax: 'uncertain_cellular',
+    user_adipotide: 'vascular_targeting',
+    user_aicar: 'metabolic_enzyme',
+    user_ahk_cu: 'copper_signalling',
+    user_bam15: 'mitochondrial',
+    user_cartalax: 'uncertain_cellular',
+    user_cerebrolysin: 'neuroactive_peptides',
+    user_cortagen: 'tissue_repair',
+    user_cortexin: 'neuroactive_peptides',
+    user_des_1_3_igf1: 'igf_growth',
+    user_dihexa: 'neuroactive_peptides',
+    user_dsip: 'neuroactive_peptides',
+    user_foxo4_dri: 'cellular_senescence',
+    user_glutathione: 'redox_metabolism',
+    user_gonadorelin: 'reproductive',
+    user_hep_1: 'uncertain_cellular',
+    user_hhb: 'combinations',
+    user_lc526: 'combinations',
+    user_lemon_bottle: 'combinations',
+    user_l_carnitine: 'mitochondrial',
+    user_matrixyl: 'extracellular_matrix',
+    user_melanotan_1: 'melanocortin',
+    user_nad_plus: 'redox_metabolism',
+    user_oxytocin: 'reproductive',
+    user_p21: 'uncertain_cellular',
+    user_pe_22_28: 'neuroactive_peptides',
+    user_pinealon: 'neuroactive_peptides',
+    user_shb: 'combinations',
+    user_slu_pp_332: 'nuclear_receptor_metabolism',
+    user_snap_8: 'neurotransmitter_release',
+    user_tesofensine: 'monoamine_transport',
+    user_thymalin: 'immunomodulatory',
+    user_vesugen: 'vascular_signaling',
+    user_vip: 'neuroactive_peptides',
+    user_glow: 'combinations',
+    user_klow: 'combinations',
+    user_gk_ambiguous: 'uncertain_cellular',
+    user_bpc_tb500_combo: 'combinations',
+    user_cjc_ipamorelin_combo: 'growth_hormone_axis',
+    user_glp_gip_unspecified: 'uncertain_cellular',
+    user_afamelanotide: 'melanocortin',
+    user_deltaran: 'neuroactive_peptides',
+    user_oxytocin_in: 'reproductive'
+  });
+  Object.entries(USER_ACTION_CLASS_BY_ID).forEach(([id, actionClass]) => {
+    const item = allRecords.find(entry => entry.id === id);
+    const label = catalogue.ACTION_CLASSES && catalogue.ACTION_CLASSES[actionClass];
+    if (!item || !label) throw new Error('Missing catalogue subgroup metadata for ' + id);
+    item.actionClass = actionClass;
+    item.actionClassLabel = label;
+  });
+
 })(window);
