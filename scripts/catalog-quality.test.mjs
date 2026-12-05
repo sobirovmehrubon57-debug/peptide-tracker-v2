@@ -12,6 +12,7 @@ context.globalThis = context;
 vm.runInNewContext(readFileSync(resolve(root, "js/catalog-data.js"), "utf8"), context, { filename: "catalog-data.js" });
 vm.runInNewContext(readFileSync(resolve(root, "js/catalog-education.js"), "utf8"), context, { filename: "catalog-education.js" });
 vm.runInNewContext(readFileSync(resolve(root, "js/catalog-enhancements.js"), "utf8"), context, { filename: "catalog-enhancements.js" });
+vm.runInNewContext(readFileSync(resolve(root, "js/user-submitted-catalogue.js"), "utf8"), context, { filename: "user-submitted-catalogue.js" });
 
 const catalog = context.PT_CATALOG;
 const education = context.PT_CATALOG_EDUCATION;
@@ -19,7 +20,7 @@ const records = catalog.mergeCatalogDefaults([]);
 const recordIds = new Set(records.map(item => item.id));
 
 test("catalogue records have stable unique identifiers and required display fields", () => {
-  assert.ok(records.length >= 60, `expected a substantial catalogue, got ${records.length}`);
+  assert.ok(records.length >= 110, `expected the complete catalogue (built-in plus imported records), got ${records.length}`);
   assert.equal(recordIds.size, records.length, "catalogue IDs must be unique");
   for (const item of records) {
     assert.ok(item.id && typeof item.id === "string", "record ID is required");
@@ -65,7 +66,7 @@ test("catalogue and PK source links are HTTPS and PK graphs require validated hu
 });
 
 
-test("every built-in card has an explicit, non-placeholder regulatory status", () => {
+test("every catalogue card, including imported user-submitted entries, has an explicit regulatory status", () => {
   for (const item of records) {
     assert.equal(typeof item.regulatoryStatus, "string", `regulatory status missing for ${item.id}`);
     assert.ok(item.regulatoryStatus.trim().length >= 20, `regulatory status is too short for ${item.id}`);
