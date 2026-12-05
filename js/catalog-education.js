@@ -96,6 +96,13 @@
   E.d71.studyContext = 'В клинической программе PIONEER оценивались различные периоды лечения пероральным семаглутидом; длительность конкретного испытания не является рекомендуемым индивидуальным курсом. Это описание исследовательских протоколов, а не рекомендация по длительности индивидуального курса.';
   E.d72.studyContext = 'В программе ATTAIN изучались долгосрочные исходы и переносимость orforglipron в отдельных клинических протоколах. Длительность испытания не является персональным курсом. Это описание исследовательских протоколов, а не рекомендация по длительности индивидуального курса.';
 
+  const EVIDENCE_GRADES = Object.freeze({
+    high: { label: 'Высокая доказательность', note: 'Только для конкретного одобренного медицинского показания или характеристики препарата; не подтверждает применение для других целей.' },
+    moderate: { label: 'Умеренная доказательность', note: 'Есть клинические исследования у людей; результаты относятся к изученным формам, дозам и популяциям и не являются универсальным подтверждением пользы.' },
+    limited: { label: 'Ограниченные данные у людей', note: 'Доступны небольшие, предварительные или фармакологические исследования; клиническая эффективность и долгосрочная безопасность остаются неопределёнными.' },
+    preclinical: { label: 'Только доклинические исследования', note: 'Данные получены на животных, клетках или тканях. Они не доказывают эффективность или безопасность у людей.' },
+    insufficient: { label: 'Недостаточно данных', note: 'Надёжных клинических или достаточных доклинических данных для вывода недостаточно; гипотезы не считаются подтверждёнными результатами.' }
+  });
   const EFFECT_LEVELS = Object.freeze({
     approved: 'Подтверждённое действие зарегистрированного препарата',
     human_trial: 'Клиническое исследование у людей',
@@ -1082,9 +1089,15 @@
   const ids = Object.keys(E);
   function summarize(id) {
     const info = E[id];
-    if (!info) return { available: false, categories: [], sourceCount: 0 };
+    if (!info) return { available: false, categories: [], sourceCount: 0, evidenceGrade: 'insufficient' };
     const effects = Array.isArray(info.effects) ? info.effects : [];
     const levels = new Set(effects.map(effect => effect && effect.level).filter(Boolean));
+    let evidenceGrade = 'insufficient';
+    if (levels.has('approved')) evidenceGrade = 'high';
+    else if (levels.has('human_trial')) evidenceGrade = 'moderate';
+    else if (levels.has('limited_human') || levels.has('human_pharm')) evidenceGrade = 'limited';
+    else if (levels.has('animal') || levels.has('cell')) evidenceGrade = 'preclinical';
+    const grade = EVIDENCE_GRADES[evidenceGrade];
     const categories = [];
     if (levels.has('approved') || levels.has('human_trial')) categories.push('Клинические данные у людей');
     if (levels.has('limited_human') || levels.has('human_pharm')) categories.push('Ограниченные данные у людей');
@@ -1099,7 +1112,7 @@
     effects.forEach(effect => {
       if (effect && typeof effect.sourceUrl === 'string' && /^https:\/\//.test(effect.sourceUrl)) urls.add(effect.sourceUrl);
     });
-    return { available: true, categories, sourceCount: urls.size, effectCount: effects.length };
+    return { available: true, categories, sourceCount: urls.size, effectCount: effects.length, evidenceGrade, evidenceGradeLabel: grade.label, evidenceGradeNote: grade.note };
   }
   root.PT_CATALOG_EDUCATION = Object.freeze({
     entries: Object.freeze(E),
@@ -1107,6 +1120,7 @@
     get(id) { return E[id] || null; },
     summarize,
     count: ids.length,
-    effectLevelLabels: EFFECT_LEVELS
+    effectLevelLabels: EFFECT_LEVELS,
+    evidenceGrades: EVIDENCE_GRADES
   });
 })(typeof window !== 'undefined' ? window : globalThis);
