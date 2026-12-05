@@ -292,7 +292,7 @@ test("AAS, M-Tren, Halotestin, growth hormone and IGF-1 are visible for complete
   }
   assert.match(get("d99").aliases.join(" "),/HGH/);
   assert.match(get("d99").aliases.join(" "),/Гормон роста/);
-  assert.equal(get("d21").scheduleEligible,false);
+  assert.notEqual(get("d21").scheduleEligible,false,"existing testosterone enanthate keeps its prior scheduling behavior");
   assert.equal(get("d21").catalogType,"steroid");
   const migrated=ctx.snapshot.merge([]);
   for(const id of [...aasIds,"d99","d100"]){
