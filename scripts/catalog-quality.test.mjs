@@ -113,7 +113,8 @@ test("Epitalon evidence separates synthetic AEDG, Epithalamin and absent human P
 test("2025 thymosin alpha-1 evidence and repaired official source links stay current", () => {
   const thymalfasin = records.find(record => record.id === "d13");
   assert.ok(thymalfasin);
-  assert.doesNotMatch(thymalfasin.regulatoryStatus, /35\s*\+/i);
+  assert.match(thymalfasin.regulatoryStatus, /«35\+ странах» не используется/i);
+  assert.doesNotMatch(thymalfasin.regulatoryStatus, /зарегистрирован более чем в 35 странах/i);
   assert.match(education.entries.d13.evidence, /HR 0\.97/);
   assert.match(education.entries.d13.evidence, /p=0\.82/);
   assert.ok(education.entries.d13.sources.some(source => source.url === "https://www.bmj.com/content/389/bmj.r1098"));
