@@ -65,6 +65,9 @@ function catalogDevelopmentLabel(item){
     clinical:'клиническая стадия разработки',
     preclinical:'доклиническая стадия',
     research:'исследовательский статус',
+    jurisdiction_dependent:'регистрация зависит от страны, формы и показания',
+    regulatory_review:'регуляторное рассмотрение; маркетинговое одобрение ещё не подтверждено',
+    topical:'косметический ингредиент / наружное применение',
     complex:'смесь / комплекс'
   };
   return labels[status]||'статус разработки не указан';
@@ -1805,6 +1808,7 @@ function renderCatalogCategoryShortcuts(){
     {value:'peptide', label:'Пептиды'},
     {value:'small_molecule', label:'Малые молекулы'},
     {value:'hormone', label:'Гормоны и другие'},
+    {value:'steroid', label:'ААС / стероиды'},
     {value:'blend', label:'Смеси'},
     {value:'other', label:'Другие'}
   ];
@@ -1840,7 +1844,7 @@ function renderPeptides(){
   const focusArea = $('#catalogFocusArea') ? $('#catalogFocusArea').value : 'all';
   const favorites = CatalogUX.getFavorites(catalogStorage());
   const recent = CatalogUX.getRecent(catalogStorage(), 5);
-  const groupedByAction = actionClass === 'all' && !q && cat === 'all' && status === 'all' && focusArea === 'all' && !catalogFavoritesOnly;
+  const groupedByAction = actionClass === 'all' && !q && !catalogFavoritesOnly;
   const list = peptides.map(applyCatalogMetadata).filter(p =>
     p.catalogVisible !== false &&
     (cat === 'all' || p.catalogType === cat) &&
@@ -1887,7 +1891,16 @@ function renderPeptides(){
       el.appendChild(heading);
     }
     const kind = catalogTypeLabel(p.catalogType);
-    const statusLabel = {approved:'Одобрено для отдельных показаний',clinical:'Клиническое исследование',preclinical:'Доклинические данные',research:'Исследовательское / ограниченные данные'}[p.catalogStatus] || 'Статус не проверен';
+    const statusLabel = {
+      approved:'Одобрено для отдельных показаний',
+      clinical:'Клиническое исследование',
+      preclinical:'Доклинические данные',
+      research:'Исследовательское / ограниченные данные',
+      jurisdiction_dependent:'Регистрация зависит от страны / формы',
+      regulatory_review:'Регуляторное рассмотрение',
+      topical:'Косметический ингредиент / наружная форма',
+      complex:'Смесь / комплекс'
+    }[p.catalogStatus] || 'Статус не проверен';
     const human = p.pkDetails && p.pkDetails.human;
     const pkLabel = human && human.halfLifeText ? 'Человеческий t½: ' + human.halfLifeText :
       (p.pkDetails && p.pkDetails.nonclinical && p.pkDetails.nonclinical.length ? 'Только доклиническая PK' : 'Человеческие PK не установлены');
