@@ -146,6 +146,24 @@ test("Infigratinib status reflects Phase III results and FDA Priority Review, no
   assert.ok(education.entries.d58.sources.every(source => !source.url.includes("/EPAR/somatuline-autogel")));
 });
 
+test("AOD-9604, LL-37 and growth-axis analogues are separated by exact human evidence", () => {
+  assert.match(education.entries.d41.evidence, /536 участниками/);
+  assert.match(education.entries.d41.evidence, /не показало статистически значимого снижения веса/i);
+  assert.match(education.entries.d42.evidence, /Phase IIb.*148 участников/);
+  assert.match(education.entries.d42.evidence, /не выявило значимого улучшения/i);
+  assert.ok(education.entries.d42.sources.some(source => source.url === "https://pubmed.ncbi.nlm.nih.gov/34687253/"));
+  assert.match(education.entries.d43.evidence, /AAV1\.CMV\.FS344 gene transfer/);
+  assert.match(education.entries.d43.evidence, /не клиническое испытание инъекций очищенного/i);
+  assert.ok(education.entries.d43.sources.some(source => source.url === "https://pubmed.ncbi.nlm.nih.gov/25322757/"));
+  assert.match(education.entries.d44.evidence, /не выявлено опубликованных клинических исследований/i);
+  assert.match(education.entries.d45.evidence, /human clinical studies PEG-MGF не выявлены/i);
+  for (const id of ["d44", "d45"]) {
+    const item = records.find(record => record.id === id);
+    assert.ok(item);
+    assert.equal(item.halfLifeHours, null);
+  }
+});
+
 test("catalogue and PK source links are HTTPS and PK graphs require validated human evidence", () => {
   for (const item of records) {
     for (const source of item.sources || []) {
