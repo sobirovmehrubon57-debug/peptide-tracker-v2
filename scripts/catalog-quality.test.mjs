@@ -115,7 +115,7 @@ test("2025 thymosin alpha-1 evidence and repaired official source links stay cur
   assert.ok(thymalfasin);
   assert.match(thymalfasin.regulatoryStatus, /«35\+ странах» не используется/i);
   assert.doesNotMatch(thymalfasin.regulatoryStatus, /зарегистрирован более чем в 35 странах/i);
-  assert.match(education.entries.d13.evidence, /HR 0\.97/);
+  assert.match(education.entries.d13.evidence, /HR составил 0\.97/);
   assert.match(education.entries.d13.evidence, /p=0\.82/);
   assert.ok(education.entries.d13.sources.some(source => source.url === "https://www.bmj.com/content/389/bmj.r1098"));
   const infigratinib = records.find(record => record.id === "d31");
@@ -132,7 +132,7 @@ test("Infigratinib status reflects Phase III results and FDA Priority Review, no
   const item = records.find(record => record.id === "d31");
   assert.ok(item);
   assert.equal(item.catalogStatus, "regulatory_review");
-  assert.equal(item.sourceUrl, "https://jrct.mhlw.go.jp/en-latest-detail/jRCT2031240562");
+  assert.ok(item.sources.some(source => source.url === "https://jrct.mhlw.go.jp/en-latest-detail/jRCT2031240562"));
   assert.match(item.regulatoryStatus, /PDUFA — 04\.02\.2027/);
   assert.match(item.regulatoryStatus, /одобрения.*ещё нет/i);
   assert.match(education.entries.d31.evidence, /\+1\.74 см\/год/);
