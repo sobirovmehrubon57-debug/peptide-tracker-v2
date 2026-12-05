@@ -242,7 +242,11 @@ test("user-submitted entries stay reference-only unless a source-reviewed curati
         const human = item.pkDetails.human;
         assert.ok(/^https:\/\//.test(human.sourceUrl || item.sourceUrl || ""), item.name + " numeric human PK needs HTTPS source");
         assert.ok(["high", "moderate"].includes(human.confidence), item.name + " numeric human PK needs an evidence tier");
-        assert.equal(human.graphEligible, true, item.name + " validated PK may enter the graph");
+        if (human.graphEligible === false) {
+          assert.match(human.note || "", /graph is not eligible|single first-order|not supported/i, item.name + " numeric PK excluded from graph needs an explicit model limitation");
+        } else {
+          assert.equal(human.graphEligible, true, item.name + " validated PK may enter the graph");
+        }
       } else {
         assert.equal(item.pkDetails.human.graphEligible, false, item.name + " unknown/weak PK must stay out of the graph");
       }
