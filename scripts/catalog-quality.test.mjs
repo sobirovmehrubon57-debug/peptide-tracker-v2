@@ -177,6 +177,28 @@ test("AOD-9604, LL-37 and growth-axis analogues are separated by exact human evi
   }
 });
 
+test("CJC-1295 DAC, Humanin, Kisspeptin-10, Cibinetide, Tβ4 and incretin candidates retain exact evidence limits", () => {
+  assert.match(education.entries.d49.evidence, /t½ 5\.8–8\.1 суток/);
+  assert.ok(education.entries.d49.sources.some(source => source.url === "https://pubmed.ncbi.nlm.nih.gov/16352683/"));
+  assert.match(education.entries.d50.evidence, /наблюдательные данные/);
+  assert.match(education.entries.d50.evidence, /не испытания введения Humanin человеку/);
+  assert.equal(records.find(record => record.id === "d50").sourceUrl, "https://pubmed.ncbi.nlm.nih.gov/32575074/");
+  assert.match(education.entries.d51.evidence, /3\.8 ± 0\.3 минуты/);
+  assert.match(education.entries.d52.evidence, /64 рандомизированных участника/);
+  assert.match(education.entries.d52.evidence, /первичный суррогатный показатель/);
+  assert.equal(records.find(record => record.id === "d52").sourceUrl, "https://pubmed.ncbi.nlm.nih.gov/28475703/");
+  assert.equal(records.find(record => record.id === "d52").halfLifeHours, null);
+  assert.match(education.entries.d53.evidence, /54 здоровых добровольцев/);
+  assert.match(education.entries.d53.evidence, /0\.5–2\.08 часа/);
+  assert.match(education.entries.d53.evidence, /нельзя переносить на TB-500/);
+  assert.match(education.entries.d54.evidence, /706 участников/);
+  assert.match(education.entries.d54.evidence, /11\.8%/);
+  assert.match(education.entries.d54.safety, /186 ч/);
+  assert.match(education.entries.d55.evidence, /725 взрослых/);
+  assert.match(education.entries.d55.evidence, /12\.2%.*13\.0%.*5\.4%/);
+  assert.match(education.entries.d55.safety, /118 ч.*126 ч/);
+});
+
 test("catalogue and PK source links are HTTPS and PK graphs require validated human evidence", () => {
   for (const item of records) {
     for (const source of item.sources || []) {
