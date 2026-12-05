@@ -99,6 +99,17 @@ test("GH secretagogue and neuropeptide PK values are route-specific and not over
   assert.match(education.entries.d8.evidence, /62 пациента/);
 });
 
+test("Epitalon evidence separates synthetic AEDG, Epithalamin and absent human PK", () => {
+  const item = records.find(record => record.id === "d12");
+  assert.ok(item);
+  assert.equal(item.halfLifeHours, null);
+  assert.equal(item.pkDetails.human.graphEligible, false);
+  assert.match(education.entries.d12.evidence, /PMID 12195242/);
+  assert.match(education.entries.d12.evidence, /адекватно мощного RCT/i);
+  assert.match(education.entries.d12.safety, /не нашло PK-данных/i);
+  assert.ok(education.entries.d12.sources.some(source => source.url === "https://www.fda.gov/media/193345/download#page=36"));
+});
+
 test("catalogue and PK source links are HTTPS and PK graphs require validated human evidence", () => {
   for (const item of records) {
     for (const source of item.sources || []) {
