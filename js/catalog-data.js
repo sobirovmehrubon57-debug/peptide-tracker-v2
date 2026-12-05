@@ -122,7 +122,7 @@ const DEFAULT_COMPOUNDS = [
 ];
 const AAS_GH_RECORDS = [
   {
-    "id": "d71",
+    "id": "d102",
     "name": "Testosterone Cypionate",
     "catalogType": "steroid",
     "catalogStatus": "approved",
@@ -181,7 +181,7 @@ const AAS_GH_RECORDS = [
     "actionClass": "androgen"
   },
   {
-    "id": "d72",
+    "id": "d103",
     "name": "Testosterone Propionate",
     "catalogType": "steroid",
     "catalogStatus": "research",
@@ -2271,7 +2271,7 @@ const ACTION_CLASS_BY_ID={
  d55:"incretin_metabolic",d56:"incretin_metabolic",d57:"somatostatin",d58:"somatostatin",d59:"somatostatin",d60:"gut_trophic",
  d61:"melanocortin",d62:"bone_mineral",d63:"skeletal_growth",d64:"bradykinin",d65:"antiplatelet",d66:"reproductive",
  d67:"fgfr_inhibitors",d68:"fgfr_inhibitors",d70:"fgfr_inhibitors",
- d71:"androgen",d72:"androgen",d73:"androgen",d74:"androgen",d75:"androgen",d76:"androgen",d77:"androgen",d78:"androgen",d79:"androgen",d80:"androgen",d81:"androgen",d82:"androgen",d83:"androgen",d84:"androgen",d85:"androgen",d86:"androgen",d87:"androgen",d88:"androgen",d89:"androgen",d90:"androgen",d91:"androgen",d92:"androgen",d93:"androgen",d94:"androgen",d95:"androgen",d96:"androgen",d97:"androgen",d98:"androgen",d99:"growth_hormone_axis",d100:"igf_growth",d101:"androgen"
+ d102:"androgen",d103:"androgen",d73:"androgen",d74:"androgen",d75:"androgen",d76:"androgen",d77:"androgen",d78:"androgen",d79:"androgen",d80:"androgen",d81:"androgen",d82:"androgen",d83:"androgen",d84:"androgen",d85:"androgen",d86:"androgen",d87:"androgen",d88:"androgen",d89:"androgen",d90:"androgen",d91:"androgen",d92:"androgen",d93:"androgen",d94:"androgen",d95:"androgen",d96:"androgen",d97:"androgen",d98:"androgen",d99:"growth_hormone_axis",d100:"igf_growth",d101:"androgen"
 };
 DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(item=>{
  item.actionClass=ACTION_CLASS_BY_ID[item.id]||"other_research";
@@ -2280,7 +2280,7 @@ DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(item=>{
 const ARCHIVED_CATALOG_IDS = new Set([]);
 const FEATURED_CATALOG_IDS = new Set([
  "d1","d2","d3","d4","d6","d7","d8","d9","d10","d11","d13","d14","d15","d16","d18","d19","d20",
- "d21","d39","d40","d41","d42","d43","d44","d45","d48","d49","d50","d51","d52","d53","d54","d55","d56","d57","d58","d59","d60","d61","d62","d63","d64","d65","d66","d67","d68","d70","d71","d73","d74","d76","d77","d80","d82","d89","d92","d99","d100","d101"
+ "d21","d39","d40","d41","d42","d43","d44","d45","d48","d49","d50","d51","d52","d53","d54","d55","d56","d57","d58","d59","d60","d61","d62","d63","d64","d65","d66","d67","d68","d70","d102","d73","d74","d76","d77","d80","d82","d89","d92","d99","d100","d101"
 ]);
 DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(item=>{
  if(!item.lastVerified)item.lastVerified=PK_VERIFIED_ON;

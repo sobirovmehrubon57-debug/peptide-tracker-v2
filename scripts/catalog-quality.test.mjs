@@ -26,7 +26,7 @@ test("catalogue records have stable unique identifiers and required display fiel
     assert.ok(item.name && typeof item.name === "string", `name missing for ${item.id}`);
     const metadata = catalog.LEGACY_CATALOG_META[item.id] || {};
     const type = item.catalogType || metadata.catalogType || "peptide";
-    assert.ok(["peptide", "small_molecule", "hormone", "blend", "other"].includes(type), `invalid type for ${item.id}`);
+    assert.ok(["peptide", "small_molecule", "hormone", "steroid", "blend", "other"].includes(type), `invalid type for ${item.id}`);
     assert.ok(Array.isArray(item.aliases) || Array.isArray(metadata.aliases), `aliases must be available for ${item.id}`);
   }
 });

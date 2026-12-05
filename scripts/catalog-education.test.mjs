@@ -152,7 +152,7 @@ test("catalogue detail prose keeps a readable full-width column beside source li
 });
 
 test("AAS, M-Tren, Halotestin, somatropin and mecasermin have distinct sourced safety profiles",()=>{
-  for(const id of ["d71","d74","d76","d77","d80","d82","d89","d92","d99","d100","d101"]){
+  for(const id of ["d102","d103","d74","d76","d77","d80","d82","d89","d92","d99","d100","d101"]){
     const item=records.find(record=>record.id===id),info=education.get(id);
     assert.ok(item&&info,id);
     assert.ok(info.safety.length>60,id);

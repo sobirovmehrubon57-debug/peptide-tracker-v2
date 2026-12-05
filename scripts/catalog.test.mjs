@@ -272,7 +272,7 @@ test("bremelanotide and abaloparatide cite current official labels with label-su
 });
 
 test("AAS, M-Tren, Halotestin, growth hormone and IGF-1 are visible for completed personal logging only",()=>{
-  const aasIds=["d71","d72","d73","d74","d75","d76","d77","d78","d79","d80","d81","d82","d83","d84","d85","d86","d87","d88","d89","d90","d91","d92","d93","d94","d95","d96","d97","d98","d101"];
+  const aasIds=["d102","d103","d73","d74","d75","d76","d77","d78","d79","d80","d81","d82","d83","d84","d85","d86","d87","d88","d89","d90","d91","d92","d93","d94","d95","d96","d97","d98","d101"];
   for(const id of aasIds){
     const item=get(id);assert.ok(item,id);assert.equal(item.catalogType,"steroid",item.name);
     assert.equal(item.actionClass,"androgen",item.name);assert.equal(item.catalogVisible,true,item.name);
