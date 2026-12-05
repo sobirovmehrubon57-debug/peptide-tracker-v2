@@ -218,7 +218,7 @@ test('injection picker searches the full visible catalogue and filters by form a
   const typeOptions=dialog.locator('#f-picker-type option');
   await expect(typeOptions).toHaveCount(7); // All + six catalogue classes, including hormones and AAS.
   await expect(dialog.locator('#f-picker-type option[value="steroid"]')).toHaveText('ААС / анаболический стероид');
-  await expect(dialog.locator('#f-picker-type option[value="hormone"]')).toHaveText('Гормоны и другие');
+  await expect(dialog.locator('#f-picker-type option[value="hormone"]')).toHaveText('Гормон / другое');
   await expect(dialog.locator('#f-picker-focus option').nth(1)).toBeAttached();
 
   await dialog.locator('#f-picker-type').selectOption('peptide');
@@ -286,11 +286,11 @@ test('preclinical catalogue compounds can be scheduled for personal tracking', a
   await schedule.locator('#c-repeat').selectOption('daily');
   await schedule.locator('#c-days').fill('1');
   await schedule.locator('#c-times').fill('09:00');
-  const tomorrow=await page.evaluate(()=>{
-    const d=new Date();d.setDate(d.getDate()+1);
-    return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-  });
-  await schedule.locator('#c-start').fill(tomorrow);
+  // Use a fixed future date relative to the frozen UTC test clock. This avoids
+  // native date-input timezone/keyboard differences in mobile Safari.
+  await schedule.locator('#c-start').fill('2026-12-02');
+  await expect(schedule.locator('#c-start')).toHaveValue('2026-12-02');
+  await expect(schedule.locator('#c-gen')).toBeEnabled();
   await schedule.locator('#c-gen').click();
 
   const saved=await page.evaluate(()=>({
