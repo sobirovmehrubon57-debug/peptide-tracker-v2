@@ -2250,6 +2250,7 @@ const ACTION_CLASS_BY_ID={
  d55:"incretin_metabolic",d56:"incretin_metabolic",d57:"somatostatin",d58:"somatostatin",d59:"somatostatin",d60:"gut_trophic",
  d61:"melanocortin",d62:"bone_mineral",d63:"skeletal_growth",d64:"bradykinin",d65:"antiplatelet",d66:"reproductive",
  d67:"fgfr_inhibitors",d68:"fgfr_inhibitors",d70:"fgfr_inhibitors",
+ d71:"incretin_metabolic",d72:"incretin_metabolic",
  d102:"androgen",d103:"androgen",d73:"androgen",d74:"androgen",d75:"androgen",d76:"androgen",d77:"androgen",d78:"androgen",d79:"androgen",d80:"androgen",d81:"androgen",d82:"androgen",d83:"androgen",d84:"androgen",d85:"androgen",d86:"androgen",d87:"androgen",d88:"androgen",d89:"androgen",d90:"androgen",d91:"androgen",d92:"androgen",d93:"androgen",d94:"androgen",d95:"androgen",d96:"androgen",d97:"androgen",d98:"androgen",d99:"growth_hormone_axis",d100:"igf_growth",d101:"androgen"
 };
 DEFAULT_PEPTIDES.concat(DEFAULT_COMPOUNDS).forEach(item=>{
