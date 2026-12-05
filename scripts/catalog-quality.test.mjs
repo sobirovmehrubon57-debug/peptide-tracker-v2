@@ -295,9 +295,15 @@ test("imported records are assigned to source-grounded mechanistic subgroups whe
     assert.equal(item.actionClass, actionClass, `wrong subgroup for ${id}`);
     assert.ok(catalog.ACTION_CLASSES[item.actionClass], `subgroup label missing for ${id}`);
   }
-  for (const item of records.filter(record => record.recordOrigin === "user_submitted")) {
+  const imported = records.filter(record => record.recordOrigin === "user_submitted");
+  assert.equal(imported.length, 45, "all 45 imported cards must remain in the runtime catalogue");
+  for (const item of imported) {
     assert.ok(item.actionClass && catalog.ACTION_CLASSES[item.actionClass], `subgroup missing for ${item.id}`);
-    assert.ok(item.actionClassLabel, `subgroup label missing for ${item.id}`);
+    assert.equal(item.actionClassLabel, catalog.ACTION_CLASSES[item.actionClass], `subgroup label mismatch for ${item.id}`);
+  }
+  for (const id of ["user_adamax", "user_hep_1", "user_gk_ambiguous", "user_glp_gip_unspecified"]) {
+    assert.equal(records.find(record => record.id === id).actionClass, "uncertain_cellular",
+      `unresolved identity must remain explicitly unclassified: ${id}`);
   }
 });
 
