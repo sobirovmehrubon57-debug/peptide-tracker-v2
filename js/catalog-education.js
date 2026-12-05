@@ -687,6 +687,19 @@
     });
   });
 
+
+  const APPROVED_PRODUCT_LABEL_SOURCES = {
+    d65: [['DailyMed eptifibatide current human prescription label, October 2026', 'https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=c0781dae-3ef6-4cab-b084-01d2e45f3764']],
+    d66: [['DailyMed ganirelix acetate current human prescription label, September 2026', 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=32fb74ff-993a-49fe-8943-e029372b863e']]
+  };
+  Object.entries(APPROVED_PRODUCT_LABEL_SOURCES).forEach(([id, additions]) => {
+    if (!E[id]) return;
+    const existing = new Set((E[id].sources || []).map(source => source.url));
+    additions.forEach(([label, url]) => {
+      if (!existing.has(url)) (E[id].sources || (E[id].sources = [])).push({ label, url });
+    });
+  });
+
   const STUDY_CONTEXT = {
     d1:'У людей опубликованы небольшие ретроспективные серии по коленной боли и интерстициальному циститу, а также пилот безопасности всего на двух участниках; контролируемых испытаний с валидированными исходами пока нет. Животные исследования используют разные модели и сроки.',
     d2:'Короткий фрагмент TB-500 нельзя отождествлять с full-length thymosin beta-4. Клинические исследования глазных форм проводились именно с полноразмерным Tβ4, а не с TB-500; для фрагмента не установлен клинический курс или период наблюдения.',
