@@ -121,7 +121,7 @@ test("catalogue curation and mixture metadata are nested under properties and va
   const sample = clone(records[0]);
   sample.catalogCuration = {
     status: "curated",
-    lastVerified: "2026-11-29",
+    lastVerified: "2026-12-05",
     sourceReview: "Reviewed against cited sources."
   };
   sample.mixture = true;
@@ -236,7 +236,7 @@ test("user-submitted entries stay reference-only unless a source-reviewed curati
     assert.equal(item.doseDefault, false, item.name + " must not prefill a dose");
     assert.ok(Array.isArray(item.focusAreas) && item.focusAreas.length > 0, item.name + " needs navigation tags");
     if (item.catalogCuration?.status === "curated") {
-      assert.equal(item.catalogCuration.lastVerified, "2026-11-29");
+      assert.equal(item.catalogCuration.lastVerified, "2026-12-05");
       assert.ok(item.catalogCuration.sourceReview.length > 0);
       if (item.halfLifeHours !== null || Array.isArray(item.halfLifeRangeHours)) {
         const human = item.pkDetails.human;
@@ -351,14 +351,17 @@ test("curated PK values are route/formulation-specific and unknowns stay null", 
   assert.equal(ss31.pkEvidence, "human_study");
   assert.equal(survodutide.halfLifeHours, null);
   assert.equal(survodutide.pkDetails.human.graphEligible, false);
-  assert.equal(mazdutide.catalogStatus, "approved");
+  assert.equal(mazdutide.catalogStatus, "jurisdiction_dependent");
+  assert.match(mazdutide.regulatoryStatus, /Китае/);
   assert.equal(mazdutide.halfLifeHours, 192);
   assert.equal(byId("d9").halfLifeHours, null);
   assert.equal(byId("d1").halfLifeHours, null);
   assert.equal(byId("d11").halfLifeHours, null);
   assert.equal(byId("user_l_carnitine").halfLifeHours, 17.4);
   assert.equal(byId("user_vip").halfLifeHours, 1 / 60);
-  assert.equal(byId("user_afamelanotide").pkDetails.human.halfLifeType, "depot_release");
+  assert.equal(byId("user_afamelanotide").halfLifeHours, 0.5);
+  assert.equal(byId("user_afamelanotide").pkDetails.human.halfLifeType, "terminal");
+  assert.equal(byId("user_afamelanotide").pkDetails.human.graphEligible, false);
   assert.equal(byId("user_oxytocin_in").halfLifeHours, null);
 });
 
