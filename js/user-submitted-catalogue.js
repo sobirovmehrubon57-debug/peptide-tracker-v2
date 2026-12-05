@@ -154,9 +154,9 @@
     makeRecord('afamelanotide', 'Afamelanotide (Scenesse)', 'peptide', ['skin'],
       ['Scenesse', 'NDP-MSH', 'Melanotan I approved formulation'],
       'Зарегистрированный afamelanotide в виде SC implant; не объединять с исследовательским Melanotan I или Melanotan II.'),
-    makeRecord('deltaran', 'Deltaran', 'blend', ['neuro'],
-      ['Дельтаран', 'DSIP-containing registered product'],
-      'Отдельный зарегистрированный продукт на основе DSIP; это не запись для чистой молекулы DSIP.'),
+    makeRecord('deltaran', 'Deltaran', 'peptide', ['neuro'],
+      ['Дельтаран'],
+      'Отдельный зарегистрированный интраназальный нонапептид Trp-Ala-Gly-Gly-Asp-Ala-Ser-Gly-Glu; не DSIP/emideltide.'),
     makeRecord('oxytocin_in', 'Oxytocin (intranasal)', 'hormone', ['neuro', 'libido'],
       ['Intranasal oxytocin', 'OXT IN', 'окситоцин интраназально'],
       'Отдельная маршрут-специфичная карточка: системная плазменная кинетика IN не приравнивается к IV.')
@@ -236,7 +236,7 @@
 
   // Source-reviewed catalogue layer. User-reported times remain in their separate,
   // always-unverified registry and are never promoted by this metadata.
-  const curatedAt = '2026-11-29';
+  const curatedAt = '2026-12-05';
   const curateRecord = (id, fields) => {
     const item = allRecords.find(entry => entry.id === id);
     if (!item) throw new Error('Missing catalogue record for curation: ' + id);
@@ -274,9 +274,9 @@
     pkDetails: { human: pk('reported', '~2 ч после IV-инфузии; это не оценка SC t½.', 'IV infusion', 'Исследование у здоровых мужчин; опубликованная человеческая PK относится только к IV. Tmax GH-ответа ~0.67 ч не является t½.', {
       sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/10496658/',
       confidence: 'moderate', confidenceLabel: 'Умеренный: опубликованное исследование у людей',
-      population: '40 здоровых мужчин', graphEligible: true
+      population: '40 здоровых мужчин', graphEligible: false
     }), nonclinical: [] },
-    curationNote: 'Число оставлено только для IV; SC человеческую PK не экстраполировать.'
+    curationNote: 'Human t½ сохранён только как отчётное IV-значение; SC PK и график не экстраполируются.'
   });
   curateRecord('d5', {
     catalogStatus: 'research', target: 'GHS-R1a',
@@ -290,19 +290,19 @@
     catalogStatus: 'research', target: 'GHS-R1a',
     mechanism: 'Пептидный секретагог гормона роста; агонист GHS-R1a.',
     route: 'IV (PK измерена после однократного внутривенного болюса)',
-    halfLifeHours: 2.5, halfLifeRangeHours: null, pkEvidence: 'human_study',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'human_study',
     sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/23099431/',
     sourceLabel: 'Cabrales et al., Eur J Pharm Sci, 2013, PMID 23099431',
     pkDetails: { human: pk('reported', 'Двухфазная PK: распределение 7.6 ± 1.9 мин; терминальная элиминация 2.5 ± 1.1 ч.', 'IV bolus', '9 здоровых мужчин; плазменное измерение специфическим LC-MS. Vendor-значения 15–30 мин описывают не терминальную фазу.', {
       sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/23099431/',
       confidence: 'moderate', confidenceLabel: 'Умеренный: опубликованное исследование у людей',
-      population: '9 здоровых мужчин', graphEligible: true
+      population: '9 здоровых мужчин', graphEligible: false
     }), nonclinical: [] },
-    curationNote: 'Исправлено прежнее 0.5 ч на человеческую терминальную фазу 2.5 ч; distribution half-life сохранён отдельно.'
+    curationNote: 'Терминальная фаза 2.5 ± 1.1 ч сохранена как отчётное человеческое IV-значение; из-за двухэкспоненциальной диспозиции однокамерный график отключён.'
   });
   curateRecord('d7', {
-    catalogType: 'peptide', catalogStatus: 'approved',
-    regulatoryStatus: 'Зарегистрированное лекарственное средство в РФ; одобрение и доступность привязаны к юрисдикции и назальной форме.',
+    catalogType: 'peptide', catalogStatus: 'jurisdiction_dependent',
+    regulatoryStatus: 'Семакс имеет действующую регистрацию в РФ как конкретная интраназальная лекарственная форма; это не FDA/EMA approval. В США Semax free base включён в Appendix A политики HHS от 30.10.2026 для ограниченного 503A enforcement discretion только для intranasal use и при выполнении всех условий. Это не одобрение FDA и не разрешение других солей, путей введения или продуктов.',
     target: 'Специфическая рецепторная мишень не установлена',
     mechanism: 'Синтетический ACTH(4–10)-производный нейроактивный пептид; не приписывать конкретный рецептор без отдельного источника.',
     route: 'intranasal', halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used',
@@ -310,7 +310,7 @@
     curationNote: 'Старое числовое значение 0.3 ч снято; route установлен по юрисдикционной регистрации, PK null.'
   });
   curateRecord('d8', {
-    catalogType: 'peptide', catalogStatus: 'approved',
+    catalogType: 'peptide', catalogStatus: 'jurisdiction_dependent',
     regulatoryStatus: 'Зарегистрированное лекарственное средство в РФ; статус за пределами РФ не переносится автоматически.',
     target: 'Валидированная рецепторная мишень не установлена',
     mechanism: 'Синтетический пептидный аналог туфтсина; описывается как нейроактивный/анксиолитический, но молекулярную мишень не считать установленной.',
@@ -356,7 +356,7 @@
     curationNote: 'Старое 0.2 ч удалено; форма и путь не дают права выводить системный t½.'
   });
   curateRecord('d13', {
-    regulatoryStatus: 'Thymalfasin зарегистрирован более чем в 35 странах по отдельным показаниям; FDA/EMA approval не заявляется.',
+    regulatoryStatus: 'Регуляторный статус thymalfasin зависит от страны и конкретного продукта; актуальный официальный перечень национальных регистраций в этой карточке не подтверждён, поэтому утверждение о «35+ странах» не используется. Одобрение FDA/EMA не установлено. В 2024 году FDA PCAC проголосовал против включения thymosin alpha-1 free base и acetate в 503A Bulks List; это решение о компаундировании, а не маркетинговое одобрение.',
     target: 'Иммунная регуляция; взаимодействие с дендритными клетками и T-клеточным звеном',
     mechanism: 'Иммуномодулирующий пептид thymalfasin (Thymosin Alpha-1).',
     route: 'subcutaneous',
@@ -471,20 +471,20 @@
     curationNote: 'Удалено неподтверждённое числовое 125 ч; новый первичный Phase 1 источник подтверждает PK study, но доступная аннотация не сообщает t½.'
   });
   curateRecord('d56', {
-    catalogStatus: 'approved',
-    regulatoryStatus: 'Одобрен NMPA в Китае для управления массой тела (2025) и сахарного диабета 2 типа (2025); FDA/EMA одобрение не заявляется.',
+    catalogStatus: 'jurisdiction_dependent',
+    regulatoryStatus: 'Mazdutide получил NMPA approval в Китае в июне 2025 для контроля массы тела; позднее получил китайское показание для диабета 2 типа. FDA/EMA approval не установлено. Китайская регистрация не переносится на другие страны.',
     target: 'GLP-1R and glucagon receptor (GCGR)',
     mechanism: 'Двойной агонист GLP-1R/GCGR.',
     route: 'subcutaneous',
     halfLifeHours: 192, halfLifeRangeHours: null, pkEvidence: 'human_study',
     sourceUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12515780/',
     sourceLabel: 'High-dose Phase 1 human study, 2025',
-    pkDetails: { human: pk('reported', '~192 ч (~8 суток) в Phase 1 исследовании 16 mg SC; label-derived 196.3 ч не подменяется этим значением.', 'SC', 'Число относится к исследованной дозовой когорте/форме Phase 1. Регуляторное одобрение в этом поле означает только Китай и конкретные показания.', {
+    pkDetails: { human: pk('reported', '~192 ч (~8 суток) в Phase 1 исследовании 16 mg SC; label-derived 196.3 ч не подменяется этим значением.', 'SC', 'Число относится к исследованной дозовой когорте/форме Phase 1. Китайская регистрация относится только к конкретному продукту и показаниям; FDA/EMA approval не установлено.', {
       sourceUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12515780/',
       confidence: 'moderate', confidenceLabel: 'Умеренный: опубликованное исследование у людей',
       population: 'Phase 1; 32 participants, PK analysis in 21', graphEligible: true, halfLifeType: 'terminal'
     }), nonclinical: [] },
-    curationNote: 'Исправлен статус clinical на approved только для Китая; число 192 ч остаётся привязано к первичному Phase 1, не выдается за label.'
+    curationNote: 'Статус изменён на jurisdiction_dependent: китайская регистрация не переносится на другие страны; число 192 ч остаётся привязано к первичному Phase 1, не выдаётся за label.'
   });
 
   // ACE-031: discontinued clinical candidate, but direct human SC PK is published.
@@ -994,4 +994,56 @@
     const item = allRecords.find(entry => entry.id === id);
     if (item) item.mechanism = mechanism;
   });
+
+  // Compound-specific regulatory review. Registration of a named product is never
+  // generalized to another route, formulation, indication, or country.
+  const REGULATORY_REVIEW = {
+    user_ace_031: {catalogStatus:'research', regulatoryStatus:'Исследовательский fusion protein; клиническая программа остановлена после сигнала эпистаксиса и телеангиэктазий. Одобренного лекарственного продукта для рынка США/ЕС не установлено.', curationNote:'Clinical trial status separated from marketing authorization.'},
+    user_cortexin: {catalogStatus:'jurisdiction_dependent', regulatoryStatus:'Зарегистрированный комплексный препарат в РФ (регистрационная запись ЛП-№(000620)-(РГ-RU)); это не означает одобрение FDA/EMA и не подтверждает эффективность по всем заявленным применениям.', sourceUrl:'https://grls.pharm-portal.ru/grls/142fbc5b-7562-467c-97ed-e48c12457f5a', sourceLabel:'GRLS-linked Russian registration record for Cortexin', curationNote:'Russian registration is kept jurisdiction-specific.'},
+    user_cerebrolysin: {catalogStatus:'jurisdiction_dependent', regulatoryStatus:'Комплексный препарат зарегистрирован в отдельных странах; одобрение FDA/EMA для Cerebrolysin в США/ЕС не установлено. Проверять действующую регистрацию конкретной страны и формы.', curationNote:'Country-specific status; no global approval claim.'},
+    user_thymalin: {catalogStatus:'jurisdiction_dependent', regulatoryStatus:'Тималин (экстракт тимуса) имеет действующую регистрацию в РФ; это комплексный экстракт, а не одна химически определённая молекула. Регистрация не равна подтверждению всех anti-aging/иммунных обещаний.', sourceUrl:'https://grls.pharm-portal.ru/grls/601f68b0-fb39-4844-b215-8eff4dab1e26', sourceLabel:'GRLS-linked Russian registration record for Thymalin', curationNote:'Registered Russian thymus-extract medicine; efficacy claims remain indication-specific.'},
+    user_cortagen: {catalogType:'peptide', catalogStatus:'research', mixture:false, componentIds:[], compositionNote:'Tetrapeptide alanyl-glutamyl-aspartyl-proline (AEDP) in the cited rat nerve-regeneration study; commercial identity still requires batch-level verification.', regulatoryStatus:'Одобрение FDA/EMA для Cortagen не установлено; опубликованные исследования не заменяют регистрацию конкретного продукта в национальном реестре.', curationNote:'Single tetrapeptide in the primary rat study; no FDA/EMA marketing authorisation identified.'},
+    user_cartalax: {catalogStatus:'research', regulatoryStatus:'Одобрение FDA/EMA для Cartalax не установлено; соответствие коммерческого названия последовательности Ala-Glu-Asp и регистрация конкретного продукта требуют отдельного подтверждения.', curationNote:'Identity and product registration remain separate questions.'},
+    user_vesugen: {catalogStatus:'research', regulatoryStatus:'Одобрение FDA/EMA для Vesugen не установлено; национальная регистрация конкретного продукта и точный состав требуют проверки.', curationNote:'No FDA/EMA marketing authorisation identified.'},
+    user_pinealon: {catalogStatus:'research', regulatoryStatus:'Одобрение FDA/EMA для Pinealon не установлено; публикации и региональные сообщения не являются регистрацией лекарственного препарата.', curationNote:'No FDA/EMA marketing authorisation identified.'},
+    user_deltaran: {catalogType:'peptide', catalogStatus:'jurisdiction_dependent', regulatoryStatus:'Дельтаран — отдельный интраназальный нонапептид Trp-Ala-Gly-Gly-Asp-Ala-Ser-Gly-Glu с регистрацией в РФ (обновлённая запись ЛП-№(016126)-(РГ-RU), 31.07.2026). Это не DSIP/emideltide; регистрация относится только к конкретному продукту, форме и показаниям в российской инструкции.', target:'Молекулярная мишень не установлена; не приписывать рецептор DSIP', mechanism:'Синтетический нонапептид; последовательность Trp-Ala-Gly-Gly-Asp-Ala-Ser-Gly-Glu. Отличается от DSIP/emideltide.', route:'intranasal registered product', halfLifeHours:null, halfLifeRangeHours:null, pkEvidence:'not_used', mixture:false, componentIds:[], compositionNote:'Одна определённая нонапептидная последовательность; не смесь и не DSIP.', sourceUrl:'https://grls.pharm-portal.ru/grls/5bb6de7a-4654-4e9e-8a61-fb213a4432ef?page=39&sort%5Breg_date%5D=desc&sort%5Btrade_name%5D=', sourceLabel:'Current GRLS-linked registration record for Deltaran', pkDetails:{human:pk('not_established','В найденной инструкции не приведена надёжная человеческая плазменная t½ или количественная биодоступность; не строить концентрационную кривую.', 'intranasal', 'Не использовать PK чистого DSIP: это другая последовательность.'),nonclinical:[]}, curationNote:'Исправлена ошибочная идентификация как DSIP; добавлена актуальная российская регистрация и точная последовательность.'},
+    user_oxytocin: {catalogStatus:'approved', regulatoryStatus:'Окситоцин зарегистрирован как лекарственный препарат для конкретных акушерских показаний и путей введения. Это не одобрение для когнитивных, социальных или wellness-целей; intranasal route рассматривается отдельно.', curationNote:'Approval is indication- and route-specific.'},
+    user_oxytocin_in: {catalogStatus:'research', regulatoryStatus:'Человеческие PK-исследования интраназального пути существуют, но одобрение FDA/EMA для применения интраназального окситоцина с когнитивными, социальными или wellness-целями не установлено.', curationNote:'Human PK study does not equal route-specific marketing authorization.'},
+    user_gonadorelin: {catalogStatus:'jurisdiction_dependent', regulatoryStatus:'Статус зависит от страны и конкретного продукта. Актуальная американская инструкция FACTREL относится к ветеринарному препарату для крупного рогатого скота; её нельзя считать одобрением человеческого применения.', sourceUrl:'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1451663c-b85a-4b45-8b27-6d572d0032f9', sourceLabel:'DailyMed FACTREL animal drug label', pkEvidence:'unverified', halfLifeHours:null, halfLifeRangeHours:null, curationNote:'Corrected generic human approval assumption; veterinary label is explicitly separated.'},
+    user_glutathione: {catalogStatus:'jurisdiction_dependent', regulatoryStatus:'Регуляторный статус зависит от формы и страны. FDA не подтверждает одобрение глутатиона как инъекционного средства для косметического или wellness-применения; FDA отдельно предупреждало о рисках контаминации инъекционных смесей.', sourceUrl:'https://www.fda.gov/drugs/human-drug-compounding/fda-reminds-compounders-not-use-dietary-supplement-grade-glutathione-injectables', sourceLabel:'FDA 2026 injectable glutathione safety alert', curationNote:'Molecule status and injectable product quality are distinguished.'},
+    user_vip: {catalogStatus:'research', regulatoryStatus:'Человеческие фармакологические исследования VIP существуют, но одобрение универсального инъекционного VIP-препарата для wellness/anti-aging целей не установлено; отдельные разработки и показания требуют отдельной проверки.', curationNote:'Human pharmacology is not marketing authorization.'},
+    user_l_carnitine: {catalogStatus:'approved', regulatoryStatus:'Левокарнитин имеет зарегистрированные лекарственные формы для отдельных состояний дефицита карнитина; это не одобрение для спортивного улучшения или лечения без установленного показания.', sourceUrl:'https://dailymed.awsprod.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1f38ab0d-ef89-4e92-990f-9da190057e17', sourceLabel:'DailyMed levocarnitine injection label', curationNote:'Approval is specific to levocarnitine formulations and indications.'},
+    user_melanotan_1: {catalogStatus:'research', regulatoryStatus:'Melanotan I как продукт для загара не имеет подтверждённого FDA/EMA marketing authorisation. Не путать с afamelanotide (Scenesse), который одобрен для узкого показания при EPP.', curationNote:'Melanotan I and afamelanotide are kept distinct.'},
+    user_5_amino_1mq: {catalogStatus:'preclinical', regulatoryStatus:'Не выявлено одобренного лекарственного продукта FDA/EMA; опубликованные данные относятся к доклиническим исследованиям NNMT inhibitor.', curationNote:'Preclinical compound; no marketing authorisation identified.'},
+    user_slu_pp_332: {catalogStatus:'preclinical', regulatoryStatus:'Исследовательская малая молекула ERR agonist; одобренного лекарственного продукта FDA/EMA не выявлено.', curationNote:'Preclinical research compound.'},
+    user_dihexa: {catalogStatus:'preclinical', regulatoryStatus:'Одобренного лекарственного продукта FDA/EMA не выявлено. FDA указывало на отсутствие выявленных данных о человеческом применении лекарственных продуктов с Dihexa acetate; ключевую работу по HGF/c-Met отозвали в 2025 году.', sourceUrl:'https://www.fda.gov/drugs/human-drug-compounding/certain-bulk-drug-substances-use-compounding-may-present-significant-safety-risks', sourceLabel:'FDA compounding safety information', curationNote:'Retraction and lack of human exposure are reflected.'},
+    user_foxo4_dri: {catalogStatus:'preclinical', regulatoryStatus:'Исследовательский сенолитический пептид; одобренного лекарственного продукта или клинического показания FDA/EMA не выявлено.', curationNote:'Preclinical only.'},
+    user_p21: {catalogStatus:'preclinical', regulatoryStatus:'Исследовательское обозначение CNTF-derived peptide; одобренного лекарственного продукта FDA/EMA не выявлено.', curationNote:'Exact product and clinical authorisation not established.'},
+    user_pe_22_28: {catalogStatus:'preclinical', regulatoryStatus:'Исследовательский аналог spadin/TREK-1 blocker; одобренного лекарственного продукта FDA/EMA не выявлено.', curationNote:'Preclinical only.'},
+    user_bam15: {catalogStatus:'preclinical', regulatoryStatus:'Экспериментальный митохондриальный разобщитель; одобренного лекарственного продукта FDA/EMA не выявлено.', curationNote:'Preclinical only.'},
+    user_matrixyl: {catalogStatus:'topical', regulatoryStatus:'Косметическое сырьё/торговое обозначение; не является одобренным лекарственным препаратом. Регулирование относится к конкретному готовому косметическому продукту и рынку; инъекционное применение не подтверждено.', curationNote:'Cosmetic ingredient status is not medicinal approval.'},
+    user_snap_8: {catalogStatus:'topical', regulatoryStatus:'Косметический пептидный ингредиент; не является одобренным лекарственным препаратом. Данные поставщика ингредиента не равны регуляторному одобрению или независимому клиническому доказательству.', curationNote:'Cosmetic ingredient only; no medicinal approval identified.'},
+    user_ahk_cu: {catalogStatus:'topical', regulatoryStatus:'Косметический/исследовательский медный пептид; одобренного лекарственного продукта FDA/EMA не выявлено. Данные GHK-Cu не переносятся на AHK-Cu.', curationNote:'Compound-specific status and evidence kept separate from GHK-Cu.'},
+    user_glow: {catalogStatus:'research', regulatoryStatus:'Для комбинации GLOW как единого лекарственного продукта регистрация FDA/EMA не установлена. Состав зависит от производителя и партии; регистрация/статус отдельных компонентов не распространяется на смесь. опубликованная 30.10.2026 политика HHS по 503A — non-binding interim enforcement discretion; она допускает только один API на продукт и строго определённые формы/пути, поэтому смесь GLOW под неё не подпадает.', curationNote:'No product-level authorisation for the blend.'},
+    user_klow: {catalogStatus:'research', regulatoryStatus:'Для комбинации KLOW как единого лекарственного продукта регистрация FDA/EMA не установлена. Состав конкретного продукта и партии требует подтверждения; статусы отдельных компонентов не переносятся на смесь. опубликованная 30.10.2026 политика HHS по 503A — non-binding interim enforcement discretion; она допускает только один API на продукт и строго определённые формы/пути, поэтому смесь KLOW под неё не подпадает.', curationNote:'No product-level authorisation for the blend.'},
+    user_hhb: {catalogStatus:'research', regulatoryStatus:'Одобрение FDA/EMA не установлено; аббревиатура HHB не идентифицирует однозначный активный ингредиент или зарегистрированный продукт.', curationNote:'Identity unresolved; no product authorisation identified.'},
+    user_lc526: {catalogStatus:'research', regulatoryStatus:'Одобрение FDA/EMA не установлено; обозначение LC526 не позволяет идентифицировать молекулу или зарегистрированный продукт.', curationNote:'Identity unresolved.'},
+    user_lemon_bottle: {catalogStatus:'research', regulatoryStatus:'Инъекционный продукт Lemon Bottle не имеет разрешения Swissmedic в Швейцарии; финские Fimea/Tukes предупреждали о ненадёжности состава. Косметическая маркировка для наружного применения не разрешает инъекции.', sourceUrl:'https://tukes.fi/en/-/fimea-and-tukes-warn-against-the-lemon-bottle-product-intended-for-dissolving-fat', sourceLabel:'Fimea/Tukes official warning citing Swissmedic laboratory findings', curationNote:'Regulatory warning applies to injectable product, not every external cosmetic with a similar name.'},
+    user_shb: {catalogStatus:'research', regulatoryStatus:'Одобрение FDA/EMA не установлено; аббревиатура SHB не идентифицирует однозначную молекулу или зарегистрированный продукт.', curationNote:'Identity unresolved.'},
+    user_hep_1: {catalogStatus:'research', regulatoryStatus:'Одобрение FDA/EMA не установлено; точная молекулярная идентичность HEP-1 в карточке не подтверждена.', curationNote:'Identity unresolved.'},
+    user_adamax: {catalogStatus:'research', regulatoryStatus:'Одобрение FDA/EMA не установлено; Adamax не является достаточной идентификацией действующего вещества без состава и производителя.', curationNote:'Trade name is not molecular identity.'},
+    user_gk_ambiguous: {catalogStatus:'research', regulatoryStatus:'Регуляторный статус определить нельзя: обозначение GK/GHK-family не устанавливает, идёт ли речь о GHK-Cu, AHK-Cu или иной молекуле.', curationNote:'Ambiguous identity prevents regulatory attribution.'},
+    user_bpc_tb500_combo: {catalogStatus:'research', regulatoryStatus:'Регистрация комбинации BPC-157 + TB-500 как единого лекарственного продукта не установлена. Регуляторные записи и предупреждения по компонентам не означают одобрение смеси. опубликованная 30.10.2026 политика HHS по 503A — non-binding interim enforcement discretion; она допускает только один API на продукт и строго определённые формы/пути; комбинация из двух активных компонентов не подпадает под эту политику.', sourceUrl:'https://www.fda.gov/drugs/human-drug-compounding/certain-bulk-drug-substances-use-compounding-may-present-significant-safety-risks', sourceLabel:'FDA compounding safety information', curationNote:'Component status does not transfer to combination.'},
+    user_cjc_ipamorelin_combo: {catalogStatus:'research', regulatoryStatus:'Регистрация комбинации CJC-1295 + ipamorelin как единого лекарственного продукта не установлена. FDA compounding safety information for components is not approval of this mixture.', sourceUrl:'https://www.fda.gov/drugs/human-drug-compounding/certain-bulk-drug-substances-use-compounding-may-present-significant-safety-risks', sourceLabel:'FDA compounding safety information', curationNote:'Component status does not transfer to combination.'},
+    user_glp_gip_unspecified: {catalogStatus:'research', regulatoryStatus:'Регуляторный статус определить нельзя без точного INN, последовательности, состава и формы. Нельзя автоматически приравнять к зарегистрированным GLP-1/GIP-препаратам.', curationNote:'No identity, no transferable approval.'},
+    user_nad_plus: {catalogStatus:'research', regulatoryStatus:'NAD+ является эндогенным коферментом; одобрение FDA/EMA IV NAD+ для wellness, anti-aging или повышения энергии не установлено.', curationNote:'Molecule identity does not equal an approved wellness indication.'},
+    user_tesofensine: {catalogStatus:'research', regulatoryStatus:'Tesofensine исследовался в клинических испытаниях, включая фазу II и зарегистрированное исследование фазы III; маркетинговое разрешение FDA/EMA для лечения ожирения не установлено.', curationNote:'Clinical development is not marketing authorisation.'},
+    user_afamelanotide: {catalogStatus:'approved', regulatoryStatus:'Scenesse (afamelanotide) одобрен FDA и EMA для узкого показания — увеличения безболезненной световой экспозиции у взрослых с эритропоэтической протопорфирией. Не одобрен для косметического загара.', halfLifeHours:0.5, halfLifeRangeHours:null, pkEvidence:'label', pkDetails:{human:pk('reported','EMA product information reports plasma half-life about 30 minutes. This is separate from controlled release: >90% of implant content is released by day 5. A single first-order SC concentration curve is not supported by this label summary.','subcutaneous controlled-release implant','Do not use the former ~15 h depot-release estimate as plasma elimination half-life; graph is not eligible.',{sourceUrl:'https://ec.europa.eu/health/documents/community-register/2026/20260423169242/anx_169242_en.pdf',confidence:'high',confidenceLabel:'Высокий: EMA product information',graphEligible:false,halfLifeType:'terminal'}),nonclinical:[]}, sourceUrl:'https://www.ema.europa.eu/en/medicines/human/EPAR/scenesse', sourceLabel:'EMA EPAR Scenesse', curationNote:'Corrected plasma half-life vs implant release; no misleading single-exponential graph.'},
+    user_adipotide: {catalogStatus:'preclinical', regulatoryStatus:'Экспериментальный пептидомиметик; одобренного лекарственного продукта FDA/EMA или клинического показания у людей не выявлено.', curationNote:'Preclinical only.'},
+    user_aicar: {catalogStatus:'clinical', regulatoryStatus:'AICAR/acadesine изучался в исследованиях у людей, но одобрение для спортивного улучшения, похудения или самостоятельного применения не установлено.', curationNote:'Human experimental pharmacology is not approval for performance use.'},
+    user_des_1_3_igf1: {catalogStatus:'preclinical', regulatoryStatus:'Экспериментальный укороченный аналог IGF-1; одобренного лекарственного продукта или показания FDA/EMA не выявлено. Не эквивалентен mecasermin.', curationNote:'Distinct from approved mecasermin.'},
+    user_dsip: {catalogStatus:'research', regulatoryStatus:'DSIP/emideltide как самостоятельное средство для лечения бессонницы не имеет подтверждённого FDA/EMA marketing authorisation. Не путать с Дельтараном: это отдельный зарегистрированный в РФ нонапептид с другой последовательностью.', curationNote:'DSIP and Deltaran are distinct substances.'}
+  };
+  Object.entries(REGULATORY_REVIEW).forEach(([id, fields]) => curateRecord(id, fields));
+
 })(window);

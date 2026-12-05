@@ -12,6 +12,7 @@ context.globalThis = context;
 vm.runInNewContext(readFileSync(resolve(root, "js/catalog-data.js"), "utf8"), context, { filename: "catalog-data.js" });
 vm.runInNewContext(readFileSync(resolve(root, "js/catalog-education.js"), "utf8"), context, { filename: "catalog-education.js" });
 vm.runInNewContext(readFileSync(resolve(root, "js/catalog-enhancements.js"), "utf8"), context, { filename: "catalog-enhancements.js" });
+vm.runInNewContext(readFileSync(resolve(root, "js/user-submitted-catalogue.js"), "utf8"), context, { filename: "user-submitted-catalogue.js" });
 
 const catalog = context.PT_CATALOG;
 const education = context.PT_CATALOG_EDUCATION;
@@ -19,7 +20,7 @@ const records = catalog.mergeCatalogDefaults([]);
 const recordIds = new Set(records.map(item => item.id));
 
 test("catalogue records have stable unique identifiers and required display fields", () => {
-  assert.ok(records.length >= 60, `expected a substantial catalogue, got ${records.length}`);
+  assert.ok(records.length >= 110, `expected the complete catalogue (built-in plus imported records), got ${records.length}`);
   assert.equal(recordIds.size, records.length, "catalogue IDs must be unique");
   for (const item of records) {
     assert.ok(item.id && typeof item.id === "string", "record ID is required");
@@ -31,13 +32,16 @@ test("catalogue records have stable unique identifiers and required display fiel
   }
 });
 
-test("scientific education entries map to catalogue records and use labelled evidence levels", () => {
+test("all 146 runtime catalogue cards map to complete research entries with labelled evidence levels", () => {
   const allowedLevels = new Set(Object.keys(education.effectLevelLabels));
-  for (const [id, info] of Object.entries(education.entries)) {
-    // Imported user-owned entries can have education metadata without belonging to the built-in catalogue.
-    if (id.startsWith("user_")) continue;
-    assert.ok(recordIds.has(id), `education entry ${id} has no catalogue record`);
+  assert.equal(records.length, 146, `expected 146 runtime catalogue cards (101 built-in + 45 imported), got ${records.length}`);
+  for (const item of records) {
+    const id = item.id;
+    const info = education.get(id);
+    assert.ok(info, `research entry missing for catalogue card ${id}`);
     assert.ok(info.useContext && info.evidence && info.safety, `education context/evidence/safety missing for ${id}`);
+    assert.ok(Array.isArray(info.sources) && info.sources.length > 0, `research sources missing for ${id}`);
+    assert.ok(Array.isArray(info.effects) && info.effects.length > 0, `classified research claims missing for ${id}`);
     for (const effect of info.effects || []) {
       assert.ok(effect.title && effect.detail, `effect text missing for ${id}`);
       assert.ok(allowedLevels.has(effect.level), `unknown evidence level ${effect.level} for ${id}`);
@@ -48,6 +52,95 @@ test("scientific education entries map to catalogue records and use labelled evi
       assert.match(source.url, /^https:\/\//, `source must use HTTPS for ${id}`);
     }
   }
+});
+
+test("approved tesamorelin, tirzepatide and semaglutide records cite current product labels", () => {
+  const required = {
+    d14: ["https://dailymed-beta.nlm.nih.gov/dailymed/drugInfo.cfm?setid=3d783378-b02d-4f19-99dd-0fc91a042224"],
+    d18: ["https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=d2d7da5d-ad07-4228-955f-cf7e355c8cc0", "https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=487cd7e7-434c-4925-99fa-aa80b1cc776b"],
+    d20: ["https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ee06186f-2aa3-4990-a760-757579d8f77b"]
+  };
+  for (const [id, urls] of Object.entries(required)) {
+    const item = records.find(record => record.id === id);
+    assert.ok(item && !/Регистрация именно этой молекулы.*не подтверждена/.test(item.regulatoryStatus), `generic unverified status remains for ${id}`);
+    for (const url of urls) assert.ok(education.entries[id].sources.some(source => source.url === url), `official label missing for ${id}: ${url}`);
+  }
+});
+
+test("BPC-157 and TB-500 summaries preserve compound-specific 2026 evidence limits", () => {
+  const bpc = education.entries.d1;
+  assert.match(bpc.evidence, /n=30/);
+  assert.match(bpc.evidence, /очень низкая/i);
+  assert.ok(bpc.sources.some(source => source.url === "https://pubmed.ncbi.nlm.nih.gov/42885452/"));
+  const tb500 = education.entries.d2;
+  assert.match(tb500.evidence, /одну прямую работу с TB-500/i);
+  assert.ok(tb500.sources.some(source => source.url === "https://doi.org/10.3390/app16126202"));
+  assert.ok(tb500.sources.some(source => source.url === "https://pubmed.ncbi.nlm.nih.gov/42937313/"));
+});
+
+test("GH secretagogue and neuropeptide PK values are route-specific and not over-modeled", () => {
+  for (const id of ["d3", "d5", "d7", "d8"]) {
+    const item = records.find(record => record.id === id);
+    assert.ok(item, `missing record ${id}`);
+    assert.equal(item.halfLifeHours, null, `unsupported scalar human t½ remains for ${id}`);
+    assert.notEqual(item.pkDetails.human.graphEligible, true, `unsupported PK graph enabled for ${id}`);
+  }
+  const ipamorelin = records.find(record => record.id === "d4");
+  assert.equal(ipamorelin.pkEvidence, "human_study");
+  assert.equal(ipamorelin.pkDetails.human.graphEligible, false, "IV infusion PK must not be extrapolated to other routes");
+  assert.match(ipamorelin.pkDetails.human.halfLifeText, /2 ч/);
+  const ghrp6 = records.find(record => record.id === "d6");
+  assert.equal(ghrp6.halfLifeHours, null, "bi-exponential IV GHRP-6 study must not become a one-compartment scalar graph");
+  assert.equal(ghrp6.pkEvidence, "human_study");
+  assert.equal(ghrp6.pkDetails.human.graphEligible, false);
+  assert.match(ghrp6.pkDetails.human.halfLifeText, /2\.5 ± 1\.1 ч/);
+  assert.match(education.entries.d4.evidence, /p=0\.15/);
+  assert.match(education.entries.d7.safety, /не выявило исследований человеческой PK/i);
+  assert.match(education.entries.d8.evidence, /62 пациента/);
+});
+
+test("Epitalon evidence separates synthetic AEDG, Epithalamin and absent human PK", () => {
+  const item = records.find(record => record.id === "d12");
+  assert.ok(item);
+  assert.equal(item.halfLifeHours, null);
+  assert.notEqual(item.pkDetails.human.graphEligible, true);
+  assert.match(education.entries.d12.evidence, /PMID 12195242/);
+  assert.match(education.entries.d12.evidence, /адекватно мощного RCT/i);
+  assert.match(education.entries.d12.safety, /не нашло PK-данных/i);
+  assert.ok(education.entries.d12.sources.some(source => source.url === "https://www.fda.gov/media/193345/download#page=36"));
+});
+
+test("2025 thymosin alpha-1 evidence and repaired official source links stay current", () => {
+  const thymalfasin = records.find(record => record.id === "d13");
+  assert.ok(thymalfasin);
+  assert.match(thymalfasin.regulatoryStatus, /«35\+ странах» не используется/i);
+  assert.doesNotMatch(thymalfasin.regulatoryStatus, /зарегистрирован более чем в 35 странах/i);
+  assert.match(education.entries.d13.evidence, /HR составил 0\.97/);
+  assert.match(education.entries.d13.evidence, /p=0\.82/);
+  assert.ok(education.entries.d13.sources.some(source => source.url === "https://www.bmj.com/content/389/bmj.r1098"));
+  const infigratinib = records.find(record => record.id === "d31");
+  assert.equal(infigratinib.sourceUrl, "https://jrct.mhlw.go.jp/en-latest-detail/jRCT2031240562");
+  assert.ok(education.entries.d48.sources.some(source => source.url === "https://www.accessdata.fda.gov/drugsatfda_docs/nda/2025/215244Orig1s000IntegratedR.pdf"));
+  assert.ok(education.entries.user_lemon_bottle.sources.some(source => source.url === "https://tukes.fi/en/-/fimea-and-tukes-warn-against-the-lemon-bottle-product-intended-for-dissolving-fat"));
+  for (const id of ["user_glow", "user_klow", "user_bpc_tb500_combo"]) {
+    assert.match(education.entries[id].safety, /30\.10\.2026/);
+    assert.doesNotMatch(education.entries[id].safety, /draft/i);
+  }
+});
+
+test("Infigratinib status reflects Phase III results and FDA Priority Review, not approval", () => {
+  const item = records.find(record => record.id === "d31");
+  assert.ok(item);
+  assert.equal(item.catalogStatus, "regulatory_review");
+  assert.ok(item.sources.some(source => source.url === "https://jrct.mhlw.go.jp/en-latest-detail/jRCT2031240562"));
+  assert.match(item.regulatoryStatus, /PDUFA — 04\.02\.2027/);
+  assert.match(item.regulatoryStatus, /одобрения.*ещё нет/i);
+  assert.match(education.entries.d31.evidence, /\+1\.74 см\/год/);
+  assert.ok(education.entries.d31.sources.some(source => source.url === "https://pubmed.ncbi.nlm.nih.gov/42370681/"));
+  assert.ok(education.entries.d31.sources.some(source => source.url.includes("FDA-Acceptance-and-Priority-Review")));
+  assert.ok(education.entries.d58.sources.some(source => source.url === "https://www.hpra.ie/find-a-medicine/for-human-use/authorised-medicines/details/39651"));
+  assert.ok(education.entries.d58.sources.some(source => source.url.includes("lanreotide-list-nationally-authorised-medicinal-products")));
+  assert.doesNotMatch(education.entries.user_lemon_bottle.safety, /swissmedic\.ch/i);
 });
 
 test("catalogue and PK source links are HTTPS and PK graphs require validated human evidence", () => {
@@ -61,6 +154,37 @@ test("catalogue and PK source links are HTTPS and PK graphs require validated hu
       assert.equal(human.graphEligible, true, `validated PK must be graph eligible for ${item.id}`);
       assert.ok(human.sourceUrl || item.sourceUrl, `validated PK source missing for ${item.id}`);
     }
+  }
+});
+
+
+test("HHS 503A interim policy is represented only for its six exact catalogue substances", () => {
+  const policyUrl = "https://www.hhs.gov/sites/default/files/hhs-503a-peptide-enforcement-discretion-policy-appendix-b.pdf";
+  const policyIds = ["d1", "d2", "d7", "d12", "d39", "d40"];
+  for (const id of policyIds) {
+    const item = records.find(record => record.id === id);
+    assert.ok(item, `missing HHS policy catalogue record ${id}`);
+    assert.match(item.regulatoryStatus, /HHS/);
+    assert.match(item.regulatoryStatus, /не одобр|не FDA(?:\/EMA)? approval|not FDA-approved/i);
+    const entry = education.entries[id];
+    assert.ok(entry && entry.sources.some(source => source.url === policyUrl), `HHS source missing for ${id}`);
+  }
+});
+
+test("every catalogue card, including imported user-submitted entries, has an explicit regulatory status", () => {
+  for (const item of records) {
+    assert.equal(typeof item.regulatoryStatus, "string", `regulatory status missing for ${item.id}`);
+    assert.ok(item.regulatoryStatus.trim().length >= 20, `regulatory status is too short for ${item.id}`);
+    assert.doesNotMatch(item.regulatoryStatus, /^не проверен$/i, `placeholder regulatory status for ${item.id}`);
+  }
+});
+
+test("every built-in card has at least one source-backed research entry", () => {
+  for (const item of records) {
+    const entry = education.entries[item.id];
+    assert.ok(entry, `research entry missing for ${item.id}`);
+    assert.ok(Array.isArray(entry.sources) && entry.sources.length > 0, `no primary/reference sources for ${item.id}`);
+    assert.ok(Array.isArray(entry.effects) && entry.effects.length > 0, `no classified research claims for ${item.id}`);
   }
 });
 
