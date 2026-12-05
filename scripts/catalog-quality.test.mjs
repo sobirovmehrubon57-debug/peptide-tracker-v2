@@ -69,6 +69,19 @@ test("catalogue and PK source links are HTTPS and PK graphs require validated hu
 });
 
 
+test("HHS 503A interim policy is represented only for its six exact catalogue substances", () => {
+  const policyUrl = "https://www.hhs.gov/sites/default/files/hhs-503a-peptide-enforcement-discretion-policy-appendix-b.pdf";
+  const policyIds = ["d1", "d2", "d7", "d12", "d39", "d40"];
+  for (const id of policyIds) {
+    const item = records.find(record => record.id === id);
+    assert.ok(item, `missing HHS policy catalogue record ${id}`);
+    assert.match(item.regulatoryStatus, /HHS/);
+    assert.match(item.regulatoryStatus, /не одобрение FDA|не одобрено FDA|не является одобрением FDA/i);
+    const entry = education.entries[id];
+    assert.ok(entry && entry.sources.some(source => source.url === policyUrl), `HHS source missing for ${id}`);
+  }
+});
+
 test("every catalogue card, including imported user-submitted entries, has an explicit regulatory status", () => {
   for (const item of records) {
     assert.equal(typeof item.regulatoryStatus, "string", `regulatory status missing for ${item.id}`);
