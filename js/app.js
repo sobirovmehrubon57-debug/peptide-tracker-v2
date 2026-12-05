@@ -56,7 +56,7 @@ function pickerFormLabel(item){
 }
 function canScheduleCompound(item){
   // Tracking eligibility is independent from scientific or regulatory status.
-  return !!item;
+  return !!item && item.scheduleEligible !== false;
 }
 function catalogDevelopmentLabel(item){
   const status=String(item&&item.catalogStatus||'').toLowerCase();
@@ -71,6 +71,7 @@ function catalogDevelopmentLabel(item){
 }
 function configureAdministrationForm(item){
   const kind=pickerFormKind(item), oral=kind==='oral', injectable=kind==='injectable';
+  const journalOnly=!!item&&item.scheduleEligible===false;
   $('#injTitle').textContent = editingId ? 'Редактировать запись' :
     (oral ? 'Добавить приём препарата' : injectable ? 'Добавить инъекцию' : 'Добавить запись');
   $('#f-date-label').textContent = oral ? 'Дата и время приёма' : injectable ? 'Дата и время введения' : 'Дата и время события';
@@ -79,7 +80,16 @@ function configureAdministrationForm(item){
   $('#f-oral-fields').hidden = !oral;
   $('#f-dose-label').textContent = oral ? 'Доза по упаковке / назначению' : 'Доза';
   $('#btnCourse').textContent = '📅 Создать расписание';
-  $('#btnCourse').style.display = !editingId && !!item ? 'flex' : 'none';
+  $('#btnCourse').style.display = !editingId && !!item && !journalOnly ? 'flex' : 'none';
+  document.querySelectorAll('#f-status button').forEach(button=>{
+    const done=button.dataset.v==='done';
+    button.hidden=journalOnly&&!done;
+    button.disabled=journalOnly&&!done;
+  });
+  if(journalOnly&&!editingId){
+    injStatus='done';
+    document.querySelectorAll('#f-status button').forEach(button=>button.classList.toggle('on',button.dataset.v==='done'));
+  }
   refreshOralDosageUI();
 }
 function refreshOralDosageUI(){
@@ -504,9 +514,13 @@ function renderSelectedPeptideStatus(matchCount, filter){
   const status=$('#f-pep-status');
   if(!status)return;
   const selected=byId(peptides,$('#f-pep').value);
-  if(selected)status.textContent='Выбрано: '+selected.name+
-    '. Личный учёт и планирование доступны. Статус каталога: '+catalogDevelopmentLabel(selected)+
-    '. Приложение не подбирает дозу или схему курса.';
+  if(selected){
+    const journalOnly=selected.scheduleEligible===false;
+    status.textContent='Выбрано: '+selected.name+
+      (journalOnly?'. Доступна фиксация только фактически завершённых приёмов/введений; будущие записи отключены.':'. Личный учёт и планирование доступны.')+
+      ' Статус каталога: '+catalogDevelopmentLabel(selected)+
+      '. Приложение не подбирает дозу или схему курса.';
+  }
   else if(filter&&matchCount===0)status.textContent='Совпадений не найдено. Проверьте написание или измените фильтры.';
   else if(filter)status.textContent='Найдено: '+matchCount+'. Выберите строку ниже.';
   else status.textContent='Показано '+matchCount+' соединений каталога. Используйте поиск и фильтры, чтобы быстрее найти нужное.';
@@ -1423,6 +1437,8 @@ function saveInjection(){
   if (!item) err = 'Выберите соединение.';
   else if (doseDetails.error) err = doseDetails.error;
   else if (isNaN(ts)) err = 'Укажите дату и время.';
+  else if (item.scheduleEligible===false && ts>Date.now()) err = 'Для этой карточки доступен только журнал уже состоявшихся приёмов/введений. Будущие записи отключены.';
+  else if (item.scheduleEligible===false && injStatus!=='done') err = 'Для этой карточки можно сохранить только завершённую запись.';
   if (err){ const e = $('#f-err'); e.textContent = err; e.classList.add('show'); return; }
   const old = editingId ? byId(injections, editingId) : null;
   const kind=pickerFormKind(item),injectable=kind==='injectable';

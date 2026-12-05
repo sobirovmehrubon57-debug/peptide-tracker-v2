@@ -912,6 +912,10 @@
     },
     "compositionNote": {
       "type": "string"
+    },
+    "scheduleEligible": {
+      "type": "boolean",
+      "description": "False restricts this record to completed personal journal entries and disables future scheduling."
     }
   },
   "allOf": [

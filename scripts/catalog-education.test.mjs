@@ -16,7 +16,7 @@ const records = [...catalogue.DEFAULT_PEPTIDES, ...catalogue.DEFAULT_COMPOUNDS];
 const levels = new Set(["approved", "human_trial", "human_pharm", "limited_human", "animal", "cell", "hypothesis"]);
 
 test("every built-in catalogue entry has its own education and safety profile", () => {
-  assert.equal(records.length, 115);
+  assert.equal(records.length, 146);
   assert.equal(education.count, records.length);
   assert.equal(records.filter(item => item.recordOrigin === "user_submitted").length, 45);
   assert.deepEqual([...education.ids].sort(), records.map(item => item.id).sort());
@@ -149,4 +149,20 @@ test("catalogue detail prose keeps a readable full-width column beside source li
   assert.match(css, /#pepCardBody \.catalog-education-row p,[\s\S]*?overflow-wrap:break-word/);
   assert.match(css, /writing-mode:horizontal-tb/);
   assert.match(css, /@media\(max-width:699px\)\s*\{[\s\S]*?#pepCardBody \.pk-field-row\s*\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
+});
+
+test("AAS, M-Tren, Halotestin, somatropin and mecasermin have distinct sourced safety profiles",()=>{
+  for(const id of ["d71","d74","d76","d77","d80","d82","d89","d92","d99","d100","d101"]){
+    const item=records.find(record=>record.id===id),info=education.get(id);
+    assert.ok(item&&info,id);
+    assert.ok(info.safety.length>60,id);
+    assert.ok(info.sources.length>=3,id);
+    assert.ok(info.effects.length>=2,id);
+  }
+  assert.match(education.get("d89").useContext,/ААС|личной/i);
+  assert.match(education.get("d92").useContext,/ААС|стероид|личной/i);
+  assert.match(education.get("d77").safety,/ветеринар/i);
+  assert.match(education.get("d76").safety,/ветеринар/i);
+  assert.match(education.get("d99").evidence,/педиатр|показан/i);
+  assert.match(education.get("d100").evidence,/первичн|дет/i);
 });
