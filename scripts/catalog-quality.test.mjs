@@ -140,7 +140,8 @@ test("Infigratinib status reflects Phase III results and FDA Priority Review, no
   assert.ok(education.entries.d31.sources.some(source => source.url.includes("FDA-Acceptance-and-Priority-Review")));
   assert.ok(education.entries.d58.sources.some(source => source.url === "https://www.hpra.ie/find-a-medicine/for-human-use/authorised-medicines/details/39651"));
   assert.ok(education.entries.d58.sources.some(source => source.url.includes("lanreotide-list-nationally-authorised-medicinal-products")));
-  assert.doesNotMatch(education.entries.user_lemon_bottle.safety, /swissmedic\.ch/i);
+  assert.ok(education.entries.user_lemon_bottle.sources.every(source => !source.url.includes("swissmedic.ch")));
+  assert.ok(education.entries.d58.sources.every(source => !source.url.includes("/EPAR/somatuline-autogel")));
 });
 
 test("catalogue and PK source links are HTTPS and PK graphs require validated human evidence", () => {
