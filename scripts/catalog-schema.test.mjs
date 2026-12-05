@@ -340,8 +340,11 @@ test("curated PK values are route/formulation-specific and unknowns stay null", 
   const mazdutide = byId("d56");
   assert.equal(ipamorelin.halfLifeHours, 2);
   assert.equal(ipamorelin.pkDetails.human.route, "IV infusion");
-  assert.equal(ghrp6.halfLifeHours, 2.5);
+  assert.equal(ipamorelin.pkDetails.human.graphEligible, false);
+  assert.equal(ghrp6.halfLifeHours, null);
   assert.equal(ghrp6.pkDetails.human.route, "IV bolus");
+  assert.equal(ghrp6.pkDetails.human.graphEligible, false);
+  assert.match(ghrp6.pkDetails.human.halfLifeText, /2.5 ± 1.1 ч/);
   assert.deepEqual(pt141.halfLifeRangeHours, [1.9, 4.0]);
   assert.ok(Math.abs(tesamorelin.halfLifeHours - 11 / 60) < 1e-8);
   assert.equal(hexarelin.halfLifeHours, null);
