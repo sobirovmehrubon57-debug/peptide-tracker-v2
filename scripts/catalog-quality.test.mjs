@@ -193,10 +193,26 @@ test("CJC-1295 DAC, Humanin, Kisspeptin-10, Cibinetide, Tβ4 and incretin candid
   assert.match(education.entries.d53.evidence, /нельзя переносить на TB-500/);
   assert.match(education.entries.d54.evidence, /706 участников/);
   assert.match(education.entries.d54.evidence, /11\.8%/);
+  assert.match(education.entries.d54.evidence, /12\.5%.*2\.0%/);
+  assert.ok(education.entries.d54.sources.some(source => source.url === "https://www.novonordisk.com/content/dam/nncorp/global/en/investors/pdfs/financial-results/2026/Q3-2026-full-presentation.pdf#page=56"));
   assert.match(education.entries.d54.safety, /186 ч/);
   assert.match(education.entries.d55.evidence, /725 взрослых/);
   assert.match(education.entries.d55.evidence, /12\.2%.*13\.0%.*5\.4%/);
   assert.match(education.entries.d55.safety, /118 ч.*126 ч/);
+});
+
+test("Mazdutide national approvals and Phase III obesity/T2D results are jurisdiction-specific", () => {
+  const item = records.find(record => record.id === "d56");
+  assert.ok(item);
+  assert.equal(item.catalogStatus, "jurisdiction_dependent");
+  assert.deepEqual(item.halfLifeRangeHours, [150.9, 403.5]);
+  assert.match(education.entries.d56.evidence, /610 китайских взрослых/);
+  assert.match(education.entries.d56.evidence, /−14\.01%/);
+  assert.match(education.entries.d56.evidence, /−16\.65%/);
+  assert.match(education.entries.d56.safety, /NMPA одобрило mazdutide в Китае/);
+  assert.ok(education.entries.d56.sources.some(source => source.url === "https://pubmed.ncbi.nlm.nih.gov/40421736/"));
+  assert.ok(education.entries.d56.sources.some(source => source.url === "https://pubmed.ncbi.nlm.nih.gov/42251595/"));
+  assert.ok(education.entries.d56.sources.some(source => source.url === "https://www.nature.com/articles/s41586-025-10031-z"));
 });
 
 test("catalogue and PK source links are HTTPS and PK graphs require validated human evidence", () => {
