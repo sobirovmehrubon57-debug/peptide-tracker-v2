@@ -215,7 +215,10 @@ test('injection picker searches the full visible catalogue and filters by form a
   const total=await value.locator('option:not([value=""])').count();
   // 70 built-in records plus at least 45 curated user-submitted records.
   expect(total).toBeGreaterThanOrEqual(115);
-  await expect(dialog.locator('#f-picker-type option')).toHaveCount(6);
+  const typeOptions=dialog.locator('#f-picker-type option');
+  await expect(typeOptions).toHaveCount(7); // All + six catalogue classes, including hormones and AAS.
+  await expect(dialog.locator('#f-picker-type option[value="steroid"]')).toHaveText('ААС / анаболические стероиды');
+  await expect(dialog.locator('#f-picker-type option[value="hormone"]')).toHaveText('Гормоны и другие');
   await expect(dialog.locator('#f-picker-focus option').nth(1)).toBeAttached();
 
   await dialog.locator('#f-picker-type').selectOption('peptide');
