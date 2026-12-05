@@ -2226,6 +2226,15 @@ const ACTION_CLASSES={
  bradykinin:"Брадикининовый B2-рецептор",
  antiplatelet:"Антитромбоцитарная блокада GPIIb/IIIa",
  androgen:"Андрогенная сигнализация",
+ metabolic_enzyme:"Метаболические ферменты и AMP-киназная сигнализация",
+ vascular_targeting:"Сосудистые мишени / ангиогенез",
+ cellular_senescence:"Клеточное старение / p53–FOXO4",
+ redox_metabolism:"Редокс-сигнализация / NAD⁺",
+ extracellular_matrix:"Внеклеточный матрикс / косметические пептиды",
+ monoamine_transport:"Транспорт моноаминов / нейромедиаторная сигнализация",
+ nuclear_receptor_metabolism:"Метаболические ядерные рецепторы (ERR)",
+ neurotransmitter_release:"Нейромедиаторный выброс / SNARE",
+ combinations:"Комбинации нескольких компонентов",
  other_research:"Другой / механизм недостаточно установлен"
 };
 const ACTION_CLASS_BY_ID={
