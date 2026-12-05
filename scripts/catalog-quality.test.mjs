@@ -64,6 +64,24 @@ test("catalogue and PK source links are HTTPS and PK graphs require validated hu
   }
 });
 
+
+test("every built-in card has an explicit, non-placeholder regulatory status", () => {
+  for (const item of records) {
+    assert.equal(typeof item.regulatoryStatus, "string", `regulatory status missing for ${item.id}`);
+    assert.ok(item.regulatoryStatus.trim().length >= 20, `regulatory status is too short for ${item.id}`);
+    assert.doesNotMatch(item.regulatoryStatus, /^не проверен$/i, `placeholder regulatory status for ${item.id}`);
+  }
+});
+
+test("every built-in card has at least one source-backed research entry", () => {
+  for (const item of records) {
+    const entry = education.entries[item.id];
+    assert.ok(entry, `research entry missing for ${item.id}`);
+    assert.ok(Array.isArray(entry.sources) && entry.sources.length > 0, `no primary/reference sources for ${item.id}`);
+    assert.ok(Array.isArray(entry.effects) && entry.effects.length > 0, `no classified research claims for ${item.id}`);
+  }
+});
+
 test("catalogue search resolves Russian aliases, brand names and compact identifiers", () => {
   const exenatide = records.find(item => item.name.includes("Exenatide"));
   const knt = records.find(item => item.name === "KNT-0919");
