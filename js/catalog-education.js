@@ -655,6 +655,38 @@
       if (!existing.has(url)) (E[id].sources || (E[id].sources = [])).push({ label, url });
     });
   });
+
+  const REGULATORY_SOURCE_ADDITIONS = {
+    d1: [['HHS 2026 conditional 503A policy for BPC-157', 'https://www.govinfo.gov/content/pkg/FR-2026-10-30/html/2026-22192.htm']],
+    d2: [['HHS 2026 conditional 503A policy for TB-500', 'https://www.govinfo.gov/content/pkg/FR-2026-10-30/html/2026-22192.htm']],
+    d7: [['Russian registration record for Semax', 'https://grls.pharm-portal.ru/grls/8cd94589-2f90-45a7-92b9-7dfd4e80e86b?page=468&sort%5Breg_date%5D=desc&sort%5Btrade_name%5D='], ['HHS 2026 conditional 503A policy for Semax', 'https://www.govinfo.gov/content/pkg/FR-2026-10-30/html/2026-22192.htm']],
+    d8: [['Current Russian product instruction and registration for Selank', 'https://www.rlsnet.ru/drugs/selank-36612'], ['GRLS-linked registration record', 'https://grls.pharm-portal.ru/grls/334ef9a5-f4ce-4ba1-97e3-ee2672df24d3?page=338&sort%5Breg_date%5D=desc&sort%5Btrade_name%5D=']],
+    d9: [['EMA: afamelanotide (Scenesse) is a distinct approved product for EPP', 'https://www.ema.europa.eu/en/medicines/human/EPAR/scenesse']],
+    d11: [['FDA 503A list: GHK-Cu except injectable routes', 'https://www.fda.gov/media/94155/download?attachment='], ['FDA safety information for injectable GHK-Cu', 'https://www.fda.gov/drugs/human-drug-compounding/certain-bulk-drug-substances-use-compounding-may-present-significant-safety-risks']],
+    d12: [['HHS 2026 conditional 503A policy for Epitalon', 'https://www.govinfo.gov/content/pkg/FR-2026-10-30/html/2026-22192.htm'], ['HHS policy appendix B', 'https://www.hhs.gov/sites/default/files/hhs-503a-peptide-enforcement-discretion-policy-appendix-b.pdf']],
+    d13: [['Thymosin alpha-1 human clinical evidence review', 'https://pubmed.ncbi.nlm.nih.gov/40969554/']],
+    d14: [['FDA/DailyMed EGRIFTA SV label and indication', 'https://dailymed-beta.nlm.nih.gov/dailymed/drugInfo.cfm?setid=3d783378-b02d-4f19-99dd-0fc91a042224']],
+    d15: [['FDA orphan drug record: Geref marketing approval', 'https://www.accessdata.fda.gov/scripts/opdlisting/oopd/detailedIndex.cfm?cfgridkey=24687'], ['Federal Register: Geref not withdrawn for safety/effectiveness', 'https://www.govinfo.gov/content/pkg/FR-2013-03-04/html/2013-04827.htm']],
+    d17: [['FDA safety information for CJC-1295 compounding', 'https://www.fda.gov/drugs/human-drug-compounding/certain-bulk-drug-substances-use-compounding-may-present-significant-safety-risks']],
+    d18: [['DailyMed MOUNJARO current label', 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=d2d7da5d-ad07-4228-955f-cf7e355c8cc0'], ['DailyMed ZEPBOUND current label', 'https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=487cd7e7-434c-4925-99fa-aa80b1cc776b']],
+    d19: [['Developer statement: retatrutide remains investigational, October 2026', 'https://www.lilly.com/news/stories/what-to-know-about-retatrutide'], ['ClinicalTrials.gov retatrutide trials', 'https://clinicaltrials.gov/search?term=retatrutide']],
+    d20: [['DailyMed WEGOVY current label', 'https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ee06186f-2aa3-4990-a760-757579d8f77b'], ['DailyMed OZEMPIC current label', 'https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=42bdd912-2393-44c4-b7e0-47672ca28991']],
+    d21: [['DailyMed testosterone enanthate current label', 'https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=82a98132-9d5f-40a5-8c4f-f52f2a5de60e']],
+    d39: [['HHS 2026 conditional 503A policy for MOTS-c', 'https://www.govinfo.gov/content/pkg/FR-2026-10-30/html/2026-22192.htm']],
+    d40: [['HHS 2026 conditional 503A policy for KPV', 'https://www.govinfo.gov/content/pkg/FR-2026-10-30/html/2026-22192.htm']],
+    d56: [['Innovent official announcement: NMPA approval for mazdutide', 'https://en.innoventbio.com/InvestorsAndMedia/PressReleaseDetail?key=602'], ['Innovent announcement on first NMPA approval for weight management', 'https://www1.hkexnews.hk/listedco/listconews/sehk/2025/0627/2025062700759.pdf']],
+    d64: [['DailyMed FIRAZYR official label', 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ed6657ca-ab68-477a-9968-e12dc928b540']],
+    d99: [['DailyMed Genotropin (somatropin) official label', 'https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ffebf88b-d257-4542-9808-74d9b7167765']],
+    d100: [['DailyMed INCRELEX (mecasermin) current label', 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=d5b2b0e1-c523-468d-9a0b-4ae4e4a8dbce']]
+  };
+  Object.entries(REGULATORY_SOURCE_ADDITIONS).forEach(([id, additions]) => {
+    if (!E[id]) return;
+    const existing = new Set((E[id].sources || []).map(source => source.url));
+    additions.forEach(([label, url]) => {
+      if (!existing.has(url)) (E[id].sources || (E[id].sources = [])).push({ label, url });
+    });
+  });
+
   const STUDY_CONTEXT = {
     d1:'У людей опубликованы небольшие ретроспективные серии по коленной боли и интерстициальному циститу, а также пилот безопасности всего на двух участниках; контролируемых испытаний с валидированными исходами пока нет. Животные исследования используют разные модели и сроки.',
     d2:'Короткий фрагмент TB-500 нельзя отождествлять с full-length thymosin beta-4. Клинические исследования глазных форм проводились именно с полноразмерным Tβ4, а не с TB-500; для фрагмента не установлен клинический курс или период наблюдения.',
