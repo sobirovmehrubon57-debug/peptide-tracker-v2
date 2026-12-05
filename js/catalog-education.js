@@ -1291,6 +1291,17 @@
     ] })
   });
 
+  // HHS policy is an interim enforcement-discretion policy, not FDA marketing approval.
+  // Its appendix limits each substance by exact salt/base, route and dosage form.
+  const HHS_503A_POLICY = 'https://www.hhs.gov/sites/default/files/hhs-503a-peptide-enforcement-discretion-policy-appendix-b.pdf';
+  ['d1', 'd2', 'd7', 'd12', 'd39', 'd40'].forEach(id => {
+    const entry = E[id];
+    if (!entry) throw new Error('HHS policy source target missing: ' + id);
+    if (!(entry.sources || []).some(source => source.url === HHS_503A_POLICY)) {
+      entry.sources.push({ label: 'HHS 503A interim enforcement-discretion policy, 30 Oct 2026 (exact identity and route limits)', url: HHS_503A_POLICY });
+    }
+  });
+
   const ids = Object.keys(E);
   function summarize(id) {
     const info = E[id];
