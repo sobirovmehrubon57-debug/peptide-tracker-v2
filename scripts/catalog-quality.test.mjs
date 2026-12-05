@@ -32,13 +32,16 @@ test("catalogue records have stable unique identifiers and required display fiel
   }
 });
 
-test("scientific education entries map to catalogue records and use labelled evidence levels", () => {
+test("all 115 catalogue cards map to complete research entries with labelled evidence levels", () => {
   const allowedLevels = new Set(Object.keys(education.effectLevelLabels));
-  for (const [id, info] of Object.entries(education.entries)) {
-    // Imported user-owned entries can have education metadata without belonging to the built-in catalogue.
-    if (id.startsWith("user_")) continue;
-    assert.ok(recordIds.has(id), `education entry ${id} has no catalogue record`);
+  assert.equal(records.length, 115, `expected 115 runtime catalogue cards, got ${records.length}`);
+  for (const item of records) {
+    const id = item.id;
+    const info = education.get(id);
+    assert.ok(info, `research entry missing for catalogue card ${id}`);
     assert.ok(info.useContext && info.evidence && info.safety, `education context/evidence/safety missing for ${id}`);
+    assert.ok(Array.isArray(info.sources) && info.sources.length > 0, `research sources missing for ${id}`);
+    assert.ok(Array.isArray(info.effects) && info.effects.length > 0, `classified research claims missing for ${id}`);
     for (const effect of info.effects || []) {
       assert.ok(effect.title && effect.detail, `effect text missing for ${id}`);
       assert.ok(allowedLevels.has(effect.level), `unknown evidence level ${effect.level} for ${id}`);
