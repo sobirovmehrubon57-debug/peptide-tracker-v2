@@ -96,7 +96,7 @@
   <!-- ====== ЭКРАН «Пептиды» ====== -->
   <section id="screen-peptides" class="screen">
     <div class="screen-title" role="heading" aria-level="2">Общий каталог</div>
-    <label style="margin-top:0" for="catalogSearch">Найдите соединение по названию, синониму, коду или мишени</label>
+    <label style="margin-top:0" for="catalogSearch">Найдите соединение по названию, синониму, коду, мишени, составу или подклассу</label>
     <input id="catalogSearch" type="search" placeholder="Например: BPC-157, семаглутид, GHK-Cu" autocomplete="off" enterkeyhint="search">
     <div class="catalog-category-shortcuts" id="catalogCategoryShortcuts" aria-label="Быстрый выбор категории"></div>
     <div class="catalog-quick-actions">
@@ -154,6 +154,9 @@
         <option value="clinical">Клинические исследования</option>
         <option value="preclinical">Доклинические данные</option>
         <option value="research">Исследовательское / статус ограничен</option>
+        <option value="jurisdiction_dependent">Регистрация зависит от страны / формы</option>
+        <option value="regulatory_review">Регуляторное рассмотрение</option>
+        <option value="topical">Косметический ингредиент / наружная форма</option>
       </select>
       <button type="button" class="btn" id="catalogResetFilters">Сбросить фильтры</button>
       </div>
@@ -889,12 +892,12 @@
 
 <div id="toast" style="position:fixed; left:50%; bottom:96px; transform:translateX(-50%); background:var(--panel2); border:1px solid var(--line); color:var(--text); padding:10px 16px; border-radius:12px; font-size:14px; z-index:60; opacity:0; transition:opacity .25s; pointer-events:none; max-width:90%; text-align:center"></div>
 
-<script src="./js/catalog-data.js?v=20261129-absolute-pk-v2"></script>
+<script src="./js/catalog-data.js?v=20261205-subclasses-v1"></script>
 <script src="./js/catalog-education.js?v=20261129-catalog-education-v1"></script>
-<script src="./js/user-submitted-catalogue.js?v=20261129-half-life-reference-v1"></script>
+<script src="./js/user-submitted-catalogue.js?v=20261205-user-subclasses-v1"></script>
 <script src="./js/user-reported-time-data.js?v=20261129-half-life-reference-v1"></script>
 <script src="./js/device-inventory.js?v=20261129-half-life-reference-v1"></script>
-<script src="./js/catalog-enhancements.js?v=20261129-half-life-reference-v1"></script>
+<script src="./js/catalog-enhancements.js?v=20261205-search-subclasses-v1"></script>
 <script src="./js/compare.js?v=20261129-half-life-reference-v1"></script>
 <script src="./js/pk-model.js?v=20261129-absolute-pk-v2"></script>
 <script src="./js/journal-timeline.js?v=20261129-my-injections-v2"></script>
@@ -905,7 +908,7 @@
 <script src="./js/remote-erasure.js?v=20261130-data-erasure-v2"></script>
 <script src="./js/sync-diagnostics.js?v=20261130-save-status-language-v2"></script>
 <script src="./js/web-auth.js?v=20261203-telegram-handoff-v1"></script>
-<script src="./js/app.js?v=20261203-web-handoff-v1"></script>
+<script src="./js/app.js?v=20261205-catalog-nav-v1"></script>
 <script type="module" src="./js/syringe-app.mjs?v=20261201-syringe-v3"></script>
 <script type="module" src="./js/report-pdf-loader.mjs?v=20261203-real-pdf-v1"></script>
 <script src="./js/report-export.js?v=20261203-real-pdf-v1"></script>

@@ -64,11 +64,16 @@
     const q = normalize(query);
     if (!q) return 1;
     const tokens = q.split(' ').filter(Boolean);
+    const catalog = root.PT_CATALOG || {};
     const focusLabels = (Array.isArray(item && item.focusAreas) ? item.focusAreas : [])
       .map(area => {
-        const labels = root.PT_CATALOG && (root.PT_CATALOG.FOCUS_AREA_LABELS || root.PT_CATALOG.FOCUS_LABELS);
+        const labels = catalog.FOCUS_AREA_LABELS || catalog.FOCUS_LABELS;
         return labels && labels[area] ? labels[area] : area;
       });
+    const typeLabel = item && item.catalogType
+      ? (catalog.CATALOG_TYPE_LABELS && catalog.CATALOG_TYPE_LABELS[item.catalogType]) ||
+        (typeof catalog.catalogTypeLabel === 'function' ? catalog.catalogTypeLabel(item.catalogType) : '')
+      : '';
     const searchable = [
       item && item.name,
       item && item.aliases,
@@ -76,10 +81,16 @@
       item && item.mechanism,
       item && item.regulatoryStatus,
       item && item.catalogType,
+      typeLabel,
       item && item.catalogStatus,
       item && item.brandNames,
       item && item.focusAreas,
-      focusLabels
+      focusLabels,
+      item && item.actionClass,
+      item && item.actionClassLabel,
+      item && item.componentIds,
+      item && item.compositionNote,
+      item && item.catalogNote
     ].flat().filter(Boolean).join(' ');
     const normalized = normalize(searchable);
     const words = normalized.split(' ');
