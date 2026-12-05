@@ -273,6 +273,8 @@ test("catalogue search resolves Russian aliases, brand names and compact identif
 
 test("imported records are assigned to source-grounded mechanistic subgroups where identity is clear", () => {
   const expected = {
+    d71: "incretin_metabolic",
+    d72: "incretin_metabolic",
     user_ace_031: "myostatin_activin",
     user_aicar: "metabolic_enzyme",
     user_bam15: "mitochondrial",
