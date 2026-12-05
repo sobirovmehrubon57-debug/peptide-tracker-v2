@@ -123,8 +123,10 @@ test("2025 thymosin alpha-1 evidence and repaired official source links stay cur
   assert.ok(education.entries.d48.sources.some(source => source.url === "https://www.accessdata.fda.gov/drugsatfda_docs/nda/2025/215244Orig1s000IntegratedR.pdf"));
   assert.ok(education.entries.user_lemon_bottle.sources.some(source => source.url === "https://tukes.fi/en/-/fimea-and-tukes-warn-against-the-lemon-bottle-product-intended-for-dissolving-fat"));
   for (const id of ["user_glow", "user_klow", "user_bpc_tb500_combo"]) {
-    assert.match(education.entries[id].safety, /30\.10\.2026/);
-    assert.doesNotMatch(education.entries[id].safety, /draft/i);
+    const blend = records.find(record => record.id === id);
+    assert.ok(blend, `missing blend record ${id}`);
+    assert.match(blend.regulatoryStatus, /30\.10\.2026/);
+    assert.doesNotMatch(blend.regulatoryStatus, /draft/i);
   }
 });
 
