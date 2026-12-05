@@ -2235,6 +2235,10 @@ function catalogEducationMarkup(item){
  const info=item&&CatalogEducation.get(item.id);
  if(!info)return '';
  const row=(label,value)=>value?'<div class="catalog-education-row"><b>'+esc(label)+'</b><p>'+esc(value)+'</p></div>':'';
+ const grade=CatalogEducation.summarize(item.id);
+ const gradeMarkup=grade.available
+   ? '<div class="catalog-evidence-grade" data-grade="'+esc(grade.evidenceGrade)+'"><b>'+esc(grade.evidenceGradeLabel)+'</b><p>'+esc(grade.evidenceGradeNote)+'</p></div>'
+   : '';
  const effects=(info.effects||[]).map(effect=>{
    const level=CatalogEducation.effectLevelLabels[effect.level]||'Уровень данных не классифицирован';
    const source=effect.sourceUrl&&/^https:\/\//.test(effect.sourceUrl)
@@ -2244,6 +2248,7 @@ function catalogEducationMarkup(item){
  }).join('');
  const sources=(info.sources||[]).filter(s=>s&&typeof s.url==='string'&&/^https:\/\//.test(s.url)).map(s=>'<a class="catalog-education-source" href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.label||'Источник')+' ↗</a>').join('');
  return '<section class="catalog-education-panel"><h3>Клинический контекст, доказательства и безопасность</h3>' +
+   gradeMarkup +
    row('Где изучается / применяется',info.useContext) +
    row('Что известно об эффективности',info.evidence) +
    '<div class="catalog-effect-list"><b class="catalog-education-subhead">Описанные и предполагаемые эффекты</b>'+effects+'</div>' +
@@ -2260,11 +2265,13 @@ function catalogResearchListSummaryMarkup(item){
     return '<div class="catalog-research-summary is-empty"><b>Научная сводка не добавлена</b><span>Структурированная сводка пока не внесена</span></div>';
   }
   const categories=summary.categories.map(label=>'<span class="catalog-research-tag">'+esc(label)+'</span>').join('');
+  const grade='<div class="catalog-research-grade" data-grade="'+esc(summary.evidenceGrade)+'"><b>'+esc(summary.evidenceGradeLabel)+'</b></div>';
   const sources=summary.sourceCount
     ? summary.sourceCount+' ссылок на источники'
     : 'Ссылки на публикации не внесены';
   return '<div class="catalog-research-summary" aria-label="Сводка исследований">'+
     '<div class="catalog-research-heading"><b>Исследования</b><span>'+esc(sources)+'</span></div>'+
+    grade+
     '<div class="catalog-research-tags">'+categories+'</div>'+
     '</div>';
 }

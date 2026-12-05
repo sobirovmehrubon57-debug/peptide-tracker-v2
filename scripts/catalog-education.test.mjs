@@ -14,6 +14,7 @@ const catalogue = context.window.PT_CATALOG;
 const education = context.window.PT_CATALOG_EDUCATION;
 const records = [...catalogue.DEFAULT_PEPTIDES, ...catalogue.DEFAULT_COMPOUNDS];
 const levels = new Set(["approved", "human_trial", "human_pharm", "limited_human", "animal", "cell", "hypothesis"]);
+const educationSchema = JSON.parse(readFileSync(resolve(root, "schemas/catalog-education.schema.json"), "utf8"));
 
 test("every built-in catalogue entry has its own education and safety profile", () => {
   assert.equal(records.length, 146);
@@ -165,4 +166,51 @@ test("AAS, M-Tren, Halotestin, somatropin and mecasermin have distinct sourced s
   assert.match(education.get("d76").safety,/ветеринар/i);
   assert.match(education.get("d99").evidence,/педиатр|показан/i);
   assert.match(education.get("d100").evidence,/первичн|дет/i);
+});
+
+
+test("every catalogue education entry follows the mandatory research-card schema", () => {
+  assert.deepEqual(educationSchema.required, ["useContext", "evidence", "safety", "studyContext", "sources", "effects"]);
+  const effectLevels = new Set(educationSchema.$defs.effect.properties.level.enum);
+  assert.deepEqual([...effectLevels].sort(), [...levels].sort());
+  for (const item of records) {
+    const info = education.get(item.id);
+    for (const field of educationSchema.required) assert.ok(Object.hasOwn(info, field), item.name + " missing " + field);
+    for (const field of ["useContext", "evidence", "safety", "studyContext"]) {
+      assert.equal(typeof info[field], "string", item.name + " " + field);
+      assert.ok(info[field].trim().length >= 30, item.name + " " + field + " must be substantive");
+    }
+    assert.ok(Array.isArray(info.sources) && info.sources.length >= 1, item.name + " needs sources");
+    assert.ok(Array.isArray(info.effects) && info.effects.length >= 2, item.name + " needs classified evidence entries");
+    for (const source of info.sources) {
+      assert.ok(source.label && source.url, item.name + " source metadata");
+      assert.match(source.url, /^https:\/\//, item.name + " source must be HTTPS");
+    }
+    for (const effect of info.effects) {
+      assert.ok(effectLevels.has(effect.level), item.name + " evidence level");
+      assert.ok(effect.title && effect.detail, item.name + " effect text");
+      if (effect.sourceUrl) assert.match(effect.sourceUrl, /^https:\/\//, item.name + " effect source must be HTTPS");
+    }
+  }
+});
+
+test("overall evidence grades are conservative and never promote preclinical-only claims to human evidence", () => {
+  const expected = [["d99", "high"], ["d19", "moderate"], ["d1", "limited"], ["d2", "preclinical"], ["d3", "insufficient"]];
+  for (const [id, grade] of expected) assert.equal(education.summarize(id).evidenceGrade, grade, id);
+  for (const item of records) {
+    const summary = education.summarize(item.id);
+    assert.ok(["high", "moderate", "limited", "preclinical", "insufficient"].includes(summary.evidenceGrade), item.name);
+    assert.ok(summary.evidenceGradeLabel && summary.evidenceGradeNote, item.name + " grade explanation");
+    if (summary.evidenceGrade === "preclinical") assert.ok(!summary.categories.includes("Клинические данные у людей"), item.name);
+  }
+});
+
+test("catalogue detail and list summaries visibly display the overall evidence grade", () => {
+  const app = readFileSync(resolve(root, "js/app.js"), "utf8");
+  const css = readFileSync(resolve(root, "css/app.css"), "utf8");
+  assert.ok(app.includes("catalog-evidence-grade"));
+  assert.ok(app.includes("catalog-research-grade"));
+  assert.ok(app.includes("summary.evidenceGradeLabel"));
+  assert.ok(css.includes(".catalog-evidence-grade"));
+  assert.ok(css.includes(".catalog-research-grade"));
 });

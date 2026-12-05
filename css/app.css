@@ -874,6 +874,17 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
   background:var(--panel2);color:var(--text);font-size:11px;line-height:1.35;
   white-space:normal;overflow-wrap:anywhere
 }
+.catalog-research-grade,.catalog-evidence-grade{
+  display:flex;flex-direction:column;gap:3px;min-width:0;
+  padding:7px 9px;border:1px solid var(--line);border-radius:9px;
+  background:var(--panel);color:var(--text)
+}
+.catalog-research-grade b,.catalog-evidence-grade b{font-size:11px;line-height:1.4}
+.catalog-evidence-grade{margin:8px 0 12px}
+.catalog-evidence-grade p{margin:0;color:var(--muted);font-size:11px;line-height:1.45}
+.catalog-research-grade[data-grade="high"],.catalog-evidence-grade[data-grade="high"]{border-color:color-mix(in srgb,var(--ok) 38%,var(--line))}
+.catalog-research-grade[data-grade="preclinical"],.catalog-evidence-grade[data-grade="preclinical"]{border-color:color-mix(in srgb,#a073ff 38%,var(--line))}
+.catalog-research-grade[data-grade="insufficient"],.catalog-evidence-grade[data-grade="insufficient"]{border-style:dashed}
 .catalog-research-summary.is-empty{gap:3px;color:var(--muted)}
 .catalog-research-summary.is-empty b{font-size:12px;color:var(--text)}
 .catalog-research-summary.is-empty span{font-size:11px}

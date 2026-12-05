@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sobirovmehrubon57-debug.github.io/peptide-tracker-v2/schemas/catalog-education.schema.json",
+  "title": "Peptide Tracker catalogue research education entry",
+  "description": "Mandatory evidence-aware research summary for every built-in catalogue record. Effect evidence levels describe the evidence for that specific claim, not the compound as a whole.",
+  "type": "object",
+  "required": [
+    "useContext",
+    "evidence",
+    "safety",
+    "studyContext",
+    "sources",
+    "effects"
+  ],
+  "properties": {
+    "useContext": {
+      "type": "string",
+      "minLength": 30,
+      "description": "What the compound is and the medical/research context. Do not imply unapproved use."
+    },
+    "evidence": {
+      "type": "string",
+      "minLength": 30,
+      "description": "What is known, explicitly distinguishing clinical from preclinical findings."
+    },
+    "safety": {
+      "type": "string",
+      "minLength": 30,
+      "description": "Known risks, limitations and uncertainty."
+    },
+    "studyContext": {
+      "type": "string",
+      "minLength": 30,
+      "description": "Study populations and durations; explicitly not a personal treatment course."
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "effects": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "$ref": "#/$defs/effect"
+      }
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "required": [
+        "label",
+        "url"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        }
+      }
+    },
+    "effect": {
+      "type": "object",
+      "required": [
+        "level",
+        "title",
+        "detail"
+      ],
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": [
+            "approved",
+            "human_trial",
+            "human_pharm",
+            "limited_human",
+            "animal",
+            "cell",
+            "hypothesis"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 9
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 41
+        },
+        "sourceUrl": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "sourceLabel": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
