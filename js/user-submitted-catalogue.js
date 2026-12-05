@@ -274,9 +274,9 @@
     pkDetails: { human: pk('reported', '~2 ч после IV-инфузии; это не оценка SC t½.', 'IV infusion', 'Исследование у здоровых мужчин; опубликованная человеческая PK относится только к IV. Tmax GH-ответа ~0.67 ч не является t½.', {
       sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/10496658/',
       confidence: 'moderate', confidenceLabel: 'Умеренный: опубликованное исследование у людей',
-      population: '40 здоровых мужчин', graphEligible: true
+      population: '40 здоровых мужчин', graphEligible: false
     }), nonclinical: [] },
-    curationNote: 'Число оставлено только для IV; SC человеческую PK не экстраполировать.'
+    curationNote: 'Human t½ сохранён только как отчётное IV-значение; SC PK и график не экстраполируются.'
   });
   curateRecord('d5', {
     catalogStatus: 'research', target: 'GHS-R1a',
@@ -290,19 +290,19 @@
     catalogStatus: 'research', target: 'GHS-R1a',
     mechanism: 'Пептидный секретагог гормона роста; агонист GHS-R1a.',
     route: 'IV (PK измерена после однократного внутривенного болюса)',
-    halfLifeHours: 2.5, halfLifeRangeHours: null, pkEvidence: 'human_study',
+    halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'human_study',
     sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/23099431/',
     sourceLabel: 'Cabrales et al., Eur J Pharm Sci, 2013, PMID 23099431',
     pkDetails: { human: pk('reported', 'Двухфазная PK: распределение 7.6 ± 1.9 мин; терминальная элиминация 2.5 ± 1.1 ч.', 'IV bolus', '9 здоровых мужчин; плазменное измерение специфическим LC-MS. Vendor-значения 15–30 мин описывают не терминальную фазу.', {
       sourceUrl: 'https://pubmed.ncbi.nlm.nih.gov/23099431/',
       confidence: 'moderate', confidenceLabel: 'Умеренный: опубликованное исследование у людей',
-      population: '9 здоровых мужчин', graphEligible: true
+      population: '9 здоровых мужчин', graphEligible: false
     }), nonclinical: [] },
-    curationNote: 'Исправлено прежнее 0.5 ч на человеческую терминальную фазу 2.5 ч; distribution half-life сохранён отдельно.'
+    curationNote: 'Терминальная фаза 2.5 ± 1.1 ч сохранена как отчётное человеческое IV-значение; из-за двухэкспоненциальной диспозиции однокамерный график отключён.'
   });
   curateRecord('d7', {
-    catalogType: 'peptide', catalogStatus: 'approved',
-    regulatoryStatus: 'Зарегистрированное лекарственное средство в РФ; одобрение и доступность привязаны к юрисдикции и назальной форме.',
+    catalogType: 'peptide', catalogStatus: 'jurisdiction_dependent',
+    regulatoryStatus: 'Семакс имеет действующую регистрацию в РФ как конкретная интраназальная лекарственная форма; это не FDA/EMA approval. В США Semax free base включён в Appendix A политики HHS от 30.10.2026 для ограниченного 503A enforcement discretion только для intranasal use и при выполнении всех условий. Это не одобрение FDA и не разрешение других солей, путей введения или продуктов.',
     target: 'Специфическая рецепторная мишень не установлена',
     mechanism: 'Синтетический ACTH(4–10)-производный нейроактивный пептид; не приписывать конкретный рецептор без отдельного источника.',
     route: 'intranasal', halfLifeHours: null, halfLifeRangeHours: null, pkEvidence: 'not_used',
@@ -310,7 +310,7 @@
     curationNote: 'Старое числовое значение 0.3 ч снято; route установлен по юрисдикционной регистрации, PK null.'
   });
   curateRecord('d8', {
-    catalogType: 'peptide', catalogStatus: 'approved',
+    catalogType: 'peptide', catalogStatus: 'jurisdiction_dependent',
     regulatoryStatus: 'Зарегистрированное лекарственное средство в РФ; статус за пределами РФ не переносится автоматически.',
     target: 'Валидированная рецепторная мишень не установлена',
     mechanism: 'Синтетический пептидный аналог туфтсина; описывается как нейроактивный/анксиолитический, но молекулярную мишень не считать установленной.',
