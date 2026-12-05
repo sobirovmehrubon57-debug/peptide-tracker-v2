@@ -1083,7 +1083,7 @@
     user_snap_8: 'neurotransmitter_release',
     user_tesofensine: 'monoamine_transport',
     user_thymalin: 'immunomodulatory',
-    user_vesugen: 'vascular_signaling',
+    user_vesugen: 'vascular_targeting',
     user_vip: 'neuroactive_peptides',
     user_glow: 'combinations',
     user_klow: 'combinations',
