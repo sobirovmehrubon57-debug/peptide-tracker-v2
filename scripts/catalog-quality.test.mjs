@@ -78,6 +78,27 @@ test("BPC-157 and TB-500 summaries preserve compound-specific 2026 evidence limi
   assert.ok(tb500.sources.some(source => source.url === "https://pubmed.ncbi.nlm.nih.gov/42937313/"));
 });
 
+test("GH secretagogue and neuropeptide PK values are route-specific and not over-modeled", () => {
+  for (const id of ["d3", "d5", "d7", "d8"]) {
+    const item = records.find(record => record.id === id);
+    assert.ok(item, `missing record ${id}`);
+    assert.equal(item.halfLifeHours, null, `unsupported scalar human t½ remains for ${id}`);
+    assert.equal(item.pkDetails.human.graphEligible, false, `unsupported PK graph enabled for ${id}`);
+  }
+  const ipamorelin = records.find(record => record.id === "d4");
+  assert.equal(ipamorelin.pkEvidence, "human_study");
+  assert.equal(ipamorelin.pkDetails.human.graphEligible, false, "IV infusion PK must not be extrapolated to other routes");
+  assert.match(ipamorelin.pkDetails.human.halfLifeText, /2 ч/);
+  const ghrp6 = records.find(record => record.id === "d6");
+  assert.equal(ghrp6.halfLifeHours, null, "bi-exponential IV GHRP-6 study must not become a one-compartment scalar graph");
+  assert.equal(ghrp6.pkEvidence, "human_study");
+  assert.equal(ghrp6.pkDetails.human.graphEligible, false);
+  assert.match(ghrp6.pkDetails.human.halfLifeText, /2\.5 ± 1\.1 ч/);
+  assert.match(education.entries.d4.evidence, /p=0\.15/);
+  assert.match(education.entries.d7.safety, /не выявило исследований человеческой PK/i);
+  assert.match(education.entries.d8.evidence, /62 пациента/);
+});
+
 test("catalogue and PK source links are HTTPS and PK graphs require validated human evidence", () => {
   for (const item of records) {
     for (const source of item.sources || []) {
