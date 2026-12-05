@@ -690,7 +690,9 @@
 
   const APPROVED_PRODUCT_LABEL_SOURCES = {
     d65: [['DailyMed eptifibatide current human prescription label, October 2026', 'https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=c0781dae-3ef6-4cab-b084-01d2e45f3764']],
-    d66: [['DailyMed ganirelix acetate current human prescription label, September 2026', 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=32fb74ff-993a-49fe-8943-e029372b863e']]
+    d66: [['DailyMed ganirelix acetate current human prescription label, September 2026', 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=32fb74ff-993a-49fe-8943-e029372b863e']],
+    d22: [['DailyMed BYETTA current label', 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=53d03c03-ebf7-418d-88a8-533eabd2ee4f'], ['DailyMed BYETTA NDC marketing information', 'https://dailymed.awsprod.nlm.nih.gov/dailymed/fda/fdaDrugXsl.cfm?setid=53d03c03-ebf7-418d-88a8-533eabd2ee4f&type=display']],
+    d25: [['FDA CDER Discontinued Biologic Product List: ADLYXIN', 'https://www.fda.gov/media/186099/download'], ['FDA 2026 ADLYXIN label', 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/208471s012lbl.pdf']]
   };
   Object.entries(APPROVED_PRODUCT_LABEL_SOURCES).forEach(([id, additions]) => {
     if (!E[id]) return;
