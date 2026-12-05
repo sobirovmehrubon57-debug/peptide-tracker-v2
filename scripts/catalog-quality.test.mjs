@@ -54,6 +54,19 @@ test("all 146 runtime catalogue cards map to complete research entries with labe
   }
 });
 
+test("approved tesamorelin, tirzepatide and semaglutide records cite current product labels", () => {
+  const required = {
+    d14: ["https://dailymed-beta.nlm.nih.gov/dailymed/drugInfo.cfm?setid=3d783378-b02d-4f19-99dd-0fc91a042224"],
+    d18: ["https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=d2d7da5d-ad07-4228-955f-cf7e355c8cc0", "https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=487cd7e7-434c-4925-99fa-aa80b1cc776b"],
+    d20: ["https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ee06186f-2aa3-4990-a760-757579d8f77b"]
+  };
+  for (const [id, urls] of Object.entries(required)) {
+    const item = records.find(record => record.id === id);
+    assert.ok(item && !/Регистрация именно этой молекулы.*не подтверждена/.test(item.regulatoryStatus), `generic unverified status remains for ${id}`);
+    for (const url of urls) assert.ok(education.entries[id].sources.some(source => source.url === url), `official label missing for ${id}: ${url}`);
+  }
+});
+
 test("catalogue and PK source links are HTTPS and PK graphs require validated human evidence", () => {
   for (const item of records) {
     for (const source of item.sources || []) {
