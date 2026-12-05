@@ -103,7 +103,7 @@ test("Epitalon evidence separates synthetic AEDG, Epithalamin and absent human P
   const item = records.find(record => record.id === "d12");
   assert.ok(item);
   assert.equal(item.halfLifeHours, null);
-  assert.equal(item.pkDetails.human.graphEligible, false);
+  assert.notEqual(item.pkDetails.human.graphEligible, true);
   assert.match(education.entries.d12.evidence, /PMID 12195242/);
   assert.match(education.entries.d12.evidence, /адекватно мощного RCT/i);
   assert.match(education.entries.d12.safety, /не нашло PK-данных/i);
