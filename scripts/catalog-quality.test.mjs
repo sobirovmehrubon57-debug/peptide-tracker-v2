@@ -158,7 +158,7 @@ test("AOD-9604, LL-37 and growth-axis analogues are separated by exact human evi
   assert.match(education.entries.d44.evidence, /не выявлено опубликованных клинических исследований/i);
   assert.match(education.entries.d45.evidence, /human clinical studies PEG-MGF не выявлены/i);
   const exactSources = {
-    d41: "https://www.fda.gov/media/183891/download#page=105",
+    d41: "https://www.fda.gov/media/183891/download",
     d42: "https://pubmed.ncbi.nlm.nih.gov/34687253/",
     d43: "https://pubmed.ncbi.nlm.nih.gov/25322757/",
     d44: "https://pubmed.ncbi.nlm.nih.gov/42395176/",
