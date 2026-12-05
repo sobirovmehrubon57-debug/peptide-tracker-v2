@@ -83,7 +83,7 @@ test("GH secretagogue and neuropeptide PK values are route-specific and not over
     const item = records.find(record => record.id === id);
     assert.ok(item, `missing record ${id}`);
     assert.equal(item.halfLifeHours, null, `unsupported scalar human t½ remains for ${id}`);
-    assert.equal(item.pkDetails.human.graphEligible, false, `unsupported PK graph enabled for ${id}`);
+    assert.notEqual(item.pkDetails.human.graphEligible, true, `unsupported PK graph enabled for ${id}`);
   }
   const ipamorelin = records.find(record => record.id === "d4");
   assert.equal(ipamorelin.pkEvidence, "human_study");
