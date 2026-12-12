@@ -998,3 +998,690 @@ nav svg {
     min-height: 40px;
   }
 }
+
+
+/* PR #150 — research catalogue discovery, cards and long-form evidence views. */
+#screen-peptides > .screen-title {
+  margin-bottom: 8px;
+}
+
+#screen-peptides > label[for="catalogSearch"] {
+  margin: 0 2px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+#screen-peptides #catalogSearch {
+  min-height: 54px;
+  padding-inline: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line));
+  border-radius: 17px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 7%, var(--panel2)), var(--panel2));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035);
+}
+
+#screen-peptides #catalogSearch:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 13%, transparent);
+}
+
+#screen-peptides .catalog-category-shortcuts {
+  gap: 7px;
+  margin: 11px 0 6px;
+  padding-bottom: 9px;
+}
+
+#screen-peptides .catalog-category-chip {
+  min-height: 39px;
+  padding-inline: 13px;
+  border-color: color-mix(in srgb, var(--line) 78%, transparent);
+  background: var(--panel);
+  font-size: 11px;
+  font-weight: 690;
+}
+
+#screen-peptides .catalog-category-chip.active {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--accent) 15%, var(--panel));
+  color: var(--text);
+}
+
+#screen-peptides .catalog-quick-actions {
+  align-items: center;
+  margin: 6px 0 9px;
+}
+
+#screen-peptides #catalogFavoritesToggle {
+  min-height: 39px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+#screen-peptides #catalogFavoritesToggle.on {
+  border-color: color-mix(in srgb, var(--warn) 52%, var(--line));
+  background: color-mix(in srgb, var(--warn) 12%, var(--panel));
+  color: var(--text);
+}
+
+#screen-peptides #catalogShortcutHint {
+  flex: 1 1 180px;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+#screen-peptides .catalog-recent {
+  align-items: center;
+  gap: 6px;
+  margin: 9px 0 12px;
+}
+
+#screen-peptides .catalog-recent-label {
+  width: 100%;
+  margin: 0 0 1px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+
+#screen-peptides .recent-chip {
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--panel2);
+  font-size: 11px;
+}
+
+#screen-peptides .catalog-changelog,
+#screen-peptides .catalog-filter-details {
+  border-color: color-mix(in srgb, var(--line) 78%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--panel2) 32%, var(--panel));
+  box-shadow: none;
+}
+
+#screen-peptides .catalog-changelog > summary,
+#screen-peptides .catalog-filter-details > summary {
+  min-height: 46px;
+  font-size: 12px;
+}
+
+#screen-peptides .catalog-filter-details {
+  margin-block: 8px 12px;
+}
+
+#screen-peptides .catalog-filter-details label {
+  margin-top: 12px;
+  font-size: 11px;
+}
+
+#screen-peptides .catalog-filter-details select {
+  min-height: 43px;
+  border-radius: 12px;
+  font-size: 12px;
+}
+
+#screen-peptides #catalogResetFilters {
+  min-height: 42px;
+  border-radius: 12px;
+}
+
+#screen-peptides #catalogCount {
+  margin: 13px 2px 9px !important;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+#screen-peptides .catalog-action-heading {
+  position: sticky;
+  top: 72px;
+  z-index: 2;
+  margin: 15px 0 8px;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 19%, var(--line));
+  border-left: 3px solid var(--accent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .11);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  font-size: 12px;
+}
+
+#screen-peptides .catalog-card {
+  position: relative;
+  margin: 0 0 10px;
+  padding: 15px;
+  border-color: color-mix(in srgb, var(--line) 82%, transparent);
+  border-radius: 18px;
+  background: linear-gradient(155deg, var(--panel), color-mix(in srgb, var(--panel2) 48%, var(--panel)));
+  box-shadow: 0 7px 20px rgba(0, 0, 0, .105);
+}
+
+#screen-peptides .catalog-card .row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 11px;
+}
+
+#screen-peptides .catalog-card .grow {
+  min-width: 0;
+}
+
+#screen-peptides .catalog-open-btn {
+  min-height: 34px;
+  max-width: 100%;
+  margin-bottom: 2px;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  font-weight: 760;
+  letter-spacing: -.025em;
+}
+
+#screen-peptides .catalog-card .grow > div[style*="margin-top"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px !important;
+}
+
+#screen-peptides .catalog-card .catalog-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 23px;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--line) 74%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel2) 76%, var(--panel));
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 690;
+  line-height: 1.3;
+}
+
+#screen-peptides .catalog-card .featured-chip {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  color: var(--accent);
+}
+
+#screen-peptides .catalog-card .muted.small {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+
+#screen-peptides .catalog-card-actions {
+  gap: 6px;
+  padding-top: 1px;
+}
+
+#screen-peptides .catalog-card-actions button {
+  width: 39px;
+  min-width: 39px;
+  height: 39px;
+  min-height: 39px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel2) 85%, var(--panel));
+  font-size: 19px;
+  transition: transform var(--pt-motion-fast) ease, border-color var(--pt-motion-fast) ease;
+}
+
+#screen-peptides .catalog-card-actions button:active {
+  transform: scale(.94);
+}
+
+#screen-peptides .catalog-fav-btn[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--warn) 48%, var(--line));
+  background: color-mix(in srgb, var(--warn) 13%, var(--panel));
+}
+
+#screen-peptides .catalog-compare-btn[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 54%, var(--line));
+  background: color-mix(in srgb, var(--accent) 15%, var(--panel));
+}
+
+#screen-peptides .catalog-research-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px 9px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--panel2) 64%, var(--panel));
+}
+
+#screen-peptides .catalog-research-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+#screen-peptides .catalog-research-heading b {
+  font-size: 11px;
+}
+
+#screen-peptides .catalog-research-heading span {
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.35;
+}
+
+#screen-peptides .catalog-research-grade {
+  align-self: start;
+  padding: 5px 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  color: var(--text);
+  font-size: 10px;
+  text-align: center;
+}
+
+#screen-peptides .catalog-research-tags {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+#screen-peptides .catalog-research-tag {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 12%, var(--panel2));
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.35;
+}
+
+#screen-peptides .catalog-research-summary.is-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-style: dashed;
+  box-shadow: none;
+}
+
+#screen-peptides .catalog-research-summary.is-empty b {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+#screen-peptides .catalog-research-summary.is-empty span {
+  font-size: 9px;
+  color: var(--muted);
+}
+
+#screen-peptides .catalog-compare-bar {
+  margin: 10px 0;
+  padding: 12px;
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+}
+
+#screen-peptides .catalog-compare-panel {
+  border-radius: 16px;
+}
+
+#screen-peptides #btnAddPeptide {
+  min-height: 47px;
+  margin-top: 10px !important;
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--line) 88%, var(--muted));
+  background: transparent;
+  color: var(--muted);
+}
+
+#screen-peptides .disclaimer {
+  margin: 15px 2px 8px;
+  padding: 11px 12px;
+  border-left: 3px solid var(--warn);
+  border-radius: 0 12px 12px 0;
+  background: color-mix(in srgb, var(--warn) 7%, var(--panel));
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+/* Expanded substance card: keep evidence, PK and sources readable on a phone. */
+#mPepCard .sheet {
+  padding: 20px;
+}
+
+#mPepCard #pepCardBody > h2 {
+  margin: 3px 0 10px;
+  font-size: clamp(22px, 5vw, 27px);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+}
+
+#mPepCard #pepCardBody > div:first-of-type {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+#mPepCard #pepCardBody > div:first-of-type .chip {
+  min-height: 25px;
+  margin: 0;
+  padding: 5px 9px;
+  border: 1px solid var(--pt-border-soft);
+  border-radius: 999px;
+  background: var(--panel2);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+#mPepCard .catalog-quick-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin: 12px 0 15px;
+}
+
+#mPepCard .catalog-summary-tile {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--pt-border-soft);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--panel2) 65%, var(--panel));
+}
+
+#mPepCard .catalog-summary-tile span {
+  display: block;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .025em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+#mPepCard .catalog-summary-tile b {
+  display: block;
+  margin-top: 5px;
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+#mPepCard .kvbox {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin: 12px 0;
+}
+
+#mPepCard .kvbox .kv {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--line) 73%, transparent);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+#mPepCard .kvbox .kv span {
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+#mPepCard .kvbox .kv b {
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+#mPepCard .catalog-source,
+#mPepCard .catalog-education-source,
+#mPepCard .pk-field-source {
+  display: inline-flex;
+  align-items: center;
+  min-height: 37px;
+  margin: 3px 5px 3px 0;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  font-size: 10px;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+#mPepCard .pk-panel,
+#mPepCard .catalog-education-panel {
+  margin-top: 13px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--panel2) 30%, var(--panel));
+  box-shadow: none;
+}
+
+#mPepCard .pk-panel > b,
+#mPepCard .catalog-education-panel > h3 {
+  display: block;
+  margin: 0 0 11px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+#mPepCard .pk-confidence {
+  padding: 10px;
+  border: 1px solid var(--pt-border-soft);
+  border-radius: 12px;
+  background: var(--panel2);
+}
+
+#mPepCard .pk-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 9px;
+}
+
+#mPepCard .pk-grid .kv {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--pt-border-soft);
+  border-radius: 11px;
+  background: var(--panel);
+}
+
+#mPepCard .pk-grid .kv span {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+#mPepCard .pk-grid .kv b {
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+#mPepCard .pk-unknown,
+#mPepCard .catalog-evidence-grade {
+  margin: 10px 0;
+  padding: 11px;
+  border: 1px solid color-mix(in srgb, var(--warn) 28%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--warn) 8%, var(--panel));
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+#mPepCard .catalog-effect-row {
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--pt-border-soft);
+  border-radius: 13px;
+  background: var(--panel);
+}
+
+#mPepCard .catalog-effect-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#mPepCard .catalog-effect-heading b {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+#mPepCard .catalog-effect-level {
+  flex: 0 0 auto;
+  max-width: 48%;
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: var(--panel2);
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+#mPepCard .catalog-effect-row p,
+#mPepCard .catalog-education-row p,
+#mPepCard .catalog-evidence-grade p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+#mPepCard .catalog-education-row {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--pt-border-soft);
+}
+
+#mPepCard .catalog-education-row > b,
+#mPepCard .catalog-education-subhead {
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+#mPepCard .catalog-education-sources {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--pt-border-soft);
+}
+
+#mPepCard .catalog-education-sources > b {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 11px;
+}
+
+#mPepCard .pk-animal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  margin-top: 8px;
+  padding: 9px;
+  border-radius: 11px;
+  background: var(--panel);
+  font-size: 10px;
+}
+
+#mPepCard #pep-use {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 15px !important;
+  border-radius: 14px;
+}
+
+@media (max-width: 520px) {
+  #screen-peptides .catalog-card {
+    padding: 13px;
+  }
+
+  #screen-peptides .catalog-card .row {
+    gap: 8px;
+  }
+
+  #screen-peptides .catalog-card-actions {
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  #screen-peptides .catalog-card-actions button {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+
+  #screen-peptides .catalog-research-summary {
+    padding: 8px;
+  }
+
+  #mPepCard .sheet {
+    padding: 17px 14px calc(18px + env(safe-area-inset-bottom));
+  }
+
+  #mPepCard .catalog-quick-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #mPepCard .catalog-summary-tile {
+    display: grid;
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    align-items: center;
+    gap: 8px;
+    padding: 9px 10px;
+  }
+
+  #mPepCard .catalog-summary-tile b {
+    margin-top: 0;
+    text-align: right;
+  }
+}
+
+@media (max-width: 360px) {
+  #screen-peptides .catalog-card .row {
+    grid-template-columns: minmax(0, 1fr) 34px;
+  }
+
+  #screen-peptides .catalog-card-actions button {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+  }
+
+  #mPepCard .kvbox,
+  #mPepCard .pk-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #mPepCard .catalog-effect-heading {
+    flex-direction: column;
+  }
+
+  #mPepCard .catalog-effect-level {
+    max-width: 100%;
+  }
+}
