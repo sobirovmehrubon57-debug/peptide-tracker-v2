@@ -1687,6 +1687,664 @@ nav svg {
 }
 
 
+/* PR #151 — chart workspace, inventory and personal statistics. */
+#screen-chart > .screen-title,
+#screen-vials > .screen-title,
+#screen-stats > .screen-title {
+  margin-bottom: 12px;
+}
+
+#screen-chart > label,
+#screen-vials > label,
+#screen-stats label {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+#screen-chart > select,
+#screen-chart #chartPep2,
+#screen-vials input,
+#screen-vials select,
+#screen-stats input,
+#screen-stats select,
+#screen-stats textarea {
+  border-radius: 13px;
+}
+
+#screen-chart .my-injection-tabs {
+  gap: 5px;
+  padding: 5px;
+  border: 1px solid var(--pt-border-soft);
+  border-radius: 17px;
+  background: var(--panel);
+}
+
+#screen-chart .my-injection-tabs > button {
+  min-height: 42px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 680;
+}
+
+#screen-chart .my-injection-tabs > button.on {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel2));
+  color: var(--text);
+}
+
+#screen-chart .pk-reference-intro,
+#screen-chart .journal-timeline-card,
+#screen-chart .advanced-pk,
+#screen-chart #pkReferencePanel {
+  border-radius: 18px;
+}
+
+#screen-chart .pk-reference-intro {
+  padding: 15px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 7%, var(--panel)), var(--panel) 70%);
+}
+
+#screen-chart .pk-reference-intro > b,
+#screen-chart .journal-timeline-card > b {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+#screen-chart .pk-reference-intro p,
+#screen-chart .journal-timeline-card > p,
+#screen-chart .advanced-pk > p {
+  margin: 7px 0 0;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+#screen-chart .pk-half-life-registry,
+#screen-chart .pk-all-times {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--pt-border-soft);
+  border-radius: 13px;
+  background: var(--panel2);
+}
+
+#screen-chart .pk-half-life-registry > summary,
+#screen-chart .pk-all-times > summary {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+#screen-chart .journal-timeline-card {
+  padding: 15px;
+  background: linear-gradient(155deg, var(--panel), color-mix(in srgb, var(--panel2) 55%, var(--panel)));
+  box-shadow: var(--pt-shadow-card);
+}
+
+#screen-chart .journal-timeline-ranges,
+#screen-chart #chartTimeframe {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 4px;
+  border: 1px solid var(--pt-border-soft);
+  border-radius: 14px;
+  background: var(--panel2);
+}
+
+#screen-chart .journal-timeline-ranges > button,
+#screen-chart #chartTimeframe > button {
+  min-width: 0;
+  min-height: 37px;
+  padding: 6px 3px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+#screen-chart .journal-timeline-ranges > button.on,
+#screen-chart #chartTimeframe > button.on {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+  background: color-mix(in srgb, var(--accent) 15%, var(--panel));
+  color: var(--text);
+}
+
+#screen-chart .journal-timeline-legend {
+  gap: 10px;
+  font-size: 10px;
+}
+
+#screen-chart #journalTimelineCanvas,
+#screen-chart #pkReferenceCanvas,
+#screen-chart #chartCanvas,
+#screen-stats #weightCanvas {
+  width: 100%;
+  max-width: 100%;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel2) 36%, var(--panel));
+}
+
+#screen-chart #journalTimelineCanvas {
+  height: 220px;
+}
+
+#screen-chart .journal-timeline-card input[type="range"] {
+  min-height: 30px;
+  border: 0;
+  background: transparent;
+}
+
+#screen-chart .journal-timeline-card output,
+#screen-chart .pk-timeline-controls output {
+  min-height: 43px;
+  border-radius: 11px;
+  background: var(--panel2);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+#screen-chart .advanced-pk {
+  padding: 15px;
+  background: color-mix(in srgb, var(--panel2) 28%, var(--panel));
+}
+
+#screen-chart .advanced-pk > summary {
+  min-height: 52px;
+  font-size: 13px;
+  font-weight: 760;
+}
+
+#screen-chart .advanced-pk > summary span {
+  display: block;
+  max-width: 52ch;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+#screen-chart #chartTitle {
+  margin: 14px 0 10px;
+  font-size: 15px;
+  line-height: 1.35;
+  letter-spacing: -.02em;
+}
+
+#screen-chart #pkReferencePanel {
+  padding: 14px;
+  border-color: color-mix(in srgb, var(--accent) 23%, var(--line));
+  background: var(--panel);
+}
+
+#screen-chart #pkReferencePanel > b {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+
+#screen-chart .pk-metrics {
+  gap: 7px;
+}
+
+#screen-chart .pk-metric {
+  padding: 10px;
+  border: 1px solid var(--pt-border-soft);
+  border-radius: 12px;
+  background: var(--panel2);
+}
+
+#screen-chart .pk-model-controls {
+  padding: 11px;
+  border-color: var(--pt-border-soft);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--panel2) 48%, var(--panel));
+}
+
+#screen-chart .pk-timeline-controls {
+  padding: 11px;
+  border-color: var(--pt-border-soft);
+  border-radius: 13px;
+}
+
+#screen-chart #pkReportedTime,
+#screen-chart .pk-injection-breakdown,
+#screen-chart #pkReferenceDetails,
+#screen-chart #pkReferenceSource {
+  overflow-wrap: anywhere;
+}
+
+#screen-chart #chartWarn {
+  display: block;
+  border-radius: 12px;
+  font-size: 11px;
+}
+
+#screen-chart .chart-plot-card {
+  padding: 12px;
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--line));
+  border-radius: 18px;
+  background: linear-gradient(155deg, var(--panel), color-mix(in srgb, var(--panel2) 55%, var(--panel)));
+  box-shadow: var(--pt-shadow-card);
+}
+
+#screen-chart #chartCanvas {
+  min-height: 200px;
+}
+
+#screen-chart .chart-empty {
+  border-radius: 14px;
+  background: var(--panel2);
+}
+
+#screen-chart #chartLegacySummary {
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--warn) 5%, var(--panel));
+}
+
+#screen-vials > p.muted.small {
+  margin: -4px 2px 14px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+#screen-vials .syringe-visual-card,
+#screen-vials .stock-calculator {
+  padding: 15px;
+  border-radius: 19px;
+  background: linear-gradient(155deg, var(--panel), color-mix(in srgb, var(--panel2) 52%, var(--panel)));
+  box-shadow: var(--pt-shadow-card);
+}
+
+#screen-vials .syringe-visual-card {
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--line));
+}
+
+#screen-vials .syringe-visual-card > summary,
+#screen-vials .stock-calculator > summary {
+  min-height: 48px;
+  font-size: 14px;
+  font-weight: 760;
+  line-height: 1.4;
+}
+
+#screen-vials .syringe-visual-card > p.muted.small,
+#screen-vials .stock-calculator > p.muted.small {
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+#screen-vials #sv-model-seg {
+  padding: 4px;
+  border: 1px solid var(--pt-border-soft);
+  border-radius: 14px;
+  background: var(--panel2);
+}
+
+#screen-vials #sv-model-seg button {
+  min-height: 46px;
+  border-radius: 10px;
+}
+
+#screen-vials #sv-syringe,
+#screen-vials #sv-zoom {
+  padding: 10px;
+  border: 1px solid var(--pt-border-soft);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel2) 48%, var(--panel));
+}
+
+#screen-vials #sv-result {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 6%, var(--panel));
+}
+
+#screen-vials .sv-result-grid > div {
+  padding: 11px;
+  border-radius: 12px;
+}
+
+#screen-vials #sv-precise {
+  color: var(--accent);
+  font-size: 19px;
+}
+
+#screen-vials .stock-calculator {
+  border-color: color-mix(in srgb, var(--line) 75%, transparent);
+}
+
+#screen-vials .stock-calculator form > .row,
+#screen-vials .calc-dose-panel > .row {
+  align-items: flex-start;
+  gap: 10px;
+}
+
+#screen-vials .calc-dose-panel {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--pt-border-soft);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--panel2) 48%, var(--panel));
+}
+
+#screen-vials .calc-dose-panel h3 {
+  font-size: 14px;
+}
+
+#screen-vials .calc-confirm {
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+#screen-vials .calc-confirm input {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+}
+
+#screen-vials #calc-dose-output,
+#screen-vials #calc-stock-output {
+  padding: 13px;
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+#screen-vials .calc-output-grid {
+  gap: 8px;
+}
+
+#screen-vials .calc-output-grid > div {
+  min-height: 70px;
+  padding: 10px;
+  border: 1px solid var(--pt-border-soft);
+  border-radius: 11px;
+  background: var(--panel2);
+}
+
+#screen-vials .calc-output-grid b {
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+#screen-vials .calc-safety-note,
+#screen-vials .disclaimer {
+  padding: 11px 12px;
+  border-radius: 0 12px 12px 0;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+#screen-vials #vialList > .card {
+  padding: 15px;
+  border-radius: 17px;
+  background: linear-gradient(155deg, var(--panel), color-mix(in srgb, var(--panel2) 54%, var(--panel)));
+}
+
+#screen-vials #vialList > .card .bar {
+  height: 8px;
+  margin: 12px 0 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--panel2);
+}
+
+#screen-vials #vialList > .card .bar i {
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--ok));
+}
+
+#screen-vials #vialList > .card .bar i.low {
+  background: var(--bad);
+}
+
+#screen-vials #vialList > .card .muted.small {
+  margin-top: 5px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+#screen-vials .pen-forecast {
+  padding: 11px 12px;
+  border-color: color-mix(in srgb, var(--accent) 25%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel2));
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+#screen-vials #vialList > .card .btn-row {
+  gap: 7px;
+  margin-top: 12px;
+}
+
+#screen-vials #vialList > .card .btn-row .btn {
+  min-height: 40px;
+  padding-inline: 8px;
+  border-radius: 11px;
+  font-size: 11px;
+}
+
+#screen-vials #btnAddVial {
+  border-radius: 14px;
+}
+
+#screen-stats #reportPeriodCard {
+  padding: 15px;
+  border-radius: 18px;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--accent) 8%, var(--panel)), var(--panel));
+}
+
+#screen-stats #reportPeriodCard .btn-primary {
+  min-height: 47px;
+  border-radius: 13px;
+}
+
+#screen-stats > .row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+#screen-stats > .row > .card {
+  min-width: 0;
+  min-height: 94px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 14px;
+  border-radius: 17px;
+}
+
+#screen-stats > .row > .card b {
+  display: block;
+  margin-top: 7px;
+  color: var(--accent);
+  font-size: 25px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+#screen-stats #heat {
+  display: grid;
+  grid-template-rows: repeat(7, 9px);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  overflow-x: auto;
+  padding: 10px 2px 5px;
+}
+
+#screen-stats #heat > i {
+  min-width: 6px;
+  border-radius: 3px;
+  background: var(--panel2);
+}
+
+#screen-stats #heat > i.h1,
+#screen-stats #heat > i.h2,
+#screen-stats #heat > i.h3 {
+  background: color-mix(in srgb, var(--ok) 28%, var(--panel2));
+}
+
+#screen-stats #heat > i.h2 {
+  background: color-mix(in srgb, var(--ok) 52%, var(--panel2));
+}
+
+#screen-stats #heat > i.h3 {
+  background: var(--ok);
+}
+
+#screen-stats #heat > i.hb {
+  background: var(--bad);
+}
+
+#screen-stats #heat > i.fut {
+  opacity: .25;
+}
+
+#screen-stats #fxStats > .card {
+  padding: 14px;
+  border-radius: 16px;
+  background: linear-gradient(155deg, var(--panel), color-mix(in srgb, var(--panel2) 56%, var(--panel)));
+}
+
+#screen-stats #fxStats > .card .bar {
+  height: 7px;
+  margin-top: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+}
+
+#screen-stats #fxStats > .card .bar i {
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+#screen-stats #fxStats > .card .bar i.low {
+  background: var(--warn);
+}
+
+#screen-stats .diary-form-actions {
+  gap: 8px;
+}
+
+#screen-stats .diary-form-actions .btn {
+  min-height: 44px;
+  border-radius: 12px;
+}
+
+#screen-stats #weightCanvas {
+  min-height: 160px;
+}
+
+#screen-stats #diaryList > .card {
+  padding: 14px;
+  border-radius: 15px;
+}
+
+@media (min-width: 760px) {
+  #screen-chart .journal-timeline-card,
+  #screen-chart #pkReferencePanel {
+    padding: 18px;
+  }
+
+  #screen-chart #journalTimelineCanvas {
+    height: 250px;
+  }
+
+  #screen-vials .stock-calculator,
+  #screen-vials .syringe-visual-card {
+    padding: 18px;
+  }
+
+  #screen-vials #vialList > .card {
+    padding: 18px;
+  }
+
+  #screen-stats #reportPeriodCard {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 14px;
+  }
+
+  #screen-stats #reportPeriodCard > .muted,
+  #screen-stats #reportPeriodCard > .err,
+  #screen-stats #reportPeriodCard > .btn {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 520px) {
+  #screen-chart .advanced-pk {
+    padding: 12px;
+  }
+
+  #screen-chart #pkReferencePanel {
+    padding: 11px;
+  }
+
+  #screen-chart #pkReferenceCanvas {
+    height: 250px !important;
+  }
+
+  #screen-vials .stock-calculator form > .row,
+  #screen-vials .calc-dose-panel > .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #screen-vials .calc-dose-panel {
+    padding: 11px;
+  }
+
+  #screen-vials #vialList > .card {
+    padding: 13px;
+  }
+
+  #screen-vials #vialList > .card .btn-row {
+    flex-wrap: wrap;
+  }
+
+  #screen-vials #vialList > .card .btn-row .btn {
+    flex: 1 1 42%;
+  }
+
+  #screen-stats > .row > .card {
+    padding: 11px;
+  }
+
+  #screen-stats #heat {
+    grid-template-rows: repeat(7, 8px);
+    gap: 3px;
+  }
+}
+
+@media (max-width: 360px) {
+  #screen-chart .journal-timeline-ranges,
+  #screen-chart #chartTimeframe {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #screen-stats > .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #screen-vials .calc-output-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
 /* Accessible 56×48 touch target for the native reminder checkbox. */
 #screen-settings #setReminders {
   appearance: none !important;
@@ -1746,8 +2404,10 @@ nav svg {
   #screen-settings #setReminders::after { transition: none; }
 }
 
-#screen-peptides .catalog-card:focus-within { border-color: color-mix(in srgb, var(--accent) 56%, var(--line)); }
-#screen-peptides .catalog-recent button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#screen-chart .journal-timeline-ranges > button:focus-visible,
+#screen-chart #chartTimeframe > button:focus-visible,
+#screen-vials .stock-calc-actions .btn:focus-visible,
+#screen-stats #reportPeriodCard .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 
 /* WCAG and touch-target correction validated by the cross-device E2E suite. */
@@ -1755,7 +2415,6 @@ nav svg {
   color: var(--text);
   font-size: 10px;
 }
-
 #screen-peptides .catalog-card-actions button.catalog-fav-btn,
 #screen-peptides .catalog-card-actions button.catalog-compare-btn {
   flex: 0 0 44px;

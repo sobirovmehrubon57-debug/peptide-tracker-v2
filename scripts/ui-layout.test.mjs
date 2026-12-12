@@ -106,16 +106,36 @@ test('catalogue list and expanded evidence cards have dedicated responsive desig
 });
 
 
+test('charts, inventory and statistics have dedicated responsive visual rules', () => {
+  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
+  for (const selector of [
+    '#screen-chart .journal-timeline-card',
+    '#screen-chart .chart-plot-card',
+    '#screen-vials .syringe-visual-card',
+    '#screen-vials .calc-dose-panel',
+    '#screen-vials #vialList > .card',
+    '#screen-stats #reportPeriodCard',
+    '#screen-stats #heat',
+    '#screen-stats #fxStats > .card'
+  ]) {
+    assert.ok(visual.includes(selector), 'missing chart/stock/stats design rule: ' + selector);
+  }
+  assert.match(visual, /@media \(max-width: 520px\)/);
+  assert.match(visual, /@media \(max-width: 360px\)/);
+});
+
+
 test('reminder toggle retains a minimum accessible touch target', () => {
   const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
   assert.match(visual, /#screen-settings #setReminders\s*\{[^}]*width:\s*56px !important/s);
   assert.match(visual, /#screen-settings #setReminders\s*\{[^}]*min-height:\s*48px !important/s);
 });
 
-test('catalogue cards and recent links expose visible keyboard focus', () => {
+test('chart ranges and stock actions expose visible keyboard focus', () => {
  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
- assert.match(visual, /#screen-peptides \.catalog-card:focus-within/);
- assert.match(visual, /#screen-peptides \.catalog-recent button:focus-visible/);
+ assert.match(visual, /#screen-chart \.journal-timeline-ranges > button:focus-visible/);
+ assert.match(visual, /#screen-vials \.stock-calc-actions \.btn:focus-visible/);
+ assert.match(visual, /#screen-stats #reportPeriodCard \.btn:focus-visible/);
 });
 
 
