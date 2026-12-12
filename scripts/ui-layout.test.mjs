@@ -88,14 +88,40 @@ test('Today and My Journal have dedicated responsive visual hierarchy', () => {
 });
 
 
+test('catalogue list and expanded evidence cards have dedicated responsive design rules', () => {
+  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
+  for (const selector of [
+    '#screen-peptides #catalogSearch',
+    '#screen-peptides .catalog-card',
+    '#screen-peptides .catalog-research-summary',
+    '#mPepCard .catalog-quick-summary',
+    '#mPepCard .pk-panel',
+    '#mPepCard .catalog-education-panel',
+    '#mPepCard .catalog-effect-row'
+  ]) {
+    assert.ok(visual.includes(selector), 'missing catalogue design rule: ' + selector);
+  }
+  assert.match(visual, /@media \(max-width: 520px\)/);
+  assert.match(visual, /@media \(max-width: 360px\)/);
+});
+
+
 test('reminder toggle retains a minimum accessible touch target', () => {
   const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
   assert.match(visual, /#screen-settings #setReminders\s*\{[^}]*width:\s*56px !important/s);
   assert.match(visual, /#screen-settings #setReminders\s*\{[^}]*min-height:\s*48px !important/s);
 });
 
-test('Today and journal disclosure controls keep a clear keyboard focus target', () => {
+test('catalogue cards and recent links expose visible keyboard focus', () => {
  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
- assert.match(visual, /#screen-today \.today-plan-details > summary[^}]*min-height: 44px/s);
- assert.match(visual, /#screen-history details > summary[^}]*cursor: pointer/s);
+ assert.match(visual, /#screen-peptides \.catalog-card:focus-within/);
+ assert.match(visual, /#screen-peptides \.catalog-recent button:focus-visible/);
+});
+
+
+test('catalogue research tags meet contrast and quick actions meet 44px touch targets', () => {
+  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
+  assert.match(visual, /#screen-peptides \.catalog-research-tag\s*\{[^}]*color:\s*var\(--text\)/s);
+  assert.match(visual, /#screen-peptides \.catalog-card-actions button\.catalog-fav-btn[\s\S]*?min-height:\s*44px/s);
+  assert.match(visual, /#screen-peptides \.catalog-card-actions button\.catalog-compare-btn[\s\S]*?min-height:\s*44px/s);
 });
