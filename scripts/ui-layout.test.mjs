@@ -70,3 +70,19 @@ test('danger actions retain readable text and syringe model buttons avoid theme-
   assert.match(visual, /\.btn-danger\s*\{[^}]*color:\s*var\(--text\)/s);
   assert.match(visual, /#sv-model-seg button\s*\{[^}]*transition:\s*none/s);
 });
+
+
+test('Today and My Journal have dedicated responsive visual hierarchy', () => {
+  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
+  for (const selector of [
+    '#screen-today .today-overview',
+    '#screen-today .today-next-card',
+    '#screen-today .today-quick-actions',
+    '#screen-history .my-injection-tabs',
+    '#screen-history #histRange',
+    '#screen-history #histList > .card'
+  ]) {
+    assert.ok(visual.includes(selector), 'missing screen-specific design rule: ' + selector);
+  }
+  assert.match(visual, /@media \(max-width: 350px\)/);
+});
