@@ -72,8 +72,30 @@ test('danger actions retain readable text and syringe model buttons avoid theme-
 });
 
 
+test('Today and My Journal have dedicated responsive visual hierarchy', () => {
+  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
+  for (const selector of [
+    '#screen-today .today-overview',
+    '#screen-today .today-next-card',
+    '#screen-today .today-quick-actions',
+    '#screen-history .my-injection-tabs',
+    '#screen-history #histRange',
+    '#screen-history #histList > .card'
+  ]) {
+    assert.ok(visual.includes(selector), 'missing screen-specific design rule: ' + selector);
+  }
+  assert.match(visual, /@media \(max-width: 350px\)/);
+});
+
+
 test('reminder toggle retains a minimum accessible touch target', () => {
   const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
   assert.match(visual, /#screen-settings #setReminders\s*\{[^}]*width:\s*56px !important/s);
   assert.match(visual, /#screen-settings #setReminders\s*\{[^}]*min-height:\s*48px !important/s);
+});
+
+test('Today and journal disclosure controls keep a clear keyboard focus target', () => {
+ const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
+ assert.match(visual, /#screen-today \.today-plan-details > summary[^}]*min-height: 44px/s);
+ assert.match(visual, /#screen-history details > summary[^}]*cursor: pointer/s);
 });

@@ -593,6 +593,413 @@ nav svg {
 }
 
 
+/* PR #149 — screen-specific hierarchy for Today and My Journal. */
+#screen-today .today-heading {
+  margin-bottom: 4px;
+}
+
+#screen-today .today-subtitle {
+  max-width: 42rem;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+#screen-today .today-overview {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, .9fr);
+  gap: 11px;
+  margin-bottom: 13px;
+}
+
+#screen-today .today-metric-card {
+  position: relative;
+  min-height: 122px;
+  padding: 15px;
+  overflow: hidden;
+  border-radius: 19px;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--panel2) 65%, var(--panel)), var(--panel));
+  box-shadow: var(--pt-shadow-card);
+}
+
+#screen-today .today-metric-main {
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 19%, var(--panel)), var(--panel) 82%);
+}
+
+#screen-today .today-metric-label {
+  font-size: 11px;
+  font-weight: 720;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+
+#screen-today .today-metric-value {
+  margin-top: 7px;
+  font-size: clamp(27px, 5vw, 34px);
+  letter-spacing: -.045em;
+}
+
+#screen-today .today-metric-caption {
+  margin-top: 6px;
+  font-size: 11px;
+}
+
+#screen-today .today-progress {
+  height: 6px;
+  margin-top: 13px;
+  background: color-mix(in srgb, var(--muted) 17%, var(--panel2));
+}
+
+#screen-today .today-quick-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin: 14px 0 18px;
+}
+
+#screen-today .today-action {
+  min-height: 78px;
+  padding: 11px 8px;
+  gap: 8px;
+  border-radius: 17px;
+  background: linear-gradient(160deg, var(--panel), color-mix(in srgb, var(--panel2) 58%, var(--panel)));
+  box-shadow: 0 5px 16px rgba(0, 0, 0, .09);
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+#screen-today .today-action span:first-child {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 13%, var(--panel));
+  color: var(--accent);
+  font-size: 18px;
+}
+
+#screen-today .today-action-primary {
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--line));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--accent) 17%, var(--panel)), var(--panel));
+}
+
+#screen-today .today-template-button {
+  min-height: 46px;
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+}
+
+#screen-today .today-next-card {
+  position: relative;
+  padding: 18px;
+  border-radius: 21px;
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--line));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 13%, var(--panel)), var(--panel) 68%);
+  box-shadow: var(--pt-shadow-card);
+}
+
+#screen-today .today-next-card-warning {
+  border-color: color-mix(in srgb, var(--warn) 52%, var(--line));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--warn) 12%, var(--panel)), var(--panel) 72%);
+}
+
+#screen-today .today-next-top {
+  align-items: center;
+}
+
+#screen-today .today-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  min-height: 25px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 13%, var(--panel));
+  color: var(--accent);
+  font-size: 10px;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+
+#screen-today .today-next-countdown {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+#screen-today .today-plan-primary-date {
+  margin-top: 13px;
+  font-size: 12px;
+}
+
+#screen-today .today-next-name {
+  margin-top: 5px;
+  font-size: clamp(19px, 4vw, 23px);
+  letter-spacing: -.025em;
+}
+
+#screen-today .today-next-meta {
+  font-size: 13px;
+}
+
+#screen-today .today-plan-status {
+  min-height: 27px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  background: color-mix(in srgb, var(--panel2) 80%, transparent);
+}
+
+#screen-today .today-plan-primary-actions {
+  margin-top: 14px;
+}
+
+#screen-today .today-plan-primary-actions .btn {
+  min-height: 43px;
+  border-radius: 13px;
+}
+
+#screen-today .today-plan-details {
+  margin-top: 15px;
+}
+
+#screen-today .today-plan-row {
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  padding: 11px 0;
+}
+
+#screen-today .today-state-card,
+#screen-today .today-state-empty,
+#screen-today .today-diary-card,
+#screen-today .today-empty-diary {
+  border-radius: 18px;
+}
+
+#screen-today .today-state-metric {
+  padding: 13px;
+  border: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  border-radius: 14px;
+}
+
+#screen-today .today-state-metric strong {
+  font-size: 22px;
+  letter-spacing: -.025em;
+}
+
+#screen-today .today-diary-card {
+  gap: 7px;
+}
+
+#screen-today .today-diary-date {
+  font-weight: 700;
+}
+
+#screen-history > .screen-title {
+  color: var(--text) !important;
+}
+
+#screen-history .muted,
+#screen-history .my-injection-summary,
+#screen-history label,
+#screen-history .my-injection-intro {
+  color: var(--muted) !important;
+}
+
+#screen-history .my-injection-intro {
+  max-width: 48rem;
+  margin: 2px 2px 14px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+#screen-history .my-injection-tabs {
+  gap: 5px;
+  padding: 5px;
+  border: 1px solid var(--pt-border-soft);
+  border-radius: 17px;
+  background: var(--panel);
+}
+
+#screen-history .my-injection-tabs > button,
+#screen-history #histRange > button {
+  min-height: 42px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted) !important;
+  font-size: 12px;
+  font-weight: 680;
+}
+
+#screen-history .my-injection-tabs > button.on,
+#screen-history #histRange > button.on {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel2)) !important;
+  color: var(--text) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+#screen-history .my-injection-summary {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  padding: 12px 14px;
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--line));
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  font-size: 12px;
+  font-weight: 630;
+  line-height: 1.45;
+}
+
+#screen-history #histRange {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 4px;
+  border-radius: 15px;
+  background: var(--panel);
+}
+
+#screen-history #histRange > button {
+  min-height: 38px;
+  padding: 6px 4px;
+  font-size: 11px;
+}
+
+#screen-history #histFilter {
+  margin-top: 5px;
+  border-radius: 13px;
+}
+
+#screen-history #histList > div:not(.card) {
+  margin: 17px 2px 7px !important;
+  color: var(--muted) !important;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+
+#screen-history #histList > .card {
+  padding: 15px;
+  border-radius: 17px;
+  background: linear-gradient(155deg, var(--panel), color-mix(in srgb, var(--panel2) 58%, var(--panel)));
+  box-shadow: 0 7px 20px rgba(0, 0, 0, .1);
+}
+
+#screen-history #histList > .card .row {
+  align-items: flex-start;
+}
+
+#screen-history #histList > .card .grow > b {
+  display: inline-block;
+  margin: 1px 5px 5px 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+#screen-history #histList > .card .chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 3px 8px;
+  border: 1px solid var(--pt-border-soft);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+#screen-history #histList > .card .muted.small {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+#screen-history #histList > .card .btn-row {
+  gap: 7px;
+  margin-top: 11px;
+}
+
+#screen-history #histList > .card .btn-row .btn {
+  min-height: 40px;
+  flex: 1 1 0;
+  padding-inline: 9px;
+  border-radius: 12px;
+  font-size: 11px;
+}
+
+#screen-history #courseList > .card {
+  border-radius: 17px;
+  background: linear-gradient(155deg, var(--panel), color-mix(in srgb, var(--panel2) 54%, var(--panel)));
+}
+
+#screen-history #courseList > .card .bar {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--panel2);
+}
+
+#screen-history #courseList > .card .bar i {
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--ok));
+}
+
+@media (max-width: 430px) {
+  #screen-today .today-overview {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+    gap: 8px;
+  }
+
+  #screen-today .today-metric-card {
+    min-height: 112px;
+    padding: 12px;
+    border-radius: 16px;
+  }
+
+  #screen-today .today-quick-actions {
+    gap: 7px;
+  }
+
+  #screen-today .today-action {
+    min-height: 74px;
+    padding-inline: 5px;
+    font-size: 10px;
+  }
+
+  #screen-today .today-next-card {
+    padding: 15px;
+    border-radius: 18px;
+  }
+
+  #screen-history #histRange {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #screen-history #histList > .card {
+    padding: 13px;
+  }
+}
+
+@media (max-width: 350px) {
+  #screen-today .today-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #screen-today .today-metric-card {
+    min-height: 100px;
+  }
+
+  #screen-today .today-quick-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  #screen-history .my-injection-tabs > button {
+    min-height: 40px;
+  }
+}
+
+
 /* Accessible 56×48 touch target for the native reminder checkbox. */
 #screen-settings #setReminders {
   appearance: none !important;
@@ -611,7 +1018,6 @@ nav svg {
   cursor: pointer;
   box-shadow: none !important;
 }
-
 #screen-settings #setReminders::before {
   content: "";
   position: absolute;
@@ -624,7 +1030,6 @@ nav svg {
   background: var(--panel2);
   transition: background .16s ease, border-color .16s ease;
 }
-
 #screen-settings #setReminders::after {
   content: "";
   position: absolute;
@@ -637,25 +1042,22 @@ nav svg {
   box-shadow: 0 1px 3px rgba(0,0,0,.24);
   transition: transform .16s ease, background .16s ease;
 }
-
 #screen-settings #setReminders:checked::before {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
   background: color-mix(in srgb, var(--accent) 22%, var(--panel));
 }
-
 #screen-settings #setReminders:checked::after {
   transform: translateX(26px);
   background: var(--accent);
 }
-
 #screen-settings #setReminders:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
-
 @media (prefers-reduced-motion: reduce) {
   #screen-settings #setReminders::before,
-  #screen-settings #setReminders::after {
-    transition: none;
-  }
+  #screen-settings #setReminders::after { transition: none; }
 }
+
+#screen-today .today-plan-details > summary,
+#screen-history details > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
