@@ -43,3 +43,23 @@ test('standalone browser exposes the in-form save button and never waits on Tele
   assert.match(app, /classList\.toggle\('standalone-browser', !isTG\)/);
   assert.match(css, /html\.standalone-browser #mInj \.sheet>\.btn-row:last-child\{position:sticky/);
 });
+
+test('unified visual system loads after the base stylesheet and covers every app screen', () => {
+  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
+  const baseLink = html.indexOf('./css/app.css');
+  const visualLink = html.indexOf('./css/design-system.css');
+  assert.ok(baseLink >= 0 && visualLink > baseLink, 'design system must load after the existing styles');
+  for (const screen of ['today','history','peptides','chart','vials','stats','admin','settings']) {
+    assert.match(visual, new RegExp('#screen-' + screen + '\\b'), 'visual system must include ' + screen);
+  }
+  assert.match(visual, /--pt-radius-card/);
+  assert.match(visual, /nav button\\.active/);
+  assert.match(visual, /prefers-reduced-motion/);
+});
+
+test('unified visual system keeps keyboard focus and compact mobile navigation visible', () => {
+  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
+  assert.match(visual, /:focus-visible/);
+  assert.match(visual, /env\\(safe-area-inset-bottom\\)/);
+  assert.match(visual, /@media \\(max-width: 430px\\)/);
+});
