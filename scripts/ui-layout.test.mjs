@@ -63,3 +63,10 @@ test('unified visual system keeps keyboard focus and compact mobile navigation v
   assert.ok(visual.includes('env(safe-area-inset-bottom)'));
   assert.ok(visual.includes('@media (max-width: 430px)'));
 });
+
+
+test('danger actions retain readable text and syringe model buttons avoid theme-transition artifacts', () => {
+  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
+  assert.match(visual, /\.btn-danger\s*\{[^}]*color:\s*var\(--text\)/s);
+  assert.match(visual, /#sv-model-seg button\s*\{[^}]*transition:\s*none/s);
+});
