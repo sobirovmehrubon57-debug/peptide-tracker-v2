@@ -3047,3 +3047,35 @@ nav svg {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+
+/* Keep research evidence labels below their heading on narrow catalogue cards.
+   The grade text can be long and must never overlap the title or source count. */
+@media (max-width: 520px) {
+  #screen-peptides .catalog-research-summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  #screen-peptides .catalog-research-heading {
+    width: 100%;
+  }
+
+  #screen-peptides .catalog-research-heading span {
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  #screen-peptides .catalog-research-grade {
+    grid-column: 1 / -1;
+    justify-self: start;
+    width: fit-content;
+    max-width: 100%;
+    box-sizing: border-box;
+    text-align: left;
+  }
+
+  #screen-peptides .catalog-research-grade b {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
