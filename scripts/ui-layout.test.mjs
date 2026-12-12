@@ -172,3 +172,13 @@ test('long stock dialog keeps the final expiry field clear of its action footer'
   assert.match(visual, /#mVial \.sheet \.btn-row\s*\{[^}]*position:\s*static/s);
   assert.match(visual, /#mVial \.sheet\s*\{[^}]*overflow-y:\s*auto/s);
 });
+
+test('catalogue research grade stays below its heading on narrow screens', () => {
+  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
+  const mobileFix = visual.slice(visual.lastIndexOf('/* Keep research evidence labels below their heading'));
+  assert.match(mobileFix, /@media \(max-width: 520px\)/);
+  assert.match(mobileFix, /#screen-peptides \.catalog-research-summary\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s);
+  assert.match(mobileFix, /#screen-peptides \.catalog-research-grade\s*\{[^}]*grid-column:\s*1 \/ -1/s);
+  assert.match(mobileFix, /#screen-peptides \.catalog-research-grade\s*\{[^}]*max-width:\s*100%/s);
+  assert.match(mobileFix, /#screen-peptides \.catalog-research-grade b\s*\{[^}]*overflow-wrap:\s*anywhere/s);
+});
