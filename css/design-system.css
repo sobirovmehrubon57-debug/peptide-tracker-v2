@@ -452,7 +452,7 @@ nav {
   right: auto;
   bottom: calc(9px + env(safe-area-inset-bottom));
   width: min(580px, calc(100% - 24px));
-  padding: 7px 7px calc(7px + env(safe-area-inset-bottom));
+  padding: 7px;
   transform: translateX(-50%);
   border: 1px solid rgba(148, 163, 184, .18);
   border-radius: 21px;
