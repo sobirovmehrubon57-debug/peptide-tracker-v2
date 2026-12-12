@@ -50,16 +50,16 @@ test('unified visual system loads after the base stylesheet and covers every app
   const visualLink = html.indexOf('./css/design-system.css');
   assert.ok(baseLink >= 0 && visualLink > baseLink, 'design system must load after the existing styles');
   for (const screen of ['today','history','peptides','chart','vials','stats','admin','settings']) {
-    assert.match(visual, new RegExp('#screen-' + screen + '\\b'), 'visual system must include ' + screen);
+    assert.ok(visual.includes('#screen-' + screen), 'visual system must include ' + screen);
   }
-  assert.match(visual, /--pt-radius-card/);
-  assert.match(visual, /nav button\\.active/);
-  assert.match(visual, /prefers-reduced-motion/);
+  assert.ok(visual.includes('--pt-radius-card'));
+  assert.ok(visual.includes('nav button.active'));
+  assert.ok(visual.includes('prefers-reduced-motion'));
 });
 
 test('unified visual system keeps keyboard focus and compact mobile navigation visible', () => {
   const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
-  assert.match(visual, /:focus-visible/);
-  assert.match(visual, /env\\(safe-area-inset-bottom\\)/);
-  assert.match(visual, /@media \\(max-width: 430px\\)/);
+  assert.ok(visual.includes(':focus-visible'));
+  assert.ok(visual.includes('env(safe-area-inset-bottom)'));
+  assert.ok(visual.includes('@media (max-width: 430px)'));
 });
