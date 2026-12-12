@@ -591,3 +591,71 @@ nav svg {
 #sv-model-seg button {
   transition: none;
 }
+
+
+/* Accessible 56×48 touch target for the native reminder checkbox. */
+#screen-settings #setReminders {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  position: relative;
+  display: block;
+  flex: 0 0 56px;
+  width: 56px !important;
+  height: 48px !important;
+  min-height: 48px !important;
+  margin: 0 2px 0 6px;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 999px;
+  background: transparent !important;
+  cursor: pointer;
+  box-shadow: none !important;
+}
+
+#screen-settings #setReminders::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 10px;
+  width: 48px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel2);
+  transition: background .16s ease, border-color .16s ease;
+}
+
+#screen-settings #setReminders::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 14px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--muted);
+  box-shadow: 0 1px 3px rgba(0,0,0,.24);
+  transition: transform .16s ease, background .16s ease;
+}
+
+#screen-settings #setReminders:checked::before {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: color-mix(in srgb, var(--accent) 22%, var(--panel));
+}
+
+#screen-settings #setReminders:checked::after {
+  transform: translateX(26px);
+  background: var(--accent);
+}
+
+#screen-settings #setReminders:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #screen-settings #setReminders::before,
+  #screen-settings #setReminders::after {
+    transition: none;
+  }
+}
