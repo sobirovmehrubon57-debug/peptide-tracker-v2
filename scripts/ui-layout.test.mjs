@@ -86,3 +86,21 @@ test('Today and My Journal have dedicated responsive visual hierarchy', () => {
   }
   assert.match(visual, /@media \(max-width: 350px\)/);
 });
+
+
+test('catalogue list and expanded evidence cards have dedicated responsive design rules', () => {
+  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
+  for (const selector of [
+    '#screen-peptides #catalogSearch',
+    '#screen-peptides .catalog-card',
+    '#screen-peptides .catalog-research-summary',
+    '#mPepCard .catalog-quick-summary',
+    '#mPepCard .pk-panel',
+    '#mPepCard .catalog-education-panel',
+    '#mPepCard .catalog-effect-row'
+  ]) {
+    assert.ok(visual.includes(selector), 'missing catalogue design rule: ' + selector);
+  }
+  assert.match(visual, /@media \(max-width: 520px\)/);
+  assert.match(visual, /@media \(max-width: 360px\)/);
+});
