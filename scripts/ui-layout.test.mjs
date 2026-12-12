@@ -43,3 +43,37 @@ test('standalone browser exposes the in-form save button and never waits on Tele
   assert.match(app, /classList\.toggle\('standalone-browser', !isTG\)/);
   assert.match(css, /html\.standalone-browser #mInj \.sheet>\.btn-row:last-child\{position:sticky/);
 });
+
+test('unified visual system loads after the base stylesheet and covers every app screen', () => {
+  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
+  const baseLink = html.indexOf('./css/app.css');
+  const visualLink = html.indexOf('./css/design-system.css');
+  assert.ok(baseLink >= 0 && visualLink > baseLink, 'design system must load after the existing styles');
+  for (const screen of ['today','history','peptides','chart','vials','stats','admin','settings']) {
+    assert.ok(visual.includes('#screen-' + screen), 'visual system must include ' + screen);
+  }
+  assert.ok(visual.includes('--pt-radius-card'));
+  assert.ok(visual.includes('nav button.active'));
+  assert.ok(visual.includes('prefers-reduced-motion'));
+});
+
+test('unified visual system keeps keyboard focus and compact mobile navigation visible', () => {
+  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
+  assert.ok(visual.includes(':focus-visible'));
+  assert.ok(visual.includes('env(safe-area-inset-bottom)'));
+  assert.ok(visual.includes('@media (max-width: 430px)'));
+});
+
+
+test('danger actions retain readable text and syringe model buttons avoid theme-transition artifacts', () => {
+  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
+  assert.match(visual, /\.btn-danger\s*\{[^}]*color:\s*var\(--text\)/s);
+  assert.match(visual, /#sv-model-seg button\s*\{[^}]*transition:\s*none/s);
+});
+
+
+test('reminder toggle retains a minimum accessible touch target', () => {
+  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
+  assert.match(visual, /#screen-settings #setReminders\s*\{[^}]*width:\s*56px !important/s);
+  assert.match(visual, /#screen-settings #setReminders\s*\{[^}]*min-height:\s*48px !important/s);
+});
