@@ -70,3 +70,10 @@ test('danger actions retain readable text and syringe model buttons avoid theme-
   assert.match(visual, /\.btn-danger\s*\{[^}]*color:\s*var\(--text\)/s);
   assert.match(visual, /#sv-model-seg button\s*\{[^}]*transition:\s*none/s);
 });
+
+
+test('reminder toggle retains a minimum accessible touch target', () => {
+  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
+  assert.match(visual, /#screen-settings #setReminders\s*\{[^}]*width:\s*56px !important/s);
+  assert.match(visual, /#screen-settings #setReminders\s*\{[^}]*min-height:\s*48px !important/s);
+});
