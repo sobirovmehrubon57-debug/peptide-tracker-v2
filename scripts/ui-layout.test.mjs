@@ -125,17 +125,37 @@ test('charts, inventory and statistics have dedicated responsive visual rules', 
 });
 
 
+test('settings, owner analytics and shared modal surfaces have dedicated design rules', () => {
+  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
+  for (const selector of [
+    '#screen-settings #setReminders',
+    '#screen-settings #backupSection',
+    '#screen-settings .sync-diagnostics',
+    '#screen-admin .admin-metrics',
+    '#screen-admin .admin-cloudflare-metrics',
+    '.modal .sheet',
+    '.modal .sheet .btn-row',
+    '#mWipe .sheet',
+    '#lockPad button'
+  ]) {
+    assert.ok(visual.includes(selector), 'missing settings/admin/modal design rule: ' + selector);
+  }
+  assert.match(visual, /@media \(max-width: 520px\)/);
+  assert.match(visual, /@media \(min-width: 760px\)/);
+});
+
+
 test('reminder toggle retains a minimum accessible touch target', () => {
   const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
   assert.match(visual, /#screen-settings #setReminders\s*\{[^}]*width:\s*56px !important/s);
   assert.match(visual, /#screen-settings #setReminders\s*\{[^}]*min-height:\s*48px !important/s);
 });
 
-test('chart ranges and stock actions expose visible keyboard focus', () => {
+test('settings, admin and modal controls expose visible keyboard focus', () => {
  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
- assert.match(visual, /#screen-chart \.journal-timeline-ranges > button:focus-visible/);
- assert.match(visual, /#screen-vials \.stock-calc-actions \.btn:focus-visible/);
- assert.match(visual, /#screen-stats #reportPeriodCard \.btn:focus-visible/);
+ assert.match(visual, /#screen-settings button:focus-visible/);
+ assert.match(visual, /#screen-admin button:focus-visible/);
+ assert.match(visual, /\.modal \.sheet summary:focus-visible/);
 });
 
 
@@ -144,4 +164,11 @@ test('catalogue research tags meet contrast and quick actions meet 44px touch ta
   assert.match(visual, /#screen-peptides \.catalog-research-tag\s*\{[^}]*color:\s*var\(--text\)/s);
   assert.match(visual, /#screen-peptides \.catalog-card-actions button\.catalog-fav-btn[\s\S]*?min-height:\s*44px/s);
   assert.match(visual, /#screen-peptides \.catalog-card-actions button\.catalog-compare-btn[\s\S]*?min-height:\s*44px/s);
+});
+
+
+test('long stock dialog keeps the final expiry field clear of its action footer', () => {
+  const visual = readFileSync(new URL('../css/design-system.css', import.meta.url), 'utf8');
+  assert.match(visual, /#mVial \.sheet \.btn-row\s*\{[^}]*position:\s*static/s);
+  assert.match(visual, /#mVial \.sheet\s*\{[^}]*overflow-y:\s*auto/s);
 });

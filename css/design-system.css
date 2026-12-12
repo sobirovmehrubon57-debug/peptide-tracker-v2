@@ -2345,6 +2345,613 @@ nav svg {
 }
 
 
+/* PR #152 — settings, private owner dashboard and modal surfaces. */
+#screen-settings > .screen-title {
+  margin-bottom: 14px;
+}
+
+#screen-settings > .card {
+  padding: 16px;
+  border-radius: 17px;
+  background: linear-gradient(155deg, var(--panel), color-mix(in srgb, var(--panel2) 45%, var(--panel)));
+  box-shadow: var(--pt-shadow-card);
+}
+
+#screen-settings > .card > .row {
+  align-items: center;
+  gap: 12px;
+}
+
+#screen-settings > .card > .row .grow > b,
+#screen-settings #webSessionCard > b {
+  font-size: 14px;
+  font-weight: 760;
+}
+
+#screen-settings > .card .muted.small,
+#screen-settings > p.muted.small {
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+#screen-settings #setReminders {
+  flex: 0 0 48px;
+  width: 48px;
+  min-height: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  accent-color: var(--accent);
+  background: transparent;
+}
+
+#screen-settings #setMinutes {
+  min-height: 48px;
+  border-radius: 13px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+#screen-settings #webSessionCard {
+  border-color: color-mix(in srgb, var(--ok) 36%, var(--line));
+  background: color-mix(in srgb, var(--ok) 7%, var(--panel));
+}
+
+#screen-settings #webSessionCard .btn,
+#screen-settings #btnPin {
+  width: auto;
+  min-height: 42px;
+  border-radius: 12px;
+}
+
+#screen-settings #btnWipe {
+  min-height: 48px;
+  border-radius: 14px;
+  border-color: color-mix(in srgb, var(--bad) 32%, var(--line));
+  background: color-mix(in srgb, var(--bad) 8%, var(--panel));
+  color: var(--text);
+}
+
+#screen-settings #btnBackupToggle {
+  min-height: 48px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 25%, var(--line));
+  font-weight: 740;
+}
+
+#screen-settings #backupSection {
+  margin-top: 9px;
+  padding: 12px;
+  border: 1px solid var(--pt-border-soft);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--panel2) 50%, var(--panel));
+}
+
+#screen-settings #backupSection .btn-row {
+  gap: 8px;
+  margin-top: 8px;
+}
+
+#screen-settings #backupSection .btn {
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: 11px;
+}
+
+#screen-settings .sync-diagnostics {
+  padding: 15px;
+  border-color: color-mix(in srgb, var(--accent) 23%, var(--line));
+  border-radius: 17px;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--accent) 6%, var(--panel)), var(--panel));
+}
+
+#screen-settings .sync-diagnostics-head {
+  align-items: flex-start;
+}
+
+#screen-settings #syncDiagnosticsTitle {
+  font-size: 13px;
+}
+
+#screen-settings #syncDiagnosticsSummary {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+#screen-settings .sync-diagnostics-details {
+  margin-top: 11px;
+  border-top: 1px solid var(--pt-border-soft);
+}
+
+#screen-settings .sync-diagnostics-details > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+#screen-settings .sync-diagnostics-tools {
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#screen-settings .sync-diagnostics-tools p {
+  flex: 1 1 170px;
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+#screen-settings .sync-diagnostics-tools .btn {
+  width: auto;
+  min-height: 40px;
+  border-radius: 11px;
+  font-size: 11px;
+}
+
+#screen-settings #syncDiagnosticsRows {
+  display: grid;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+#screen-settings #syncDiagnosticsRows > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#screen-settings .sync-diagnostics-note {
+  margin: 10px 0 0;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+#screen-settings .disclaimer {
+  margin-top: 14px;
+}
+
+/* Private owner dashboard: denser analytics hierarchy without changing data exposure. */
+#screen-admin {
+  max-width: 1180px;
+}
+
+#screen-admin .admin-heading {
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+#screen-admin .admin-heading .screen-title {
+  font-size: clamp(20px, 3vw, 25px);
+}
+
+#screen-admin .admin-heading .muted.small {
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+#screen-admin .admin-refresh {
+  min-height: 42px;
+  border-radius: 12px;
+}
+
+#screen-admin #adminStatus {
+  padding: 13px 15px;
+  border-radius: 15px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+#screen-admin .admin-dashboard-stack {
+  gap: 12px;
+}
+
+#screen-admin .admin-metrics {
+  gap: 9px;
+}
+
+#screen-admin .admin-metric {
+  padding: 13px;
+  border-radius: 16px;
+  background: linear-gradient(155deg, var(--panel), color-mix(in srgb, var(--panel2) 55%, var(--panel)));
+}
+
+#screen-admin .admin-metric .muted.small {
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+#screen-admin .admin-metric b {
+  margin-top: 6px;
+  font-size: clamp(20px, 3vw, 26px);
+  letter-spacing: -.03em;
+}
+
+#screen-admin .admin-chart-card,
+#screen-admin .admin-insight-card,
+#screen-admin .admin-cloudflare-card,
+#screen-admin .admin-dashboard-stack > .card {
+  padding: 15px;
+  border-radius: 17px;
+  background: linear-gradient(155deg, var(--panel), color-mix(in srgb, var(--panel2) 45%, var(--panel)));
+  box-shadow: var(--pt-shadow-card);
+}
+
+#screen-admin h3 {
+  margin: 0 0 7px;
+  font-size: 14px;
+  font-weight: 760;
+  letter-spacing: -.015em;
+}
+
+#screen-admin .admin-chart-card > p,
+#screen-admin .admin-insight-card > p,
+#screen-admin .admin-dashboard-stack > .card > p {
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+#screen-admin .admin-chart-legend {
+  gap: 11px;
+  margin: 9px 0 2px;
+  font-size: 10px;
+}
+
+#screen-admin .admin-trend {
+  height: 145px;
+  gap: 4px;
+  padding: 12px 0 0;
+}
+
+#screen-admin .admin-trend-bar {
+  border-radius: 4px 4px 0 0;
+}
+
+#screen-admin .admin-trend-labels {
+  gap: 4px;
+  font-size: 9px;
+}
+
+#screen-admin .admin-insights-grid {
+  gap: 12px;
+}
+
+#screen-admin .admin-retention-row {
+  gap: 10px;
+  margin-top: 14px;
+}
+
+#screen-admin .admin-retention-row > div {
+  padding: 11px;
+  border: 1px solid var(--pt-border-soft);
+  border-radius: 13px;
+  background: var(--panel2);
+}
+
+#screen-admin .admin-retention-row .muted.small {
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+#screen-admin .admin-retention-value {
+  margin: 5px 0;
+  color: var(--accent);
+  font-size: clamp(22px, 3vw, 29px);
+  letter-spacing: -.035em;
+}
+
+#screen-admin .admin-system-row {
+  gap: 10px;
+  padding: 10px 0;
+  font-size: 11px;
+}
+
+#screen-admin .admin-system-row b {
+  font-size: 11px;
+}
+
+#screen-admin .admin-day-picker-label {
+  margin-top: 12px;
+  font-size: 10px;
+}
+
+#screen-admin .admin-day-picker {
+  min-height: 44px;
+  border-radius: 12px;
+}
+
+#screen-admin .admin-events {
+  gap: 14px;
+}
+
+#screen-admin .admin-event-label {
+  font-size: 11px;
+}
+
+#screen-admin .admin-cloudflare-metrics {
+  gap: 9px;
+}
+
+#screen-admin .admin-cloudflare-metric {
+  padding: 11px;
+  border: 1px solid var(--pt-border-soft);
+  border-radius: 12px;
+  background: var(--panel2);
+}
+
+#screen-admin .admin-cloudflare-metric-head,
+#screen-admin .admin-cloudflare-metric-head b {
+  font-size: 11px;
+}
+
+#screen-admin .admin-cloudflare-alert-summary {
+  border-radius: 12px;
+  font-size: 11px;
+}
+
+#screen-admin .admin-privacy-note,
+#screen-admin #adminUpdatedAt {
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+#screen-admin #btnAdminBack {
+  min-height: 46px;
+  margin-top: 12px;
+  border-radius: 13px;
+}
+
+@media (min-width: 760px) {
+  #screen-admin .admin-dashboard-stack {
+    gap: 14px;
+  }
+
+  #screen-admin .admin-trend {
+    height: 170px;
+  }
+}
+
+/* Shared modal system: readable sheet, clear sections and stable action footer. */
+.modal {
+  z-index: 40;
+  isolation: isolate;
+}
+
+.modal .backdrop {
+  background: rgba(3, 7, 13, .72);
+  -webkit-backdrop-filter: blur(7px) saturate(115%);
+  backdrop-filter: blur(7px) saturate(115%);
+}
+
+.modal .sheet {
+  width: min(100%, 780px);
+  max-height: min(92dvh, 900px);
+  margin-inline: auto;
+  padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+  border: 1px solid color-mix(in srgb, var(--line) 88%, transparent);
+  border-radius: 24px 24px 0 0;
+  background: color-mix(in srgb, var(--panel) 96%, var(--bg));
+  box-shadow: 0 -18px 60px rgba(0, 0, 0, .34);
+  overscroll-behavior: contain;
+}
+
+.modal .sheet > .grab {
+  width: 43px;
+  height: 5px;
+  margin-bottom: 15px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 48%, var(--line));
+}
+
+.modal .sheet > h2 {
+  margin: 0 0 13px;
+  font-size: 21px;
+  line-height: 1.2;
+  letter-spacing: -.03em;
+}
+
+.modal .sheet > label {
+  margin-top: 14px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.modal .sheet input,
+.modal .sheet select,
+.modal .sheet textarea {
+  min-height: 46px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+
+.modal .sheet textarea {
+  min-height: 80px;
+  line-height: 1.5;
+}
+
+.modal .sheet .card {
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.modal .sheet .seg {
+  gap: 5px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--panel2);
+}
+
+.modal .sheet .seg > button {
+  min-height: 42px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.modal .sheet .seg > button.on {
+  background: color-mix(in srgb, var(--accent) 17%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+  color: var(--text);
+}
+
+.modal .sheet .btn-row {
+  position: sticky;
+  bottom: calc(-1 * env(safe-area-inset-bottom));
+  z-index: 2;
+  gap: 8px;
+  margin: 16px -18px calc(-18px - env(safe-area-inset-bottom));
+  padding: 10px 18px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--pt-border-soft);
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.modal .sheet .btn-row .btn {
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: 12px;
+}
+
+.modal .sheet .btn-row .btn-primary {
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.modal .sheet .err,
+.modal .sheet .err.show {
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.modal .sheet .muted.small {
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.modal .sheet [data-close] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+#mWipe .sheet {
+  border-color: color-mix(in srgb, var(--bad) 28%, var(--line));
+}
+
+#mWipe .sheet > .muted {
+  padding: 12px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--bad) 7%, var(--panel2));
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+#mWipe #wipe-input {
+  border-color: color-mix(in srgb, var(--bad) 42%, var(--line));
+}
+
+#mReportPreview #reportPreviewSummary,
+#mReportPreview #reportPreviewOther {
+  border-radius: 14px;
+  line-height: 1.55;
+}
+
+#lock {
+  background: color-mix(in srgb, var(--bg) 94%, #05080c);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+#lock > b {
+  font-size: 20px !important;
+  letter-spacing: -.025em;
+}
+
+#lockDots {
+  margin: 20px 0 6px;
+  color: var(--accent);
+  font-size: 29px;
+  letter-spacing: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+#lockPad {
+  gap: 13px;
+  margin-top: 22px;
+}
+
+#lockPad button {
+  width: 70px;
+  height: 70px;
+  border-color: var(--pt-border-soft);
+  background: var(--panel);
+  font-size: 22px;
+  transition: background var(--pt-motion-fast) ease, transform var(--pt-motion-fast) ease;
+}
+
+#lockPad button:active {
+  transform: scale(.95);
+}
+
+@media (max-width: 520px) {
+  #screen-settings > .card {
+    padding: 14px;
+    border-radius: 15px;
+  }
+
+  #screen-settings #backupSection {
+    padding: 10px;
+  }
+
+  #screen-settings #backupSection .btn-row {
+    flex-direction: column;
+  }
+
+  #screen-admin .admin-trend {
+    height: 118px;
+    gap: 2px;
+  }
+
+  #screen-admin .admin-trend-labels {
+    gap: 2px;
+    font-size: 8px;
+  }
+
+  #screen-admin .admin-retention-row > div {
+    padding: 9px;
+  }
+
+  .modal .sheet {
+    width: 100%;
+    max-height: 92dvh;
+    padding: 16px 14px calc(16px + env(safe-area-inset-bottom));
+    border-radius: 22px 22px 0 0;
+  }
+
+  .modal .sheet .btn-row {
+    margin: 14px -14px calc(-16px - env(safe-area-inset-bottom));
+    padding-inline: 14px;
+  }
+}
+
+@media (min-width: 760px) {
+  .modal .sheet {
+    width: min(720px, calc(100vw - 48px));
+    max-height: 88dvh;
+    margin-bottom: 24px;
+    border-radius: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #lockPad button {
+    transition: none;
+  }
+}
+
+
 /* Accessible 56×48 touch target for the native reminder checkbox. */
 #screen-settings #setReminders {
   appearance: none !important;
@@ -2404,10 +3011,9 @@ nav svg {
   #screen-settings #setReminders::after { transition: none; }
 }
 
-#screen-chart .journal-timeline-ranges > button:focus-visible,
-#screen-chart #chartTimeframe > button:focus-visible,
-#screen-vials .stock-calc-actions .btn:focus-visible,
-#screen-stats #reportPeriodCard .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#screen-settings button:focus-visible,
+#screen-admin button:focus-visible,
+.modal .sheet summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 
 /* WCAG and touch-target correction validated by the cross-device E2E suite. */
@@ -2422,4 +3028,22 @@ nav svg {
   min-width: 44px;
   height: 44px;
   min-height: 44px;
+}
+
+
+/* The stock form can be taller than the viewport: keep its action row after
+   the final field instead of letting the sticky footer obscure that field. */
+#mVial .sheet {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#mVial .sheet .btn-row {
+  position: static;
+  bottom: auto;
+  margin: 16px 0 0;
+  padding: 10px 0 calc(12px + env(safe-area-inset-bottom));
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
