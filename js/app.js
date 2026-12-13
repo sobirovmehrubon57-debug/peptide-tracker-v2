@@ -687,16 +687,34 @@ pickerSearchInput.addEventListener('search',()=>{syncPickerSearchClear();refresh
 if(pickerSearchClear)pickerSearchClear.addEventListener('click',()=>{
   pickerSearchInput.value='';syncPickerSearchClear();refreshInjectionPeptideSearch();pickerSearchInput.focus();
 });
-pickerSearchInput.addEventListener('keydown',event=>{
-  if(event.key!=='Escape'||!pickerSearchInput.value)return;
-  event.preventDefault();event.stopPropagation();pickerSearchInput.value='';syncPickerSearchClear();
-  $('#f-pep-results').scrollTop=0;refreshInjectionPeptideSearch();
-});
 ['#f-picker-form','#f-picker-type','#f-picker-focus'].forEach(selector=>{
   $(selector).addEventListener('change',refreshInjectionPeptideSearch);
 });
 let prevUnit = null,lastPickerSelection='';
 function setUnit(u){ $('#f-unit').value = u; prevUnit = u; }
+function renderInjectionPickerPreview(item){
+  const panel=$('#f-pep-preview');
+  if(!panel)return;
+  panel.replaceChildren();
+  if(!item){panel.hidden=true;return;}
+  const heading=document.createElement('div');heading.className='inj-picker-preview-heading';
+  const name=document.createElement('strong');name.textContent=item.name;
+  const badge=document.createElement('span');badge.className='inj-picker-preview-badge';badge.textContent='Выбрано';
+  heading.append(name,badge);
+  const meta=document.createElement('p');meta.className='muted small';
+  const type=(window.PT_CATALOG.CATALOG_TYPE_LABELS||{})[item.catalogType]||item.catalogType||'Класс не указан';
+  meta.textContent=type+' · '+pickerFormLabel(item);
+  const status=document.createElement('p');status.className='inj-picker-preview-status';
+  status.textContent='Статус: '+catalogDevelopmentLabel(item);
+  const areas=(item.focusAreas||[]).map(key=>FOCUS_AREA_LABELS[key]).filter(Boolean);
+  if(areas.length){const area=document.createElement('p');area.className='inj-picker-preview-area';area.textContent='Область: '+areas.join(' · ');panel.append(heading,meta,area,status);}
+  else panel.append(heading,meta,status);
+  const note=document.createElement('p');note.className='muted small inj-picker-preview-note';
+  note.textContent='Справочная информация. Выбор вещества не означает рекомендацию к применению.';
+  const details=document.createElement('button');details.type='button';details.className='inj-picker-preview-details';
+  details.textContent='Подробнее в каталоге';details.addEventListener('click',()=>openPepCard(item.id,details));
+  panel.append(note,details);panel.hidden=false;
+}
 function updateSelectedPeptide(applyDefaults){
   const p=byId(peptides,$('#f-pep').value);
   const changed=!!p&&p.id!==lastPickerSelection;
@@ -713,6 +731,7 @@ function updateSelectedPeptide(applyDefaults){
   }
   lastPickerSelection=p?p.id:'';
   configureAdministrationForm(p);
+  renderInjectionPickerPreview(p);
   const visibleCount=Array.from($('#f-pep').options).filter(option=>option.value&&!option.disabled).length;
   renderSelectedPeptideStatus(visibleCount,$('#f-search').value);
   return p;

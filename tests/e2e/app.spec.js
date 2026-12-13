@@ -259,15 +259,28 @@ test('injection picker highlights exact matches, clears search, and tolerates a 
   await expect(search).toHaveValue('');
   await expect(clear).toBeHidden();
 
-  await search.fill('GHK');
-  await search.press('Escape');
-  await expect(search).toHaveValue('');
-  await expect(clear).toBeHidden();
-
   await search.fill('Semaglutid');
   const semaglutide=results.locator('label.pep-search-result').filter({hasText:'Semaglutide'}).first();
   await expect(semaglutide).toBeVisible();
   await expect(dialog.locator('#f-picker-count')).toContainText('Найдено:');
+  await dialog.getByRole('button',{name:'Отмена'}).click();
+});
+
+test('injection picker shows a factual preview only after a compound is selected', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog=page.locator('#mInj');
+  const preview=dialog.locator('#f-pep-preview');
+  await expect(preview).toBeHidden();
+  await dialog.locator('#f-search').fill('GHK-Cu');
+  const row=dialog.locator('#f-pep-results label.pep-search-result').filter({hasText:'GHK-Cu'}).first();
+  await row.click();
+  await expect(preview).toBeVisible();
+  await expect(preview).toContainText('GHK-Cu');
+  await expect(preview).toContainText('Пептид');
+  await expect(preview).toContainText('Статус:');
+  await expect(preview.getByRole('button',{name:'Подробнее в каталоге'})).toBeVisible();
+  await expect(dialog.locator('#f-dose')).toHaveValue('');
   await dialog.getByRole('button',{name:'Отмена'}).click();
 });
 
