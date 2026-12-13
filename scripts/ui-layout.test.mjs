@@ -194,5 +194,6 @@ test('injection picker rows keep the name and metadata in separate responsive li
   assert.match(css, /\.pep-search-result-copy\s*\{[^}]*flex-direction:column/s);
   assert.match(css, /\.pep-search-result-copy strong,[\s\S]*?overflow-wrap:anywhere/);
   assert.match(css, /grid-template-columns:22px minmax\(0,1fr\)/);
+  assert.equal((css.match(/\.pep-search-result-copy\s*\{/g) || []).length, 1, 'picker text must have one authoritative layout rule');
   assert.match(css, /@media\(max-width:350px\)/);
 });
