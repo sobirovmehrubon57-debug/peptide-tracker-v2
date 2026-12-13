@@ -242,6 +242,35 @@ test('injection picker searches the full visible catalogue and filters by form a
   await expect(page.locator('#todayNextEvent')).toContainText('итого 6 мг');
 });
 
+test('injection picker highlights exact matches, clears search, and tolerates a typo', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog=page.locator('#mInj');
+  const search=dialog.locator('#f-search');
+  const results=dialog.locator('#f-pep-results');
+  const clear=dialog.locator('#f-picker-search-clear');
+
+  await search.fill('GHK');
+  const ghk=results.locator('label.pep-search-result').filter({hasText:'GHK-Cu'}).first();
+  await expect(ghk).toBeVisible();
+  await expect(ghk.locator('.pep-search-result-name mark')).toContainText('GHK');
+  await expect(clear).toBeVisible();
+  await clear.click();
+  await expect(search).toHaveValue('');
+  await expect(clear).toBeHidden();
+
+  await search.fill('GHK');
+  await search.press('Escape');
+  await expect(search).toHaveValue('');
+  await expect(clear).toBeHidden();
+
+  await search.fill('Semaglutid');
+  const semaglutide=results.locator('label.pep-search-result').filter({hasText:'Semaglutide'}).first();
+  await expect(semaglutide).toBeVisible();
+  await expect(dialog.locator('#f-picker-count')).toContainText('Найдено:');
+  await dialog.getByRole('button',{name:'Отмена'}).click();
+});
+
 test('injection picker can find and select a curated user-submitted catalogue record', async ({ page }) => {
   await page.locator('#nav button[data-screen="today"]').click();
   await page.locator('#btnAddToday').click();

@@ -78,6 +78,10 @@
     const searchable = [
       item && item.name,
       item && item.aliases,
+      item && item.synonyms,
+      item && item.searchTerms,
+      item && item.commonNames,
+      item && item.abbreviations,
       item && item.target,
       item && item.mechanism,
       item && item.regulatoryStatus,

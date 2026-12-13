@@ -187,8 +187,8 @@ test("injection search uses a hidden form value and large native radio-label row
   assert.ok(app.includes("radio.name='f-pep-choice';"));
   assert.ok(app.includes("peptideResults.addEventListener('change'"));
   assert.ok(app.includes("$('#f-pep').dispatchEvent(new Event('change'"));
-  assert.ok(app.includes("addEventListener('input',refreshInjectionPeptideSearch)"));
-  assert.ok(app.includes("addEventListener('search',refreshInjectionPeptideSearch)"));
+  assert.ok(app.includes("pickerSearchInput.addEventListener('input',"));
+  assert.ok(app.includes("pickerSearchInput.addEventListener('search',"));
 });
 
 test("injection search handles punctuation-free peptide aliases",()=>{
