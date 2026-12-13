@@ -545,21 +545,34 @@
     <div class="grab"></div><h2 id="injTitle">Добавить запись</h2>
     <label for="f-search">Найдите препарат по названию, действующему веществу или синониму</label>
     <input id="f-search" type="search" placeholder="Например, BPC157, RYBELSUS, GHKCU или тирзепатид" autocomplete="off" aria-controls="f-pep-results">
-    <div class="inj-picker-filters">
-      <label>Форма
-        <select id="f-picker-form">
-          <option value="all">Все формы</option>
-          <option value="injectable">Инъекции</option>
-          <option value="oral">Таблетки и другие формы внутрь</option>
-          <option value="other">Другие способы применения</option>
-        </select>
-      </label>
-      <label>Класс вещества
-        <select id="f-picker-type"><option value="all">Все классы</option></select>
-      </label>
-      <label>Область
-        <select id="f-picker-focus"><option value="all">Все области</option></select>
-      </label>
+    <div class="inj-picker-toolbar">
+      <div id="f-picker-type-chips" class="inj-picker-class-chips" role="group" aria-label="Класс вещества"></div>
+      <details class="inj-picker-filter-details" id="f-picker-advanced-filters">
+        <summary>
+          <span>Дополнительные фильтры</span>
+          <span id="f-picker-filter-summary" class="muted small">Форма и область применения</span>
+        </summary>
+        <div class="inj-picker-filters">
+          <label>Форма
+            <select id="f-picker-form">
+              <option value="all">Все формы</option>
+              <option value="injectable">Инъекции</option>
+              <option value="oral">Таблетки и другие формы внутрь</option>
+              <option value="other">Другие способы применения</option>
+            </select>
+          </label>
+          <label>Область применения
+            <select id="f-picker-focus"><option value="all">Все области</option></select>
+          </label>
+        </div>
+      </details>
+      <select id="f-picker-type" hidden aria-hidden="true" tabindex="-1">
+        <option value="all">Все классы</option>
+      </select>
+    </div>
+    <div class="inj-picker-results-heading">
+      <strong>Результаты поиска</strong>
+      <span id="f-picker-count" class="muted small" role="status" aria-live="polite">Найдено: 0</span>
     </div>
     <select id="f-pep" hidden aria-hidden="true" tabindex="-1" aria-label="Выбранное соединение"></select>
     <div id="f-pep-results" class="pep-search-results" role="radiogroup" aria-label="Результаты поиска соединений"></div>

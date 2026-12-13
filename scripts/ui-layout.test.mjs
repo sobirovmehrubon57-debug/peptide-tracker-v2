@@ -197,3 +197,19 @@ test('injection picker rows keep the name and metadata in separate responsive li
   assert.equal((css.match(/\.pep-search-result-copy\s*\{/g) || []).length, 1, 'picker text must have one authoritative layout rule');
   assert.match(css, /@media\(max-width:350px\)/);
 });
+
+
+test('injection picker uses compact class chips and collapsible secondary filters', () => {
+  assert.match(html, /id="f-picker-type-chips"/);
+  assert.match(html, /id="f-picker-advanced-filters"/);
+  assert.match(html, /id="f-picker-filter-summary"/);
+  assert.match(html, /id="f-picker-count"/);
+  assert.match(html, /id="f-picker-type" hidden/);
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /PICKER_TYPE_SHORT_LABELS/);
+  assert.match(app, /aria-pressed/);
+  assert.match(app, /Найдено:/);
+  assert.match(css, /\.inj-picker-class-chips\s*\{[^}]*overflow-x:auto/s);
+  assert.match(css, /\.inj-picker-filter-details\s*\{/);
+  assert.match(css, /\.inj-picker-results-heading\s*\{/);
+});

@@ -493,14 +493,50 @@ let editingId = null, injStatus = 'pending';
 let scheduleEditingId = null, scheduleDraft = null;
 
 // Full-catalog picker: all visible catalogue entries are available for personal recordkeeping.
+const PICKER_TYPE_SHORT_LABELS = Object.freeze({
+  peptide:'Пептиды',steroid:'ААС',small_molecule:'Малые молекулы',
+  hormone:'Гормоны',blend:'Смеси',other:'Другое'
+});
+function syncInjectionPickerClassChips(){
+  const selected=$('#f-picker-type').value;
+  document.querySelectorAll('#f-picker-type-chips [data-value]').forEach(button=>{
+    const active=button.dataset.value===selected;
+    button.classList.toggle('active',active);
+    button.setAttribute('aria-pressed',String(active));
+  });
+}
+function updateInjectionPickerFilterSummary(){
+  const form=$('#f-picker-form'),focus=$('#f-picker-focus');
+  const active=[];
+  if(form.value!=='all')active.push(form.options[form.selectedIndex].text);
+  if(focus.value!=='all')active.push(FOCUS_AREA_LABELS[focus.value]||focus.options[focus.selectedIndex].text);
+  const summary=$('#f-picker-filter-summary');
+  if(summary)summary.textContent=active.length?active.join(' · '):'Форма и область применения';
+  const details=$('#f-picker-advanced-filters');
+  if(details)details.classList.toggle('has-active-filters',active.length>0);
+}
 function initInjectionPickerFilters(){
-  const type=$('#f-picker-type'),focus=$('#f-picker-focus');
+  const type=$('#f-picker-type'),focus=$('#f-picker-focus'),chips=$('#f-picker-type-chips');
+  const addChip=(value,label)=>{
+    const button=document.createElement('button');
+    button.type='button';button.className='inj-picker-class-chip';button.dataset.value=value;
+    button.setAttribute('aria-pressed',String(value==='all'));button.textContent=label;
+    button.addEventListener('click',()=>{
+      type.value=value;
+      type.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    chips.appendChild(button);
+  };
+  addChip('all','Все');
   Object.entries(window.PT_CATALOG.CATALOG_TYPE_LABELS||{}).forEach(([value,label])=>{
     const option=document.createElement('option');option.value=value;option.textContent=label;type.appendChild(option);
+    addChip(value,PICKER_TYPE_SHORT_LABELS[value]||label);
   });
   Object.entries(FOCUS_AREA_LABELS||{}).forEach(([value,label])=>{
     const option=document.createElement('option');option.value=value;option.textContent=label;focus.appendChild(option);
   });
+  syncInjectionPickerClassChips();
+  updateInjectionPickerFilterSummary();
 }
 initInjectionPickerFilters();
 function renderSelectedPeptideStatus(matchCount, filter){
@@ -543,6 +579,10 @@ function renderPepOptions(filter, includeId, selectedId){
     .sort((a,b)=>Number(favorites.includes(b.p.id))-Number(favorites.includes(a.p.id))||
       Number(recent.includes(b.p.id))-Number(recent.includes(a.p.id))||
       b.score-a.score||a.index-b.index);
+  syncInjectionPickerClassChips();
+  updateInjectionPickerFilterSummary();
+  const count=$('#f-picker-count');
+  if(count)count.textContent='Найдено: '+matches.length;
   sel.innerHTML='';results.innerHTML='';
   matches.forEach(({p},index)=>{
     const option=document.createElement('option');option.value=p.id;option.textContent=p.name;sel.appendChild(option);
