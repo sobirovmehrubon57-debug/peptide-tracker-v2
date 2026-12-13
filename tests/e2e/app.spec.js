@@ -266,6 +266,22 @@ test('injection picker highlights exact matches, clears search, and tolerates a 
   await dialog.getByRole('button',{name:'Отмена'}).click();
 });
 
+test('injection picker remembers search and filters when reopened', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog=page.locator('#mInj');
+  await dialog.locator('#f-picker-type-chips [data-value="small_molecule"]').click();
+  await dialog.locator('#f-search').fill('AICAR');
+  await expect(dialog.locator('#f-pep-results label.pep-search-result').filter({hasText:'AICAR'}).first()).toBeVisible();
+  await dialog.getByRole('button',{name:'Отмена'}).click();
+
+  await page.locator('#btnAddToday').click();
+  await expect(dialog.locator('#f-search')).toHaveValue('AICAR');
+  await expect(dialog.locator('#f-picker-type-chips [data-value="small_molecule"]')).toHaveAttribute('aria-pressed','true');
+  await expect(dialog.locator('#f-pep-results label.pep-search-result').filter({hasText:'AICAR'}).first()).toBeVisible();
+  await dialog.getByRole('button',{name:'Отмена'}).click();
+});
+
 test('injection picker shows a factual preview only after a compound is selected', async ({ page }) => {
   await page.locator('#nav button[data-screen="today"]').click();
   await page.locator('#btnAddToday').click();
