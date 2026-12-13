@@ -550,13 +550,11 @@ function renderPepOptions(filter, includeId, selectedId){
     const radio=document.createElement('input');radio.type='radio';radio.name='f-pep-choice';
     radio.id='f-pep-choice-'+index;radio.value=p.id;radio.checked=p.id===wanted;
     const copy=document.createElement('span');copy.className='pep-search-result-copy';
-    const name=document.createElement('strong');name.textContent=p.name;
-    const meta=document.createElement('small');meta.textContent=pickerResultMeta(p);
-    const context=document.createElement('small');context.className='muted small';context.textContent=pickerContextMeta(p);
+    const name=document.createElement('strong');name.className='pep-search-result-name';name.textContent=p.name;
+    const meta=document.createElement('small');meta.className='pep-search-result-meta';meta.textContent=pickerResultMeta(p);
+    const context=document.createElement('small');context.className='pep-search-result-context';context.textContent=pickerContextMeta(p);
     copy.appendChild(name);copy.appendChild(meta);copy.appendChild(context);
-    const badge=document.createElement('span');badge.className='pep-search-result-badge';
-    badge.textContent='Личный учёт';
-    row.htmlFor=radio.id;row.appendChild(radio);row.appendChild(copy);row.appendChild(badge);results.appendChild(row);
+    row.htmlFor=radio.id;row.appendChild(radio);row.appendChild(copy);results.appendChild(row);
   });
   if(!matches.length){
     const empty=document.createElement('option');empty.value='';empty.textContent='Совпадений не найдено';empty.disabled=true;sel.appendChild(empty);sel.selectedIndex=0;

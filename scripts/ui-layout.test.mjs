@@ -182,3 +182,17 @@ test('catalogue research grade stays below its heading on narrow screens', () =>
   assert.match(mobileFix, /#screen-peptides \.catalog-research-grade\s*\{[^}]*max-width:\s*100%/s);
   assert.match(mobileFix, /#screen-peptides \.catalog-research-grade b\s*\{[^}]*overflow-wrap:\s*anywhere/s);
 });
+
+
+test('injection picker rows keep the name and metadata in separate responsive lines', () => {
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /pep-search-result-name/);
+  assert.match(app, /pep-search-result-meta/);
+  assert.match(app, /pep-search-result-context/);
+  assert.doesNotMatch(app, /pep-search-result-badge/);
+  assert.match(css, /\.pep-search-result-copy\s*\{[^}]*display:flex/s);
+  assert.match(css, /\.pep-search-result-copy\s*\{[^}]*flex-direction:column/s);
+  assert.match(css, /\.pep-search-result-copy strong,[\s\S]*?overflow-wrap:anywhere/);
+  assert.match(css, /grid-template-columns:22px minmax\(0,1fr\)/);
+  assert.match(css, /@media\(max-width:350px\)/);
+});
