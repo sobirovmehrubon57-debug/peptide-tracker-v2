@@ -213,3 +213,28 @@ test('injection picker uses compact class chips and collapsible secondary filter
   assert.match(css, /\.inj-picker-filter-details\s*\{/);
   assert.match(css, /\.inj-picker-results-heading\s*\{/);
 });
+
+
+test('injection picker has separate all, favorites and recently-selected quick filters', () => {
+  assert.match(html, /id="f-picker-quick-actions"/);
+  for (const filter of ['all','favorites','recent']) {
+    assert.match(html, new RegExp('data-filter="' + filter + '"'));
+  }
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const ux = readFileSync(new URL('../js/catalog-enhancements.js', import.meta.url), 'utf8');
+  assert.match(app, /CatalogUX\.addInjectionRecent/);
+  assert.match(app, /CatalogUX\.getInjectionRecent/);
+  assert.match(ux, /pt_injection_picker_recent_v1/);
+  assert.match(css, /\.inj-picker-quick-actions\s*\{[^}]*overflow-x:auto/s);
+  assert.match(css, /\.inj-picker-quick-action\.active/);
+});
+
+
+test('injection picker exposes an independent accessible favorite control on each result', () => {
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /pep-search-result-favorite/);
+  assert.match(app, /CatalogUX\.toggleFavorite\(p\.id/);
+  assert.match(app, /event\.stopPropagation\(\)/);
+  assert.match(css, /\.pep-search-result-item\s*\{[^}]*grid-template-columns:minmax\(0,1fr\) 44px/s);
+  assert.match(css, /\.pep-search-result-favorite\s*\{[^}]*min-height:44px/s);
+});

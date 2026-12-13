@@ -493,6 +493,14 @@ let editingId = null, injStatus = 'pending';
 let scheduleEditingId = null, scheduleDraft = null;
 
 // Full-catalog picker: all visible catalogue entries are available for personal recordkeeping.
+let injectionPickerQuickFilter='all';
+function syncInjectionPickerQuickActions(){
+  document.querySelectorAll('#f-picker-quick-actions [data-filter]').forEach(button=>{
+    const active=button.dataset.filter===injectionPickerQuickFilter;
+    button.classList.toggle('active',active);
+    button.setAttribute('aria-pressed',String(active));
+  });
+}
 const PICKER_TYPE_SHORT_LABELS = Object.freeze({
   peptide:'Пептиды',steroid:'ААС',small_molecule:'Малые молекулы',
   hormone:'Гормоны',blend:'Смеси',other:'Другое'
@@ -570,22 +578,27 @@ function renderPepOptions(filter, includeId, selectedId){
   const wanted=arguments.length>=3?String(selectedId||''):String(sel.value||'');
   const form=$('#f-picker-form').value,type=$('#f-picker-type').value,focus=$('#f-picker-focus').value;
   const favorites=CatalogUX.getFavorites(catalogStorage());
-  const recent=CatalogUX.getRecent(catalogStorage(),5);
+  const recent=CatalogUX.getInjectionRecent(catalogStorage(),5);
   const matches=peptides.map((p,index)=>({p,index,score:catalogSearchScore(p,query)}))
     .filter(entry=>(entry.p.catalogVisible!==false||entry.p.id===includeId)&&entry.score>0)
     .filter(entry=>form==='all'||pickerFormKind(entry.p)===form)
     .filter(entry=>type==='all'||entry.p.catalogType===type)
     .filter(entry=>focus==='all'||(Array.isArray(entry.p.focusAreas)&&entry.p.focusAreas.includes(focus)))
+    .filter(entry=>injectionPickerQuickFilter==='all'||entry.p.id===wanted||entry.p.id===includeId||
+      (injectionPickerQuickFilter==='favorites'&&favorites.includes(entry.p.id))||
+      (injectionPickerQuickFilter==='recent'&&recent.includes(entry.p.id)))
     .sort((a,b)=>Number(favorites.includes(b.p.id))-Number(favorites.includes(a.p.id))||
       Number(recent.includes(b.p.id))-Number(recent.includes(a.p.id))||
       b.score-a.score||a.index-b.index);
   syncInjectionPickerClassChips();
+  syncInjectionPickerQuickActions();
   updateInjectionPickerFilterSummary();
   const count=$('#f-picker-count');
   if(count)count.textContent='Найдено: '+matches.length;
   sel.innerHTML='';results.innerHTML='';
   matches.forEach(({p},index)=>{
     const option=document.createElement('option');option.value=p.id;option.textContent=p.name;sel.appendChild(option);
+    const itemRow=document.createElement('div');itemRow.className='pep-search-result-item';
     const row=document.createElement('label');row.className='pep-search-result';
     const radio=document.createElement('input');radio.type='radio';radio.name='f-pep-choice';
     radio.id='f-pep-choice-'+index;radio.value=p.id;radio.checked=p.id===wanted;
@@ -594,21 +607,47 @@ function renderPepOptions(filter, includeId, selectedId){
     const meta=document.createElement('small');meta.className='pep-search-result-meta';meta.textContent=pickerResultMeta(p);
     const context=document.createElement('small');context.className='pep-search-result-context';context.textContent=pickerContextMeta(p);
     copy.appendChild(name);copy.appendChild(meta);copy.appendChild(context);
-    row.htmlFor=radio.id;row.appendChild(radio);row.appendChild(copy);results.appendChild(row);
+    row.htmlFor=radio.id;row.appendChild(radio);row.appendChild(copy);
+    const favorite= favorites.includes(p.id);
+    const favoriteButton=document.createElement('button');favoriteButton.type='button';
+    favoriteButton.className='pep-search-result-favorite';
+    favoriteButton.textContent=favorite?'★':'☆';
+    favoriteButton.setAttribute('aria-pressed',String(favorite));
+    favoriteButton.setAttribute('aria-label',(favorite?'Убрать из избранного: ':'Добавить в избранное: ')+p.name);
+    favoriteButton.title=favorite?'Убрать из избранного':'Добавить в избранное';
+    favoriteButton.addEventListener('click',event=>{
+      event.preventDefault();event.stopPropagation();
+      const changed=CatalogUX.toggleFavorite(p.id,catalogStorage());
+      if(!changed.ok)toast('Не удалось сохранить избранное на этом устройстве');
+      refreshInjectionPeptideSearch();
+    });
+    itemRow.appendChild(row);itemRow.appendChild(favoriteButton);results.appendChild(itemRow);
   });
   if(!matches.length){
     const empty=document.createElement('option');empty.value='';empty.textContent='Совпадений не найдено';empty.disabled=true;sel.appendChild(empty);sel.selectedIndex=0;
     const message=document.createElement('div');message.className='pep-search-empty';
-    message.textContent=query?'Совпадений не найдено. Проверьте написание или измените фильтры.':'Нет соединений по выбранным фильтрам.';
+    message.textContent=injectionPickerQuickFilter==='favorites'&&!favorites.length
+      ?'Избранное пока пусто. Добавьте вещество с помощью звезды рядом с названием.'
+      :injectionPickerQuickFilter==='recent'&&!recent.length
+        ?'Здесь появятся вещества после выбора в форме инъекции.'
+        :query?'Совпадений не найдено. Проверьте написание или измените фильтры.':'Нет соединений по выбранным фильтрам.';
     results.appendChild(message);
   } else if(wanted&&matches.some(entry=>entry.p.id===wanted)){sel.value=wanted;} else {sel.value='';}
   renderSelectedPeptideStatus(matches.length,query);
 }
+const pickerQuickActions=$('#f-picker-quick-actions');
+if(pickerQuickActions)pickerQuickActions.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-filter]');
+  if(!button)return;
+  injectionPickerQuickFilter=button.dataset.filter||'all';
+  refreshInjectionPeptideSearch();
+});
 const peptideResults=$('#f-pep-results');
 if(peptideResults)peptideResults.addEventListener('change',event=>{
   const radio=event.target;
   if(!radio||radio.type!=='radio'||radio.name!=='f-pep-choice'||!radio.checked)return;
   if(!byId(peptides,radio.value))return;
+  CatalogUX.addInjectionRecent(radio.value,catalogStorage(),5);
   $('#f-pep').value=radio.value;
   $('#f-pep').dispatchEvent(new Event('change',{bubbles:true}));
 });
@@ -1204,6 +1243,8 @@ function openInjection(id){
   renderHistoryTemplateOptions();
   $('#f-search').value = '';
   $('#f-picker-form').value='all';$('#f-picker-type').value='all';$('#f-picker-focus').value='all';
+  injectionPickerQuickFilter='all';
+  syncInjectionPickerQuickActions();
   renderPepOptions('', inj && inj.peptideId, inj ? inj.peptideId : '');
   if (inj){
     $('#f-pep').value = inj.peptideId;

@@ -115,3 +115,17 @@ test("catalog cards expose separate accessible open and favorite buttons",()=>{
   assert.ok(app.includes("catalog-fav-btn"));
   assert.equal(app.includes("setAttribute('role','button')"), false);
 });
+
+
+test("injection-picker recents are separate from recently opened catalogue cards", () => {
+  const storage = makeStorage();
+  UX.addRecent("d18", storage);
+  UX.addInjectionRecent("d20", storage);
+  UX.addInjectionRecent("d1", storage);
+  assert.deepEqual(Array.from(UX.getRecent(storage, 5)), ["d18"]);
+  assert.deepEqual(Array.from(UX.getInjectionRecent(storage, 5)), ["d1", "d20"]);
+  UX.addInjectionRecent("d20", storage);
+  assert.deepEqual(Array.from(UX.getInjectionRecent(storage, 5)), ["d20", "d1"]);
+  ["d18","d30","d39","d11","d1"].forEach(id => UX.addInjectionRecent(id, storage, 5));
+  assert.deepEqual(Array.from(UX.getInjectionRecent(storage, 5)), ["d1","d11","d39","d30","d18"]);
+});

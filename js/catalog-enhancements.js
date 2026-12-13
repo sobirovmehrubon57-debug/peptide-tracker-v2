@@ -3,6 +3,7 @@
 
   const FAVORITES_KEY = 'pt_catalog_favorites_v1';
   const RECENT_KEY = 'pt_catalog_recent_v1';
+  const INJECTION_RECENT_KEY = 'pt_injection_picker_recent_v1';
   const FONT_KEY = 'pt_accessible_font_v1';
 
   const transliteration = Object.freeze({
@@ -163,6 +164,17 @@
     return writeIds(target, RECENT_KEY, next);
   }
 
+  // Injection-picker recents are separate from recently opened catalogue cards.
+  function getInjectionRecent(storage, limit = 5) {
+    return readIds(safeStorage(storage), INJECTION_RECENT_KEY, limit);
+  }
+
+  function addInjectionRecent(id, storage, limit = 5) {
+    const target = safeStorage(storage);
+    const next = [id].concat(readIds(target, INJECTION_RECENT_KEY).filter(x => x !== id)).slice(0, limit);
+    return writeIds(target, INJECTION_RECENT_KEY, next);
+  }
+
   function resolveCompound(items, raw) {
     let value = String(raw == null ? '' : raw).trim();
     if (!value) return null;
@@ -209,6 +221,8 @@
     toggleFavorite,
     getRecent,
     addRecent,
+    getInjectionRecent,
+    addInjectionRecent,
     resolveCompound,
     setLargeText,
     getLargeText
