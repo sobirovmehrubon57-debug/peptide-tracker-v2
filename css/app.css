@@ -1226,3 +1226,15 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
     min-height:36px;
   }
 }
+
+/* Search affordances for the injection picker. */
+.inj-picker-search{position:relative;display:flex;align-items:center;min-width:0}
+.inj-picker-search input{width:100%;min-width:0;padding-right:46px}
+.inj-picker-search-clear{
+  position:absolute;right:7px;top:50%;transform:translateY(-50%);
+  display:grid;place-items:center;width:34px;height:34px;min-height:34px;margin:0;padding:0;
+  border:0;border-radius:50%;background:var(--panel2);color:var(--muted);
+  font-size:24px;line-height:1;touch-action:manipulation
+}
+.inj-picker-search-clear[hidden]{display:none}
+.pep-search-match{border-radius:3px;background:rgba(77,163,255,.24);color:inherit;font-weight:800}

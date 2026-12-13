@@ -572,6 +572,34 @@ function pickerContextMeta(item){
   const areas=(item.focusAreas||[]).map(key=>FOCUS_AREA_LABELS[key]).filter(Boolean).slice(0,2);
   return (areas.length?areas.join(' · '):'Область не указана')+' · '+catalogDevelopmentLabel(item);
 }
+function appendPickerHighlightedName(target,name,query){
+  const text=String(name||''),tokens=String(query||'').trim().split(/\s+/).filter(token=>token.length>=2);
+  if(!tokens.length){target.textContent=text;return;}
+  const lower=text.toLocaleLowerCase();
+  const ranges=[];
+  tokens.forEach(token=>{
+    const needle=token.toLocaleLowerCase();
+    let from=0,index;
+    while((index=lower.indexOf(needle,from))!==-1){
+      ranges.push([index,index+needle.length]);from=index+needle.length;
+    }
+  });
+  ranges.sort((a,b)=>a[0]-b[0]||b[1]-a[1]);
+  const merged=[];
+  ranges.forEach(range=>{
+    const last=merged[merged.length-1];
+    if(last&&range[0]<=last[1])last[1]=Math.max(last[1],range[1]);
+    else merged.push(range.slice());
+  });
+  let cursor=0;
+  merged.forEach(([from,to])=>{
+    if(from>cursor)target.appendChild(document.createTextNode(text.slice(cursor,from)));
+    const mark=document.createElement('mark');mark.className='pep-search-match';
+    mark.textContent=text.slice(from,to);target.appendChild(mark);cursor=to;
+  });
+  if(cursor<text.length)target.appendChild(document.createTextNode(text.slice(cursor)));
+  if(!target.childNodes.length)target.textContent=text;
+}
 function renderPepOptions(filter, includeId, selectedId){
   const sel=$('#f-pep'),results=$('#f-pep-results');
   const query=String(filter||'').trim();
@@ -603,7 +631,7 @@ function renderPepOptions(filter, includeId, selectedId){
     const radio=document.createElement('input');radio.type='radio';radio.name='f-pep-choice';
     radio.id='f-pep-choice-'+index;radio.value=p.id;radio.checked=p.id===wanted;
     const copy=document.createElement('span');copy.className='pep-search-result-copy';
-    const name=document.createElement('strong');name.className='pep-search-result-name';name.textContent=p.name;
+    const name=document.createElement('strong');name.className='pep-search-result-name';appendPickerHighlightedName(name,p.name,query);
     const meta=document.createElement('small');meta.className='pep-search-result-meta';meta.textContent=pickerResultMeta(p);
     const context=document.createElement('small');context.className='pep-search-result-context';context.textContent=pickerContextMeta(p);
     copy.appendChild(name);copy.appendChild(meta);copy.appendChild(context);
@@ -651,8 +679,19 @@ if(peptideResults)peptideResults.addEventListener('change',event=>{
   $('#f-pep').value=radio.value;
   $('#f-pep').dispatchEvent(new Event('change',{bubbles:true}));
 });
-$('#f-search').addEventListener('input',refreshInjectionPeptideSearch);
-$('#f-search').addEventListener('search',refreshInjectionPeptideSearch);
+const pickerSearchInput=$('#f-search');
+const pickerSearchClear=$('#f-picker-search-clear');
+function syncPickerSearchClear(){if(pickerSearchClear)pickerSearchClear.hidden=!pickerSearchInput.value;}
+pickerSearchInput.addEventListener('input',()=>{syncPickerSearchClear();refreshInjectionPeptideSearch();});
+pickerSearchInput.addEventListener('search',()=>{syncPickerSearchClear();refreshInjectionPeptideSearch();});
+if(pickerSearchClear)pickerSearchClear.addEventListener('click',()=>{
+  pickerSearchInput.value='';syncPickerSearchClear();refreshInjectionPeptideSearch();pickerSearchInput.focus();
+});
+pickerSearchInput.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||!pickerSearchInput.value)return;
+  event.preventDefault();event.stopPropagation();pickerSearchInput.value='';syncPickerSearchClear();
+  $('#f-pep-results').scrollTop=0;refreshInjectionPeptideSearch();
+});
 ['#f-picker-form','#f-picker-type','#f-picker-focus'].forEach(selector=>{
   $(selector).addEventListener('change',refreshInjectionPeptideSearch);
 });
@@ -1242,6 +1281,7 @@ function openInjection(id){
   $('#f-history-draft-notice').hidden = true;
   renderHistoryTemplateOptions();
   $('#f-search').value = '';
+  syncPickerSearchClear();
   $('#f-picker-form').value='all';$('#f-picker-type').value='all';$('#f-picker-focus').value='all';
   injectionPickerQuickFilter='all';
   syncInjectionPickerQuickActions();
