@@ -270,7 +270,7 @@ test('preclinical catalogue compounds can be scheduled for personal tracking', a
   await dialog.locator('#f-search').fill('KNT-0919');
   const row=dialog.locator('#f-pep-results label.pep-search-result').filter({hasText:'KNT-0919'}).first();
   await expect(row).toBeVisible();
-  await expect(row.locator('.pep-search-result-badge')).toContainText('Личный учёт');
+  await expect(row.locator('.pep-search-result-badge')).toHaveCount(0);
   await expect(row).toContainText('Область не указана');
   await expect(row).toContainText('доклиническая стадия');
   await row.click();
@@ -311,8 +311,9 @@ test('user-submitted catalogue entries can also be added to personal schedules',
   await dialog.locator('#f-search').fill('ACE-031');
   const row=dialog.locator('#f-pep-results label.pep-search-result').filter({hasText:'ACE-031'}).first();
   await expect(row).toBeVisible();
-  await expect(row.locator('.pep-search-result-badge')).toContainText('Личный учёт');
+  await expect(row.locator('.pep-search-result-badge')).toHaveCount(0);
   await row.click();
+  await expect(dialog.locator('#f-pep-status')).toContainText('Личный учёт и планирование доступны');
   await expect(dialog.locator('#btnCourse')).toBeVisible();
   await expect(dialog.locator('#f-status [data-v="pending"]')).toBeEnabled();
   await expect(dialog.locator('#f-dose')).toHaveValue('');
@@ -1330,4 +1331,25 @@ test('today dashboard remains within the viewport and quick actions work across 
   await page.locator('#btnTodayHistory').click();
   await expect(page.locator('#screen-history')).toHaveClass(/active/);
   await expect(page.locator('#courseList')).toBeAttached();
+});
+
+
+test('injection picker displays clean stacked compound labels on mobile', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const results = page.locator('#f-pep-results');
+  await expect(results).toBeVisible();
+  const first = results.locator('.pep-search-result').first();
+  await expect(first.locator('.pep-search-result-copy')).toBeVisible();
+  await expect(first.locator('.pep-search-result-name')).toBeVisible();
+  await expect(first.locator('.pep-search-result-meta')).toBeVisible();
+  await expect(first.locator('.pep-search-result-context')).toBeVisible();
+  await expect(first.locator('.pep-search-result-badge')).toHaveCount(0);
+  const boxes = await Promise.all([
+    first.locator('.pep-search-result-name').boundingBox(),
+    first.locator('.pep-search-result-meta').boundingBox(),
+    first.locator('.pep-search-result-context').boundingBox()
+  ]);
+  expect(boxes[1].y).toBeGreaterThanOrEqual(boxes[0].y + boxes[0].height - 1);
+  expect(boxes[2].y).toBeGreaterThanOrEqual(boxes[1].y + boxes[1].height - 1);
 });

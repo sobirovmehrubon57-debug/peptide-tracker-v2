@@ -420,29 +420,59 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .catalog-effect-row .catalog-education-source{margin-top:7px}
 
 
-/* Large native radio rows: a tap anywhere on the label selects the compound. */
+/* Injection picker: every text line owns its row; long labels may wrap without overlap. */
 #f-pep[hidden]{display:none!important}
 .pep-search-results{
-  display:flex;flex-direction:column;gap:5px;max-height:34vh;min-height:56px;
+  display:flex;flex-direction:column;gap:6px;max-height:34vh;min-height:56px;
   overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
-  margin-top:8px;padding:3px;border:1px solid var(--line);border-radius:12px;
+  margin-top:8px;padding:4px;border:1px solid var(--line);border-radius:14px;
   background:var(--panel2);touch-action:pan-y
 }
 .pep-search-result{
-  display:flex;align-items:center;gap:12px;width:100%;min-height:50px;
-  padding:9px 12px;border:1px solid transparent;border-radius:9px;
+  display:grid;grid-template-columns:22px minmax(0,1fr);align-items:center;gap:12px;
+  width:100%;min-width:0;min-height:66px;padding:10px 12px;
+  border:1px solid transparent;border-radius:11px;
   background:var(--panel);color:var(--text);font-size:14px;line-height:1.35;
-  cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:rgba(77,163,255,.18)
+  text-align:left;cursor:pointer;touch-action:manipulation;
+  -webkit-tap-highlight-color:rgba(77,163,255,.18)
 }
 .pep-search-result input[type=radio]{
-  flex:0 0 22px;width:22px;height:22px;margin:0;
-  accent-color:var(--accent);touch-action:manipulation
+  grid-column:1;grid-row:1;flex:0 0 22px;width:22px;height:22px;
+  min-width:22px;margin:0;accent-color:var(--accent);touch-action:manipulation
 }
-.pep-search-result span{flex:1;min-width:0;pointer-events:none}
+.pep-search-result-copy{
+  display:flex;flex:1 1 auto;flex-direction:column;align-items:flex-start;
+  gap:3px;grid-column:2;grid-row:1;min-width:0;width:100%;pointer-events:none
+}
+.pep-search-result-copy strong,
+.pep-search-result-copy small{
+  display:block;min-width:0;max-width:100%;white-space:normal;
+  overflow-wrap:anywhere;word-break:normal
+}
+.pep-search-result-copy strong{
+  color:var(--text);font-size:15px;font-weight:750;line-height:1.25
+}
+.pep-search-result-copy small{
+  font-size:12px;font-weight:450;line-height:1.35
+}
+.pep-search-result-meta{color:var(--muted)}
+.pep-search-result-context{color:var(--muted);opacity:.88}
 .pep-search-result:has(input:checked){
-  border-color:var(--accent);background:rgba(77,163,255,.13);font-weight:700
+  border-color:var(--accent);background:rgba(77,163,255,.13)
 }
-.pep-search-empty{padding:12px;color:var(--muted);font-size:13px}
+.pep-search-result:focus-within{
+  outline:2px solid color-mix(in srgb,var(--accent) 72%,transparent);outline-offset:2px
+}
+.pep-search-empty{padding:12px;color:var(--muted);font-size:13px;line-height:1.5}
+@media(max-width:420px){
+  .pep-search-result{gap:10px;min-height:64px;padding:10px}
+  .pep-search-result-copy strong{font-size:14px}
+  .pep-search-result-copy small{font-size:11.5px}
+}
+@media(max-width:350px){
+  .pep-search-result{grid-template-columns:20px minmax(0,1fr);gap:8px;padding:9px}
+  .pep-search-result input[type=radio]{width:20px;height:20px;min-width:20px}
+}
 .pk-reference-intro{margin:10px 0;padding:12px}
 .pk-reference-intro>p{margin:6px 0 10px}
 .pk-half-life-registry{margin:8px 0 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
@@ -477,12 +507,6 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .inj-picker-filters label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:11px;color:var(--muted)}
 .inj-picker-filters label:first-child{grid-column:1/-1}
 .inj-picker-filters select{width:100%;min-width:0;min-height:40px;padding:8px;font-size:12px}
-.pep-search-result{align-items:flex-start}
-.pep-search-result-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px;pointer-events:none}
-.pep-search-result-copy strong{font-size:13px;line-height:1.3}
-.pep-search-result-copy small{color:var(--muted);font-size:10px;line-height:1.35;white-space:normal}
-.pep-search-result-badge{align-self:center;flex:0 0 auto;padding:4px 6px;border-radius:7px;background:var(--panel2);color:var(--muted);font-size:9px;line-height:1.2;font-weight:700}
-.pep-search-result-badge.history-only{background:rgba(229,165,75,.12);color:var(--warn)}
 .oral-dose-fields{margin:8px 0;padding:10px}
 .oral-dose-fields>label{margin-top:0}
 .oral-dose-fields .row{align-items:flex-end;gap:8px}
