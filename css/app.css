@@ -1251,3 +1251,16 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .inj-picker-preview-note{font-size:11px}
 .inj-picker-preview-details{justify-self:start;min-height:38px;margin:0;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--accent);font-size:12px;font-weight:700}
 .inj-picker-preview-details:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Mobile interaction polish for the injection picker. */
+.inj-picker-class-chip,.inj-picker-quick-action,.pep-search-result-favorite,
+.inj-picker-preview-details,.inj-picker-search-clear{min-height:44px}
+.pep-search-result{min-height:68px}
+.pep-search-results{scrollbar-gutter:stable}
+@media(prefers-reduced-motion:no-preference){
+  .pep-search-result-item{animation:picker-result-in .12s ease-out both}
+  @keyframes picker-result-in{from{opacity:.72;transform:translateY(2px)}to{opacity:1;transform:translateY(0)}}
+}
+@media(prefers-reduced-motion:reduce){
+  .pep-search-result-item{animation:none}
+}

@@ -494,6 +494,23 @@ let scheduleEditingId = null, scheduleDraft = null;
 
 // Full-catalog picker: all visible catalogue entries are available for personal recordkeeping.
 let injectionPickerQuickFilter='all';
+let lastInjectionPickerState=null;
+function rememberInjectionPickerState(){
+  lastInjectionPickerState={
+    query:$('#f-search').value,
+    form:$('#f-picker-form').value,
+    type:$('#f-picker-type').value,
+    focus:$('#f-picker-focus').value,
+    quick:injectionPickerQuickFilter,
+    scrollTop:$('#f-pep-results').scrollTop
+  };
+}
+function pickerSelectionHaptic(){
+  try{
+    const feedback=window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.HapticFeedback;
+    if(feedback&&typeof feedback.selectionChanged==='function')feedback.selectionChanged();
+  }catch(error){}
+}
 function syncInjectionPickerQuickActions(){
   document.querySelectorAll('#f-picker-quick-actions [data-filter]').forEach(button=>{
     const active=button.dataset.filter===injectionPickerQuickFilter;
@@ -668,7 +685,7 @@ if(pickerQuickActions)pickerQuickActions.addEventListener('click',event=>{
   const button=event.target.closest('button[data-filter]');
   if(!button)return;
   injectionPickerQuickFilter=button.dataset.filter||'all';
-  refreshInjectionPeptideSearch();
+  pickerSelectionHaptic();refreshInjectionPeptideSearch();rememberInjectionPickerState();
 });
 const peptideResults=$('#f-pep-results');
 if(peptideResults)peptideResults.addEventListener('change',event=>{
@@ -676,19 +693,25 @@ if(peptideResults)peptideResults.addEventListener('change',event=>{
   if(!radio||radio.type!=='radio'||radio.name!=='f-pep-choice'||!radio.checked)return;
   if(!byId(peptides,radio.value))return;
   CatalogUX.addInjectionRecent(radio.value,catalogStorage(),5);
+  pickerSelectionHaptic();
   $('#f-pep').value=radio.value;
   $('#f-pep').dispatchEvent(new Event('change',{bubbles:true}));
 });
 const pickerSearchInput=$('#f-search');
 const pickerSearchClear=$('#f-picker-search-clear');
 function syncPickerSearchClear(){if(pickerSearchClear)pickerSearchClear.hidden=!pickerSearchInput.value;}
-pickerSearchInput.addEventListener('input',()=>{syncPickerSearchClear();refreshInjectionPeptideSearch();});
-pickerSearchInput.addEventListener('search',()=>{syncPickerSearchClear();refreshInjectionPeptideSearch();});
-if(pickerSearchClear)pickerSearchClear.addEventListener('click',()=>{
-  pickerSearchInput.value='';syncPickerSearchClear();refreshInjectionPeptideSearch();pickerSearchInput.focus();
+pickerSearchInput.addEventListener('input',()=>{
+  $('#f-pep-results').scrollTop=0;syncPickerSearchClear();refreshInjectionPeptideSearch();rememberInjectionPickerState();
 });
+pickerSearchInput.addEventListener('search',()=>{
+  $('#f-pep-results').scrollTop=0;syncPickerSearchClear();refreshInjectionPeptideSearch();rememberInjectionPickerState();
+});
+if(pickerSearchClear)pickerSearchClear.addEventListener('click',()=>{
+  pickerSearchInput.value='';syncPickerSearchClear();refreshInjectionPeptideSearch();rememberInjectionPickerState();pickerSearchInput.focus();
+});
+$('#f-pep-results').addEventListener('scroll',rememberInjectionPickerState,{passive:true});
 ['#f-picker-form','#f-picker-type','#f-picker-focus'].forEach(selector=>{
-  $(selector).addEventListener('change',refreshInjectionPeptideSearch);
+  $(selector).addEventListener('change',()=>{refreshInjectionPeptideSearch();rememberInjectionPickerState();});
 });
 let prevUnit = null,lastPickerSelection='';
 function setUnit(u){ $('#f-unit').value = u; prevUnit = u; }
@@ -1299,12 +1322,16 @@ function openInjection(id){
   $('#f-history-toggle').textContent = '＋ Внести прошлые записи за несколько дат';
   $('#f-history-draft-notice').hidden = true;
   renderHistoryTemplateOptions();
-  $('#f-search').value = '';
+  const savedPickerState=lastInjectionPickerState;
+  $('#f-search').value=savedPickerState?savedPickerState.query:'';
   syncPickerSearchClear();
-  $('#f-picker-form').value='all';$('#f-picker-type').value='all';$('#f-picker-focus').value='all';
-  injectionPickerQuickFilter='all';
+  $('#f-picker-form').value=savedPickerState?savedPickerState.form:'all';
+  $('#f-picker-type').value=savedPickerState?savedPickerState.type:'all';
+  $('#f-picker-focus').value=savedPickerState?savedPickerState.focus:'all';
+  injectionPickerQuickFilter=savedPickerState?savedPickerState.quick:'all';
   syncInjectionPickerQuickActions();
-  renderPepOptions('', inj && inj.peptideId, inj ? inj.peptideId : '');
+  renderPepOptions($('#f-search').value, inj && inj.peptideId, inj ? inj.peptideId : '');
+  $('#f-pep-results').scrollTop=savedPickerState?savedPickerState.scrollTop:0;
   if (inj){
     $('#f-pep').value = inj.peptideId;
     $('#f-dose').value = inj.dose; setUnit(inj.unit);
