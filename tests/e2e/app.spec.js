@@ -270,7 +270,7 @@ test('preclinical catalogue compounds can be scheduled for personal tracking', a
   await dialog.locator('#f-search').fill('KNT-0919');
   const row=dialog.locator('#f-pep-results label.pep-search-result').filter({hasText:'KNT-0919'}).first();
   await expect(row).toBeVisible();
-  await expect(row.locator('.pep-search-result-badge')).toContainText('Личный учёт');
+  await expect(row.locator('.pep-search-result-badge')).toHaveCount(0);
   await expect(row).toContainText('Область не указана');
   await expect(row).toContainText('доклиническая стадия');
   await row.click();
@@ -311,8 +311,9 @@ test('user-submitted catalogue entries can also be added to personal schedules',
   await dialog.locator('#f-search').fill('ACE-031');
   const row=dialog.locator('#f-pep-results label.pep-search-result').filter({hasText:'ACE-031'}).first();
   await expect(row).toBeVisible();
-  await expect(row.locator('.pep-search-result-badge')).toContainText('Личный учёт');
+  await expect(row.locator('.pep-search-result-badge')).toHaveCount(0);
   await row.click();
+  await expect(dialog.locator('#f-pep-status')).toContainText('Личный учёт и планирование доступны');
   await expect(dialog.locator('#btnCourse')).toBeVisible();
   await expect(dialog.locator('#f-status [data-v="pending"]')).toBeEnabled();
   await expect(dialog.locator('#f-dose')).toHaveValue('');
