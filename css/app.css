@@ -502,12 +502,60 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .pk-half-life-row .pk-half-life-status{max-width:48vw;line-height:1.35}
 
 
-/* Full catalogue picker: search, route/type/direction filters, and clear recordability labels. */
-.inj-picker-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:9px 0}
-.inj-picker-filters label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:11px;color:var(--muted)}
-.inj-picker-filters label:first-child{grid-column:1/-1}
+/* Injection picker discovery controls: compact class chips and secondary filters. */
+#f-picker-type[hidden]{display:none!important}
+.inj-picker-toolbar{display:grid;gap:8px;margin:9px 0 7px;min-width:0}
+.inj-picker-class-chips{
+  display:flex;gap:7px;overflow-x:auto;overflow-y:hidden;
+  padding:2px 1px 7px;margin:0 -1px;overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x
+}
+.inj-picker-class-chips::-webkit-scrollbar{display:none}
+.inj-picker-class-chip{
+  flex:0 0 auto;width:auto;min-width:0;min-height:40px;margin:0;padding:8px 13px;
+  border:1px solid var(--line);border-radius:999px;background:var(--panel2);
+  color:var(--muted);font-size:12px;font-weight:650;line-height:1.2;
+  white-space:nowrap;touch-action:manipulation
+}
+.inj-picker-class-chip.active{
+  border-color:var(--accent);background:rgba(77,163,255,.13);color:var(--text)
+}
+.inj-picker-class-chip:focus-visible,
+.inj-picker-filter-details summary:focus-visible{
+  outline:2px solid var(--accent);outline-offset:2px
+}
+.inj-picker-filter-details{
+  min-width:0;margin:0;padding:8px 11px;border:1px solid var(--line);
+  border-radius:12px;background:var(--panel2)
+}
+.inj-picker-filter-details.has-active-filters{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.inj-picker-filter-details summary{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  min-height:32px;cursor:pointer;list-style:none;font-size:12px;font-weight:650
+}
+.inj-picker-filter-details summary::-webkit-details-marker{display:none}
+.inj-picker-filter-details summary .muted{
+  margin-left:auto;text-align:right;font-size:11px;font-weight:450;line-height:1.3
+}
+.inj-picker-filter-details summary::after{content:"⌄";flex:0 0 auto;color:var(--muted);font-size:16px}
+.inj-picker-filter-details[open] summary::after{content:"⌃"}
+.inj-picker-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:9px 0 2px}
+.inj-picker-filters label{
+  display:flex;flex-direction:column;gap:5px;min-width:0;margin:0;
+  font-size:11px;color:var(--muted)
+}
 .inj-picker-filters select{width:100%;min-width:0;min-height:40px;padding:8px;font-size:12px}
-.oral-dose-fields{margin:8px 0;padding:10px}
+.inj-picker-results-heading{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin:4px 2px 6px;min-width:0
+}
+.inj-picker-results-heading strong{font-size:13px;font-weight:700}
+.inj-picker-results-heading span{font-size:11px;white-space:nowrap}
+@media(max-width:350px){
+  .inj-picker-filters{grid-template-columns:minmax(0,1fr)}
+  .inj-picker-filter-details summary{align-items:flex-start}
+  .inj-picker-filter-details summary .muted{white-space:normal}
+}.oral-dose-fields{margin:8px 0;padding:10px}
 .oral-dose-fields>label{margin-top:0}
 .oral-dose-fields .row{align-items:flex-end;gap:8px}
 .oral-dose-fields input,.oral-dose-fields select{min-width:0}

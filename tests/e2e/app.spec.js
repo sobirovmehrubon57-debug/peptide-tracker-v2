@@ -209,7 +209,8 @@ test('injection picker searches the full visible catalogue and filters by form a
   const search=dialog.locator('#f-search');
   const results=dialog.locator('#f-pep-results');
   const value=dialog.locator('#f-pep');
-  await dialog.locator('#f-picker-type').selectOption('all');
+  await dialog.locator('#f-picker-type-chips [data-value="all"]').click();
+  await dialog.locator('#f-picker-advanced-filters summary').click();
   await dialog.locator('#f-picker-form').selectOption('all');
   await dialog.locator('#f-picker-focus').selectOption('all');
   const total=await value.locator('option:not([value=""])').count();
@@ -221,7 +222,7 @@ test('injection picker searches the full visible catalogue and filters by form a
   await expect(dialog.locator('#f-picker-type option[value="hormone"]')).toHaveText('Гормон / другое');
   await expect(dialog.locator('#f-picker-focus option').nth(1)).toBeAttached();
 
-  await dialog.locator('#f-picker-type').selectOption('peptide');
+  await dialog.locator('#f-picker-type-chips [data-value="peptide"]').click();
   await dialog.locator('#f-picker-form').selectOption('oral');
   await search.fill('RYBELSUS');
   const row=results.locator('label.pep-search-result').filter({hasText:'Semaglutide (oral; RYBELSUS)'}).first();
@@ -249,7 +250,7 @@ test('injection picker can find and select a curated user-submitted catalogue re
   const results = dialog.locator('#f-pep-results');
   const value = dialog.locator('#f-pep');
 
-  await dialog.locator('#f-picker-type').selectOption('small_molecule');
+  await dialog.locator('#f-picker-type-chips [data-value="small_molecule"]').click();
   await search.fill('AICAR');
   const row = results.locator('label.pep-search-result').filter({ hasText: 'AICAR' }).first();
   await expect(row).toBeVisible();
@@ -1352,4 +1353,24 @@ test('injection picker displays clean stacked compound labels on mobile', async 
   ]);
   expect(boxes[1].y).toBeGreaterThanOrEqual(boxes[0].y + boxes[0].height - 1);
   expect(boxes[2].y).toBeGreaterThanOrEqual(boxes[1].y + boxes[1].height - 1);
+});
+
+
+test('injection picker exposes compact class chips and expandable extra filters', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const chips = page.locator('#f-picker-type-chips');
+  await expect(chips.locator('button')).toHaveCount(7);
+  const all = chips.locator('[data-value="all"]');
+  await expect(all).toHaveAttribute('aria-pressed', 'true');
+  const steroid = chips.locator('[data-value="steroid"]');
+  await steroid.click();
+  await expect(steroid).toHaveAttribute('aria-pressed', 'true');
+  await expect(all).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#f-picker-count')).toHaveText(/^Найдено: \d+$/);
+  const filters = page.locator('#f-picker-advanced-filters');
+  await expect(filters).not.toHaveAttribute('open', '');
+  await filters.locator('summary').click();
+  await expect(page.locator('#f-picker-form')).toBeVisible();
+  await expect(page.locator('#f-picker-focus')).toBeVisible();
 });
