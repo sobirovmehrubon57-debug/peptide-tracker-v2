@@ -1374,3 +1374,27 @@ test('injection picker exposes compact class chips and expandable extra filters'
   await expect(page.locator('#f-picker-form')).toBeVisible();
   await expect(page.locator('#f-picker-focus')).toBeVisible();
 });
+
+
+test('injection picker favorites and recent filters return the expected compounds', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const results = page.locator('#f-pep-results');
+  const first = results.locator('.pep-search-result').first();
+  const firstName = await first.locator('.pep-search-result-name').textContent();
+  const favoriteButton = results.locator('.pep-search-result-item').first().locator('.pep-search-result-favorite');
+  await expect(favoriteButton).toHaveAttribute('aria-pressed', 'false');
+  await favoriteButton.click();
+  await expect(results.locator('.pep-search-result-item').first().locator('.pep-search-result-favorite')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#f-picker-quick-actions [data-filter="favorites"]').click();
+  await expect(results.locator('.pep-search-result')).toHaveCount(1);
+  await expect(results.locator('.pep-search-result-name')).toHaveText(firstName);
+  await page.locator('#f-picker-quick-actions [data-filter="all"]').click();
+  const chosen = results.locator('.pep-search-result').first();
+  const chosenName = await chosen.locator('.pep-search-result-name').textContent();
+  await chosen.locator('input[type="radio"]').check();
+  await expect(page.locator('#f-pep-status')).toContainText('Выбрано:');
+  await page.locator('#f-picker-quick-actions [data-filter="recent"]').click();
+  await expect(results.locator('.pep-search-result')).toHaveCount(1);
+  await expect(results.locator('.pep-search-result-name')).toHaveText(chosenName);
+});
