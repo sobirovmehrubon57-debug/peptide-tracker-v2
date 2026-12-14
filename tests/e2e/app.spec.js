@@ -311,6 +311,72 @@ test('injectable dose stepper follows the selected unit and remembers syringe ma
   await expect(record).toContainText(expectedDose.toLocaleString('ru-RU',{maximumFractionDigits:6}));
 });
 
+test('history quick actions edit injection dose and date without creating another record', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const entry=page.locator('#mInj');
+  await entry.locator('#f-search').fill('Liraglutide');
+  await entry.locator('#f-pep-results label.pep-search-result').filter({hasText:'Liraglutide'}).first().click();
+  const initialDose=await entry.locator('#f-dose').inputValue();
+  if(!initialDose)await entry.locator('#f-dose').fill('1');
+  await entry.locator('#f-dt').fill('2026-11-30T08:30');
+  await entry.locator('#f-save').click();
+
+  await page.locator('#nav button[data-screen="history"]').click();
+  const record=page.locator('#histList .card').filter({hasText:'Liraglutide'}).first();
+  await expect(record).toBeVisible();
+  await expect(page.locator('#histList .card').filter({hasText:'Liraglutide'})).toHaveCount(1);
+
+  await record.locator('[data-act="edit-dose"]').click();
+  const quick=page.locator('#mQuickEdit');
+  await expect(quick).toBeVisible();
+  const currentDose=Number(await quick.locator('#quickEditDose').inputValue());
+  const nextDose=currentDose+1;
+  await quick.locator('#quickEditDose').fill(String(nextDose));
+  page.once('dialog',dialog=>dialog.accept());
+  await quick.locator('#quickEditSave').click();
+  await expect(quick).toBeHidden();
+  await expect(record).toContainText(nextDose.toLocaleString('ru-RU',{maximumFractionDigits:6}));
+
+  await record.locator('[data-act="edit-date"]').click();
+  await expect(quick).toBeVisible();
+  await quick.locator('#quickEditDate').fill('2026-11-29T09:15');
+  page.once('dialog',dialog=>dialog.accept());
+  await quick.locator('#quickEditSave').click();
+  await expect(quick).toBeHidden();
+  await expect(record).toContainText('09:15');
+  await expect(page.locator('#histList .card').filter({hasText:'Liraglutide'})).toHaveCount(1);
+});
+
+test('quick date edit visibly rejects a duplicate time slot', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+
+  const addInjection=async time=>{
+    await page.locator('#btnAddToday').click();
+    const dialog=page.locator('#mInj');
+    await dialog.locator('#f-search').fill('Liraglutide');
+    await dialog.locator('#f-pep-results label.pep-search-result').filter({hasText:'Liraglutide'}).first().click();
+    if(!(await dialog.locator('#f-dose').inputValue()))await dialog.locator('#f-dose').fill('1');
+    await dialog.locator('#f-dt').fill('2026-11-30T'+time);
+    await dialog.locator('#f-save').click();
+  };
+
+  await addInjection('08:00');
+  await addInjection('11:00');
+  await page.locator('#nav button[data-screen="history"]').click();
+  const records=page.locator('#histList .card').filter({hasText:'Liraglutide'});
+  await expect(records).toHaveCount(2);
+
+  await records.first().locator('[data-act="edit-date"]').click();
+  const quick=page.locator('#mQuickEdit');
+  await quick.locator('#quickEditDate').fill('2026-11-30T09:30');
+  await quick.locator('#quickEditSave').click();
+  await expect(quick.locator('#quickEditError')).toBeVisible();
+  await expect(quick.locator('#quickEditError')).toContainText('Похожая запись');
+  await quick.getByRole('button',{name:'Отмена'}).click();
+  await expect(records).toHaveCount(2);
+});
+
 test('injection picker shows a factual preview only after a compound is selected', async ({ page }) => {
   await page.locator('#nav button[data-screen="today"]').click();
   await page.locator('#btnAddToday').click();

@@ -1921,15 +1921,21 @@ function renderHistory(){
     const past = isPast(i);
     const cls = i.status === 'done' ? 'chip done' : i.status === 'skipped' ? 'chip skipped' : (past ? 'chip bad' : 'chip');
     const label = past ? 'Просрочено' : STATUS_LABEL[i.status];
+    const editableInjection = pickerFormKind(byId(peptides,i.peptideId)) === 'injectable';
     const div = document.createElement('div'); div.className = 'card';
     div.innerHTML =
       '<div class="row"><div class="grow"><b>' + esc(pepName(i.peptideId)) + '</b> ' +
       '<span class="' + cls + '">' + label + '</span>' +
       '<div class="muted small">' + fmtTime(ts) + ' · ' + recordedDoseLabel(i) + (i.syringeType ? ' · ' + esc(syringeTypeLabel(i.syringeType)) : '') + (i.site ? ' · ' + esc(i.site) : '') + (i.note ? ' · ' + esc(i.note) : '') + '</div>' + fxLine(i) + consumablesLine(i) + '</div></div>' +
       (i.status === 'pending' ? '<div class="btn-row"><button class="btn" data-act="done">Сделано</button><button class="btn" data-act="skipped">Пропустить</button></div>' : '') +
+      (editableInjection ? '<div class="btn-row"><button class="btn" data-act="edit-date" aria-label="Изменить дату">Дата</button><button class="btn" data-act="edit-dose" aria-label="Изменить дозу">Доза</button></div>' : '') +
       '<div class="btn-row"><button class="btn" data-act="edit">Изменить</button><button class="btn btn-danger" data-act="del">Удалить</button></div>';
     ['done', 'skipped'].forEach(a => { const b = div.querySelector('[data-act="' + a + '"]'); if (b) b.onclick = () => setStatus(i.id, a); });
     div.querySelector('[data-act="edit"]').onclick = () => openInjection(i.id);
+    const editDateButton=div.querySelector('[data-act="edit-date"]');
+    if(editDateButton)editDateButton.onclick=()=>openQuickEditRecord(i.id,'date');
+    const editDoseButton=div.querySelector('[data-act="edit-dose"]');
+    if(editDoseButton)editDoseButton.onclick=()=>openQuickEditRecord(i.id,'dose');
     div.querySelector('[data-act="del"]').onclick = () => askConfirm('Удалить запись?', 'Запись будет удалена безвозвратно.', () => {
       syncVial(i, i.status, 'pending');
       injections = injections.filter(x => x.id !== i.id); saveAll(); renderAll(); toast('Удалено');
@@ -1937,6 +1943,146 @@ function renderHistory(){
     el.appendChild(div);
   });
 }
+let quickEditRecordId=null,quickEditMode=null,quickEditOriginal=null;
+function openQuickEditRecord(id,mode){
+  const record=byId(injections,id);
+  if(!record){toast('Запись больше не найдена');return}
+  if(mode!=='date'&&mode!=='dose')return;
+  quickEditRecordId=id;
+  quickEditMode=mode;
+  $('#quickEditError').hidden=true;
+  $('#quickEditError').classList.remove('show');
+  $('#quickEditError').textContent='';
+  $('#quickEditDateFields').hidden=mode!=='date';
+  $('#quickEditDoseFields').hidden=mode!=='dose';
+  $('#quickEditCurrent').textContent=mode==='date'
+    ? 'Сейчас: '+fmtDay(new Date(record.datetimeISO).getTime())+' · '+fmtTime(new Date(record.datetimeISO).getTime())
+    : 'Сейчас: '+formatDoseNumber(Number(record.dose)||0)+' '+(record.unit||'');
+  if(mode==='date'){
+    $('#quickEditTitle').textContent='Изменить дату инъекции';
+    $('#quickEditDate').value=String(record.datetimeISO||'').slice(0,16);
+    $('#quickEditNote').textContent=record.courseId
+      ? 'Запись связана с курсом. Изменится только выбранное событие, остальные события расписания останутся прежними.'
+      : 'Выберите новую дату и время для этой записи.';
+    quickEditOriginal={
+      datetimeISO:String(record.datetimeISO||''),
+      peptideId:record.peptideId,
+      courseId:record.courseId||''
+    };
+    $('#quickEditSave').textContent='Проверить дату';
+  }else{
+    const unit=record.unit||'мг';
+    $('#quickEditTitle').textContent='Изменить дозу';
+    $('#quickEditDoseLabel').textContent='Новая доза · '+unit;
+    $('#quickEditDose').value=String(record.dose??'');
+    $('#quickEditNote').textContent='Единица измерения сохранится прежней: '+unit+'. Полный пересчёт единиц здесь не выполняется.';
+    quickEditOriginal={
+      dose:Number(record.dose),
+      unit,
+      status:record.status||'pending',
+      stockId:stockIdOf(record),
+      consumables:JSON.stringify(record.consumables||[]),
+      datetimeISO:String(record.datetimeISO||''),
+      peptideId:record.peptideId
+    };
+    $('#quickEditSave').textContent='Проверить дозу';
+  }
+  openModal('mQuickEdit');
+}
+function quickEditShowError(message){
+  $('#quickEditError').textContent=message;
+  $('#quickEditError').hidden=false;
+  $('#quickEditError').classList.add('show');
+}
+function saveQuickEditRecord(){
+  const record=byId(injections,quickEditRecordId);
+  if(!record){quickEditShowError('Запись больше не найдена. Закройте окно и обновите историю.');return}
+  const mode=quickEditMode,original=quickEditOriginal;
+  let nextDateISO=null,nextTimestamp=null,nextDose=null;
+  if(mode==='date'){
+    const raw=$('#quickEditDate').value;
+    nextTimestamp=raw?new Date(raw).getTime():NaN;
+    if(!Number.isFinite(nextTimestamp)){quickEditShowError('Укажите корректные дату и время.');return}
+    const duplicate=injections.find(other=>other.id!==record.id&&other.peptideId===record.peptideId&&other.status!=='skipped'&&Math.abs(new Date(other.datetimeISO).getTime()-nextTimestamp)<2*HOUR);
+    if(duplicate){quickEditShowError('Похожая запись уже есть: '+fmtDT(new Date(duplicate.datetimeISO).getTime())+'. Проверьте дату и время.');return}
+    nextDateISO=raw.length===16?raw+':00':raw;
+    if(nextDateISO===String(record.datetimeISO||'')){closeModal($('#mQuickEdit'));toast('Дата не изменилась');return}
+  }else if(mode==='dose'){
+    const raw=String($('#quickEditDose').value||'').trim();
+    nextDose=raw===''?NaN:Number(raw);
+    if(!(Number.isFinite(nextDose)&&nextDose>0)){quickEditShowError('Доза должна быть числом больше нуля.');return}
+    if(nextDose===Number(record.dose)){closeModal($('#mQuickEdit'));toast('Доза не изменилась');return}
+    const stockErr=inventoryGuard({...record,dose:nextDose,unit:record.unit||'мг'},record);
+    if(stockErr){quickEditShowError(stockErr);return}
+  }else return;
+  $('#quickEditError').hidden=true;
+  $('#quickEditError').classList.remove('show');
+  const previous=mode==='date'
+    ? fmtDay(new Date(record.datetimeISO).getTime())+' · '+fmtTime(new Date(record.datetimeISO).getTime())
+    : formatDoseNumber(Number(record.dose)||0)+' '+(record.unit||'');
+  const next=mode==='date'
+    ? fmtDay(nextTimestamp)+' · '+fmtTime(nextTimestamp)
+    : formatDoseNumber(nextDose)+' '+(record.unit||'');
+  const courseNote=mode==='date'&&record.courseId
+    ? '\nБудет изменено только это событие курса.'
+    : '';
+  askConfirm(
+    'Подтвердите изменения',
+    (mode==='date'?'Дата и время':'Дозировка')+':\nБыло: '+previous+'\nСтанет: '+next+courseNote,
+    ()=>{
+      const latest=byId(injections,quickEditRecordId);
+      if(!latest){closeModal($('#mQuickEdit'));toast('Запись больше не найдена');return}
+      if(mode==='date'&&(
+        String(latest.datetimeISO||'')!==original.datetimeISO||
+        latest.peptideId!==original.peptideId||
+        String(latest.courseId||'')!==original.courseId
+      )){
+        closeModal($('#mQuickEdit'));toast('Запись изменилась на другом устройстве. Откройте её заново.');return;
+      }
+      if(mode==='dose'&&(
+        Number(latest.dose)!==original.dose||
+        String(latest.unit||'мг')!==original.unit||
+        String(latest.status||'pending')!==original.status||
+        stockIdOf(latest)!==original.stockId||
+        JSON.stringify(latest.consumables||[])!==original.consumables||
+        String(latest.datetimeISO||'')!==original.datetimeISO||
+        latest.peptideId!==original.peptideId
+      )){
+        closeModal($('#mQuickEdit'));toast('Запись или данные запасов изменились на другом устройстве. Откройте её заново.');return;
+      }
+      if(mode==='date'){
+        const duplicate=injections.find(other=>other.id!==latest.id&&other.peptideId===latest.peptideId&&other.status!=='skipped'&&Math.abs(new Date(other.datetimeISO).getTime()-nextTimestamp)<2*HOUR);
+        if(duplicate){quickEditShowError('Похожая запись уже есть: '+fmtDT(new Date(duplicate.datetimeISO).getTime())+'. Проверьте дату и время.');return}
+      }
+      if(mode==='date'){
+        latest.datetimeISO=nextDateISO;
+        latest.datetimeEpochMs=nextTimestamp;
+      }else{
+        const status=latest.status||'pending';
+        const finalStockErr=inventoryGuard({...latest,dose:nextDose,unit:latest.unit||'мг'},latest);
+        if(finalStockErr){quickEditShowError(finalStockErr);return}
+        syncVial(latest,status,'pending');
+        latest.dose=nextDose;
+        syncVial(latest,'pending',status);
+      }
+      saveAll();
+      closeModal($('#mQuickEdit'));
+      quickEditRecordId=null;quickEditMode=null;quickEditOriginal=null;
+      renderAll();
+      toast(mode==='date'?'Дата записи обновлена':'Доза записи обновлена');
+    },
+    ()=>{}
+  );
+}
+$('#quickEditDoseStepper').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-quick-dose-step]');
+  if(!button)return;
+  const record=byId(injections,quickEditRecordId);
+  if(!record)return;
+  adjustDoseInput($('#quickEditDose'),record.unit||'мг',Number(button.dataset.quickDoseStep));
+});
+$('#quickEditSave').addEventListener('click',saveQuickEditRecord);
+
 $('#histFilter').onchange = renderHistory;
 
 /* ================= Экран «Пептиды» ================= */

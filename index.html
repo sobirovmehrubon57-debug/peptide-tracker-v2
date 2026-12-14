@@ -751,6 +751,35 @@
   </div>
 </div>
 
+<!-- ====== Быстрое редактирование записи из истории ====== -->
+<div class="modal" id="mQuickEdit" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Быстрое редактирование записи">
+  <div class="backdrop" data-close></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <h2 id="quickEditTitle">Изменить запись</h2>
+    <p id="quickEditCurrent" class="quick-edit-current muted small"></p>
+    <div id="quickEditDateFields" hidden>
+      <label for="quickEditDate">Новая дата и время</label>
+      <input type="datetime-local" id="quickEditDate">
+    </div>
+    <div id="quickEditDoseFields" hidden>
+      <label id="quickEditDoseLabel" for="quickEditDose">Новая доза</label>
+      <div class="dose-stepper quick-edit-dose-stepper" id="quickEditDoseStepper">
+        <button type="button" class="dose-stepper-button" data-quick-dose-step="-1" aria-label="Уменьшить дозу">−</button>
+        <input type="number" id="quickEditDose" min="0" step="any" inputmode="decimal">
+        <button type="button" class="dose-stepper-button" data-quick-dose-step="1" aria-label="Увеличить дозу">+</button>
+      </div>
+      <p class="muted small">Единица измерения остаётся прежней. Для её изменения используйте полный редактор записи.</p>
+    </div>
+    <p id="quickEditNote" class="quick-edit-note muted small"></p>
+    <p id="quickEditError" class="err" role="alert" hidden></p>
+    <div class="btn-row">
+      <button type="button" class="btn" data-close>Отмена</button>
+      <button type="button" class="btn btn-primary" id="quickEditSave">Проверить изменения</button>
+    </div>
+  </div>
+</div>
+
 <!-- ====== Модалка: карточка пептида ====== -->
 <div class="modal" id="mPepCard" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Карточка соединения">
   <div class="backdrop" data-close></div>
