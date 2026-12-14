@@ -308,7 +308,7 @@ test('injectable dose stepper follows the selected unit and remembers syringe ma
   await page.locator('#nav button[data-screen="history"]').click();
   const record=page.locator('#histList .card').filter({hasText:'Liraglutide'}).first();
   await expect(record).toContainText('U-100 · 0,3 мл');
-  await expect(record).toContainText(String(expectedDose));
+  await expect(record).toContainText(expectedDose.toLocaleString('ru-RU',{maximumFractionDigits:6}));
 });
 
 test('injection picker shows a factual preview only after a compound is selected', async ({ page }) => {
@@ -346,8 +346,11 @@ test('injection picker can find and select a curated user-submitted catalogue re
   await expect(value).toHaveValue('user_aicar');
   await expect(row.locator('input[type="radio"]')).toBeChecked();
   await expect(dialog.locator('#f-pep-status')).toContainText('Выбрано: AICAR');
-  await expect(dialog.locator('#f-site-fields')).toBeVisible();
+  // AICAR's metadata describes IV research exposure, not a defined route for this record.
+  // Do not show injection-site controls unless the route is explicitly injectable.
+  await expect(dialog.locator('#f-site-fields')).toBeHidden();
   await expect(dialog.locator('#f-oral-fields')).toBeHidden();
+  await expect(dialog.locator('#f-dose')).toBeVisible();
   await dialog.getByRole('button', { name: 'Отмена' }).click();
 });
 
