@@ -286,8 +286,8 @@ test('injectable dose stepper follows the selected unit and remembers syringe ma
   await page.locator('#nav button[data-screen="today"]').click();
   await page.locator('#btnAddToday').click();
   const dialog=page.locator('#mInj');
-  await dialog.locator('#f-search').fill('BPC157');
-  const row=dialog.locator('#f-pep-results label.pep-search-result').filter({hasText:'BPC-157'}).first();
+  await dialog.locator('#f-search').fill('Liraglutide');
+  const row=dialog.locator('#f-pep-results label.pep-search-result').filter({hasText:'Liraglutide'}).first();
   await row.click();
 
   await expect(dialog.locator('#f-dose-stepper')).toBeVisible();
@@ -306,7 +306,7 @@ test('injectable dose stepper follows the selected unit and remembers syringe ma
   await dialog.locator('#f-save').click();
 
   await page.locator('#nav button[data-screen="history"]').click();
-  const record=page.locator('#histList .card').filter({hasText:'BPC-157'}).first();
+  const record=page.locator('#histList .card').filter({hasText:'Liraglutide'}).first();
   await expect(record).toContainText('U-100 · 0,3 мл');
   await expect(record).toContainText(String(expectedDose));
 });
@@ -366,6 +366,8 @@ test('non-injectable dose field stays visible without syringe controls', async (
 });
 
 test('preclinical catalogue compounds can be scheduled for personal tracking', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
   const dialog=page.locator('#mInj');
   await dialog.locator('#f-search').fill('KNT-0919');
   const row=dialog.locator('#f-pep-results label.pep-search-result').filter({hasText:'KNT-0919'}).first();
