@@ -291,6 +291,7 @@ test('injectable dose stepper follows the selected unit and remembers syringe ma
   await row.click();
 
   await expect(dialog.locator('#f-dose-stepper')).toBeVisible();
+  await expect(dialog.locator('#f-dose-stepper [data-dose-step]')).toHaveCount(2);
   await expect(dialog.locator('#f-syringe-fields')).toBeVisible();
   const unit=await dialog.locator('#f-unit').inputValue();
   const step=unit==='мкг'||unit==='МЕ'?1:unit==='мл'?0.01:0.1;
@@ -353,6 +354,13 @@ test('injection picker can find and select a curated user-submitted catalogue re
 test('preclinical catalogue compounds can be scheduled for personal tracking', async ({ page }) => {
   await page.locator('#nav button[data-screen="today"]').click();
   await page.locator('#btnAddToday').click();
+  const doseDialog=page.locator('#mInj');
+  await doseDialog.locator('#f-search').fill('AICAR');
+  await doseDialog.locator('#f-pep-results label.pep-search-result').filter({hasText:'AICAR'}).first().click();
+  await expect(doseDialog.locator('#f-dose')).toBeVisible();
+  await expect(doseDialog.locator('#f-dose-stepper [data-dose-step]')).toHaveCount(2);
+  await expect(doseDialog.locator('#f-dose-stepper [data-dose-step]').first()).toBeHidden();
+  await doseDialog.getByRole('button',{name:'Отмена'}).click();
   const dialog=page.locator('#mInj');
   await dialog.locator('#f-search').fill('KNT-0919');
   const row=dialog.locator('#f-pep-results label.pep-search-result').filter({hasText:'KNT-0919'}).first();
