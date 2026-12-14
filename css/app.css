@@ -1295,3 +1295,5 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 }
 .syringe-type-fields{margin:10px 0;padding:12px}
 .syringe-type-fields p{margin:8px 0 0}
+
+.dose-stepper[hidden]{display:none}
