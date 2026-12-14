@@ -282,6 +282,32 @@ test('injection picker remembers search and filters when reopened', async ({ pag
   await dialog.getByRole('button',{name:'Отмена'}).click();
 });
 
+test('injectable dose stepper follows the selected unit and remembers syringe marking', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog=page.locator('#mInj');
+  await dialog.locator('#f-search').fill('BPC157');
+  const row=dialog.locator('#f-pep-results label.pep-search-result').filter({hasText:'BPC-157'}).first();
+  await row.click();
+
+  await expect(dialog.locator('#f-dose-stepper')).toBeVisible();
+  await expect(dialog.locator('#f-syringe-fields')).toBeVisible();
+  const unit=await dialog.locator('#f-unit').inputValue();
+  const step=unit==='мкг'||unit==='МЕ'?1:unit==='мл'?0.01:0.1;
+  await dialog.locator('#f-dose').fill('1');
+  await dialog.locator('#f-dose-stepper [data-dose-step="1"]').click();
+  await expect(dialog.locator('#f-dose')).toHaveValue(String(1+step));
+
+  await dialog.locator('#f-syringe-type').selectOption('u100-03ml');
+  await dialog.locator('#f-dt').fill('2026-11-30T08:30');
+  await dialog.locator('#f-save').click();
+
+  await page.locator('#nav button[data-screen="history"]').click();
+  const record=page.locator('#histList .card').filter({hasText:'BPC-157'}).first();
+  await expect(record).toContainText('U-100 · 0,3 мл');
+  await expect(record).toContainText(String(1+step));
+});
+
 test('injection picker shows a factual preview only after a compound is selected', async ({ page }) => {
   await page.locator('#nav button[data-screen="today"]').click();
   await page.locator('#btnAddToday').click();
