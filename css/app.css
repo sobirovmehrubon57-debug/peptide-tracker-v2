@@ -1299,3 +1299,14 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 .dose-stepper:not(.dose-stepper-active){display:block}
 .dose-stepper:not(.dose-stepper-active) input{width:100%}
 .dose-stepper button[hidden]{display:none}
+
+/* Compact record-level quick editor. */
+.quick-edit-current{
+  margin:0 0 12px;
+  padding:10px 12px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--panel2);
+}
+.quick-edit-note{margin:10px 0}
+.quick-edit-dose-stepper{margin-top:4px}
