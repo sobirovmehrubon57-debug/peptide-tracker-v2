@@ -45,9 +45,24 @@ function applyCatalogMetadata(item){
 }
 function pickerFormKind(item){
   if (!item) return 'other';
-  const route=String(item.route||'').toLowerCase().replace(/[_-]+/g,' ');
-  if (route === 'oral' || route.includes('oral')) return 'oral';
-  if (/subcutaneous|intramuscular|intravenous|intradermal|injection|\bsc\b|\bim\b|\biv\b/.test(route)) return 'injectable';
+  const route=String(item.route||'').toLowerCase().trim().replace(/[_-]+/g,' ').replace(/\s+/g,' ');
+  if (!route) return 'other';
+
+  // Route metadata may contain explanatory PK prose (for example, "human studies
+  // included IV exposure"). Only explicit route labels should change the form UI.
+  const routeLabel=route.split(/[;|]/,1)[0].trim();
+  if (['oral','by mouth','per os','po'].includes(routeLabel)) return 'oral';
+
+  const parts=routeLabel.split(/\s*(?:\/|,|\bor\b)\s*/).filter(Boolean);
+  const injectableRoutes=new Set([
+    'subcutaneous','subcutaneous injection','sc',
+    'intramuscular','intramuscular injection','im',
+    'intravenous','intravenous injection','iv',
+    'intradermal','intradermal injection','id',
+    'injection','injectable'
+  ]);
+  if (parts.length && parts.every(part=>injectableRoutes.has(part.replace(/\s*\((?:sc|im|iv|id)\)$/,'').trim())))
+    return 'injectable';
   return 'other';
 }
 function pickerFormLabel(item){
