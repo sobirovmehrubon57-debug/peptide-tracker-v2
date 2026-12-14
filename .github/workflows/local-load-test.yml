@@ -1,0 +1,56 @@
+name: Local Worker and D1 Load Test
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'worker/**'
+      - 'migrations/**'
+      - 'scripts/load-test-local.mjs'
+      - 'wrangler.loadtest.toml'
+      - '.github/workflows/local-load-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: local-load-test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  local-load-test:
+    name: Local D1 load (${{ matrix.users }} virtual users)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        users: [100, 500]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install Wrangler
+        run: npm install --no-save --no-audit --no-fund wrangler@4
+      - name: Apply migrations to isolated local D1
+        run: npx wrangler d1 migrations apply peptide-tracker-loadtest-local --local --config wrangler.loadtest.toml
+      - name: Start local Worker and run load test
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx wrangler dev --local --config wrangler.loadtest.toml --ip 127.0.0.1 --port 8787 > /tmp/wrangler-loadtest.log 2>&1 &
+          worker_pid=$!
+          trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:8787/health >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat /tmp/wrangler-loadtest.log
+            exit 1
+          fi
+          node scripts/load-test-local.mjs --users "${{ matrix.users }}" --iterations 3 --base-url http://127.0.0.1:8787
