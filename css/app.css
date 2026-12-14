@@ -1264,3 +1264,38 @@ body.large-text .catalog-fav-btn{font-size:1.5rem!important}
 @media(prefers-reduced-motion:reduce){
   .pep-search-result-item{animation:none}
 }
+
+
+/* Mini App dose-entry controls. */
+.dose-stepper{
+  display:grid;
+  grid-template-columns:44px minmax(0,1fr) 44px;
+  align-items:stretch;
+  gap:8px;
+}
+.dose-stepper input{
+  min-width:0;
+  text-align:center;
+}
+.dose-stepper-button{
+  min-width:44px;
+  min-height:48px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--panel2);
+  color:var(--text);
+  font-size:24px;
+  font-weight:700;
+}
+.dose-stepper-button:active{background:var(--line)}
+.dose-stepper-button:focus-visible,
+#f-syringe-type:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+.syringe-type-fields{margin:10px 0;padding:12px}
+.syringe-type-fields p{margin:8px 0 0}
+
+.dose-stepper:not(.dose-stepper-active){display:block}
+.dose-stepper:not(.dose-stepper-active) input{width:100%}
+.dose-stepper button[hidden]{display:none}

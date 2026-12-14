@@ -606,10 +606,28 @@
       <p class="muted small" id="f-oral-liquid-note" hidden>Для раствора можно записать дозу действующего вещества в мг/мкг или объём в мл. Объём не переводится в массу для PK-графика без известной концентрации раствора.</p>
     </div>
     <div class="row" id="f-standard-dose">
-      <div class="grow"><label id="f-dose-label" for="f-dose">Доза</label><input type="number" id="f-dose" min="0" step="any" inputmode="decimal"></div>
+      <div class="grow">
+        <label id="f-dose-label" for="f-dose">Доза</label>
+        <div class="dose-stepper" id="f-dose-stepper">
+          <button type="button" class="dose-stepper-button" data-dose-step="-1" aria-label="Уменьшить значение">−</button>
+          <input type="number" id="f-dose" min="0" step="any" inputmode="decimal">
+          <button type="button" class="dose-stepper-button" data-dose-step="1" aria-label="Увеличить значение">+</button>
+        </div>
+      </div>
       <div style="width:110px"><label for="f-unit">Единица</label>
         <select id="f-unit"><option>мкг</option><option>мг</option><option>МЕ</option><option value="мл">мл</option></select>
       </div>
+    </div>
+    <div id="f-syringe-fields" class="card syringe-type-fields" hidden>
+      <label for="f-syringe-type">Тип шприца (по маркировке)</label>
+      <select id="f-syringe-type">
+        <option value="">Не указывать</option>
+        <option value="u100-03ml">U-100 · 0,3 мл · 30U</option>
+        <option value="u100-05ml">U-100 · 0,5 мл · 50U</option>
+        <option value="u100-1ml">U-100 · 1,0 мл · 100U</option>
+        <option value="u40-1ml">U-40 · 1,0 мл · 40U</option>
+      </select>
+      <p class="muted small">Сохраняется только маркировка выбранного шприца. Доза в мг, мкг, МЕ или мл не переводится в деления автоматически.</p>
     </div>
     <div id="f-stock-fields">
       <label>Флакон / картридж ручки (необязательно)</label>

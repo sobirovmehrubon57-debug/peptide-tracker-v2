@@ -282,6 +282,35 @@ test('injection picker remembers search and filters when reopened', async ({ pag
   await dialog.getByRole('button',{name:'Отмена'}).click();
 });
 
+test('injectable dose stepper follows the selected unit and remembers syringe marking', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog=page.locator('#mInj');
+  await dialog.locator('#f-search').fill('Liraglutide');
+  const row=dialog.locator('#f-pep-results label.pep-search-result').filter({hasText:'Liraglutide'}).first();
+  await row.click();
+
+  await expect(dialog.locator('#f-dose-stepper')).toBeVisible();
+  await expect(dialog.locator('#f-dose-stepper [data-dose-step]')).toHaveCount(2);
+  await expect(dialog.locator('#f-syringe-fields')).toBeVisible();
+  const unit=await dialog.locator('#f-unit').inputValue();
+  const step=unit==='мкг'||unit==='МЕ'?1:unit==='мл'?0.01:0.1;
+  const initialDose=Number(await dialog.locator('#f-dose').inputValue())||1;
+  const expectedDose=Number((initialDose+step).toFixed(8));
+  await dialog.locator('#f-dose').fill(String(initialDose));
+  await dialog.locator('#f-dose-stepper [data-dose-step="1"]').click();
+  await expect(dialog.locator('#f-dose')).toHaveValue(String(expectedDose));
+
+  await dialog.locator('#f-syringe-type').selectOption('u100-03ml');
+  await dialog.locator('#f-dt').fill('2026-11-30T08:30');
+  await dialog.locator('#f-save').click();
+
+  await page.locator('#nav button[data-screen="history"]').click();
+  const record=page.locator('#histList .card').filter({hasText:'Liraglutide'}).first();
+  await expect(record).toContainText('U-100 · 0,3 мл');
+  await expect(record).toContainText(expectedDose.toLocaleString('ru-RU',{maximumFractionDigits:6}));
+});
+
 test('injection picker shows a factual preview only after a compound is selected', async ({ page }) => {
   await page.locator('#nav button[data-screen="today"]').click();
   await page.locator('#btnAddToday').click();
@@ -317,9 +346,26 @@ test('injection picker can find and select a curated user-submitted catalogue re
   await expect(value).toHaveValue('user_aicar');
   await expect(row.locator('input[type="radio"]')).toBeChecked();
   await expect(dialog.locator('#f-pep-status')).toContainText('Выбрано: AICAR');
-  await expect(dialog.locator('#f-site-fields')).toBeVisible();
+  // AICAR's metadata describes IV research exposure, not a defined route for this record.
+  // Do not show injection-site controls unless the route is explicitly injectable.
+  await expect(dialog.locator('#f-site-fields')).toBeHidden();
   await expect(dialog.locator('#f-oral-fields')).toBeHidden();
+  await expect(dialog.locator('#f-dose')).toBeVisible();
   await dialog.getByRole('button', { name: 'Отмена' }).click();
+});
+
+test('non-injectable dose field stays visible without syringe controls', async ({ page }) => {
+  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#btnAddToday').click();
+  const dialog=page.locator('#mInj');
+  await dialog.locator('#f-search').fill('AICAR');
+  await dialog.locator('#f-pep-results label.pep-search-result').filter({hasText:'AICAR'}).first().click();
+  await expect(dialog.locator('#f-dose')).toBeVisible();
+  await expect(dialog.locator('#f-dose-stepper')).toBeVisible();
+  await expect(dialog.locator('#f-dose-stepper [data-dose-step]')).toHaveCount(2);
+  await expect(dialog.locator('#f-dose-stepper [data-dose-step]').first()).toBeHidden();
+  await expect(dialog.locator('#f-syringe-fields')).toBeHidden();
+  await dialog.getByRole('button',{name:'Отмена'}).click();
 });
 
 test('preclinical catalogue compounds can be scheduled for personal tracking', async ({ page }) => {
