@@ -80,6 +80,8 @@ function configureAdministrationForm(item){
   $('#f-site-fields').style.display = injectable ? 'block' : 'none';
   $('#f-stock-fields').style.display = injectable ? 'block' : 'none';
   $('#f-oral-fields').hidden = !oral;
+  $('#f-dose-stepper').hidden = !injectable;
+  $('#f-syringe-fields').hidden = !injectable;
   $('#f-dose-label').textContent = oral ? 'Доза по упаковке / назначению' : 'Доза';
   $('#btnCourse').textContent = '📅 Создать расписание';
   $('#btnCourse').style.display = !editingId && !!item ? 'flex' : 'none';
@@ -124,13 +126,22 @@ function readDoseDetails(){
         return {error:'Укажите количество таблеток/капсул и содержание действующего вещества в одной штуке.'};
       return {dose:quantity*strength,unit:strengthUnit,dosageForm,quantity,strength,strengthUnit};
     }
-    const dose=parseFloat(String($('#f-dose').value).replace(',','.'));
+    const dose=Number($('#f-dose').value);
     if(!(dose>0)||!Number.isFinite(dose))return {error:'Укажите принятую дозу по упаковке или назначению.'};
     return {dose,unit:$('#f-unit').value,dosageForm,quantity:null,strength:null,strengthUnit:null};
   }
-  const dose=parseFloat(String($('#f-dose').value).replace(',','.'));
+  const dose=Number($('#f-dose').value);
   if(!(dose>0)||!Number.isFinite(dose))return {error:'Доза должна быть больше нуля.'};
   return {dose,unit:$('#f-unit').value,dosageForm:null,quantity:null,strength:null,strengthUnit:null};
+}
+function syringeTypeLabel(type){
+  const labels={
+    'u100-03ml':'U-100 · 0,3 мл',
+    'u100-05ml':'U-100 · 0,5 мл',
+    'u100-1ml':'U-100 · 1,0 мл',
+    'u40-1ml':'U-40 · 1,0 мл'
+  };
+  return labels[type]||'';
 }
 function recordedDoseLabel(record){
   if(record&&['tablet','capsule'].includes(record.dosageForm)&&Number(record.quantity)>0&&Number(record.strength)>0){
@@ -713,7 +724,7 @@ $('#f-pep-results').addEventListener('scroll',rememberInjectionPickerState,{pass
 ['#f-picker-form','#f-picker-type','#f-picker-focus'].forEach(selector=>{
   $(selector).addEventListener('change',()=>{refreshInjectionPeptideSearch();rememberInjectionPickerState();});
 });
-let prevUnit = null,lastPickerSelection='';
+let prevUnit = null,lastPickerSelection='',previousSyringeType='';
 function setUnit(u){ $('#f-unit').value = u; prevUnit = u; }
 function renderInjectionPickerPreview(item){
   const panel=$('#f-pep-preview');
@@ -744,6 +755,8 @@ function updateSelectedPeptide(applyDefaults){
   if(applyDefaults!==false&&changed){
     $('#f-dose').value=p.doseDefault&&Number(p.typicalDose)>0?p.typicalDose:'';
     setUnit(p.unit||'мг');
+    $('#f-syringe-type').value='';
+    previousSyringeType='';
     $('#f-oral-form').value='';$('#f-oral-count').value='';$('#f-oral-strength').value='';
     $('#f-oral-strength-unit').value='мг';
     injStatus=canScheduleCompound(p)?'pending':'done';
@@ -772,10 +785,40 @@ $('#f-unit').addEventListener('change', () => {
   prevUnit = cur;
   if (!old || old === cur) return;
   if (['МЕ','мл'].includes(old) || ['МЕ','мл'].includes(cur)){ $('#f-dose').value = ''; return; }
-  const v = parseFloat(String($('#f-dose').value).replace(',', '.'));
+  const v = Number($('#f-dose').value);
   if (!isFinite(v) || !(v > 0)) return;
   if (old === 'мкг' && cur === 'мг') $('#f-dose').value = String(v / 1000);
   else if (old === 'мг' && cur === 'мкг') $('#f-dose').value = String(v * 1000);
+});
+function doseStepForUnit(unit){
+  if(unit==='мкг'||unit==='МЕ')return 1;
+  if(unit==='мл')return 0.01;
+  return 0.1;
+}
+function adjustDoseInput(input,unit,direction){
+  const raw=String(input.value||'').trim();
+  const current=raw===''?0:Number(raw);
+  if(!Number.isFinite(current))return;
+  const next=Math.max(0,Number((current+direction*doseStepForUnit(unit)).toFixed(8)));
+  input.value=String(next);
+  haptic('light');
+}
+$('#f-dose-stepper').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-dose-step]');
+  if(!button)return;
+  adjustDoseInput($('#f-dose'),$('#f-unit').value,Number(button.dataset.doseStep));
+});
+$('#f-syringe-type').addEventListener('change',()=>{
+  const select=$('#f-syringe-type'),next=select.value;
+  if(next==='u40-1ml'&&previousSyringeType!=='u40-1ml'){
+    askConfirm('Проверьте маркировку U-40','Шкала U-40 отличается от U-100. Выбор сохраняется только как сведения о шприце и не пересчитывает записанную дозу.',()=>{
+      previousSyringeType=next;
+    },()=>{
+      select.value=previousSyringeType;
+    });
+    return;
+  }
+  previousSyringeType=next;
 });
 
 // Сегмент выбора статуса
@@ -1335,6 +1378,7 @@ function openInjection(id){
   if (inj){
     $('#f-pep').value = inj.peptideId;
     $('#f-dose').value = inj.dose; setUnit(inj.unit);
+    $('#f-syringe-type').value = inj.syringeType || '';
     $('#f-oral-form').value=inj.dosageForm||'';
     $('#f-oral-count').value=inj.quantity==null?'':inj.quantity;
     $('#f-oral-strength').value=inj.strength==null?'':inj.strength;
@@ -1346,6 +1390,7 @@ function openInjection(id){
   } else {
     $('#f-pep').value = '';
     $('#f-dose').value = '';
+    $('#f-syringe-type').value = '';
     $('#f-oral-form').value='';$('#f-oral-count').value='';$('#f-oral-strength').value='';
     $('#f-oral-strength-unit').value='мг';
     setUnit('мг');
@@ -1353,6 +1398,7 @@ function openInjection(id){
     $('#f-site').value = 'Живот'; $('#f-note').value = '';
     injStatus = 'pending';
   }
+  previousSyringeType = $('#f-syringe-type').value;
   const selectedItem = updateSelectedPeptide(false);
   if (!editingId && pickerFormKind(selectedItem)==='injectable'){ const sg = suggestSite(); $('#f-site').value = sg.site; $('#f-sitehint').textContent = sg.text; }
   else $('#f-sitehint').textContent = '';
@@ -1599,6 +1645,7 @@ function saveInjection(){
     peptideId: pepId,
     dose: dose,
     unit: doseDetails.unit,
+    syringeType: injectable ? ($('#f-syringe-type').value || '') : '',
     dosageForm:doseDetails.dosageForm,quantity:doseDetails.quantity,strength:doseDetails.strength,strengthUnit:doseDetails.strengthUnit,
     datetimeISO: dtVal.length === 16 ? dtVal + ':00' : dtVal,
     datetimeEpochMs: ts,
@@ -1862,7 +1909,7 @@ function renderHistory(){
     div.innerHTML =
       '<div class="row"><div class="grow"><b>' + esc(pepName(i.peptideId)) + '</b> ' +
       '<span class="' + cls + '">' + label + '</span>' +
-      '<div class="muted small">' + fmtTime(ts) + ' · ' + recordedDoseLabel(i) + (i.site ? ' · ' + esc(i.site) : '') + (i.note ? ' · ' + esc(i.note) : '') + '</div>' + fxLine(i) + consumablesLine(i) + '</div></div>' +
+      '<div class="muted small">' + fmtTime(ts) + ' · ' + recordedDoseLabel(i) + (i.syringeType ? ' · ' + esc(syringeTypeLabel(i.syringeType)) : '') + (i.site ? ' · ' + esc(i.site) : '') + (i.note ? ' · ' + esc(i.note) : '') + '</div>' + fxLine(i) + consumablesLine(i) + '</div></div>' +
       (i.status === 'pending' ? '<div class="btn-row"><button class="btn" data-act="done">Сделано</button><button class="btn" data-act="skipped">Пропустить</button></div>' : '') +
       '<div class="btn-row"><button class="btn" data-act="edit">Изменить</button><button class="btn btn-danger" data-act="del">Удалить</button></div>';
     ['done', 'skipped'].forEach(a => { const b = div.querySelector('[data-act="' + a + '"]'); if (b) b.onclick = () => setStatus(i.id, a); });
