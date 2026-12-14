@@ -80,7 +80,8 @@ function configureAdministrationForm(item){
   $('#f-site-fields').style.display = injectable ? 'block' : 'none';
   $('#f-stock-fields').style.display = injectable ? 'block' : 'none';
   $('#f-oral-fields').hidden = !oral;
-  $('#f-dose-stepper').hidden = !injectable;
+  $('#f-dose-stepper').classList.toggle('dose-stepper-active',injectable);
+  $('#f-dose-stepper').querySelectorAll('[data-dose-step]').forEach(button=>{button.hidden=!injectable;});
   $('#f-syringe-fields').hidden = !injectable;
   $('#f-dose-label').textContent = oral ? 'Доза по упаковке / назначению' : 'Доза';
   $('#btnCourse').textContent = '📅 Создать расписание';
