@@ -294,9 +294,10 @@ test('injectable dose stepper follows the selected unit and remembers syringe ma
   await expect(dialog.locator('#f-syringe-fields')).toBeVisible();
   const unit=await dialog.locator('#f-unit').inputValue();
   const step=unit==='мкг'||unit==='МЕ'?1:unit==='мл'?0.01:0.1;
-  await dialog.locator('#f-dose').fill('1');
+  const initialDose=Number(await dialog.locator('#f-dose').inputValue())||1;
+  await dialog.locator('#f-dose').fill(String(initialDose));
   await dialog.locator('#f-dose-stepper [data-dose-step="1"]').click();
-  await expect(dialog.locator('#f-dose')).toHaveValue(String(1+step));
+  await expect(dialog.locator('#f-dose')).toHaveValue(String(initialDose+step));
 
   await dialog.locator('#f-syringe-type').selectOption('u100-03ml');
   await dialog.locator('#f-dt').fill('2026-11-30T08:30');
@@ -305,7 +306,7 @@ test('injectable dose stepper follows the selected unit and remembers syringe ma
   await page.locator('#nav button[data-screen="history"]').click();
   const record=page.locator('#histList .card').filter({hasText:'BPC-157'}).first();
   await expect(record).toContainText('U-100 · 0,3 мл');
-  await expect(record).toContainText(String(1+step));
+  await expect(record).toContainText(String(initialDose+step));
 });
 
 test('injection picker shows a factual preview only after a compound is selected', async ({ page }) => {
