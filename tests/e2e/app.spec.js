@@ -1582,7 +1582,7 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
   await page.locator('#catalogEvidenceGrade').selectOption('all');
 
   await page.locator('#catalogSearch').fill('Ipamorelin');
-  const ipamorelinCard = page.locator('.catalog-card').filter({ has: page.locator('.catalog-open-btn', { hasText: 'Ipamorelin' }) });
+  const ipamorelinCard = page.locator('.catalog-card').filter({ has: page.locator('.catalog-open-btn', { hasText: /^Ipamorelin$/ }) });
   await expect(ipamorelinCard).toBeVisible();
   await ipamorelinCard.locator('.catalog-open-btn').click();
   const body = page.locator('#pepCardBody');
