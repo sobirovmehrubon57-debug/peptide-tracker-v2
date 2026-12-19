@@ -1588,14 +1588,47 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
   const body = page.locator('#pepCardBody');
   await expect(body.locator('h2')).toHaveText('Ipamorelin');
   const relatedDiagnostic = await page.evaluate(() => {
+    const intelligence = window.PT_CATALOG_INTELLIGENCE;
     const item = peptides.find(candidate => candidate && candidate.name === 'Ipamorelin');
-    const related = window.PT_CATALOG_INTELLIGENCE.related(item, peptides);
+    const related = intelligence.related(item, peptides);
+    const lengths = peptides.map(candidate => intelligence.related(candidate, peptides).length);
+    const buckets = { '0': 0, '1': 0, '2': 0, '3-5': 0, '6': 0, '7-10': 0, '11+': 0 };
+    lengths.forEach(length => {
+      if (length <= 2) buckets[String(length)] += 1;
+      else if (length <= 5) buckets['3-5'] += 1;
+      else if (length === 6) buckets['6'] += 1;
+      else if (length <= 10) buckets['7-10'] += 1;
+      else buckets['11+'] += 1;
+    });
+    let storedPeptides = null;
+    try {
+      const snapshot = JSON.parse(localStorage.getItem('pt_state_v1') || 'null');
+      storedPeptides = snapshot && snapshot.version === 1 && snapshot.data
+        ? snapshot.data.peptides
+        : JSON.parse(localStorage.getItem('pt_peptides') || 'null');
+    } catch (error) {}
     return {
       peptideCount: peptides.length,
+      catalogArrays: {
+        defaultPeptides: window.PT_CATALOG.DEFAULT_PEPTIDES.length,
+        defaultCompounds: window.PT_CATALOG.DEFAULT_COMPOUNDS.length,
+        shippedTotal: window.PT_CATALOG.DEFAULT_PEPTIDES.length + window.PT_CATALOG.DEFAULT_COMPOUNDS.length
+      },
+      storedPeptideCount: Array.isArray(storedPeptides) ? storedPeptides.length : 0,
+      customRecords: peptides.filter(candidate => candidate.isCustom || candidate.recordOrigin === 'user_submitted').map(({ id, name, isCustom, recordOrigin }) => ({ id, name, isCustom: !!isCustom, recordOrigin: recordOrigin || null })),
+      firstIds: peptides.slice(0, 8).map(({ id, name }) => ({ id, name })),
+      lastIds: peptides.slice(-8).map(({ id, name }) => ({ id, name })),
       peptides: peptides.map(({ id, name }) => ({ id, name })),
-      cjcIpamorelinRecords: peptides.filter(candidate => /CJC-1295.*Ipamorelin|Ipamorelin.*CJC-1295/i.test(candidate.name || '')).map(({ id, name }) => ({ id, name })),
+      cjcIpamorelinRecords: peptides.filter(candidate => /CJC-1295.*Ipamorelin|Ipamorelin.*CJC-1295/i.test(candidate.name || '')).map(({ id, name, componentIds, target, mechanism }) => ({ id, name, componentIds: componentIds || [], target, mechanism })),
       ipamorelin: item ? { id: item.id, name: item.name } : null,
-      related
+      related,
+      relatedDistribution: {
+        buckets,
+        total: lengths.length,
+        withSixOrMore: lengths.filter(length => length >= 6).length,
+        percentWithSixOrMore: Number((lengths.filter(length => length >= 6).length / lengths.length * 100).toFixed(1)),
+        maximum: Math.max(...lengths)
+      }
     };
   });
   console.log('[P7_RELATED_DIAGNOSTIC] ' + JSON.stringify(relatedDiagnostic));
