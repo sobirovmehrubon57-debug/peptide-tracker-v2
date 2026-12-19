@@ -5808,7 +5808,7 @@ openCompoundDeepLink();
 checkReminders();
 trackAnalyticsEvent('app_open');
 trackAnalyticsEvent('screen_today');
-const initialTelegramRestore = isTG && !hasStoredAppData() ? cloudRestore(true) : Promise.resolve(false);
+const initialTelegramRestore = isTG && !LocalStateStorage.hasStoredInjectionState(localStorage) ? cloudRestore(true) : Promise.resolve(false);
 initialTelegramRestore.then(() => initializeServerSync()).then(() => { renderBadge(); return probeAdminAccess(); });
 $('#btnCloudRestore').onclick = () => cloudRestore(false);
 $('#btnSyncRetry').onclick = retrySyncNow;
