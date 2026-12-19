@@ -53,7 +53,7 @@ test("Molecular Intelligence catalogue controls and metrics are present", () => 
   assert.match(app, /function renderCatalogIntelligenceOverview\(\)/);
   assert.match(app, /CatalogIntelligence\.matches/);
   assert.match(app, /catalogRelatedMarkup\(p\)/);
-  assert.match(designCss, /\\.catalog-intelligence-hero/);
-  assert.match(designCss, /\\.catalog-network-svg/);
-  assert.match(designCss, /\\.catalog-profile-track/);
+  assert.match(designCss, /\.catalog-intelligence-hero/);
+  assert.match(designCss, /\.catalog-network-svg/);
+  assert.match(designCss, /\.catalog-profile-track/);
 });
