@@ -94,11 +94,18 @@
     }
   }
 
+  function hasStoredInjectionState(storage) {
+    if (readSnapshot(storage)) return true;
+    try { return storage.getItem(LEGACY_KEYS.injections) !== null; }
+    catch (error) { return false; }
+  }
+
   root.PT_LOCAL_STATE_STORAGE = Object.freeze({
     SNAPSHOT_KEY,
     load,
     saveSnapshot,
     hasStoredData,
+    hasStoredInjectionState,
     readSnapshot
   });
 })(typeof window !== 'undefined' ? window : globalThis);
