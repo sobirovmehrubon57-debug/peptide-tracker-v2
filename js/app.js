@@ -2139,7 +2139,8 @@ function catalogRelatedMarkup(item){
     const x1=90,y1=87,x2=positions[index][0],y2=positions[index][1];
     const dx=x2-x1,dy=y2-y1,length=Math.sqrt(dx*dx+dy*dy)||1;
     const types=Array.isArray(node.relationTypes)&&node.relationTypes.length?node.relationTypes:[node.relationType];
-    const offsets=types.length===2?[-3,3]:types.length===3?[-3,0,3]:types.map((_,i)=>(i-(types.length-1)/2)*3);
+    const SPACING=6;
+    const offsets=types.map((_,i)=>(i-(types.length-1)/2)*SPACING);
     return types.map((type,typeIndex)=>{
       const offset=offsets[typeIndex];
       const ox=(-dy/length)*offset,oy=(dx/length)*offset;
@@ -2147,9 +2148,9 @@ function catalogRelatedMarkup(item){
     }).join('');
   }).join('');
   const circles=nodes.map((node,index)=>'<g class="catalog-network-hit" data-related-id="'+esc(node.id)+'" role="button" tabindex="0" aria-label="Открыть карточку '+esc(node.name)+'"><circle cx="'+positions[index][0]+'" cy="'+positions[index][1]+'" r="13" class="catalog-network-node"></circle><text x="'+positions[index][0]+'" y="'+(positions[index][1]+3)+'" class="catalog-network-index">'+(index+1)+'</text></g>').join('');
-  const labels=nodes.map((node,index)=>'<button type="button" class="catalog-related-item" data-related-id="'+esc(node.id)+'"><span class="catalog-related-index">'+(index+1)+'</span><span class="catalog-related-name">'+esc(node.name)+'</span><span class="catalog-related-type">'+esc(node.relation)+'</span><span class="catalog-related-open">↗</span></button>').join('');
+  const labels=nodes.map((node,index)=>'<button type="button" class="catalog-related-item" data-related-id="'+esc(node.id)+'"><span class="catalog-related-index">'+(index+1)+'</span><span class="catalog-related-name">'+esc(node.name)+'</span><span class="catalog-related-type">'+esc(node.shared.join(' · '))+'</span><span class="catalog-related-open">↗</span></button>').join('');
   const relationLabels={target:'Общая мишень',mechanism:'Общий механизм',class:'Общий класс',component:'Общий компонент'};
-  const activeTypes=[...new Set(related.flatMap(node=>Array.isArray(node.relationTypes)&&node.relationTypes.length?node.relationTypes:[node.relationType]))];
+  const activeTypes=[...new Set(nodes.flatMap(node=>Array.isArray(node.relationTypes)&&node.relationTypes.length?node.relationTypes:[node.relationType]))];
   const legend=activeTypes.map(type=>'<div class="catalog-network-legend-item"><svg class="catalog-network-legend-swatch" data-relation-type="'+esc(type)+'" viewBox="0 0 28 8" aria-hidden="true"><line x1="1" y1="4" x2="27" y2="4"></line></svg><span>'+esc(relationLabels[type]||type)+'</span></div>').join('');
   return '<section class="catalog-related-panel"><div class="catalog-panel-heading"><div><span class="catalog-section-eyebrow">MOLECULAR NETWORK</span><h3>Связанные молекулы</h3></div><span class="catalog-related-count">'+nodes.length+' связей</span></div><div class="catalog-network-layout"><svg class="catalog-network-svg" viewBox="0 0 180 176" role="img" aria-label="Схема связей вещества с другими молекулами">'+links+'<circle cx="90" cy="87" r="24" class="catalog-network-core"></circle><text x="90" y="91" class="catalog-network-core-label">PT</text>'+circles+'</svg><div class="catalog-related-list">'+labels+'</div></div><p class="muted small catalog-network-parallel-note">Если у пары несколько связей — линии идут параллельно.</p><div class="catalog-network-legend" role="group" aria-label="Типы связей">'+legend+'</div><p class="muted small">Связи основаны на совпадении явно указанных мишеней, механизмов, классов действия или компонентных идентификаторов. Это не утверждение о взаимозаменяемости.</p></section>';
 }
