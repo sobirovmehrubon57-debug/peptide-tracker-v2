@@ -27,6 +27,9 @@ if (!RemoteErasure) throw new Error('Remote erasure helper did not load');
 const SyncDiagnostics = window.PT_SYNC_DIAGNOSTICS;
 if (!SyncDiagnostics) throw new Error('Sync diagnostics module did not load');
 
+const LocalStateStorage = window.PT_LOCAL_STATE_STORAGE;
+if (!LocalStateStorage) throw new Error('Local state storage module did not load');
+
 /* ================= Поиск и метаданные каталога ================= */
 function normalizeCatalogText(value){ return CatalogUX.normalize(value); }
 function catalogSearchScore(item, query){ return CatalogUX.searchScore(item, query); }
@@ -246,22 +249,25 @@ if (userName) document.getElementById('greeting').textContent = 'Привет, '
 /* ================= Хранилище ================= */
 const LS = { p:'pt_peptides', i:'pt_injections', s:'pt_settings', v:'pt_vials', c:'pt_courses', t:'pt_templates', d:'pt_diary' };
 function load(key, def){
-  try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? def : v; }
-  catch(e){ return def; }
+  return LocalStateStorage.load(localStorage, key, def);
 }
 let peptides, injections, settings, vials = [], courses = [], templates = [], diary = []; // заполняются в разделе «Запуск» после DEFAULT_PEPTIDES
 function persistLocalState(){
-  localStorage.setItem(LS.p, JSON.stringify(peptides));
-  localStorage.setItem(LS.i, JSON.stringify(injections));
-  localStorage.setItem(LS.s, JSON.stringify(settings));
-  localStorage.setItem(LS.v, JSON.stringify(vials));
-  localStorage.setItem(LS.c, JSON.stringify(courses));
-  localStorage.setItem(LS.t, JSON.stringify(templates));
-  localStorage.setItem(LS.d, JSON.stringify(diary));
+  return LocalStateStorage.saveSnapshot(localStorage, {
+    // Standard catalogue records are rebuilt from the shipped catalogue at startup.
+    // Persist only custom records to avoid duplicating the full catalogue in storage.
+    peptides: peptides.filter(peptide => peptide && peptide.isCustom),
+    injections, settings, vials, courses, templates, diary
+  });
 }
 function saveAll(){
-  persistLocalState();
+  if (!persistLocalState()) {
+    toast('Не удалось сохранить изменения на устройстве. Облачная отправка отменена; освободите место в хранилище и повторите действие.');
+    renderSyncDiagnostics();
+    throw new Error('local_storage_write_failed');
+  }
   cloudSync();
+  return true;
 }
 
 /* ================= Просрочка и баннер ================= */
@@ -2780,6 +2786,7 @@ $('#btnWipe').onclick = () => { $('#wipe-input').value = ''; $('#wipe-ok').disab
 $('#wipe-input').oninput = () => { $('#wipe-ok').disabled = !wipeOk(); };
 let wipeInProgress = false;
 function clearLocalUserData(){
+  const previous = { injections, vials, courses, templates, diary, peptides, settings, overdueOnly };
   injections = [];
   vials = [];
   courses = [];
@@ -2788,7 +2795,17 @@ function clearLocalUserData(){
   peptides = mergeCatalogDefaults([]);
   settings = { remindersEnabled: true, reminderMinutesBefore: 15 };
   overdueOnly = false;
-  persistLocalState();
+  if (!persistLocalState()) {
+    injections = previous.injections;
+    vials = previous.vials;
+    courses = previous.courses;
+    templates = previous.templates;
+    diary = previous.diary;
+    peptides = previous.peptides;
+    settings = previous.settings;
+    overdueOnly = previous.overdueOnly;
+    throw new Error('local_storage_write_failed');
+  }
   renderAll();
   renderBadge();
 }
@@ -2826,7 +2843,7 @@ async function applyRemoteUserDeletion(remote){
   peptides = mergeCatalogDefaults([]);
   settings = Object.assign({ remindersEnabled: true, reminderMinutesBefore: 15 }, { pinHash: localPinHash });
   overdueOnly = false;
-  persistLocalState();
+  if (!persistLocalState()) throw new Error('local_storage_write_failed');
 
   let cloudCleanupFailed = !CS;
   if (CS) {
@@ -2863,7 +2880,11 @@ $('#wipe-ok').onclick = async () => {
       toast('Локальные данные на этом устройстве очищены.');
     }
   } catch(error) {
-    if (serverSyncPaused) {
+    if (error && error.message === 'local_storage_write_failed') {
+      toast(isTG
+        ? 'Облачные копии удалены, но локальное хранилище не удалось обновить. Записи остались на устройстве.'
+        : 'Не удалось очистить локальное хранилище. Записи остались на устройстве.');
+    } else if (serverSyncPaused) {
       setSyncStatus('paused', 'Удаление не завершено. Текущие записи сохранены; откройте приложение заново и повторите.');
       toast('Не удалось подтвердить удаление облачных копий. Записи на этом устройстве сохранены; повторите после переподключения.');
     } else if (error && error.message === 'server_sync_not_ready') {
@@ -3475,9 +3496,7 @@ function buildSyncPayload(){
       peptideName: pepName(injection.peptideId)
     });
   });
-  if (reminderMetadataAdded) {
-    try { localStorage.setItem(LS.i, JSON.stringify(injections)); } catch(error) {}
-  }
+  if (reminderMetadataAdded) persistLocalState();
   return {
     v: 4,
     peptides: peptides.filter(p => p.isCustom),
@@ -3505,7 +3524,7 @@ async function hashSyncPayload(payload){
   return Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 function hasStoredAppData(){
-  return [LS.p, LS.i, LS.s, LS.v, LS.c, LS.t, LS.d].some(key => localStorage.getItem(key) !== null);
+  return LocalStateStorage.hasStoredData(localStorage);
 }
 function readSyncTimestamp(key){
   try { return localStorage.getItem(key); } catch(error) { return null; }
@@ -3993,7 +4012,9 @@ function cloudRestore(auto){
           };
           if (auto) go(); else askConfirm('Восстановить из облака?', 'Текущие данные будут перезаписаны.', go, () => resolve(false));
         } catch(err) {
-          toast('Не удалось прочитать облако Telegram');
+          if (!err || err.message !== 'local_storage_write_failed') {
+            toast('Не удалось прочитать облако Telegram');
+          }
           resolve(false);
         }
       });
@@ -5789,7 +5810,7 @@ openCompoundDeepLink();
 checkReminders();
 trackAnalyticsEvent('app_open');
 trackAnalyticsEvent('screen_today');
-const initialTelegramRestore = isTG && !localStorage.getItem(LS.i) ? cloudRestore(true) : Promise.resolve(false);
+const initialTelegramRestore = isTG && !LocalStateStorage.hasStoredInjectionState(localStorage) ? cloudRestore(true) : Promise.resolve(false);
 initialTelegramRestore.then(() => initializeServerSync()).then(() => { renderBadge(); return probeAdminAccess(); });
 $('#btnCloudRestore').onclick = () => cloudRestore(false);
 $('#btnSyncRetry').onclick = retrySyncNow;

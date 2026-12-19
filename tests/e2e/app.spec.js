@@ -457,10 +457,14 @@ test('preclinical catalogue compounds can be scheduled for personal tracking', a
   await schedule.locator('#c-repeat').selectOption('daily');
   await schedule.locator('#c-days').fill('1');
   await schedule.locator('#c-times').fill('09:00');
-  // Use a fixed future date relative to the frozen UTC test clock. This avoids
-  // native date-input timezone/keyboard differences in mobile Safari.
-  await schedule.locator('#c-start').fill('2026-12-02');
-  await expect(schedule.locator('#c-start')).toHaveValue('2026-12-02');
+  // Derive the date from the same browser clock used by the schedule builder.
+  // This remains future-dated even if a WebKit clock fixture is not applied.
+  const futureStartDate = await page.evaluate(() => {
+    const date = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+    return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  });
+  await schedule.locator('#c-start').fill(futureStartDate);
+  await expect(schedule.locator('#c-start')).toHaveValue(futureStartDate);
   await expect(schedule.locator('#c-gen')).toBeEnabled();
   await schedule.locator('#c-gen').click();
 

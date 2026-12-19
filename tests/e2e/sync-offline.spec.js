@@ -231,7 +231,10 @@ test('reconnect accepts an identical D1 snapshot after a committed PUT response 
   await expect.poll(() => page.evaluate(() => localStorage.getItem('pt_api_sync_revision'))).toBe('2');
   await expect.poll(() => page.evaluate(() => window.__ptSyncPopups.length)).toBe(0);
 
-  const localRecords = await page.evaluate(() => JSON.parse(localStorage.getItem('pt_injections') || '[]'));
+  const localRecords = await page.evaluate(() => {
+    const snapshot = JSON.parse(localStorage.getItem('pt_state_v1') || 'null');
+    return snapshot && snapshot.version === 1 && snapshot.data ? snapshot.data.injections : [];
+  });
   expect(localRecords).toHaveLength(1);
   expect(serverPayload.injections).toHaveLength(1);
 });
