@@ -1701,6 +1701,78 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
     await expect(componentLegend).toHaveText('Компонент');
   }
   await expect(body.locator('.catalog-related-item').filter({ hasText: 'Входит в состав' })).toHaveCount(1);
+
+  const modalDomDiagnostic = await body.evaluate(element => {
+    const chain = [];
+    let current = element;
+    while (current) {
+      chain.unshift(current.tagName.toLowerCase() + (current.id ? '#' + current.id : ''));
+      current = current.parentElement;
+    }
+    const catalogueScreen = document.querySelector('#screen-peptides');
+    return {
+      chain: chain.join(' > '),
+      catalogueScreenExists: Boolean(catalogueScreen),
+      catalogueScreenContainsCard: Boolean(catalogueScreen && catalogueScreen.contains(element)),
+      modalOpen: document.querySelector('#mPepCard').classList.contains('open')
+    };
+  });
+  console.log('[MI_CARD_DOM_DIAGNOSTIC] ' + JSON.stringify(modalDomDiagnostic));
+  expect(modalDomDiagnostic.catalogueScreenExists).toBe(true);
+  expect(modalDomDiagnostic.catalogueScreenContainsCard).toBe(false);
+  expect(modalDomDiagnostic.modalOpen).toBe(true);
+
+  const computedStyles = await body.evaluate(element => {
+    const style = selector => {
+      const node = element.querySelector(selector);
+      if (!node) return null;
+      const css = getComputedStyle(node);
+      return {
+        fill: css.fill, stroke: css.stroke, strokeWidth: css.strokeWidth,
+        strokeDasharray: css.strokeDasharray, color: css.color,
+        background: css.backgroundColor, padding: css.padding, border: css.border,
+        minHeight: css.minHeight, display: css.display, gap: css.gap,
+        width: css.width, maxWidth: css.maxWidth
+      };
+    };
+    return {
+      networkNode: style('.catalog-network-node'),
+      networkEdge: style('.catalog-network-edge'),
+      networkCore: style('.catalog-network-core'),
+      relatedCount: style('.catalog-related-count'),
+      relatedItem: style('.catalog-related-item'),
+      profilePanel: style('.catalog-profile-panel'),
+      networkLegend: style('.catalog-network-legend'),
+      networkSvg: style('.catalog-network-svg')
+    };
+  });
+  console.log('[MI_CARD_COMPUTED_STYLE] ' + JSON.stringify(computedStyles));
+  expect(computedStyles.networkNode.fill).toBe('rgb(34, 33, 59)');
+  expect(computedStyles.networkNode.stroke).toBe('rgb(55, 214, 208)');
+  expect(computedStyles.networkNode.strokeWidth).toBe('1.5px');
+  expect(computedStyles.networkEdge.stroke).not.toBe('none');
+  expect(parseFloat(computedStyles.networkEdge.strokeWidth)).toBeGreaterThan(0);
+  expect(computedStyles.networkCore.fill).toBe('rgb(48, 33, 76)');
+  expect(computedStyles.networkCore.stroke).toBe('rgb(139, 92, 246)');
+  expect(computedStyles.relatedCount.color).toBe('rgb(55, 214, 208)');
+  expect(computedStyles.relatedCount.padding).toBe('5px 8px');
+  expect(computedStyles.relatedItem.background).not.toBe('rgba(0, 0, 0, 0)');
+  expect(computedStyles.relatedItem.border).not.toBe('0px none rgb(0, 0, 0)');
+  expect(computedStyles.relatedItem.minHeight).toBe('43px');
+  expect(computedStyles.profilePanel.padding).toBe('14px');
+  expect(computedStyles.profilePanel.border).not.toBe('0px none rgb(0, 0, 0)');
+  expect(computedStyles.profilePanel.background).not.toBe('rgba(0, 0, 0, 0)');
+  expect(computedStyles.networkLegend.display).toBe('flex');
+  expect(computedStyles.networkLegend.gap).toBe('8px 14px');
+  expect(computedStyles.networkSvg.maxWidth).toBe(isIphone ? '160px' : '180px');
+  expect(parseFloat(computedStyles.networkSvg.width)).toBeGreaterThan(0);
+
+  await body.locator('.catalog-related-panel').evaluate(panel => {
+    const sheet = panel.closest('.sheet');
+    const panelTop = panel.getBoundingClientRect().top - sheet.getBoundingClientRect().top + sheet.scrollTop;
+    sheet.scrollTop = Math.max(0, panelTop - 8);
+  });
+  await expect(body.locator('.catalog-related-count')).toBeInViewport();
   await body.locator('.catalog-related-panel').scrollIntoViewIfNeeded();
   if (isDesktop) await page.screenshot({ path: testInfo.outputPath('catalog-desktop-ipamorelin.png') });
   else if (isIphone) await page.screenshot({ path: testInfo.outputPath('catalog-mobile-ipamorelin.png') });
