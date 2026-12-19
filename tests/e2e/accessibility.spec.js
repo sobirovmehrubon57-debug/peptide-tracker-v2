@@ -4,6 +4,17 @@ async function installAxe(page) {
 }
 
 async function auditWcag(page, surface) {
+  await page.evaluate(async () => {
+    const activeScreen = document.querySelector('.screen.active');
+    if (!activeScreen) return;
+    const pending = activeScreen.getAnimations({ subtree: true }).filter(animation => {
+      const timing = animation.effect && animation.effect.getComputedTiming
+        ? animation.effect.getComputedTiming()
+        : null;
+      return animation.playState !== 'finished' && (!timing || timing.iterations !== Infinity);
+    });
+    await Promise.all(pending.map(animation => animation.finished.catch(() => {})));
+  });
   const violations = await page.evaluate(async () => {
     const results = await window.axe.run(document, {
       runOnly: {
