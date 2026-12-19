@@ -122,6 +122,21 @@ test("web handoff creates a session without migrating or mutating Telegram data"
     assert.equal(stored.revision, 1);
     assert.deepEqual(JSON.parse(stored.payload_json), payload);
 
+
+    const invalidPayload = validPayload();
+    invalidPayload.injections = [{ id: "duplicate" }, { id: "duplicate" }];
+    const invalidWrite = await mf.dispatchFetch("https://api.example/api/v1/sync", {
+      method: "PUT",
+      headers: { Origin: APP_ORIGIN, Cookie: cookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ revision: 1, payload: invalidPayload })
+    });
+    assert.equal(invalidWrite.status, 400, "invalid nested records must be rejected before persistence");
+    const afterInvalidWrite = await db.prepare(
+      "SELECT revision, payload_json FROM user_state WHERE telegram_user_id = ?1"
+    ).bind(USER_ID).first();
+    assert.equal(afterInvalidWrite.revision, 1, "invalid payload must not advance the revision");
+    assert.deepEqual(JSON.parse(afterInvalidWrite.payload_json), payload, "invalid payload must not mutate stored data");
+
     const logout = await mf.dispatchFetch("https://api.example/api/v1/web-auth/logout", {
       method: "POST",
       headers: { Origin: APP_ORIGIN, Cookie: cookie }
