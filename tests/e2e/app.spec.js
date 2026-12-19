@@ -1743,10 +1743,16 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
       relatedItem: style('.catalog-related-item'),
       profilePanel: style('.catalog-profile-panel'),
       networkLegend: style('.catalog-network-legend'),
-      networkSvg: style('.catalog-network-svg')
+      networkSvg: style('.catalog-network-svg'),
+      themeVariables: {
+        violet: getComputedStyle(document.querySelector('#mPepCard')).getPropertyValue('--catalog-violet').trim(),
+        cyan: getComputedStyle(document.querySelector('#mPepCard')).getPropertyValue('--catalog-cyan').trim(),
+        blue: getComputedStyle(document.querySelector('#mPepCard')).getPropertyValue('--catalog-blue').trim()
+      }
     };
   });
   console.log('[MI_CARD_COMPUTED_STYLE] ' + JSON.stringify(computedStyles));
+  expect(computedStyles.themeVariables).toEqual({ violet: '#8b5cf6', cyan: '#37d6d0', blue: '#5b8cff' });
   expect(computedStyles.networkNode.fill).toBe('rgb(34, 33, 59)');
   expect(computedStyles.networkNode.stroke).toBe('rgb(55, 214, 208)');
   expect(computedStyles.networkNode.strokeWidth).toBe('1.5px');
@@ -1766,6 +1772,21 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
   expect(computedStyles.networkLegend.gap).toBe('8px 14px');
   expect(computedStyles.networkSvg.maxWidth).toBe(isIphone ? '160px' : '180px');
   expect(parseFloat(computedStyles.networkSvg.width)).toBeGreaterThan(0);
+
+  const emptyGraphStyle = await body.evaluate(element => {
+    const panel = document.createElement('section');
+    panel.className = 'catalog-related-panel';
+    panel.innerHTML = '<div class="catalog-panel-heading"><h3>Связанные молекулы</h3></div><p class="muted small">В текущих структурированных данных нет подтверждённых связей для визуализации.</p>';
+    element.appendChild(panel);
+    const css = getComputedStyle(panel);
+    const paragraph = getComputedStyle(panel.querySelector('.muted'));
+    return { padding: css.padding, border: css.border, background: css.backgroundColor, paragraphMargin: paragraph.margin };
+  });
+  console.log('[MI_EMPTY_GRAPH_COMPUTED_STYLE] ' + JSON.stringify(emptyGraphStyle));
+  expect(emptyGraphStyle.padding).toBe('14px');
+  expect(emptyGraphStyle.border).not.toBe('0px none rgb(0, 0, 0)');
+  expect(emptyGraphStyle.background).not.toBe('rgba(0, 0, 0, 0)');
+  expect(emptyGraphStyle.paragraphMargin).toBe('10px 0px 0px');
 
   await body.locator('.catalog-related-panel').evaluate(panel => {
     const sheet = panel.closest('.sheet');
