@@ -27,6 +27,9 @@ if (!RemoteErasure) throw new Error('Remote erasure helper did not load');
 const SyncDiagnostics = window.PT_SYNC_DIAGNOSTICS;
 if (!SyncDiagnostics) throw new Error('Sync diagnostics module did not load');
 
+const LocalStateStorage = window.PT_LOCAL_STATE_STORAGE;
+if (!LocalStateStorage) throw new Error('Local state storage module did not load');
+
 /* ================= Поиск и метаданные каталога ================= */
 function normalizeCatalogText(value){ return CatalogUX.normalize(value); }
 function catalogSearchScore(item, query){ return CatalogUX.searchScore(item, query); }
@@ -2780,6 +2783,7 @@ $('#btnWipe').onclick = () => { $('#wipe-input').value = ''; $('#wipe-ok').disab
 $('#wipe-input').oninput = () => { $('#wipe-ok').disabled = !wipeOk(); };
 let wipeInProgress = false;
 function clearLocalUserData(){
+  const previous = { injections, vials, courses, templates, diary, peptides, settings, overdueOnly };
   injections = [];
   vials = [];
   courses = [];
@@ -2788,7 +2792,17 @@ function clearLocalUserData(){
   peptides = mergeCatalogDefaults([]);
   settings = { remindersEnabled: true, reminderMinutesBefore: 15 };
   overdueOnly = false;
-  persistLocalState();
+  if (!persistLocalState()) {
+    injections = previous.injections;
+    vials = previous.vials;
+    courses = previous.courses;
+    templates = previous.templates;
+    diary = previous.diary;
+    peptides = previous.peptides;
+    settings = previous.settings;
+    overdueOnly = previous.overdueOnly;
+    throw new Error('local_storage_write_failed');
+  }
   renderAll();
   renderBadge();
 }
@@ -2826,7 +2840,7 @@ async function applyRemoteUserDeletion(remote){
   peptides = mergeCatalogDefaults([]);
   settings = Object.assign({ remindersEnabled: true, reminderMinutesBefore: 15 }, { pinHash: localPinHash });
   overdueOnly = false;
-  persistLocalState();
+  if (!persistLocalState()) throw new Error('local_storage_write_failed');
 
   let cloudCleanupFailed = !CS;
   if (CS) {
@@ -2863,7 +2877,11 @@ $('#wipe-ok').onclick = async () => {
       toast('Локальные данные на этом устройстве очищены.');
     }
   } catch(error) {
-    if (serverSyncPaused) {
+    if (error && error.message === 'local_storage_write_failed') {
+      toast(isTG
+        ? 'Облачные копии удалены, но локальное хранилище не удалось обновить. Записи остались на устройстве.'
+        : 'Не удалось очистить локальное хранилище. Записи остались на устройстве.');
+    } else if (serverSyncPaused) {
       setSyncStatus('paused', 'Удаление не завершено. Текущие записи сохранены; откройте приложение заново и повторите.');
       toast('Не удалось подтвердить удаление облачных копий. Записи на этом устройстве сохранены; повторите после переподключения.');
     } else if (error && error.message === 'server_sync_not_ready') {
