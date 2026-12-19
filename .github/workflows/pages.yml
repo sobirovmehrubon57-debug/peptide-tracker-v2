@@ -37,6 +37,8 @@ jobs:
           mkdir -p .build
           npx esbuild js/report-pdf.mjs --bundle --format=esm --target=es2022 --loader:.woff=dataurl --outfile=.build/report-pdf.bundle.mjs
           node --test scripts/report-pdf.test.mjs
+      - name: Test strict v4 sync payload contract
+        run: npm run test:payload
       - name: Test Worker sync CAS and reminder queue isolation with Miniflare D1
         run: npm run test:sync-cas
       - name: Test Telegram handoff tickets and web session lifecycle

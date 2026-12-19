@@ -1,4 +1,5 @@
 import { createWebHandoffTicket, exchangeWebHandoffTicket, resolveWebSession, revokeWebSession, WEB_SESSION_MAX_AGE_SECONDS } from "./web-auth.mjs";
+import { validateSyncPayload as validPayload } from "./payload-validation.mjs";
 
 const TEXT_ENCODER = new TextEncoder();
 const MAX_BODY_BYTES = 512 * 1024;
@@ -98,24 +99,6 @@ export async function verifyTelegramInitData(
   } catch {
     return null;
   }
-}
-
-function validPayload(payload) {
-  return Boolean(
-    payload &&
-    typeof payload === "object" &&
-    !Array.isArray(payload) &&
-    payload.v === 4 &&
-    Array.isArray(payload.peptides) &&
-    Array.isArray(payload.injections) &&
-    payload.settings &&
-    typeof payload.settings === "object" &&
-    !Array.isArray(payload.settings) &&
-    Array.isArray(payload.vials) &&
-    Array.isArray(payload.courses) &&
-    Array.isArray(payload.templates) &&
-    Array.isArray(payload.diary)
-  );
 }
 
 function currentRevision(row) {
