@@ -41,7 +41,7 @@ function validPayload() {
     v: 4,
     peptides: [],
     injections: [],
-    settings: {},
+    settings: { remindersEnabled: true, reminderMinutesBefore: 15 },
     vials: [],
     courses: [],
     templates: [],
@@ -124,7 +124,11 @@ test("web handoff creates a session without migrating or mutating Telegram data"
 
 
     const invalidPayload = validPayload();
-    invalidPayload.injections = [{ id: "duplicate" }, { id: "duplicate" }];
+    const duplicateInjection = {
+      id: "duplicate", peptideId: "pep-test", dose: 1, unit: "mg",
+      datetimeISO: "2026-12-19T10:00:00.000Z", status: "pending"
+    };
+    invalidPayload.injections = [duplicateInjection, { ...duplicateInjection }];
     const invalidWrite = await mf.dispatchFetch("https://api.example/api/v1/sync", {
       method: "PUT",
       headers: { Origin: APP_ORIGIN, Cookie: cookie, "Content-Type": "application/json" },
