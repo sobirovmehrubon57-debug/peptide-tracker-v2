@@ -106,6 +106,13 @@ test("rejects malformed snapshots and incomplete save payloads", () => {
   assert.equal(storageApi.hasStoredData(storage), false);
 });
 
+test("preserves the legacy Telegram restore decision when only non-injection keys exist", () => {
+  const storage = memoryStorage({ pt_peptides: JSON.stringify([{ id: "custom", name: "Custom" }]) });
+  assert.equal(storageApi.hasStoredInjectionState(storage), false);
+  storage.setItem("pt_injections", "[]");
+  assert.equal(storageApi.hasStoredInjectionState(storage), true);
+});
+
 test("detects snapshot-only local data", () => {
   const storage = memoryStorage({
     [storageApi.SNAPSHOT_KEY]: JSON.stringify({ version: 1, data: state() })
