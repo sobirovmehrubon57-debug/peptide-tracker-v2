@@ -1570,7 +1570,11 @@ test('injection picker favorites and recent filters return the expected compound
 });
 
 
-test('Molecular Intelligence dashboard, advanced filters and scientific profile render', async ({ page }) => {
+test('Molecular Intelligence dashboard, advanced filters and scientific profile render', async ({ page }, testInfo) => {
+  const isDesktop = testInfo.project.name === 'desktop-chromium';
+  const isIphone = testInfo.project.name === 'iphone-safari';
+  if (isDesktop) await page.setViewportSize({ width: 1280, height: 800 });
+  if (isIphone) await page.setViewportSize({ width: 390, height: 844 });
   const metrics = page.locator('#catalogIntelligenceMetrics .catalog-metric');
   await expect(metrics).toHaveCount(4);
   await expect(page.locator('.catalog-intelligence-hero')).toBeVisible();
@@ -1589,9 +1593,18 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
   await expect(body.locator('h2')).toHaveText('Ipamorelin');
   const relatedDiagnostic = await page.evaluate(() => {
     const intelligence = window.PT_CATALOG_INTELLIGENCE;
-    const item = peptides.find(candidate => candidate && candidate.name === 'Ipamorelin');
-    const related = intelligence.related(item, peptides);
-    const lengths = peptides.map(candidate => intelligence.related(candidate, peptides).length);
+    const byName = name => peptides.find(candidate => candidate && candidate.name === name) || null;
+    const byId = id => peptides.find(candidate => candidate && candidate.id === id) || null;
+    const related = item => item ? intelligence.related(item, peptides) : [];
+    const ipamorelin = byName('Ipamorelin');
+    const combo = byId('user_cjc_ipamorelin_combo');
+    const cjcNoDac = byName('CJC-1295 (без DAC)');
+    const cjcDac = byName('CJC-1295 (с DAC)');
+    const relationToCombo = item => {
+      const match = related(item).find(candidate => candidate.id === 'user_cjc_ipamorelin_combo');
+      return match ? { relation: match.relation, relationType: match.relationType, relationTypes: match.relationTypes } : null;
+    };
+    const lengths = peptides.map(candidate => related(candidate).length);
     const buckets = { '0': 0, '1': 0, '2': 0, '3-5': 0, '6': 0, '7-10': 0, '11+': 0 };
     lengths.forEach(length => {
       if (length <= 2) buckets[String(length)] += 1;
@@ -1600,47 +1613,26 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
       else if (length <= 10) buckets['7-10'] += 1;
       else buckets['11+'] += 1;
     });
-    let storedPeptides = null;
-    try {
-      const snapshot = JSON.parse(localStorage.getItem('pt_state_v1') || 'null');
-      storedPeptides = snapshot && snapshot.version === 1 && snapshot.data
-        ? snapshot.data.peptides
-        : JSON.parse(localStorage.getItem('pt_peptides') || 'null');
-    } catch (error) {}
+    const maximum = Math.max(...lengths);
+    const maximumItems = peptides.filter(candidate => related(candidate).length === maximum)
+      .map(({ id, name }) => ({ id, name }));
     return {
       peptideCount: peptides.length,
-      catalogArrays: {
-        defaultPeptides: window.PT_CATALOG.DEFAULT_PEPTIDES.length,
-        defaultCompounds: window.PT_CATALOG.DEFAULT_COMPOUNDS.length,
-        shippedTotal: window.PT_CATALOG.DEFAULT_PEPTIDES.length + window.PT_CATALOG.DEFAULT_COMPOUNDS.length
+      ipamorelin: {
+        id: ipamorelin && ipamorelin.id, relatedCount: related(ipamorelin).length,
+        combo: relationToCombo(ipamorelin),
+        topSix: related(ipamorelin).slice(0, 6).map(({ id, name, relationType, relationTypes }) => ({ id, name, relationType, relationTypes }))
       },
-      storedPeptideCount: Array.isArray(storedPeptides) ? storedPeptides.length : 0,
-      customRecords: peptides.filter(candidate => candidate.isCustom || candidate.recordOrigin === 'user_submitted').map(({ id, name, isCustom, recordOrigin }) => ({ id, name, isCustom: !!isCustom, recordOrigin: recordOrigin || null })),
-      firstIds: peptides.slice(0, 8).map(({ id, name }) => ({ id, name })),
-      lastIds: peptides.slice(-8).map(({ id, name }) => ({ id, name })),
-      peptides: peptides.map(({ id, name }) => ({ id, name })),
-      cjcIpamorelinRecords: peptides.filter(candidate => /CJC-1295.*Ipamorelin|Ipamorelin.*CJC-1295/i.test(candidate.name || '')).map(({ id, name, componentIds, target, mechanism }) => ({ id, name, componentIds: componentIds || [], target, mechanism })),
-      ipamorelin: item ? { id: item.id, name: item.name } : null,
-      combinationCount: peptides.filter(candidate => Array.isArray(candidate.componentIds) && candidate.componentIds.length > 0).length,
-      comboRelated: (() => {
-        const combo = peptides.find(candidate => candidate.id === 'user_cjc_ipamorelin_combo');
-        return combo ? intelligence.related(combo, peptides)
-          .filter(candidate => ['d3', 'd4'].includes(candidate.id))
-          .map(({ id, name, relation, relationType, relationTypes, weight }) => ({ id, name, relation, relationType, relationTypes, weight })) : [];
-      })(),
-      ipamorelinComboRelation: related.filter(candidate => candidate.id === 'user_cjc_ipamorelin_combo'),
-      topRelated: peptides.map(candidate => ({
-        id: candidate.id, name: candidate.name,
-        count: intelligence.related(candidate, peptides).length
-      })).sort((a, b) => b.count - a.count || a.id.localeCompare(b.id)).slice(0, 10),
-      related,
-      relatedDistribution: {
-        buckets,
-        total: lengths.length,
-        withSixOrMore: lengths.filter(length => length >= 6).length,
-        percentWithSixOrMore: Number((lengths.filter(length => length >= 6).length / lengths.length * 100).toFixed(1)),
-        maximum: Math.max(...lengths)
-      }
+      combo: {
+        id: combo && combo.id, name: combo && combo.name, target: combo && combo.target,
+        componentIds: combo && combo.componentIds, relatedCount: related(combo).length,
+        components: related(combo).filter(candidate => ['d3', 'd4'].includes(candidate.id))
+          .map(({ id, name, relation, relationType, relationTypes }) => ({ id, name, relation, relationType, relationTypes }))
+      },
+      cjcNoDac: cjcNoDac ? { id: cjcNoDac.id, name: cjcNoDac.name, relatedCount: related(cjcNoDac).length, combo: relationToCombo(cjcNoDac) } : null,
+      cjcDac: cjcDac ? { id: cjcDac.id, name: cjcDac.name, relatedCount: related(cjcDac).length, combo: relationToCombo(cjcDac) } : null,
+      relatedDistribution: { buckets, maximum, maximumItems },
+      combinationCount: peptides.filter(candidate => Array.isArray(candidate.componentIds) && candidate.componentIds.length > 0).length
     };
   });
   console.log('[P7_RELATED_DIAGNOSTIC] ' + JSON.stringify(relatedDiagnostic));
@@ -1701,6 +1693,56 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
   for (const type of knownTypes.filter(type => !activeTypes.includes(type))) {
     await expect(body.locator('.catalog-network-legend-item .catalog-network-legend-swatch[data-relation-type="' + type + '"]')).toHaveCount(0);
   }
+  if (activeTypes.includes('component')) {
+    const componentLegend = body.locator(
+      '.catalog-network-legend-item:has(.catalog-network-legend-swatch[data-relation-type="component"])'
+    );
+    await expect(componentLegend).toHaveCount(1);
+    await expect(componentLegend).toHaveText('Компонент');
+  }
+  await expect(body.locator('.catalog-related-item').filter({ hasText: 'Входит в состав' })).toHaveCount(1);
+  await body.locator('.catalog-related-panel').scrollIntoViewIfNeeded();
+  if (isDesktop) await page.screenshot({ path: testInfo.outputPath('catalog-desktop-ipamorelin.png') });
+  else if (isIphone) await page.screenshot({ path: testInfo.outputPath('catalog-mobile-ipamorelin.png') });
   await graphNode.click();
   await expect(body.locator('h2')).not.toHaveText('Ipamorelin');
+  await page.locator('#mPepCard button[data-close]').click();
+  await expect(page.locator('#mPepCard')).toBeHidden();
+
+  await page.locator('#catalogSearch').fill('CJC-1295 + Ipamorelin');
+  const comboCard = page.locator('.catalog-card').filter({
+    has: page.locator('.catalog-open-btn', { hasText: /^CJC-1295 \+ Ipamorelin$/ })
+  });
+  await expect(comboCard).toBeVisible();
+  await comboCard.locator('.catalog-open-btn').click();
+  await expect(body.locator('h2')).toHaveText('CJC-1295 + Ipamorelin');
+  await expect(body.locator('.catalog-related-panel')).toBeVisible();
+  for (const componentName of ['CJC-1295 (без DAC)', 'Ipamorelin']) {
+    const componentRow = body.locator('.catalog-related-item').filter({ hasText: componentName });
+    await expect(componentRow).toHaveCount(1);
+    await expect(componentRow).toContainText('Содержит компонент');
+  }
+  const comboExpected = await page.evaluate(() => {
+    const combo = peptides.find(candidate => candidate.id === 'user_cjc_ipamorelin_combo');
+    return PT_CATALOG_INTELLIGENCE.related(combo, peptides).length;
+  });
+  await expect(body.locator('.catalog-related-count')).toContainText(String(comboExpected));
+  await body.locator('.catalog-related-panel').scrollIntoViewIfNeeded();
+  if (isDesktop) {
+    await page.screenshot({ path: testInfo.outputPath('catalog-desktop-cjc-ipamorelin.png') });
+    await page.locator('#mPepCard button[data-close]').click();
+    await expect(page.locator('#mPepCard')).toBeHidden();
+    await page.locator('#catalogSearch').fill('Liraglutide');
+    const liraglutideCard = page.locator('.catalog-card').filter({
+      has: page.locator('.catalog-open-btn', { hasText: /^Liraglutide$/ })
+    });
+    await expect(liraglutideCard).toBeVisible();
+    await liraglutideCard.locator('.catalog-open-btn').click();
+    await expect(body.locator('h2')).toHaveText('Liraglutide');
+    await expect(body.locator('.catalog-related-panel')).toBeVisible();
+    await body.locator('.catalog-related-panel').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath('catalog-desktop-liraglutide-baseline.png') });
+  } else if (isIphone) {
+    await page.screenshot({ path: testInfo.outputPath('catalog-mobile-cjc-ipamorelin.png') });
+  }
 });
