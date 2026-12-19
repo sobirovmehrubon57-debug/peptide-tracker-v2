@@ -70,10 +70,17 @@
       return false;
     }
 
-    // Keep old keys as best-effort mirrors for older app builds and external tools.
+    // Keep old keys as mirrors when quota permits. If any mirror fails, remove all
+    // mirrors so a partially updated legacy set cannot be mistaken for authoritative data.
+    let mirrorFailed = false;
     for (const field of Object.keys(LEGACY_KEYS)) {
       try { storage.setItem(LEGACY_KEYS[field], JSON.stringify(data[field])); }
-      catch (error) { /* the committed snapshot remains authoritative */ }
+      catch (error) { mirrorFailed = true; }
+    }
+    if (mirrorFailed) {
+      for (const key of Object.values(LEGACY_KEYS)) {
+        try { storage.removeItem(key); } catch (error) { /* snapshot remains authoritative */ }
+      }
     }
     return true;
   }
