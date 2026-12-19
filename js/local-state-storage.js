@@ -19,8 +19,7 @@
 
   function isPlainObject(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-    const prototype = Object.getPrototypeOf(value);
-    return prototype === Object.prototype || prototype === null;
+    return Object.prototype.toString.call(value) === '[object Object]';
   }
 
   function readSnapshot(storage) {
@@ -81,7 +80,7 @@
 
   function hasStoredData(storage) {
     try {
-      if (storage.getItem(SNAPSHOT_KEY) !== null) return true;
+      if (readSnapshot(storage)) return true;
       return Object.values(LEGACY_KEYS).some(key => storage.getItem(key) !== null);
     } catch (error) {
       return false;
