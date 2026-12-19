@@ -20,6 +20,9 @@ function state(marker = "v1") {
     diary: [{ id: marker, date: "2026-12-19" }]
   };
 }
+function equalJson(actual, expected) {
+  assert.equal(JSON.stringify(actual), JSON.stringify(expected));
+}
 function memoryStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
   return {
@@ -34,11 +37,11 @@ test("writes one authoritative snapshot and keeps legacy keys readable", () => {
   const storage = memoryStorage();
   const data = state();
   assert.equal(storageApi.saveSnapshot(storage, data), true);
-  assert.equal(JSON.stringify(JSON.parse(storage.getItem(storageApi.SNAPSHOT_KEY)).data, data);
+  equalJson(JSON.parse(storage.getItem(storageApi.SNAPSHOT_KEY)).data, data);
   for (const field of KEYS) {
     const legacyKey = "pt_" + field;
-    assert.equal(JSON.stringify(JSON.parse(storage.getItem(legacyKey)), JSON.stringify(data[field]));
-    assert.equal(JSON.stringify(storageApi.load(storage, legacyKey, null), JSON.stringify(data[field]));
+    equalJson(JSON.parse(storage.getItem(legacyKey)), data[field]);
+    equalJson(storageApi.load(storage, legacyKey, null), data[field]);
   }
 });
 
@@ -48,7 +51,7 @@ test("loads an existing atomic snapshot ahead of partially updated legacy mirror
     [storageApi.SNAPSHOT_KEY]: JSON.stringify({ version: 1, data }),
     pt_peptides: JSON.stringify([{ id: "stale", name: "stale" }])
   });
-  assert.equal(JSON.stringify(storageApi.load(storage, "pt_peptides", []), data.peptides);
+  equalJson(storageApi.load(storage, "pt_peptides", []), data.peptides);
 });
 
 test("failed snapshot write leaves the previous committed state and legacy keys intact", () => {
@@ -63,8 +66,8 @@ test("failed snapshot write leaves the previous committed state and legacy keys 
     originalSet(key, value);
   };
   assert.equal(storageApi.saveSnapshot(storage, state("next")), false);
-  assert.equal(JSON.stringify(storageApi.load(storage, "pt_peptides", []), JSON.stringify(previous.peptides));
-  assert.equal(JSON.stringify(JSON.parse(storage.getItem("pt_peptides")), JSON.stringify(previous.peptides));
+  equalJson(storageApi.load(storage, "pt_peptides", []), previous.peptides);
+  equalJson(JSON.parse(storage.getItem("pt_peptides")), previous.peptides);
 });
 
 test("legacy-only installations remain readable and migrate on the next save", () => {
@@ -72,10 +75,10 @@ test("legacy-only installations remain readable and migrate on the next save", (
   const initial = {};
   for (const field of KEYS) initial["pt_" + field] = JSON.stringify(legacy[field]);
   const storage = memoryStorage(initial);
-  assert.equal(JSON.stringify(storageApi.load(storage, "pt_injections", []), JSON.stringify(legacy.injections));
+  equalJson(storageApi.load(storage, "pt_injections", []), legacy.injections);
   assert.equal(storage.getItem(storageApi.SNAPSHOT_KEY), null);
   assert.equal(storageApi.saveSnapshot(storage, legacy), true);
-  assert.equal(JSON.stringify(storageApi.load(storage, "pt_injections", []), JSON.stringify(legacy.injections));
+  equalJson(storageApi.load(storage, "pt_injections", []), legacy.injections);
 });
 
 test("best-effort legacy mirror failures do not invalidate a committed snapshot", () => {
@@ -87,7 +90,7 @@ test("best-effort legacy mirror failures do not invalidate a committed snapshot"
     originalSet(key, value);
   };
   assert.equal(storageApi.saveSnapshot(storage, data), true);
-  assert.equal(JSON.stringify(storageApi.load(storage, "pt_courses", []), data.courses);
+  equalJson(storageApi.load(storage, "pt_courses", []), data.courses);
 });
 
 test("rejects malformed snapshots and incomplete save payloads", () => {
@@ -95,8 +98,9 @@ test("rejects malformed snapshots and incomplete save payloads", () => {
     [storageApi.SNAPSHOT_KEY]: JSON.stringify({ version: 9, data: state() })
   });
   assert.equal(storageApi.readSnapshot(storage), null);
-  assert.equal(JSON.stringify(storageApi.load(storage, "pt_peptides", []), JSON.stringify([]));
+  equalJson(storageApi.load(storage, "pt_peptides", []), []);
   assert.equal(storageApi.saveSnapshot(storage, { peptides: [] }), false);
+  assert.equal(storageApi.hasStoredData(storage), false);
 });
 
 test("detects snapshot-only local data", () => {
