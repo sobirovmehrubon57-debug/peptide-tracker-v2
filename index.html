@@ -99,6 +99,11 @@
     <div class="screen-title" role="heading" aria-level="2">Общий каталог</div>
     <label style="margin-top:0" for="catalogSearch">Найдите соединение по названию, синониму, коду, мишени, составу или подклассу</label>
     <input id="catalogSearch" type="search" placeholder="Например: BPC-157, семаглутид, GHK-Cu" autocomplete="off" enterkeyhint="search">
+    <section class="catalog-intelligence-hero" aria-label="Molecular Intelligence overview">
+      <div class="catalog-intelligence-kicker"><span class="catalog-live-dot"></span> MOLECULAR INTELLIGENCE <span>SCIENTIFIC DATABASE</span></div>
+      <div class="catalog-intelligence-heading"><div><h2>Исследовательская карта веществ</h2><p>Научные данные, доказательность и связи между молекулами — в одном пространстве.</p></div><div class="catalog-hero-mark" aria-hidden="true">⌬</div></div>
+      <div id="catalogIntelligenceMetrics" class="catalog-intelligence-metrics" aria-live="polite"></div>
+    </section>
     <div class="catalog-category-shortcuts" id="catalogCategoryShortcuts" aria-label="Быстрый выбор категории"></div>
     <div class="catalog-quick-actions">
       <button type="button" class="btn" id="catalogFavoritesToggle" aria-pressed="false">☆ Только избранное</button>
@@ -160,6 +165,20 @@
         <option value="topical">Косметический ингредиент / наружная форма</option>
       </select>
       <button type="button" class="btn" id="catalogResetFilters">Сбросить фильтры</button>
+      </div>
+      <div class="catalog-advanced-filter-grid">
+        <label for="catalogEvidenceGrade">Уровень доказательств
+          <select id="catalogEvidenceGrade"><option value="all">Любой уровень</option><option value="high">Высокий</option><option value="moderate">Умеренный</option><option value="limited">Ограниченный</option><option value="preclinical">Доклинический</option><option value="insufficient">Недостаточно данных</option></select>
+        </label>
+        <label for="catalogHumanPk">Фармакокинетика у людей
+          <select id="catalogHumanPk"><option value="all">Любой статус</option><option value="yes">Есть подтверждённые данные</option><option value="no">Не установлена / нет</option></select>
+        </label>
+        <label for="catalogSources">Научные источники
+          <select id="catalogSources"><option value="all">Любое количество</option><option value="yes">Есть источники</option><option value="no">Источники не внесены</option></select>
+        </label>
+        <label for="catalogProfile">Полнота карточки
+          <select id="catalogProfile"><option value="all">Любая полнота</option><option value="complete">Заполнено от 70%</option><option value="incomplete">Нужно дополнить</option></select>
+        </label>
       </div>
     </details>
     <div class="muted small" id="catalogCount" aria-live="polite" style="margin:8px 2px"></div>
@@ -968,6 +987,7 @@
 <script src="./js/user-reported-time-data.js?v=20261129-half-life-reference-v1"></script>
 <script src="./js/device-inventory.js?v=20261129-half-life-reference-v1"></script>
 <script src="./js/catalog-enhancements.js?v=20261205-search-subclasses-v1"></script>
+<script src="./js/catalog-intelligence.js?v=20261219-molecular-intelligence-v1"></script>
 <script src="./js/compare.js?v=20261129-half-life-reference-v1"></script>
 <script src="./js/pk-model.js?v=20261129-absolute-pk-v2"></script>
 <script src="./js/journal-timeline.js?v=20261129-my-injections-v2"></script>
