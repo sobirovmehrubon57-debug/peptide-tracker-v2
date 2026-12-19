@@ -46,7 +46,12 @@
     items.forEach(candidate => {
       if (!candidate || candidate.id === item.id) return;
       const links = [];
-      if (sharedValues(item, candidate, 'componentIds').length) links.push({ type: 'component', label: 'Общий компонент', weight: 4 });
+      const itemContainsCandidate = Array.isArray(item.componentIds) && item.componentIds.includes(candidate.id);
+      const candidateContainsItem = Array.isArray(candidate.componentIds) && candidate.componentIds.includes(item.id);
+      const sharesComponent = sharedValues(item, candidate, 'componentIds').length > 0;
+      if (itemContainsCandidate) links.push({ type: 'component', label: 'Содержит компонент', weight: 4 });
+      else if (candidateContainsItem) links.push({ type: 'component', label: 'Входит в состав', weight: 4 });
+      else if (sharesComponent) links.push({ type: 'component', label: 'Общий компонент', weight: 4 });
       if (target && target === normalize(candidate.target)) links.push({ type: 'target', label: 'Общая мишень', weight: 3 });
       if (mechanism && mechanism === normalize(candidate.mechanism)) links.push({ type: 'mechanism', label: 'Общий механизм', weight: 2 });
       if (actionClass && actionClass === normalize(candidate.actionClass)) links.push({ type: 'class', label: 'Общий класс действия', weight: 1 });
