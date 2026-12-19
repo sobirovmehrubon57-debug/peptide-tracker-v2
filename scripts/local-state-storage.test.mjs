@@ -91,6 +91,9 @@ test("best-effort legacy mirror failures do not invalidate a committed snapshot"
   };
   assert.equal(storageApi.saveSnapshot(storage, data), true);
   equalJson(storageApi.load(storage, "pt_courses", []), data.courses);
+  for (const field of KEYS) {
+    assert.equal(storage.getItem("pt_" + field), null, "failed mirror batch is cleaned up");
+  }
 });
 
 test("rejects malformed snapshots and incomplete save payloads", () => {
