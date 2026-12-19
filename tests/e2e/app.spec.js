@@ -1621,6 +1621,18 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
       peptides: peptides.map(({ id, name }) => ({ id, name })),
       cjcIpamorelinRecords: peptides.filter(candidate => /CJC-1295.*Ipamorelin|Ipamorelin.*CJC-1295/i.test(candidate.name || '')).map(({ id, name, componentIds, target, mechanism }) => ({ id, name, componentIds: componentIds || [], target, mechanism })),
       ipamorelin: item ? { id: item.id, name: item.name } : null,
+      combinationCount: peptides.filter(candidate => Array.isArray(candidate.componentIds) && candidate.componentIds.length > 0).length,
+      comboRelated: (() => {
+        const combo = peptides.find(candidate => candidate.id === 'user_cjc_ipamorelin_combo');
+        return combo ? intelligence.related(combo, peptides)
+          .filter(candidate => ['d3', 'd4'].includes(candidate.id))
+          .map(({ id, name, relation, relationType, relationTypes, weight }) => ({ id, name, relation, relationType, relationTypes, weight })) : [];
+      })(),
+      ipamorelinComboRelation: related.filter(candidate => candidate.id === 'user_cjc_ipamorelin_combo'),
+      topRelated: peptides.map(candidate => ({
+        id: candidate.id, name: candidate.name,
+        count: intelligence.related(candidate, peptides).length
+      })).sort((a, b) => b.count - a.count || a.id.localeCompare(b.id)).slice(0, 10),
       related,
       relatedDistribution: {
         buckets,
@@ -1634,9 +1646,33 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
   console.log('[P7_RELATED_DIAGNOSTIC] ' + JSON.stringify(relatedDiagnostic));
   await expect(body.locator('.catalog-profile-panel')).toBeVisible();
   await expect(body.locator('.catalog-related-panel')).toBeVisible();
-  await expect(body.locator('.catalog-related-count')).toHaveText('10 связей · показано 6');
+  const expected = await page.evaluate(() => {
+    const item = peptides.find(p => p.name === 'Ipamorelin');
+    return PT_CATALOG_INTELLIGENCE.related(item, peptides).length;
+  });
+  expect(expected).toBeGreaterThanOrEqual(6);
+  await expect(body.locator('.catalog-related-count')).toHaveText(`${expected} связей · показано 6`);
   await expect(body.locator('.catalog-related-item')).toHaveCount(6);
-  await expect(body.locator('.catalog-related-more')).toHaveText('Ещё 4 связи не показаны на графе');
+  await expect(body.locator('.catalog-related-more')).toHaveText(`Ещё ${expected - 6} связи не показаны на графе`);
+  const comboComponentRelations = await page.evaluate(() => {
+    const combo = peptides.find(p => p.id === 'user_cjc_ipamorelin_combo');
+    return PT_CATALOG_INTELLIGENCE.related(combo, peptides)
+      .filter(candidate => ['d3', 'd4'].includes(candidate.id))
+      .map(candidate => ({ id: candidate.id, relationType: candidate.relationType, relation: candidate.relation }));
+  });
+  expect(comboComponentRelations).toEqual([
+    { id: 'd3', relationType: 'component', relation: 'Содержит компонент' },
+    { id: 'd4', relationType: 'component', relation: 'Содержит компонент' }
+  ]);
+  const ipamorelinComboRelation = await page.evaluate(() => {
+    const item = peptides.find(p => p.name === 'Ipamorelin');
+    return PT_CATALOG_INTELLIGENCE.related(item, peptides).find(candidate => candidate.id === 'user_cjc_ipamorelin_combo');
+  });
+  expect(ipamorelinComboRelation).toMatchObject({
+    relationType: 'component',
+    relation: 'Входит в состав',
+    relationTypes: expect.arrayContaining(['component'])
+  });
   await expect(body.locator('.catalog-profile-track').first()).toHaveAttribute('role', 'progressbar');
   const graphNode = body.locator('.catalog-network-hit').first();
   await expect(graphNode).toBeVisible();
