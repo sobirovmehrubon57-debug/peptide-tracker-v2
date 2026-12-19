@@ -368,3 +368,173 @@ test("D: stale HTTP PUT returns 409 and leaves reminder queue unchanged", async 
     await mf.dispose();
   }
 });
+
+
+test("E: concurrent devices with the same base revision produce one winner and one conflict", async () => {
+  const { mf, db } = await setup();
+  try {
+    const initData = await signedInitData();
+    const candidates = [payload("concurrent-device-a"), payload("concurrent-device-b")];
+    const responses = await Promise.all(candidates.map(candidate =>
+      dispatchFetchWithTimeout(mf, "https://example.workers.dev/api/v1/sync", {
+        method: "PUT",
+        headers: {
+          Authorization: "tma " + initData,
+          "Content-Type": "application/json",
+          Origin: APP_ORIGIN
+        },
+        body: JSON.stringify({ revision: 0, payload: candidate })
+      }, "Concurrent device PUT")
+    ));
+
+    assert.deepEqual(responses.map(response => response.status).sort(), [200, 409]);
+    const conflict = await responses.find(response => response.status === 409).json();
+    assert.equal(conflict.error, "revision_conflict");
+    assert.equal(conflict.revision, 1);
+
+    const accepted = await responses.find(response => response.status === 200).json();
+    assert.equal(accepted.revision, 1);
+    const snapshot = await dispatchFetchWithTimeout(mf, "https://example.workers.dev/api/v1/sync", {
+      headers: { Authorization: "tma " + initData, Origin: APP_ORIGIN }
+    }, "Concurrent device GET");
+    const stored = await snapshot.json();
+    assert.equal(stored.revision, 1);
+    const winnerId = stored.payload.injections[0].id;
+    assert.ok(candidates.some(candidate => candidate.injections[0].id === winnerId));
+    assert.deepEqual(await readQueue(db), [
+      { injection_id: winnerId, status: "pending", attempts: 0 }
+    ]);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("F: a committed PUT with a lost response is not applied twice on retry", async () => {
+  const { mf, db } = await setup();
+  try {
+    const initData = await signedInitData();
+    const candidate = payload("lost-response-reminder");
+    const request = {
+      method: "PUT",
+      headers: {
+        Authorization: "tma " + initData,
+        "Content-Type": "application/json",
+        Origin: APP_ORIGIN
+      },
+      body: JSON.stringify({ revision: 0, payload: candidate })
+    };
+
+    // The server commits, but the client discards the response as if the network dropped it.
+    await dispatchFetchWithTimeout(mf, "https://example.workers.dev/api/v1/sync", request, "Lost response initial PUT");
+    const retry = await dispatchFetchWithTimeout(mf, "https://example.workers.dev/api/v1/sync", request, "Lost response retry");
+    assert.equal(retry.status, 409);
+    assert.deepEqual(await retry.json(), { error: "revision_conflict", revision: 1 });
+
+    const read = await dispatchFetchWithTimeout(mf, "https://example.workers.dev/api/v1/sync", {
+      headers: { Authorization: "tma " + initData, Origin: APP_ORIGIN }
+    }, "Lost response reconciliation GET");
+    const stored = await read.json();
+    assert.equal(stored.revision, 1);
+    assert.equal(stored.payload.injections[0].id, "lost-response-reminder");
+    assert.deepEqual(await readQueue(db), [
+      { injection_id: "lost-response-reminder", status: "pending", attempts: 0 }
+    ]);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("G: tombstones reject stale client writes and keep deleted data deleted", async () => {
+  const { mf, db } = await setup();
+  try {
+    const initData = await signedInitData();
+    await seedState(db, payload("before-delete"), 1);
+    await seedQueueRow(db, "before-delete");
+
+    const deletion = await dispatchFetchWithTimeout(mf, "https://example.workers.dev/api/v1/sync", {
+      method: "DELETE",
+      headers: { Authorization: "tma " + initData, Origin: APP_ORIGIN }
+    }, "Tombstone DELETE");
+    assert.equal(deletion.status, 200);
+    assert.equal((await deletion.json()).revision, 2);
+    assert.deepEqual(await readQueue(db), []);
+
+    const staleWrite = await dispatchFetchWithTimeout(mf, "https://example.workers.dev/api/v1/sync", {
+      method: "PUT",
+      headers: {
+        Authorization: "tma " + initData,
+        "Content-Type": "application/json",
+        Origin: APP_ORIGIN
+      },
+      body: JSON.stringify({ revision: 1, payload: payload("stale-resurrection") })
+    }, "Stale post-delete PUT");
+    assert.equal(staleWrite.status, 409);
+    assert.equal((await staleWrite.json()).revision, 2);
+
+    const repeatedDelete = await dispatchFetchWithTimeout(mf, "https://example.workers.dev/api/v1/sync", {
+      method: "DELETE",
+      headers: { Authorization: "tma " + initData, Origin: APP_ORIGIN }
+    }, "Idempotent tombstone DELETE");
+    assert.equal(repeatedDelete.status, 200);
+    assert.equal((await repeatedDelete.json()).revision, 2);
+
+    const read = await dispatchFetchWithTimeout(mf, "https://example.workers.dev/api/v1/sync", {
+      headers: { Authorization: "tma " + initData, Origin: APP_ORIGIN }
+    }, "Tombstone verification GET");
+    const tombstone = await read.json();
+    assert.equal(tombstone.payload, null);
+    assert.equal(tombstone.revision, 2);
+    assert.equal(tombstone.deleted, true);
+    assert.deepEqual(await readQueue(db), []);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("H: deterministic fault sequence preserves revision, payload, and reminder invariants", async () => {
+  const { mf, db } = await setup();
+  try {
+    const initData = await signedInitData();
+    let revision = 0;
+    let acceptedId = null;
+    let seed = 0x5eed1234;
+
+    for (let step = 0; step < 32; step += 1) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const stale = revision > 0 && seed % 4 === 0;
+      const expectedRevision = stale ? revision - 1 : revision;
+      const candidate = payload("fault-sequence-" + step);
+      const response = await dispatchFetchWithTimeout(mf, "https://example.workers.dev/api/v1/sync", {
+        method: "PUT",
+        headers: {
+          Authorization: "tma " + initData,
+          "Content-Type": "application/json",
+          Origin: APP_ORIGIN
+        },
+        body: JSON.stringify({ revision: expectedRevision, payload: candidate })
+      }, "Deterministic fault sequence PUT " + step);
+
+      if (stale) {
+        assert.equal(response.status, 409, "stale write at step " + step);
+        assert.equal((await response.json()).revision, revision);
+      } else {
+        assert.equal(response.status, 200, "current write at step " + step);
+        revision += 1;
+        acceptedId = candidate.injections[0].id;
+        assert.equal((await response.json()).revision, revision);
+      }
+
+      const read = await dispatchFetchWithTimeout(mf, "https://example.workers.dev/api/v1/sync", {
+        headers: { Authorization: "tma " + initData, Origin: APP_ORIGIN }
+      }, "Deterministic fault sequence GET " + step);
+      const stored = await read.json();
+      assert.equal(stored.revision, revision);
+      assert.equal(stored.payload.injections[0].id, acceptedId);
+      assert.deepEqual(await readQueue(db), [
+        { injection_id: acceptedId, status: "pending", attempts: 0 }
+      ]);
+    }
+  } finally {
+    await mf.dispose();
+  }
+});
