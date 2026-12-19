@@ -39,6 +39,8 @@ jobs:
           node --test scripts/report-pdf.test.mjs
       - name: Test atomic local state storage and quota failures
         run: npm run test:local-storage
+      - name: Test strict v4 sync payload contract
+        run: npm run test:payload
       - name: Test Worker sync CAS and reminder queue isolation with Miniflare D1
         run: npm run test:sync-cas
       - name: Test Telegram handoff tickets and web session lifecycle
