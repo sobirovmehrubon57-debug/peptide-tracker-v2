@@ -2135,14 +2135,20 @@ function catalogRelatedMarkup(item){
   }
   const positions=[[90,22],[157,61],[135,126],[45,126],[23,61],[90,154]];
   const nodes=related.slice(0,6);
-  const links=nodes.map((node,index)=>'<line data-related-id="'+esc(node.id)+'" x1="90" y1="87" x2="'+positions[index][0]+'" y2="'+positions[index][1]+'" class="catalog-network-edge"></line>').join('');
-  const circles=nodes.map((node,index)=>'<g data-related-id="'+esc(node.id)+'"><circle cx="'+positions[index][0]+'" cy="'+positions[index][1]+'" r="13" class="catalog-network-node"></circle><text x="'+positions[index][0]+'" y="'+(positions[index][1]+3)+'" class="catalog-network-index">'+(index+1)+'</text></g>').join('');
+  const links=nodes.map((node,index)=>'<line data-link-to="'+esc(node.id)+'" x1="90" y1="87" x2="'+positions[index][0]+'" y2="'+positions[index][1]+'" class="catalog-network-edge"></line>').join('');
+  const circles=nodes.map((node,index)=>'<g class="catalog-network-hit" data-related-id="'+esc(node.id)+'" role="button" tabindex="0" aria-label="Открыть карточку '+esc(node.name)+'"><circle cx="'+positions[index][0]+'" cy="'+positions[index][1]+'" r="13" class="catalog-network-node"></circle><text x="'+positions[index][0]+'" y="'+(positions[index][1]+3)+'" class="catalog-network-index">'+(index+1)+'</text></g>').join('');
   const labels=nodes.map((node,index)=>'<button type="button" class="catalog-related-item" data-related-id="'+esc(node.id)+'"><span class="catalog-related-index">'+(index+1)+'</span><span class="catalog-related-name">'+esc(node.name)+'</span><span class="catalog-related-type">'+esc(node.relation)+'</span><span class="catalog-related-open">↗</span></button>').join('');
   return '<section class="catalog-related-panel"><div class="catalog-panel-heading"><div><span class="catalog-section-eyebrow">MOLECULAR NETWORK</span><h3>Связанные молекулы</h3></div><span class="catalog-related-count">'+nodes.length+' связей</span></div><div class="catalog-network-layout"><svg class="catalog-network-svg" viewBox="0 0 180 176" role="img" aria-label="Схема связей вещества с другими молекулами">'+links+'<circle cx="90" cy="87" r="24" class="catalog-network-core"></circle><text x="90" y="91" class="catalog-network-core-label">PT</text>'+circles+'</svg><div class="catalog-related-list">'+labels+'</div></div><p class="muted small">Связи основаны на совпадении явно указанных мишеней, механизмов, классов действия или компонентных идентификаторов. Это не утверждение о взаимозаменяемости.</p></section>';
 }
 function bindCatalogRelatedButtons(){
-  document.querySelectorAll('#pepCardBody button[data-related-id]').forEach(button=>{
-    button.onclick=()=>openPepCard(button.dataset.relatedId,button);
+  document.querySelectorAll('#pepCardBody [data-related-id]').forEach(node=>{
+    const activate=()=>openPepCard(node.dataset.relatedId,node);
+    node.onclick=activate;
+    if(node.tagName.toLowerCase()!=='button'){
+      node.onkeydown=event=>{
+        if(event.key==='Enter'||event.key===' '){event.preventDefault();activate();}
+      };
+    }
   });
 }
 function renderCatalogRecent(){
