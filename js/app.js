@@ -264,7 +264,7 @@ function saveAll(){
   if (!persistLocalState()) {
     toast('Не удалось сохранить изменения на устройстве. Облачная отправка отменена; освободите место в хранилище и повторите действие.');
     renderSyncDiagnostics();
-    return false;
+    throw new Error('local_storage_write_failed');
   }
   cloudSync();
   return true;
