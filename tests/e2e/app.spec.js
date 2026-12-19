@@ -1589,13 +1589,22 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
   await expect(body.locator('.catalog-profile-track').first()).toHaveAttribute('role', 'progressbar');
   const graphNode = body.locator('.catalog-network-hit').first();
   await expect(graphNode).toBeVisible();
-  const graphEdge = body.locator('.catalog-network-edge').first();
-  await expect(graphEdge).toHaveAttribute('data-relation-type', /^(target|mechanism|class|component)$/);
-  await expect(body.locator('.catalog-network-legend-item')).toHaveCount(4);
-  await expect(body.locator('.catalog-network-legend')).toContainText('Общая мишень');
-  await expect(body.locator('.catalog-network-legend')).toContainText('Общий механизм');
-  await expect(body.locator('.catalog-network-legend')).toContainText('Общий класс');
-  await expect(body.locator('.catalog-network-legend')).toContainText('Общий компонент');
+  const graphEdges = body.locator('.catalog-network-edge');
+  await expect(graphEdges.first()).toHaveAttribute('data-relation-type', /^(target|mechanism|class|component)$/);
+  const activeTypes = await graphEdges.evaluateAll(edges => [...new Set(
+    edges.map(edge => edge.getAttribute('data-relation-type')).filter(Boolean)
+  )]);
+  const legendItems = body.locator('.catalog-network-legend-item');
+  await expect(legendItems).toHaveCount(activeTypes.length);
+
+  for (const type of activeTypes) {
+    await expect(body.locator('.catalog-network-legend-swatch[data-relation-type="' + type + '"]')).toBeVisible();
+  }
+
+  const knownTypes = ['target', 'mechanism', 'class', 'component'];
+  for (const type of knownTypes.filter(type => !activeTypes.includes(type))) {
+    await expect(body.locator('.catalog-network-legend-item .catalog-network-legend-swatch[data-relation-type="' + type + '"]')).toHaveCount(0);
+  }
   await graphNode.click();
   await expect(body.locator('h2')).not.toHaveText('Ipamorelin');
 });
