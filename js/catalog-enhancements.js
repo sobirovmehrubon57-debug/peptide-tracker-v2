@@ -95,7 +95,21 @@
       item && item.actionClassLabel,
       item && item.componentIds,
       item && item.compositionNote,
-      item && item.catalogNote
+      item && item.catalogNote,
+      item && item.chemicalName,
+      item && item.molecularFormula,
+      item && item.molecularWeight,
+      item && item.casNumber,
+      item && item.inchikey,
+      item && item.smiles,
+      item && item.canonicalSmiles,
+      item && item.developmentCode,
+      item && item.subclass,
+      item && item.subclasses,
+      item && item.family,
+      item && item.moleculeFamily,
+      item && item.relatedNames,
+      item && item.mechanismClass
     ].flat().filter(Boolean).join(' ');
     const normalized = normalize(searchable);
     const words = normalized.split(' ');
