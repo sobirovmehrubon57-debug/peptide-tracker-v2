@@ -1582,8 +1582,11 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
   await page.locator('#catalogEvidenceGrade').selectOption('all');
 
   await page.locator('#catalogSearch').fill('Ipamorelin');
-  await page.locator('.catalog-open-btn').first().click();
+  const ipamorelinCard = page.locator('.catalog-card').filter({ has: page.locator('.catalog-open-btn', { hasText: 'Ipamorelin' }) });
+  await expect(ipamorelinCard).toBeVisible();
+  await ipamorelinCard.locator('.catalog-open-btn').click();
   const body = page.locator('#pepCardBody');
+  await expect(body.locator('h2')).toHaveText('Ipamorelin');
   await expect(body.locator('.catalog-profile-panel')).toBeVisible();
   await expect(body.locator('.catalog-related-panel')).toBeVisible();
   await expect(body.locator('.catalog-related-count')).toHaveText('10 связей · показано 6');
