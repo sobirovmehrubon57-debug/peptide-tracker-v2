@@ -49,6 +49,12 @@ jobs:
           fi
       - name: Run browser tests
         run: npx playwright test --project=${{ matrix.project }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces-${{ matrix.project }}
+          path: test-results/**/trace.zip
+          retention-days: 7
       - name: Upload syringe mobile visual snapshots
         if: always()
         uses: actions/upload-artifact@v4
