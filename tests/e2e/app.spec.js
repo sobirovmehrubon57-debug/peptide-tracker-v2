@@ -1653,7 +1653,16 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
   expect(expected).toBeGreaterThanOrEqual(6);
   await expect(body.locator('.catalog-related-count')).toHaveText(`${expected} связей · показано 6`);
   await expect(body.locator('.catalog-related-item')).toHaveCount(6);
-  await expect(body.locator('.catalog-related-more')).toHaveText(`Ещё ${expected - 6} связи не показаны на графе`);
+  const hiddenCount = expected - 6;
+  const mod100 = hiddenCount % 100;
+  const mod10 = hiddenCount % 10;
+  const hiddenCountWord = mod100 >= 11 && mod100 <= 14 ? 'связей'
+    : mod10 === 1 ? 'связь'
+      : mod10 >= 2 && mod10 <= 4 ? 'связи' : 'связей';
+  const hiddenCountSuffix = hiddenCount === 1 ? 'не показана' : 'не показаны';
+  await expect(body.locator('.catalog-related-more')).toHaveText(
+    `Ещё ${hiddenCount} ${hiddenCountWord} ${hiddenCountSuffix} на графе`
+  );
   const comboComponentRelations = await page.evaluate(() => {
     const combo = peptides.find(p => p.id === 'user_cjc_ipamorelin_combo');
     return PT_CATALOG_INTELLIGENCE.related(combo, peptides)
