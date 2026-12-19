@@ -1587,6 +1587,18 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
   await ipamorelinCard.locator('.catalog-open-btn').click();
   const body = page.locator('#pepCardBody');
   await expect(body.locator('h2')).toHaveText('Ipamorelin');
+  const relatedDiagnostic = await page.evaluate(() => {
+    const item = peptides.find(candidate => candidate && candidate.name === 'Ipamorelin');
+    const related = window.PT_CATALOG_INTELLIGENCE.related(item, peptides);
+    return {
+      peptideCount: peptides.length,
+      peptides: peptides.map(({ id, name }) => ({ id, name })),
+      cjcIpamorelinRecords: peptides.filter(candidate => /CJC-1295.*Ipamorelin|Ipamorelin.*CJC-1295/i.test(candidate.name || '')).map(({ id, name }) => ({ id, name })),
+      ipamorelin: item ? { id: item.id, name: item.name } : null,
+      related
+    };
+  });
+  console.log('[P7_RELATED_DIAGNOSTIC] ' + JSON.stringify(relatedDiagnostic));
   await expect(body.locator('.catalog-profile-panel')).toBeVisible();
   await expect(body.locator('.catalog-related-panel')).toBeVisible();
   await expect(body.locator('.catalog-related-count')).toHaveText('10 связей · показано 6');
