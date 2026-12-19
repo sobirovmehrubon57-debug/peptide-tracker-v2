@@ -3126,7 +3126,19 @@ nav svg {
 #screen-peptides .catalog-profile-missing {color:color-mix(in srgb,var(--catalog-cyan) 70%,var(--text));}
 #screen-peptides .catalog-network-layout {display:grid;grid-template-columns:180px minmax(0,1fr);align-items:center;gap:10px;}
 #screen-peptides .catalog-network-svg {display:block;width:100%;max-width:180px;overflow:visible;}
-#screen-peptides .catalog-network-edge {stroke:rgba(139,92,246,.55);stroke-width:1.4;stroke-dasharray:3 3;}
+#screen-peptides .catalog-network-edge {fill:none;stroke:rgba(139,92,246,.68);stroke-linecap:round;}
+#screen-peptides .catalog-network-edge[data-relation-type="target"] {stroke:var(--catalog-violet);stroke-width:2;stroke-dasharray:none;opacity:1;}
+#screen-peptides .catalog-network-edge[data-relation-type="mechanism"] {stroke:var(--catalog-cyan);stroke-width:1.5;stroke-dasharray:6 3;opacity:.9;}
+#screen-peptides .catalog-network-edge[data-relation-type="class"] {stroke:rgba(139,92,246,.8);stroke-width:1;stroke-dasharray:2 3;opacity:.5;}
+#screen-peptides .catalog-network-edge[data-relation-type="component"] {stroke:var(--catalog-cyan);stroke-width:2.5;stroke-dasharray:none;opacity:1;}
+#screen-peptides .catalog-network-legend {display:grid;gap:6px;margin:10px 0 0 190px;}
+#screen-peptides .catalog-network-legend-item {display:flex;align-items:center;gap:9px;color:var(--muted);font-size:9px;line-height:1.35;}
+#screen-peptides .catalog-network-legend-swatch {display:block;flex:0 0 28px;width:28px;height:0;border-top:2px solid var(--catalog-violet);}
+#screen-peptides .catalog-network-legend-swatch[data-relation-type="target"] {border-top:2px solid var(--catalog-violet);}
+#screen-peptides .catalog-network-legend-swatch[data-relation-type="mechanism"] {border-top:1.5px dashed var(--catalog-cyan);}
+#screen-peptides .catalog-network-legend-swatch[data-relation-type="class"] {border-top:1px dotted var(--catalog-violet);opacity:.55;}
+#screen-peptides .catalog-network-legend-swatch[data-relation-type="component"] {border-top:2.5px solid var(--catalog-cyan);}
+
 #screen-peptides .catalog-network-node {fill:#22213b;stroke:var(--catalog-cyan);stroke-width:1.5;}
 #screen-peptides .catalog-network-hit {cursor:pointer;outline:none;}
 #screen-peptides .catalog-network-hit:focus-visible .catalog-network-node {stroke-width:3;filter:drop-shadow(0 0 5px rgba(55,214,208,.75));}
@@ -3148,6 +3160,7 @@ nav svg {
   #screen-peptides .catalog-metric strong {font-size:18px;}
   #screen-peptides .catalog-network-layout {grid-template-columns:112px minmax(0,1fr);gap:8px;}
   #screen-peptides .catalog-network-svg {max-width:112px;}
+  #screen-peptides .catalog-network-legend {margin-left:120px;}
   #screen-peptides .catalog-related-item {grid-template-columns:21px minmax(0,1fr) auto;gap:5px;padding-inline:6px;}
 }
 @media (max-width:360px) {
@@ -3155,4 +3168,5 @@ nav svg {
   #screen-peptides .catalog-advanced-filter-grid {grid-template-columns:minmax(0,1fr);}
   #screen-peptides .catalog-network-layout {grid-template-columns:minmax(0,1fr);}
   #screen-peptides .catalog-network-svg {width:150px;max-width:150px;margin:0 auto;}
+  #screen-peptides .catalog-network-legend {margin-left:0;}
 }
