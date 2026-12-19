@@ -1568,3 +1568,23 @@ test('injection picker favorites and recent filters return the expected compound
   await expect(results.locator('.pep-search-result')).toHaveCount(1);
   await expect(results.locator('.pep-search-result-name')).toHaveText(chosenName);
 });
+
+
+test('Molecular Intelligence dashboard, advanced filters and scientific profile render', async ({ page }) => {
+  const metrics = page.locator('#catalogIntelligenceMetrics .catalog-metric');
+  await expect(metrics).toHaveCount(4);
+  await expect(page.locator('.catalog-intelligence-hero')).toBeVisible();
+
+  const filters = page.locator('#catalogFilterDetails');
+  await filters.evaluate(element => { element.open = true; });
+  await page.locator('#catalogEvidenceGrade').selectOption('preclinical');
+  await expect(page.locator('#catalogCount')).toContainText('Найдено:');
+  await page.locator('#catalogEvidenceGrade').selectOption('all');
+
+  await page.locator('#catalogSearch').fill('BPC-157');
+  await page.locator('.catalog-open-btn').first().click();
+  const body = page.locator('#pepCardBody');
+  await expect(body.locator('.catalog-profile-panel')).toBeVisible();
+  await expect(body.locator('.catalog-related-panel')).toBeVisible();
+  await expect(body.locator('.catalog-profile-track').first()).toHaveAttribute('role', 'progressbar');
+});
