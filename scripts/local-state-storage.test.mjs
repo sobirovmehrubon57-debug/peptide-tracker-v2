@@ -34,11 +34,11 @@ test("writes one authoritative snapshot and keeps legacy keys readable", () => {
   const storage = memoryStorage();
   const data = state();
   assert.equal(storageApi.saveSnapshot(storage, data), true);
-  assert.deepEqual(JSON.parse(storage.getItem(storageApi.SNAPSHOT_KEY)).data, data);
+  assert.equal(JSON.stringify(JSON.parse(storage.getItem(storageApi.SNAPSHOT_KEY)).data, data);
   for (const field of KEYS) {
     const legacyKey = "pt_" + field;
-    assert.deepEqual(JSON.parse(storage.getItem(legacyKey)), data[field]);
-    assert.deepEqual(storageApi.load(storage, legacyKey, null), data[field]);
+    assert.equal(JSON.stringify(JSON.parse(storage.getItem(legacyKey)), JSON.stringify(data[field]));
+    assert.equal(JSON.stringify(storageApi.load(storage, legacyKey, null), JSON.stringify(data[field]));
   }
 });
 
@@ -48,7 +48,7 @@ test("loads an existing atomic snapshot ahead of partially updated legacy mirror
     [storageApi.SNAPSHOT_KEY]: JSON.stringify({ version: 1, data }),
     pt_peptides: JSON.stringify([{ id: "stale", name: "stale" }])
   });
-  assert.deepEqual(storageApi.load(storage, "pt_peptides", []), data.peptides);
+  assert.equal(JSON.stringify(storageApi.load(storage, "pt_peptides", []), data.peptides);
 });
 
 test("failed snapshot write leaves the previous committed state and legacy keys intact", () => {
@@ -63,8 +63,8 @@ test("failed snapshot write leaves the previous committed state and legacy keys 
     originalSet(key, value);
   };
   assert.equal(storageApi.saveSnapshot(storage, state("next")), false);
-  assert.deepEqual(storageApi.load(storage, "pt_peptides", []), previous.peptides);
-  assert.deepEqual(JSON.parse(storage.getItem("pt_peptides")), previous.peptides);
+  assert.equal(JSON.stringify(storageApi.load(storage, "pt_peptides", []), JSON.stringify(previous.peptides));
+  assert.equal(JSON.stringify(JSON.parse(storage.getItem("pt_peptides")), JSON.stringify(previous.peptides));
 });
 
 test("legacy-only installations remain readable and migrate on the next save", () => {
@@ -72,10 +72,10 @@ test("legacy-only installations remain readable and migrate on the next save", (
   const initial = {};
   for (const field of KEYS) initial["pt_" + field] = JSON.stringify(legacy[field]);
   const storage = memoryStorage(initial);
-  assert.deepEqual(storageApi.load(storage, "pt_injections", []), legacy.injections);
+  assert.equal(JSON.stringify(storageApi.load(storage, "pt_injections", []), JSON.stringify(legacy.injections));
   assert.equal(storage.getItem(storageApi.SNAPSHOT_KEY), null);
   assert.equal(storageApi.saveSnapshot(storage, legacy), true);
-  assert.deepEqual(storageApi.load(storage, "pt_injections", []), legacy.injections);
+  assert.equal(JSON.stringify(storageApi.load(storage, "pt_injections", []), JSON.stringify(legacy.injections));
 });
 
 test("best-effort legacy mirror failures do not invalidate a committed snapshot", () => {
@@ -87,7 +87,7 @@ test("best-effort legacy mirror failures do not invalidate a committed snapshot"
     originalSet(key, value);
   };
   assert.equal(storageApi.saveSnapshot(storage, data), true);
-  assert.deepEqual(storageApi.load(storage, "pt_courses", []), data.courses);
+  assert.equal(JSON.stringify(storageApi.load(storage, "pt_courses", []), data.courses);
 });
 
 test("rejects malformed snapshots and incomplete save payloads", () => {
@@ -95,7 +95,7 @@ test("rejects malformed snapshots and incomplete save payloads", () => {
     [storageApi.SNAPSHOT_KEY]: JSON.stringify({ version: 9, data: state() })
   });
   assert.equal(storageApi.readSnapshot(storage), null);
-  assert.deepEqual(storageApi.load(storage, "pt_peptides", []), []);
+  assert.equal(JSON.stringify(storageApi.load(storage, "pt_peptides", []), JSON.stringify([]));
   assert.equal(storageApi.saveSnapshot(storage, { peptides: [] }), false);
 });
 
