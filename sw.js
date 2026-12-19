@@ -20,6 +20,7 @@ const STATIC_ASSETS = [
   APP_BASE + 'js/user-reported-time-data.js',
   APP_BASE + 'js/device-inventory.js',
   APP_BASE + 'js/catalog-enhancements.js',
+  APP_BASE + 'js/catalog-intelligence.js',
   APP_BASE + 'js/compare.js',
   APP_BASE + 'js/pk-model.js',
   APP_BASE + 'js/journal-timeline.js',
