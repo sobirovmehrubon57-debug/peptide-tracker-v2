@@ -4012,7 +4012,9 @@ function cloudRestore(auto){
           };
           if (auto) go(); else askConfirm('Восстановить из облака?', 'Текущие данные будут перезаписаны.', go, () => resolve(false));
         } catch(err) {
-          toast('Не удалось прочитать облако Telegram');
+          if (!err || err.message !== 'local_storage_write_failed') {
+            toast('Не удалось прочитать облако Telegram');
+          }
           resolve(false);
         }
       });
