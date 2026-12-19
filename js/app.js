@@ -246,22 +246,22 @@ if (userName) document.getElementById('greeting').textContent = 'Привет, '
 /* ================= Хранилище ================= */
 const LS = { p:'pt_peptides', i:'pt_injections', s:'pt_settings', v:'pt_vials', c:'pt_courses', t:'pt_templates', d:'pt_diary' };
 function load(key, def){
-  try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? def : v; }
-  catch(e){ return def; }
+  return LocalStateStorage.load(localStorage, key, def);
 }
 let peptides, injections, settings, vials = [], courses = [], templates = [], diary = []; // заполняются в разделе «Запуск» после DEFAULT_PEPTIDES
 function persistLocalState(){
-  localStorage.setItem(LS.p, JSON.stringify(peptides));
-  localStorage.setItem(LS.i, JSON.stringify(injections));
-  localStorage.setItem(LS.s, JSON.stringify(settings));
-  localStorage.setItem(LS.v, JSON.stringify(vials));
-  localStorage.setItem(LS.c, JSON.stringify(courses));
-  localStorage.setItem(LS.t, JSON.stringify(templates));
-  localStorage.setItem(LS.d, JSON.stringify(diary));
+  return LocalStateStorage.saveSnapshot(localStorage, {
+    peptides, injections, settings, vials, courses, templates, diary
+  });
 }
 function saveAll(){
-  persistLocalState();
+  if (!persistLocalState()) {
+    toast('Не удалось сохранить изменения на устройстве. Облачная отправка отменена; освободите место в хранилище и повторите действие.');
+    renderSyncDiagnostics();
+    return false;
+  }
   cloudSync();
+  return true;
 }
 
 /* ================= Просрочка и баннер ================= */
@@ -3475,9 +3475,7 @@ function buildSyncPayload(){
       peptideName: pepName(injection.peptideId)
     });
   });
-  if (reminderMetadataAdded) {
-    try { localStorage.setItem(LS.i, JSON.stringify(injections)); } catch(error) {}
-  }
+  if (reminderMetadataAdded) persistLocalState();
   return {
     v: 4,
     peptides: peptides.filter(p => p.isCustom),
@@ -3505,7 +3503,7 @@ async function hashSyncPayload(payload){
   return Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 function hasStoredAppData(){
-  return [LS.p, LS.i, LS.s, LS.v, LS.c, LS.t, LS.d].some(key => localStorage.getItem(key) !== null);
+  return LocalStateStorage.hasStoredData(localStorage);
 }
 function readSyncTimestamp(key){
   try { return localStorage.getItem(key); } catch(error) { return null; }
@@ -5789,7 +5787,7 @@ openCompoundDeepLink();
 checkReminders();
 trackAnalyticsEvent('app_open');
 trackAnalyticsEvent('screen_today');
-const initialTelegramRestore = isTG && !localStorage.getItem(LS.i) ? cloudRestore(true) : Promise.resolve(false);
+const initialTelegramRestore = isTG && !hasStoredAppData() ? cloudRestore(true) : Promise.resolve(false);
 initialTelegramRestore.then(() => initializeServerSync()).then(() => { renderBadge(); return probeAdminAccess(); });
 $('#btnCloudRestore').onclick = () => cloudRestore(false);
 $('#btnSyncRetry').onclick = retrySyncNow;
