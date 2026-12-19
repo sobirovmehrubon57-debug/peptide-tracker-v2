@@ -53,7 +53,8 @@
       if (!links.length) return;
       links.sort((a, b) => b.weight - a.weight);
       result.push({ id: candidate.id, name: candidate.name || candidate.id, relation: links[0].label,
-        relationType: links[0].type, shared: links.map(link => link.label), weight: links[0].weight });
+        relationType: links[0].type, relationTypes: links.map(link => link.type),
+        shared: links.map(link => link.label), weight: links[0].weight });
     });
     return result.sort((a, b) => b.weight - a.weight || String(a.name).localeCompare(String(b.name), 'ru')).slice(0, 6);
   }
