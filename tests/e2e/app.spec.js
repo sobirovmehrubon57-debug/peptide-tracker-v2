@@ -1770,7 +1770,7 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
   expect(computedStyles.profilePanel.background).not.toBe('rgba(0, 0, 0, 0)');
   expect(computedStyles.networkLegend.display).toBe('flex');
   expect(computedStyles.networkLegend.gap).toBe('8px 14px');
-  expect(computedStyles.networkSvg.maxWidth).toBe(isIphone ? '160px' : '180px');
+  expect(computedStyles.networkSvg.maxWidth).toBe(isDesktop ? '180px' : '160px');
   expect(parseFloat(computedStyles.networkSvg.width)).toBeGreaterThan(0);
 
   const emptyGraphStyle = await body.evaluate(element => {
@@ -1780,7 +1780,9 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
     element.appendChild(panel);
     const css = getComputedStyle(panel);
     const paragraph = getComputedStyle(panel.querySelector('.muted'));
-    return { padding: css.padding, border: css.border, background: css.backgroundColor, paragraphMargin: paragraph.margin };
+    const styles = { padding: css.padding, border: css.border, background: css.backgroundColor, paragraphMargin: paragraph.margin };
+    panel.remove();
+    return styles;
   });
   console.log('[MI_EMPTY_GRAPH_COMPUTED_STYLE] ' + JSON.stringify(emptyGraphStyle));
   expect(emptyGraphStyle.padding).toBe('14px');
