@@ -1586,6 +1586,9 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
   const body = page.locator('#pepCardBody');
   await expect(body.locator('.catalog-profile-panel')).toBeVisible();
   await expect(body.locator('.catalog-related-panel')).toBeVisible();
+  await expect(body.locator('.catalog-related-count')).toHaveText('10 связей · показано 6');
+  await expect(body.locator('.catalog-related-item')).toHaveCount(6);
+  await expect(body.locator('.catalog-related-more')).toHaveText('Ещё 4 связи не показаны на графе');
   await expect(body.locator('.catalog-profile-track').first()).toHaveAttribute('role', 'progressbar');
   const graphNode = body.locator('.catalog-network-hit').first();
   await expect(graphNode).toBeVisible();
