@@ -1589,6 +1589,13 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
   await expect(body.locator('.catalog-profile-track').first()).toHaveAttribute('role', 'progressbar');
   const graphNode = body.locator('.catalog-network-hit').first();
   await expect(graphNode).toBeVisible();
+  const graphEdge = body.locator('.catalog-network-edge').first();
+  await expect(graphEdge).toHaveAttribute('data-relation-type', /^(target|mechanism|class|component)$/);
+  await expect(body.locator('.catalog-network-legend-item')).toHaveCount(4);
+  await expect(body.locator('.catalog-network-legend')).toContainText('Общая мишень');
+  await expect(body.locator('.catalog-network-legend')).toContainText('Общий механизм');
+  await expect(body.locator('.catalog-network-legend')).toContainText('Общий класс');
+  await expect(body.locator('.catalog-network-legend')).toContainText('Общий компонент');
   await graphNode.click();
   await expect(body.locator('h2')).not.toHaveText('Ipamorelin');
 });
