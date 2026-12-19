@@ -42,6 +42,7 @@ function payload(injectionId, datetimeEpochMs = Date.now() + 60 * 60 * 1000) {
     peptides: [],
     injections: [{
       id: injectionId,
+      peptideId: "cas-test-peptide",
       status: "pending",
       datetimeEpochMs,
       datetimeISO: "2026-12-02T18:00:00",
