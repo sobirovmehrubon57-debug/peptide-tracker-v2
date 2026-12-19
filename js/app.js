@@ -254,7 +254,10 @@ function load(key, def){
 let peptides, injections, settings, vials = [], courses = [], templates = [], diary = []; // заполняются в разделе «Запуск» после DEFAULT_PEPTIDES
 function persistLocalState(){
   return LocalStateStorage.saveSnapshot(localStorage, {
-    peptides, injections, settings, vials, courses, templates, diary
+    // Standard catalogue records are rebuilt from the shipped catalogue at startup.
+    // Persist only custom records to avoid duplicating the full catalogue in storage.
+    peptides: peptides.filter(peptide => peptide && peptide.isCustom),
+    injections, settings, vials, courses, templates, diary
   });
 }
 function saveAll(){
