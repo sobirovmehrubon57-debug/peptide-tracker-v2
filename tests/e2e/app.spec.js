@@ -1581,10 +1581,14 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
   await expect(page.locator('#catalogCount')).toContainText('Найдено:');
   await page.locator('#catalogEvidenceGrade').selectOption('all');
 
-  await page.locator('#catalogSearch').fill('BPC-157');
+  await page.locator('#catalogSearch').fill('Ipamorelin');
   await page.locator('.catalog-open-btn').first().click();
   const body = page.locator('#pepCardBody');
   await expect(body.locator('.catalog-profile-panel')).toBeVisible();
   await expect(body.locator('.catalog-related-panel')).toBeVisible();
   await expect(body.locator('.catalog-profile-track').first()).toHaveAttribute('role', 'progressbar');
+  const graphNode = body.locator('.catalog-network-hit').first();
+  await expect(graphNode).toBeVisible();
+  await graphNode.click();
+  await expect(body.locator('h2')).not.toHaveText('Ipamorelin');
 });
