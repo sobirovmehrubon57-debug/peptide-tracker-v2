@@ -2141,7 +2141,7 @@ function catalogRelatedMarkup(item){
   return '<section class="catalog-related-panel"><div class="catalog-panel-heading"><div><span class="catalog-section-eyebrow">MOLECULAR NETWORK</span><h3>Связанные молекулы</h3></div><span class="catalog-related-count">'+nodes.length+' связей</span></div><div class="catalog-network-layout"><svg class="catalog-network-svg" viewBox="0 0 180 176" role="img" aria-label="Схема связей вещества с другими молекулами">'+links+'<circle cx="90" cy="87" r="24" class="catalog-network-core"></circle><text x="90" y="91" class="catalog-network-core-label">PT</text>'+circles+'</svg><div class="catalog-related-list">'+labels+'</div></div><p class="muted small">Связи основаны на совпадении явно указанных мишеней, механизмов, классов действия или компонентных идентификаторов. Это не утверждение о взаимозаменяемости.</p></section>';
 }
 function bindCatalogRelatedButtons(){
-  document.querySelectorAll('#pepCardBody [data-related-id]').forEach(button=>{
+  document.querySelectorAll('#pepCardBody button[data-related-id]').forEach(button=>{
     button.onclick=()=>openPepCard(button.dataset.relatedId,button);
   });
 }
