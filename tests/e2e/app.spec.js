@@ -1967,3 +1967,31 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
     await page.screenshot({ path: testInfo.outputPath('catalog-mobile-cjc-ipamorelin.png') });
   }
 });
+
+test('Safari graph hit-area edge opens the exact related molecule', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'iphone-safari', 'SVG edge hit-area regression is targeted at WebKit Safari.');
+  await page.locator('#catalogSearch').fill('Ipamorelin');
+  const ipamorelinCard = page.locator('.catalog-card').filter({
+    has: page.locator('.catalog-open-btn', { hasText: /^Ipamorelin$/ })
+  });
+  await expect(ipamorelinCard).toBeVisible();
+  await ipamorelinCard.locator('.catalog-open-btn').click();
+
+  const dialog = page.locator('#mPepCard');
+  await expect(dialog.locator('#pepCardBody h2')).toHaveText('Ipamorelin');
+  const hitArea = dialog.locator('.catalog-network-hit[data-related-id="user_cjc_ipamorelin_combo"] .catalog-network-hit-area');
+  await expect(hitArea).toHaveCount(1);
+
+  const edgePoint = await hitArea.evaluate(circle => {
+    const svg = circle.ownerSVGElement;
+    const point = svg.createSVGPoint();
+    point.x = Number(circle.getAttribute('cx'));
+    point.y = Number(circle.getAttribute('cy'));
+    const matrix = circle.getScreenCTM();
+    const center = point.matrixTransform(matrix);
+    const scale = Math.hypot(matrix.a, matrix.b);
+    return { x: center.x + 24 * scale, y: center.y };
+  });
+  await page.mouse.click(edgePoint.x, edgePoint.y);
+  await expect(dialog.locator('#pepCardBody h2')).toHaveText('CJC-1295 + Ipamorelin');
+});
