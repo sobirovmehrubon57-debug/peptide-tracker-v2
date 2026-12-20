@@ -54,7 +54,7 @@
       // Prefix/substring matching is useful for real partial terms, but only from 4 characters.
       if (token.length >= 4 && word.length >= 4 &&
           (word.includes(token) || token.startsWith(word) || word.startsWith(token))) return true;
-      if (token.length < 4 || word.length < 4) continue;
+      if (token.length < 5 || word.length < 5) continue;
       const threshold = token.length >= 7 && word.length >= 7 ? 2 : 1;
       if (editDistance(token, word) <= threshold) return true;
     }
@@ -92,7 +92,6 @@
       item && item.focusAreas,
       focusLabels,
       item && item.actionClass,
-      item && item.actionClassLabel,
       item && item.componentIds,
       item && item.compositionNote,
       item && item.catalogNote,
@@ -118,7 +117,8 @@
     const compactQuery = q.replace(/\s+/g, '');
     const compactText = normalized.replace(/\s+/g, '');
     const compactMatch = compactQuery.length >= 4 && compactText.includes(compactQuery);
-    if (!tokens.every(token => tokenMatches(token, words)) && !compactMatch) return 0;
+    const actionClassLabelExact = normalize(item && item.actionClassLabel) === q;
+    if (!tokens.every(token => tokenMatches(token, words)) && !compactMatch && !actionClassLabelExact) return 0;
 
     const name = normalize(item && item.name);
     const aliases = normalize(item && item.aliases);
