@@ -199,7 +199,7 @@ test('open Ipamorelin molecular card is accessible and its graph has a text alte
   const relatedButtons = relatedList.getByRole('button');
   await expect(relatedButtons.first()).toBeVisible();
   await expect(relatedButtons.first()).toHaveAccessibleName();
-  await expect(relatedList.getByRole('button', { name: /CJC-1295 \\+ Ipamorelin/ })).toHaveCount(1);
+  await expect(relatedList.getByRole('button', { name: 'CJC-1295 + Ipamorelin' })).toHaveCount(1);
 
   const violations = await page.evaluate(async () => {
     const target = document.querySelector('#mPepCard');
