@@ -1985,22 +1985,85 @@ test('Safari graph hit-area edge opens the exact related molecule', async ({ pag
   const bounds = await hitArea.boundingBox();
   expect(bounds).not.toBeNull();
   const scale = bounds.width / 52.4;
+  const clickPosition = {
+    x: bounds.width / 2 + 24 * scale,
+    y: bounds.height / 2
+  };
+  const clickPoint = {
+    x: bounds.x + clickPosition.x,
+    y: bounds.y + clickPosition.y
+  };
 
-  await hitArea.evaluate(circle => {
+  const beforeClickDiagnostics = await hitArea.evaluate((circle, point) => {
+    const style = getComputedStyle(circle);
+    const parent = circle.parentElement;
+    const stack = document.elementsFromPoint(point.x, point.y).map(element => {
+      const computed = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return {
+        tagName: element.tagName,
+        className: typeof element.className === 'string' ? element.className : element.className?.baseVal || '',
+        id: element.id || '',
+        parentTagName: element.parentElement?.tagName || null,
+        position: computed.position,
+        zIndex: computed.zIndex,
+        pointerEvents: computed.pointerEvents,
+        bounds: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+      };
+    });
+    const element = document.elementFromPoint(point.x, point.y);
+    return {
+      bounds: (() => { const r = circle.getBoundingClientRect(); return { x:r.x, y:r.y, width:r.width, height:r.height }; })(),
+      pointerEvents: style.pointerEvents,
+      parent: {
+        tagName: parent?.tagName || null,
+        className: typeof parent?.className === 'string' ? parent.className : parent?.className?.baseVal || '',
+        relatedId: parent?.getAttribute('data-related-id') || null
+      },
+      elementFromPoint: element ? {
+        tagName: element.tagName,
+        className: typeof element.className === 'string' ? element.className : element.className?.baseVal || '',
+        id: element.id || '',
+        parentTagName: element.parentElement?.tagName || null
+      } : null,
+      stack
+    };
+  }, clickPoint);
+  console.log('[Safari graph click diagnostic]', JSON.stringify({
+    clickPosition, clickPoint, beforeClickDiagnostics
+  }));
+
+  await hitArea.evaluate((circle, point) => {
     const svg = circle.ownerSVGElement;
     svg.addEventListener('click', event => {
-      const hit = event.target.closest('.catalog-network-hit');
-      svg.setAttribute('data-test-last-click-related-id', hit?.getAttribute('data-related-id') || '');
-      svg.setAttribute('data-test-last-click-target', event.target.getAttribute('class') || event.target.tagName);
+      const target = event.target;
+      const hit = target instanceof Element ? target.closest('.catalog-network-hit') : null;
+      const targetClass = target && typeof target.className === 'string'
+        ? target.className
+        : target?.className?.baseVal || '';
+      const payload = {
+        tagName: target?.tagName || null,
+        className: targetClass,
+        id: target?.id || '',
+        parentTagName: target?.parentElement?.tagName || null,
+        closestHitRelatedId: hit?.getAttribute('data-related-id') || null,
+        elementFromPoint: (() => {
+          const element = document.elementFromPoint(point.x, point.y);
+          return element ? {
+            tagName: element.tagName,
+            className: typeof element.className === 'string' ? element.className : element.className?.baseVal || '',
+            id: element.id || '',
+            parentTagName: element.parentElement?.tagName || null
+          } : null;
+        })()
+      };
+      console.log('[Safari graph click event]', JSON.stringify(payload));
+      svg.setAttribute('data-test-last-click-related-id', payload.closestHitRelatedId || '');
+      svg.setAttribute('data-test-last-click-target', payload.className || payload.tagName || '');
     }, { once: true, capture: true });
-  });
+  }, clickPoint);
 
-  await hitArea.click({
-    position: {
-      x: bounds.width / 2 + 24 * scale,
-      y: bounds.height / 2
-    }
-  });
+  await hitArea.click({ position: clickPosition });
 
   const graphSvg = dialog.locator('.catalog-network-svg');
   await expect(graphSvg).toHaveAttribute('data-test-last-click-related-id', 'user_cjc_ipamorelin_combo');
