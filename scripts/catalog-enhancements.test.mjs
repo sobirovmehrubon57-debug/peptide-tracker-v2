@@ -7,7 +7,9 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(resolve(root, "js/catalog-enhancements.js"), "utf8");
+const catalogSource = readFileSync(resolve(root, "js/catalog-data.js"), "utf8");
 const ctx = createContext({ window: {} });
+runInContext(catalogSource, ctx);
 runInContext(source, ctx);
 const UX = ctx.window.PT_CATALOG_UX;
 
@@ -128,4 +130,67 @@ test("injection-picker recents are separate from recently opened catalogue cards
   assert.deepEqual(Array.from(UX.getInjectionRecent(storage, 5)), ["d20", "d1"]);
   ["d18","d30","d39","d11","d1"].forEach(id => UX.addInjectionRecent(id, storage, 5));
   assert.deepEqual(Array.from(UX.getInjectionRecent(storage, 5)), ["d1","d11","d39","d30","d18"]);
+});
+
+
+test("D-prime search uses real catalogue records and blocks short-token false positives", () => {
+  const catalog = ctx.window.PT_CATALOG;
+  const records = catalog.DEFAULT_PEPTIDES.concat(catalog.DEFAULT_COMPOUNDS).map(item => ({
+    ...item,
+    actionClassLabel: item.actionClassLabel || catalog.ACTION_CLASSES[item.actionClass] || ""
+  }));
+  const recordText = item => [
+    item.name, item.aliases, item.synonyms, item.searchTerms, item.target, item.mechanism
+  ].flat().filter(Boolean).join(" ").toLowerCase();
+  const byText = fragment => records.find(item => recordText(item).includes(fragment.toLowerCase()));
+  const ghrp2 = records.find(item => item.name === "GHRP-2");
+  const ghrp6 = records.find(item => item.name === "GHRP-6");
+  const somatropin = byText("somatropin");
+  const aod9604 = records.find(item => item.name === "AOD-9604");
+  const glp2 = byText("glp-2");
+  const tirzepatide = records.find(item => item.name === "Tirzepatide");
+  assert.ok(ghrp2 && ghrp6 && somatropin && aod9604 && glp2 && tirzepatide,
+    "expected real catalogue records for all regression cases");
+
+  assert.ok(UX.searchScore(ghrp2, "GHRP") > 0);
+  assert.ok(UX.searchScore(ghrp6, "GHRP") > 0);
+  assert.equal(UX.searchScore(somatropin, "GHRP"), 0);
+  assert.equal(UX.searchScore(aod9604, "GHRP"), 0);
+  assert.equal(UX.searchScore(ghrp2, "GHRH"), 0);
+  assert.equal(UX.searchScore(ghrp6, "GHRH"), 0);
+  assert.equal(UX.searchScore(glp2, "GLP-1"), 0);
+  assert.ok(UX.searchScore(tirzepatide, "tirzepatde") > 0);
+});
+
+test("GHRH receptor query finds real GHRH analogues without fuzzy action-class leakage", () => {
+  const catalog = ctx.window.PT_CATALOG;
+  const records = catalog.DEFAULT_PEPTIDES.concat(catalog.DEFAULT_COMPOUNDS).map(item => ({
+    ...item,
+    actionClassLabel: item.actionClassLabel || catalog.ACTION_CLASSES[item.actionClass] || ""
+  }));
+  const candidates = records.filter(item =>
+    /^(CJC-1295|CJC-1295 \(без DAC\)|Mod GRF 1-29|Sermorelin|Tesamorelin)$/i.test(item.name)
+  );
+  assert.ok(candidates.length >= 2, "expected real GHRH analogue records");
+  assert.ok(candidates.some(item => UX.searchScore(item, "GHRH receptor") > 0));
+});
+
+test("actionClassLabel is searchable only by its complete normalized label", () => {
+  const catalog = ctx.window.PT_CATALOG;
+  const records = catalog.DEFAULT_PEPTIDES.concat(catalog.DEFAULT_COMPOUNDS).map(item => ({
+    ...item,
+    actionClassLabel: item.actionClassLabel || catalog.ACTION_CLASSES[item.actionClass] || ""
+  }));
+  const item = records.find(record => record.actionClassLabel === catalog.ACTION_CLASSES.growth_hormone_axis);
+  assert.ok(item, "expected a real record assigned to the growth-hormone action class");
+  assert.ok(UX.searchScore(item, item.actionClassLabel) > 0);
+  assert.equal(UX.searchScore(item, "GHRP"), 0);
+});
+
+test("catalog and injection picker both route searches through CatalogUX.searchScore", () => {
+  const app = readFileSync(resolve(root, "js/app.js"), "utf8");
+  assert.match(app, /function catalogSearchScore\\(item, query\\)\\s*\\{\\s*return CatalogUX\\.searchScore\\(item, query\\);\\s*\\}/);
+  assert.match(app, /catalogSearchScore\\(p, q\\)\\s*>\\s*0/);
+  assert.match(app, /catalogSearchScore\\(p,query\\)/);
+  assert.ok(app.includes("function renderPepOptions("));
 });
