@@ -191,8 +191,8 @@ test("actionClassLabel is searchable only by its complete normalized label", () 
 
 test("catalog and injection picker both route searches through CatalogUX.searchScore", () => {
   const app = readFileSync(resolve(root, "js/app.js"), "utf8");
-  assert.match(app, /function catalogSearchScore\\(item, query\\)\\s*\\{\\s*return CatalogUX\\.searchScore\\(item, query\\);\\s*\\}/);
-  assert.match(app, /catalogSearchScore\\(p, q\\)\\s*>\\s*0/);
-  assert.match(app, /catalogSearchScore\\(p,query\\)/);
+  assert.ok(app.includes("function catalogSearchScore(item, query){ return CatalogUX.searchScore(item, query); }"));
+  assert.ok(app.includes("catalogSearchScore(p, q) > 0"));
+  assert.ok(app.includes("score:catalogSearchScore(p,query)"));
   assert.ok(app.includes("function renderPepOptions("));
 });
