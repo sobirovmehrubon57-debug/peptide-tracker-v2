@@ -2662,7 +2662,7 @@ function pkDetailsMarkup(item){
   const content=kv(label,value);
   const source=key&&fieldSource(key);
   const link=source&&typeof source.url==='string'&&/^https:\/\//.test(source.url)
-    ? '<a class="pk-field-source" href="'+esc(source.url)+'" target="_blank" rel="noopener noreferrer" aria-label="Источник для поля '+esc(label)+'">'+esc(source.label||'Источник поля')+' ↗</a>'
+    ? '<a class="pk-field-source" href="'+esc(source.url)+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc(source.label||'Источник поля')+' — открыть источник для поля '+esc(label)+'">'+esc(source.label||'Источник поля')+' ↗</a>'
     : '';
   rows.push('<div class="pk-field-row">'+content+link+'</div>');
  };
