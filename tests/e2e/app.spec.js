@@ -1706,6 +1706,22 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
     const fgfr4 = allPeptides.filter(p => /FGFR.?4/i.test((p.target || '') + ' ' + (p.mechanism || '')));
     const infigratinib = get('Infigratinib');
     const combinations = allPeptides.filter(p => Array.isArray(p.componentIds) && p.componentIds.length);
+    const regressionResults = [
+      ['Erdafitinib', 'KIN-3248'],
+      ['Infigratinib', 'Pemigatinib'],
+      ['Liraglutide', 'Semaglutide']
+    ].map(([sourceName, expectedName]) => {
+      const source = peptides.find(p => p.name === sourceName);
+      const ranked = source ? intelligence.related(source, peptides) : [];
+      const expected = ranked.find(p => p.name === expectedName);
+      return {
+        sourceName, expectedName, sourceFound: Boolean(source),
+        candidateInTopSix: ranked.slice(0, 6).some(p => p.name === expectedName),
+        candidateMatchQuality: expected ? expected.matchQuality : null,
+        topSix: ranked.slice(0, 6).map(({ id, name, relationType, matchQuality }) =>
+          ({ id, name, relationType, matchQuality }))
+      };
+    });
     const negativeChecks = {
       ghrpVsGhrh: { ghrpTargets: [...new Set(ghrp.map(p => p.target).filter(Boolean))], ghrhTargets: [...new Set(ghrh.map(p => p.target).filter(Boolean))],
         distinctNormalizedTargets: ghrp.every(a => ghrh.every(b => normalize(a.target) !== normalize(b.target))) },
@@ -1723,6 +1739,7 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
       targetPairCount,
       targetMatches,
       negativeChecks,
+      regressionResults,
       relatedCounts: allPeptides.map(item => {
         const live = peptides.find(p => p.id === item.id);
         return { id: item.id, name: item.name, relatedCount: intelligence.related(live, peptides).length };
@@ -1731,6 +1748,11 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
   });
   console.log('[P3_RUNTIME_ALL_PEPTIDES] ' + JSON.stringify(p3RuntimeDiagnostic));
   expect(p3RuntimeDiagnostic.peptideCount).toBe(146);
+  for (const regression of p3RuntimeDiagnostic.regressionResults) {
+    expect(regression.sourceFound, `missing runtime source: ${regression.sourceName}`).toBe(true);
+    expect(regression.candidateInTopSix, `${regression.expectedName} missing from top-6 of ${regression.sourceName}`).toBe(true);
+    expect(regression.candidateMatchQuality, `${regression.sourceName} → ${regression.expectedName} must be exact`).toBe(0);
+  }
   expect(p3RuntimeDiagnostic.negativeChecks.ghrpVsGhrh.distinctNormalizedTargets).toBe(true);
   expect(p3RuntimeDiagnostic.negativeChecks.glp1VsGlp2.distinctNormalizedTargets).toBe(true);
   expect(p3RuntimeDiagnostic.negativeChecks.combinations.every(combo =>
