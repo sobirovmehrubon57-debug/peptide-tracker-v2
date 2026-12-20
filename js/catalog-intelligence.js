@@ -37,8 +37,8 @@
       const rawSame = a.raw.length === b.raw.length && a.raw.every((value, index) => value === b.raw[index]);
       return rawSame ? 0 : 1;
     }
-    const aBases = new Set(a.values.map(value => value.replace(/\s+селективный$/, '').replace(/\s+selective$/, '')));
-    const bBases = new Set(b.values.map(value => value.replace(/\s+селективный$/, '').replace(/\s+selective$/, '')));
+    const aBases = new Set(a.values.map(value => value.replace(/\s+селективн(?:ый|ыи)$/, '').replace(/\s+selective$/, '')));
+    const bBases = new Set(b.values.map(value => value.replace(/\s+селективн(?:ый|ыи)$/, '').replace(/\s+selective$/, '')));
     return Array.from(aBases).some(value => bBases.has(value)) ? 2 : null;
   }
   function sourceCount(item, evidence) {
