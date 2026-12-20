@@ -164,10 +164,12 @@ test("D-prime search uses real catalogue records and blocks short-token false po
 
 test("GHRH receptor query finds real GHRH analogues without fuzzy action-class leakage", () => {
   const catalog = ctx.window.PT_CATALOG;
-  const records = catalog.DEFAULT_PEPTIDES.concat(catalog.DEFAULT_COMPOUNDS).map(item => ({
-    ...item,
-    actionClassLabel: item.actionClassLabel || catalog.ACTION_CLASSES[item.actionClass] || ""
-  }));
+  const records = catalog.DEFAULT_PEPTIDES.concat(catalog.DEFAULT_COMPOUNDS).map(item => {
+    const metadata = catalog.LEGACY_CATALOG_META[item.id] || {};
+    const merged = { ...item, ...metadata };
+    merged.actionClassLabel = merged.actionClassLabel || catalog.ACTION_CLASSES[merged.actionClass] || "";
+    return merged;
+  });
   const candidates = records.filter(item =>
     /^(CJC-1295|CJC-1295 \(без DAC\)|Mod GRF 1-29|Sermorelin|Tesamorelin)$/i.test(item.name)
   );
