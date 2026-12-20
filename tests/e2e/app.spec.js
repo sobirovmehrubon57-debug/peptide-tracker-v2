@@ -1671,6 +1671,74 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
       combinationCount: peptides.filter(candidate => Array.isArray(candidate.componentIds) && candidate.componentIds.length > 0).length
     };
   });
+  const p3RuntimeDiagnostic = await page.evaluate(() => {
+    const intelligence = window.PT_CATALOG_INTELLIGENCE;
+    const allPeptides = peptides.map(p => ({
+      id: p.id, name: p.name, target: p.target, mechanism: p.mechanism,
+      actionClass: p.actionClass, componentIds: p.componentIds, aliases: p.aliases
+    }));
+    const normalize = intelligence.normalize;
+    const targetGroups = new Map();
+    allPeptides.forEach(item => {
+      const key = normalize(item.target);
+      if (!key) return;
+      if (!targetGroups.has(key)) targetGroups.set(key, []);
+      targetGroups.get(key).push(item);
+    });
+    const targetMatches = [...targetGroups.entries()]
+      .filter(([, items]) => items.length > 1)
+      .map(([normalizedTarget, items]) => ({
+        normalizedTarget,
+        receptor: items[0].target,
+        members: items.map(({ id, name, target, componentIds }) => ({ id, name, target, componentIds: componentIds || [] })),
+        pairs: items.flatMap((left, index) => items.slice(index + 1).map(right => ({
+          leftId: left.id, leftName: left.name, rightId: right.id, rightName: right.name,
+          target: left.target
+        })))
+      }));
+    const targetPairCount = targetMatches.reduce((sum, group) => sum + group.pairs.length, 0);
+    const get = name => allPeptides.find(p => p.name === name);
+    const byId = id => allPeptides.find(p => p.id === id);
+    const ghrp = allPeptides.filter(p => /GHRP/i.test(p.name || ''));
+    const ghrh = allPeptides.filter(p => /GHRH/i.test(p.name || ''));
+    const glp1 = allPeptides.filter(p => /GLP.?1/i.test((p.name || '') + ' ' + (p.target || '')));
+    const glp2 = allPeptides.filter(p => /GLP.?2/i.test((p.name || '') + ' ' + (p.target || '')));
+    const fgfr4 = allPeptides.filter(p => /FGFR.?4/i.test((p.target || '') + ' ' + (p.mechanism || '')));
+    const infigratinib = get('Infigratinib');
+    const combinations = allPeptides.filter(p => Array.isArray(p.componentIds) && p.componentIds.length);
+    const negativeChecks = {
+      ghrpVsGhrh: { ghrpTargets: [...new Set(ghrp.map(p => p.target).filter(Boolean))], ghrhTargets: [...new Set(ghrh.map(p => p.target).filter(Boolean))],
+        distinctNormalizedTargets: ghrp.every(a => ghrh.every(b => normalize(a.target) !== normalize(b.target))) },
+      glp1VsGlp2: { glp1Targets: [...new Set(glp1.map(p => p.target).filter(Boolean))], glp2Targets: [...new Set(glp2.map(p => p.target).filter(Boolean))],
+        distinctNormalizedTargets: glp1.every(a => glp2.every(b => normalize(a.target) !== normalize(b.target))) },
+      combinations: combinations.map(p => ({ id: p.id, name: p.name, target: p.target, componentIds: p.componentIds,
+        componentRelations: intelligence.related(p, peptides).filter(r => p.componentIds.includes(r.id)).map(r => ({ id: r.id, relationType: r.relationType })) })),
+      fgfr4VsInfigratinib: infigratinib ? { infigratinibTarget: infigratinib.target,
+        fgfr4Targets: [...new Set(fgfr4.map(p => p.target).filter(Boolean))],
+        sharesExactTarget: fgfr4.some(p => normalize(p.target) === normalize(infigratinib.target)) } : { infigratinibFound: false }
+    };
+    return {
+      peptideCount: allPeptides.length,
+      allPeptides,
+      targetPairCount,
+      targetMatches,
+      negativeChecks,
+      relatedCounts: allPeptides.map(item => {
+        const live = peptides.find(p => p.id === item.id);
+        return { id: item.id, name: item.name, relatedCount: intelligence.related(live, peptides).length };
+      })
+    };
+  });
+  console.log('[P3_RUNTIME_ALL_PEPTIDES] ' + JSON.stringify(p3RuntimeDiagnostic));
+  expect(p3RuntimeDiagnostic.peptideCount).toBe(146);
+  expect(p3RuntimeDiagnostic.negativeChecks.ghrpVsGhrh.distinctNormalizedTargets).toBe(true);
+  expect(p3RuntimeDiagnostic.negativeChecks.glp1VsGlp2.distinctNormalizedTargets).toBe(true);
+  expect(p3RuntimeDiagnostic.negativeChecks.combinations.every(combo =>
+    combo.componentRelations.every(relation => relation.relationType === 'component')
+  )).toBe(true);
+  if (p3RuntimeDiagnostic.negativeChecks.fgfr4VsInfigratinib.infigratinibFound !== false) {
+    expect(p3RuntimeDiagnostic.negativeChecks.fgfr4VsInfigratinib.sharesExactTarget).toBe(false);
+  }
   console.log('[P7_RELATED_DIAGNOSTIC] ' + JSON.stringify(relatedDiagnostic));
   await expect(body.locator('.catalog-profile-panel')).toBeVisible();
   await expect(body.locator('.catalog-related-panel')).toBeVisible();
