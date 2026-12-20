@@ -1579,6 +1579,26 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
   await expect(metrics).toHaveCount(4);
   await expect(page.locator('.catalog-intelligence-hero')).toBeVisible();
 
+  // Capture the real catalogue overview before opening any compound card.
+  // Keep the search active so the full-page baseline includes actual result cards.
+  await page.locator('#catalogSearch').fill('GHRP');
+  const overviewCards = page.locator('.catalog-card');
+  await expect(overviewCards.first()).toBeVisible({ timeout: 15_000 });
+  await expect(overviewCards).toHaveCount(2);
+  const overviewFilters = page.locator('#catalogFilterDetails');
+  await overviewFilters.evaluate(element => { element.open = true; });
+  await expect(page.locator('#catalogCategory')).toBeVisible();
+  await expect(page.locator('#catalogEvidenceGrade')).toBeVisible();
+  await expect(page.locator('#catalogHumanPk')).toBeVisible();
+  await expect(page.locator('#catalogSources')).toBeVisible();
+  await expect(page.locator('#catalogProfile')).toBeVisible();
+  if (isDesktop) {
+    await page.screenshot({ path: testInfo.outputPath('catalog-desktop-overview.png'), fullPage: true });
+  } else if (isIphone) {
+    await page.screenshot({ path: testInfo.outputPath('catalog-mobile-overview.png'), fullPage: true });
+  }
+  await page.locator('#catalogSearch').fill('');
+
   const filters = page.locator('#catalogFilterDetails');
   await filters.evaluate(element => { element.open = true; });
   await page.locator('#catalogEvidenceGrade').selectOption('preclinical');
