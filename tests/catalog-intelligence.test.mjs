@@ -60,3 +60,77 @@ test('relationship and completeness analysis do not mutate source records', () =
   assert.equal(item.target,'T');
   assert.equal(other.target,'T');
 });
+
+test('P3 canonicalizes only explicit target aliases and the FGFR1-4 family range', () => {
+  assert.equal(Intelligence.targetMatch('GLP-1R', 'GLP-1R'), 0);
+  assert.equal(Intelligence.targetMatch('GLP-1R', 'GLP-1 receptor'), 1);
+  assert.equal(Intelligence.targetMatch('GLP-1 receptor (GLP-1R)', 'GLP-1R'), 1);
+  assert.equal(Intelligence.targetMatch('FGFR1-4', 'FGFR1, FGFR2, FGFR3, FGFR4'), 0);
+  assert.equal(Intelligence.targetMatch('FGFR1-4', 'FGFR1, FGFR2, FGFR3'), 2);
+  assert.equal(Intelligence.targetMatch('GLP-1R', 'GLP-2R'), null);
+});
+test('P3 compares multi-target sets as a whole and preserves partial overlap', () => {
+  assert.equal(Intelligence.targetMatch('GLP-1R and glucagon receptor (GCGR)', 'GLP-1R and glucagon receptor (GCGR)'), 0);
+  assert.equal(Intelligence.targetMatch('GLP-1R and glucagon receptor (GCGR)', 'GLP-1R'), 2);
+  assert.equal(Intelligence.targetMatch('GIP receptor and GLP-1 receptor', 'GLP-1R'), 2);
+  assert.equal(Intelligence.targetMatch('GIPR, GLP-1R, GCGR', 'GLP-1R, GCGR, GIPR'), 0);
+});
+test('P3 distinguishes FGFR selective subtypes and does not split arbitrary hyphens', () => {
+  assert.equal(Intelligence.targetMatch('FGFR3 (селективный)', 'FGFR3 (селективный)'), 0);
+  assert.equal(Intelligence.targetMatch('FGFR3 (селективный)', 'FGFR3'), 2);
+  assert.equal(Intelligence.targetMatch('FGFR4 (селективный)', 'FGFR3 (селективный)'), null);
+  assert.equal(Intelligence.targetMatch('IL-2R', 'IL-3R'), null);
+});
+test('P3 ranks exact target matches ahead of aliases and partial overlaps', () => {
+  const source = { id:'liraglutide', name:'Liraglutide', target:'GLP-1R' };
+  const items = [source,
+    { id:'d20', name:'Semaglutide', target:'GLP-1R' },
+    { id:'d24', name:'Dulaglutide', target:'GLP-1R' },
+    { id:'d25', name:'Lixisenatide', target:'GLP-1R' },
+    { id:'d22', name:'Exenatide', target:'GLP-1 receptor (GLP-1R)' },
+    { id:'d71', name:'Semaglutide oral', target:'GLP-1 receptor' },
+    { id:'d18', name:'Tirzepatide', target:'GIP receptor and GLP-1 receptor' },
+    { id:'d55', name:'Survodutide', target:'GLP-1R and glucagon receptor (GCGR)' }
+  ];
+  const ranked = Intelligence.related(source, items);
+  assert.deepEqual(ranked.slice(0, 3).map(item => item.id), ['d24', 'd25', 'd20'].sort((a,b) => {
+    const names = {d24:'Dulaglutide',d25:'Lixisenatide',d20:'Semaglutide'};
+    return names[a].localeCompare(names[b], 'ru');
+  }));
+  assert.equal(ranked.find(item => item.id === 'd20').matchQuality, 0);
+  assert.equal(ranked.find(item => item.id === 'd22').matchQuality, 1);
+  assert.equal(ranked.find(item => item.id === 'd55').matchQuality, 2);
+  assert.ok(ranked.findIndex(item => item.id === 'd20') < ranked.findIndex(item => item.id === 'd22'));
+});
+test('P3 prevents the KIN-3248 and Pemigatinib exact-target top-six regressions', () => {
+  const erdafitinib = {id:'erdafitinib',name:'Erdafitinib',target:'FGFR1, FGFR2, FGFR3, FGFR4'};
+  const kin = {id:'kin',name:'KIN-3248',target:'FGFR1, FGFR2, FGFR3, FGFR4'};
+  const erdafitinibRelations = Intelligence.related(erdafitinib, [erdafitinib,
+    {id:'a',name:'A-Partial',target:'FGFR3'},
+    {id:'b',name:'B-Partial',target:'FGFR3'},
+    {id:'c',name:'C-Partial',target:'FGFR3'},
+    {id:'d',name:'D-Partial',target:'FGFR3'},
+    {id:'e',name:'E-Partial',target:'FGFR3'},
+    kin
+  ]);
+  assert.equal(erdafitinibRelations[0].id, 'kin');
+  assert.equal(erdafitinibRelations[0].matchQuality, 0);
+
+  const infigratinib = {id:'infigratinib',name:'Infigratinib',target:'FGFR1, FGFR2, FGFR3'};
+  const pemigatinib = {id:'pemigatinib',name:'Pemigatinib',target:'FGFR1, FGFR2, FGFR3'};
+  const pemigatinibRelations = Intelligence.related(infigratinib, [infigratinib,
+    {id:'a',name:'A-Partial',target:'FGFR3'},
+    {id:'b',name:'B-Partial',target:'FGFR3'},
+    {id:'c',name:'C-Partial',target:'FGFR3'},
+    {id:'d',name:'D-Partial',target:'FGFR3'},
+    {id:'e',name:'E-Partial',target:'FGFR3'},
+    pemigatinib
+  ]);
+  assert.equal(pemigatinibRelations[0].id, 'pemigatinib');
+  assert.equal(pemigatinibRelations[0].matchQuality, 0);
+});
+test('P3 excludes GHRP/GHRH fuzzy-label inference from molecular relationships', () => {
+  const ghrp = {id:'ghrp',name:'GHRP',actionClassLabel:'GHRP / GHSR'};
+  const ghrh = {id:'ghrh',name:'GHRH analogue',actionClassLabel:'GHRH / GHRHR'};
+  assert.deepEqual(Intelligence.related(ghrp, [ghrp, ghrh]), []);
+});
