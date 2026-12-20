@@ -174,3 +174,44 @@ test('entry, own-catalogue and stock dialogs expose labelled controls', async ({
   await auditVisibleControls(page, 'consumable stock dialog');
   await auditWcag(page, 'consumable stock dialog');
 });
+
+test('open Ipamorelin molecular card is accessible and its graph has a text alternative', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('https://telegram.org/**', route => route.abort());
+  await page.goto('/');
+  await installAxe(page);
+  await expect(page.locator('#catalogCount')).toContainText('Найдено:', { timeout: 15_000 });
+  await page.locator('#nav button[data-screen="peptides"]').click();
+  await page.locator('#catalogSearch').fill('Ipamorelin');
+  const card = page.locator('.catalog-card').filter({
+    has: page.locator('.catalog-open-btn', { hasText: /^Ipamorelin$/ })
+  });
+  await expect(card).toBeVisible();
+  await card.locator('.catalog-open-btn').click();
+
+  const dialog = page.locator('#mPepCard');
+  await expect(dialog.locator('#pepCardBody h2')).toHaveText('Ipamorelin');
+  const svg = dialog.locator('.catalog-network-svg');
+  await expect(svg).toHaveAttribute('aria-hidden', 'true');
+  await expect(svg.locator('a, button, [tabindex]:not([tabindex="-1"])')).toHaveCount(0);
+
+  const relatedList = dialog.locator('.catalog-related-list');
+  const relatedButtons = relatedList.getByRole('button');
+  await expect(relatedButtons.first()).toBeVisible();
+  await expect(relatedButtons.first()).toHaveAccessibleName(/.+/);
+  await expect(relatedList.getByRole('button', { name: 'CJC-1295 + Ipamorelin' })).toHaveCount(1);
+
+  const violations = await page.evaluate(async () => {
+    const target = document.querySelector('#mPepCard');
+    const results = await window.axe.run(target, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }
+    });
+    return results.violations.map(violation => ({
+      id: violation.id,
+      impact: violation.impact,
+      help: violation.help,
+      nodes: violation.nodes.map(node => ({ target: node.target, failureSummary: node.failureSummary }))
+    }));
+  });
+  expect(violations, 'axe-core WCAG A/AA violations on open Ipamorelin molecular card').toEqual([]);
+});
