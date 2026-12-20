@@ -18,7 +18,8 @@
     const source = String(value == null ? '' : value).toLowerCase().replace(/ё/g, 'е')
       .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim();
     if (!source) return [];
-    const expanded = source.replace(/\\bfgfr\\s*1\\s*[-–—]\\s*4\\b/gi, 'FGFR1, FGFR2, FGFR3, FGFR4');
+    const expanded = source.replace(/\\bfgfr\\s*1\\s*[-–—]\\s*4\\b/gi, 'FGFR1, FGFR2, FGFR3, FGFR4')
+      .replace(/\\s*\\((?:glp\\s*[- ]?1r|gcgr|gipr|igf\\s*[- ]?1r)\\)/gi, '');
     return expanded.split(/\\s*(?:,|;|\\/|\\band\\b|\\bи\\b)\\s*/i)
       .map(part => normalize(part.replace(/[()]/g, ' ')))
       .filter(Boolean);
