@@ -2,8 +2,8 @@
   'use strict';
   function normalize(value) {
     return String(value == null ? '' : value).toLowerCase().replace(/ё/g, 'е')
-      .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
-      .replace(/[^a-z0-9а-я]+/gi, ' ').trim().replace(/\\s+/g, ' ');
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9а-я]+/gi, ' ').trim().replace(/\s+/g, ' ');
   }
   const TARGET_ALIASES = Object.freeze({
     'glp 1 receptor': 'glp 1r',
@@ -16,11 +16,11 @@
   });
   function targetParts(value) {
     const source = String(value == null ? '' : value).toLowerCase().replace(/ё/g, 'е')
-      .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim();
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     if (!source) return [];
-    const expanded = source.replace(/\\bfgfr\\s*1\\s*[-–—]\\s*4\\b/gi, 'FGFR1, FGFR2, FGFR3, FGFR4')
-      .replace(/\\s*\\((?:glp\\s*[- ]?1r|gcgr|gipr|igf\\s*[- ]?1r)\\)/gi, '');
-    return expanded.split(/\\s*(?:,|;|\\/|\\band\\b|\\bи\\b)\\s*/i)
+    const expanded = source.replace(/\bfgfr\s*1\s*[-–—]\s*4\b/gi, 'FGFR1, FGFR2, FGFR3, FGFR4')
+      .replace(/\s*\((?:glp\s*[- ]?1r|gcgr|gipr|igf\s*[- ]?1r)\)/gi, '');
+    return expanded.split(/\s*(?:,|;|\/|\band\b|\bи\b)\s*/i)
       .map(part => normalize(part.replace(/[()]/g, ' ')))
       .filter(Boolean);
   }
@@ -37,13 +37,13 @@
       const rawSame = a.raw.length === b.raw.length && a.raw.every((value, index) => value === b.raw[index]);
       return rawSame ? 0 : 1;
     }
-    const aBases = new Set(a.values.map(value => value.replace(/\\s+селективный$/, '').replace(/\\s+selective$/, '')));
-    const bBases = new Set(b.values.map(value => value.replace(/\\s+селективный$/, '').replace(/\\s+selective$/, '')));
+    const aBases = new Set(a.values.map(value => value.replace(/\s+селективный$/, '').replace(/\s+selective$/, '')));
+    const bBases = new Set(b.values.map(value => value.replace(/\s+селективный$/, '').replace(/\s+selective$/, '')));
     return Array.from(aBases).some(value => bBases.has(value)) ? 2 : null;
   }
   function sourceCount(item, evidence) {
     const urls = new Set();
-    const add = value => { if (typeof value === 'string' && /^https:\\/\\//i.test(value)) urls.add(value); };
+    const add = value => { if (typeof value === 'string' && /^https:\/\//i.test(value)) urls.add(value); };
     (Array.isArray(item && item.sources) ? item.sources : []).forEach(source => add(source && source.url));
     add(item && item.sourceUrl);
     const human = item && item.pkDetails && item.pkDetails.human;
