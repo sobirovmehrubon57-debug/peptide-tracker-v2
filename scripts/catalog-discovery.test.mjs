@@ -8,6 +8,7 @@ const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const html = readFileSync(resolve(root, "index.html"), "utf8");
 const app = readFileSync(resolve(root, "js/app.js"), "utf8");
 const css = readFileSync(resolve(root, "css/app.css"), "utf8");
+const designCss = readFileSync(resolve(root, "css/design-system.css"), "utf8");
 
 test("catalogue exposes quick category shortcuts without removing the full filters", () => {
   assert.match(html, /id="catalogCategoryShortcuts"/);
@@ -41,4 +42,18 @@ test("catalogue shortcuts remain horizontally scrollable and keyboard visible on
 test("catalogue E2E keeps the expandable filter controls discoverable", () => {
   assert.match(html, /<details[^>]*id="catalogFilterDetails"/);
   assert.match(html, /<summary[^>]*>[\s\S]*Фильтры и уточнение/);
+});
+
+
+test("Molecular Intelligence catalogue controls and metrics are present", () => {
+  for (const id of ["catalogIntelligenceMetrics", "catalogEvidenceGrade", "catalogHumanPk", "catalogSources", "catalogProfile"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /catalog-intelligence\.js\?v=/);
+  assert.match(app, /function renderCatalogIntelligenceOverview\(\)/);
+  assert.match(app, /CatalogIntelligence\.matches/);
+  assert.match(app, /catalogRelatedMarkup\(p\)/);
+  assert.match(designCss, /\.catalog-intelligence-hero/);
+  assert.match(designCss, /\.catalog-network-svg/);
+  assert.match(designCss, /\.catalog-profile-track/);
 });

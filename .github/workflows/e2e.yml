@@ -49,6 +49,12 @@ jobs:
           fi
       - name: Run browser tests
         run: npx playwright test --project=${{ matrix.project }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces-${{ matrix.project }}
+          path: test-results/**/trace.zip
+          retention-days: 7
       - name: Upload syringe mobile visual snapshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -56,3 +62,11 @@ jobs:
           name: syringe-visual-${{ matrix.project }}
           path: test-results/syringe-*-320px.png
           if-no-files-found: ignore
+      - name: Upload catalogue molecular screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalog-molecular-screenshots-${{ matrix.project }}
+          path: test-results/**/catalog-*.png
+          if-no-files-found: ignore
+          retention-days: 7

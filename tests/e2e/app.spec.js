@@ -1,5 +1,9 @@
 import { test, expect } from '@playwright/test';
 
+// Data-dependent assertions must not hardcode counts or rankings (connections, search cards, legend items, top-6 composition).
+// Assert invariants instead: required items are visible, count >= N, or values match a computed result.
+// For debounced search, wait for an applied-filter signal (e.g. a known non-result card becomes hidden); never assert immediately after fill().
+
 // Keep Node-side date helpers and the browser calendar on one explicit UTC clock.
 const FROZEN_NOW = new Date('2026-11-30T12:00:00Z');
 
@@ -1567,4 +1571,399 @@ test('injection picker favorites and recent filters return the expected compound
   await page.locator('#f-picker-quick-actions [data-filter="recent"]').click();
   await expect(results.locator('.pep-search-result')).toHaveCount(1);
   await expect(results.locator('.pep-search-result-name')).toHaveText(chosenName);
+});
+
+
+test('Molecular Intelligence dashboard, advanced filters and scientific profile render', async ({ page }, testInfo) => {
+  const isDesktop = testInfo.project.name === 'desktop-chromium';
+  const isIphone = testInfo.project.name === 'iphone-safari';
+  if (isDesktop) await page.setViewportSize({ width: 1280, height: 800 });
+  if (isIphone) await page.setViewportSize({ width: 390, height: 844 });
+  const metrics = page.locator('#catalogIntelligenceMetrics .catalog-metric');
+  await expect(metrics).toHaveCount(4);
+  await expect(page.locator('.catalog-intelligence-hero')).toBeVisible();
+
+  // Capture the real catalogue overview before opening any compound card.
+  // Keep the search active so the full-page baseline includes actual result cards.
+  await page.locator('#catalogSearch').fill('GHRP');
+  const overviewCards = page.locator('.catalog-card');
+  const nonGhrpCard = overviewCards.filter({
+    has: page.locator('.catalog-open-btn', { hasText: /^Tirzepatide$/ })
+  });
+  // This known non-result disappearing proves the debounced filter has been applied.
+  await expect(nonGhrpCard).toBeHidden({ timeout: 15_000 });
+  const ghrp2Card = overviewCards.filter({
+    has: page.locator('.catalog-open-btn', { hasText: /^GHRP-2$/ })
+  });
+  const ghrp6Card = overviewCards.filter({
+    has: page.locator('.catalog-open-btn', { hasText: /^GHRP-6$/ })
+  });
+  await expect(ghrp2Card).toBeVisible();
+  await expect(ghrp6Card).toBeVisible();
+  expect(await overviewCards.count()).toBeGreaterThanOrEqual(2);
+  const overviewFilters = page.locator('#catalogFilterDetails');
+  await overviewFilters.evaluate(element => { element.open = true; });
+  await expect(page.locator('#catalogCategory')).toBeVisible();
+  await expect(page.locator('#catalogEvidenceGrade')).toBeVisible();
+  await expect(page.locator('#catalogHumanPk')).toBeVisible();
+  await expect(page.locator('#catalogSources')).toBeVisible();
+  await expect(page.locator('#catalogProfile')).toBeVisible();
+  if (isDesktop) {
+    await page.screenshot({ path: testInfo.outputPath('catalog-desktop-overview.png'), fullPage: true });
+  } else if (isIphone) {
+    await page.screenshot({ path: testInfo.outputPath('catalog-mobile-overview.png'), fullPage: true });
+  }
+  await page.locator('#catalogSearch').fill('');
+
+  const filters = page.locator('#catalogFilterDetails');
+  await filters.evaluate(element => { element.open = true; });
+  await page.locator('#catalogEvidenceGrade').selectOption('preclinical');
+  await expect(page.locator('#catalogCount')).toContainText('Найдено:');
+  await page.locator('#catalogEvidenceGrade').selectOption('all');
+
+  await page.locator('#catalogSearch').fill('Ipamorelin');
+  const ipamorelinCard = page.locator('.catalog-card').filter({ has: page.locator('.catalog-open-btn', { hasText: /^Ipamorelin$/ }) });
+  await expect(ipamorelinCard).toBeVisible();
+  await ipamorelinCard.locator('.catalog-open-btn').click();
+  const body = page.locator('#pepCardBody');
+  await expect(body.locator('h2')).toHaveText('Ipamorelin');
+  const relatedDiagnostic = await page.evaluate(() => {
+    const intelligence = window.PT_CATALOG_INTELLIGENCE;
+    const byName = name => peptides.find(candidate => candidate && candidate.name === name) || null;
+    const byId = id => peptides.find(candidate => candidate && candidate.id === id) || null;
+    const related = item => item ? intelligence.related(item, peptides) : [];
+    const ipamorelin = byName('Ipamorelin');
+    const combo = byId('user_cjc_ipamorelin_combo');
+    const cjcNoDac = byName('CJC-1295 (без DAC)');
+    const cjcDac = byName('CJC-1295 (с DAC)');
+    const relationToCombo = item => {
+      const match = related(item).find(candidate => candidate.id === 'user_cjc_ipamorelin_combo');
+      return match ? { relation: match.relation, relationType: match.relationType, relationTypes: match.relationTypes } : null;
+    };
+    const lengths = peptides.map(candidate => related(candidate).length);
+    const buckets = { '0': 0, '1': 0, '2': 0, '3-5': 0, '6': 0, '7-10': 0, '11+': 0 };
+    lengths.forEach(length => {
+      if (length <= 2) buckets[String(length)] += 1;
+      else if (length <= 5) buckets['3-5'] += 1;
+      else if (length === 6) buckets['6'] += 1;
+      else if (length <= 10) buckets['7-10'] += 1;
+      else buckets['11+'] += 1;
+    });
+    const maximum = Math.max(...lengths);
+    const maximumItems = peptides.filter(candidate => related(candidate).length === maximum)
+      .map(({ id, name }) => ({ id, name }));
+    return {
+      peptideCount: peptides.length,
+      ipamorelin: {
+        id: ipamorelin && ipamorelin.id, relatedCount: related(ipamorelin).length,
+        combo: relationToCombo(ipamorelin),
+        topSix: related(ipamorelin).slice(0, 6).map(({ id, name, relationType, relationTypes }) => ({ id, name, relationType, relationTypes }))
+      },
+      combo: {
+        id: combo && combo.id, name: combo && combo.name, target: combo && combo.target,
+        componentIds: combo && combo.componentIds, relatedCount: related(combo).length,
+        components: related(combo).filter(candidate => ['d3', 'd4'].includes(candidate.id))
+          .map(({ id, name, relation, relationType, relationTypes }) => ({ id, name, relation, relationType, relationTypes }))
+      },
+      cjcNoDac: cjcNoDac ? { id: cjcNoDac.id, name: cjcNoDac.name, relatedCount: related(cjcNoDac).length, combo: relationToCombo(cjcNoDac) } : null,
+      cjcDac: cjcDac ? { id: cjcDac.id, name: cjcDac.name, relatedCount: related(cjcDac).length, combo: relationToCombo(cjcDac) } : null,
+      relatedDistribution: { buckets, maximum, maximumItems },
+      combinationCount: peptides.filter(candidate => Array.isArray(candidate.componentIds) && candidate.componentIds.length > 0).length
+    };
+  });
+  const p3RuntimeDiagnostic = await page.evaluate(() => {
+    const intelligence = window.PT_CATALOG_INTELLIGENCE;
+    const allPeptides = peptides.map(p => ({
+      id: p.id, name: p.name, target: p.target, mechanism: p.mechanism,
+      actionClass: p.actionClass, componentIds: p.componentIds, aliases: p.aliases
+    }));
+    const normalize = intelligence.normalize;
+    const targetGroups = new Map();
+    allPeptides.forEach(item => {
+      const key = normalize(item.target);
+      if (!key) return;
+      if (!targetGroups.has(key)) targetGroups.set(key, []);
+      targetGroups.get(key).push(item);
+    });
+    const targetMatches = [...targetGroups.entries()]
+      .filter(([, items]) => items.length > 1)
+      .map(([normalizedTarget, items]) => ({
+        normalizedTarget,
+        receptor: items[0].target,
+        members: items.map(({ id, name, target, componentIds }) => ({ id, name, target, componentIds: componentIds || [] })),
+        pairs: items.flatMap((left, index) => items.slice(index + 1).map(right => ({
+          leftId: left.id, leftName: left.name, rightId: right.id, rightName: right.name,
+          target: left.target
+        })))
+      }));
+    const targetPairCount = targetMatches.reduce((sum, group) => sum + group.pairs.length, 0);
+    const get = name => allPeptides.find(p => p.name === name);
+    const byId = id => allPeptides.find(p => p.id === id);
+    const ghrp = allPeptides.filter(p => /GHRP/i.test(p.name || ''));
+    const ghrh = allPeptides.filter(p => /GHRH/i.test(p.name || ''));
+    const glp1 = allPeptides.filter(p => /GLP.?1/i.test((p.name || '') + ' ' + (p.target || '')));
+    const glp2 = allPeptides.filter(p => /GLP.?2/i.test((p.name || '') + ' ' + (p.target || '')));
+    const fgfr4 = allPeptides.filter(p => /FGFR.?4/i.test((p.target || '') + ' ' + (p.mechanism || '')));
+    const infigratinib = get('Infigratinib');
+    const combinations = allPeptides.filter(p => Array.isArray(p.componentIds) && p.componentIds.length);
+    const regressionResults = [
+      ['Erdafitinib', 'KIN-3248'],
+      ['Infigratinib', 'Pemigatinib'],
+      ['Liraglutide', 'Semaglutide']
+    ].map(([sourceName, expectedName]) => {
+      const source = peptides.find(p => p.name === sourceName);
+      const ranked = source ? intelligence.related(source, peptides) : [];
+      const expected = ranked.find(p => p.name === expectedName);
+      return {
+        sourceName, expectedName, sourceFound: Boolean(source),
+        candidateInTopSix: ranked.slice(0, 6).some(p => p.name === expectedName),
+        candidateMatchQuality: expected ? expected.matchQuality : null,
+        topSix: ranked.slice(0, 6).map(({ id, name, relationType, matchQuality }) =>
+          ({ id, name, relationType, matchQuality }))
+      };
+    });
+    const negativeChecks = {
+      ghrpVsGhrh: { ghrpTargets: [...new Set(ghrp.map(p => p.target).filter(Boolean))], ghrhTargets: [...new Set(ghrh.map(p => p.target).filter(Boolean))],
+        distinctNormalizedTargets: ghrp.every(a => ghrh.every(b => normalize(a.target) !== normalize(b.target))) },
+      glp1VsGlp2: { glp1Targets: [...new Set(glp1.map(p => p.target).filter(Boolean))], glp2Targets: [...new Set(glp2.map(p => p.target).filter(Boolean))],
+        distinctNormalizedTargets: glp1.every(a => glp2.every(b => normalize(a.target) !== normalize(b.target))) },
+      combinations: combinations.map(p => ({ id: p.id, name: p.name, target: p.target, componentIds: p.componentIds,
+        componentRelations: intelligence.related(p, peptides).filter(r => p.componentIds.includes(r.id)).map(r => ({ id: r.id, relationType: r.relationType })) })),
+      fgfr4VsInfigratinib: infigratinib ? { infigratinibTarget: infigratinib.target,
+        fgfr4Targets: [...new Set(fgfr4.map(p => p.target).filter(Boolean))],
+        sharesExactTarget: fgfr4.some(p => normalize(p.target) === normalize(infigratinib.target)) } : { infigratinibFound: false }
+    };
+    return {
+      peptideCount: allPeptides.length,
+      allPeptides,
+      targetPairCount,
+      targetMatches,
+      negativeChecks,
+      regressionResults,
+      relatedCounts: allPeptides.map(item => {
+        const live = peptides.find(p => p.id === item.id);
+        return { id: item.id, name: item.name, relatedCount: intelligence.related(live, peptides).length };
+      })
+    };
+  });
+  console.log('[P3_RUNTIME_ALL_PEPTIDES] ' + JSON.stringify(p3RuntimeDiagnostic));
+  expect(p3RuntimeDiagnostic.peptideCount).toBe(146);
+  for (const regression of p3RuntimeDiagnostic.regressionResults) {
+    expect(regression.sourceFound, `missing runtime source: ${regression.sourceName}`).toBe(true);
+    expect(regression.candidateInTopSix, `${regression.expectedName} missing from top-6 of ${regression.sourceName}`).toBe(true);
+    expect(regression.candidateMatchQuality, `${regression.sourceName} → ${regression.expectedName} must be exact`).toBe(0);
+  }
+  expect(p3RuntimeDiagnostic.negativeChecks.ghrpVsGhrh.distinctNormalizedTargets).toBe(true);
+  expect(p3RuntimeDiagnostic.negativeChecks.glp1VsGlp2.distinctNormalizedTargets).toBe(true);
+  expect(p3RuntimeDiagnostic.negativeChecks.combinations.every(combo =>
+    combo.componentRelations.every(relation => relation.relationType === 'component')
+  )).toBe(true);
+  if (p3RuntimeDiagnostic.negativeChecks.fgfr4VsInfigratinib.infigratinibFound !== false) {
+    expect(p3RuntimeDiagnostic.negativeChecks.fgfr4VsInfigratinib.sharesExactTarget).toBe(false);
+  }
+  console.log('[P7_RELATED_DIAGNOSTIC] ' + JSON.stringify(relatedDiagnostic));
+  await expect(body.locator('.catalog-profile-panel')).toBeVisible();
+  await expect(body.locator('.catalog-related-panel')).toBeVisible();
+  const expected = await page.evaluate(() => {
+    const item = peptides.find(p => p.name === 'Ipamorelin');
+    return PT_CATALOG_INTELLIGENCE.related(item, peptides).length;
+  });
+  expect(expected).toBeGreaterThanOrEqual(6);
+  await expect(body.locator('.catalog-related-count')).toHaveText(`${expected} связей · показано 6`);
+  await expect(body.locator('.catalog-related-item')).toHaveCount(6);
+  const hiddenCount = expected - 6;
+  const mod100 = hiddenCount % 100;
+  const mod10 = hiddenCount % 10;
+  const hiddenCountWord = mod100 >= 11 && mod100 <= 14 ? 'связей'
+    : mod10 === 1 ? 'связь'
+      : mod10 >= 2 && mod10 <= 4 ? 'связи' : 'связей';
+  const hiddenCountSuffix = hiddenCount === 1 ? 'не показана' : 'не показаны';
+  await expect(body.locator('.catalog-related-more')).toHaveText(
+    `Ещё ${hiddenCount} ${hiddenCountWord} ${hiddenCountSuffix} на графе`
+  );
+  const comboComponentRelations = await page.evaluate(() => {
+    const combo = peptides.find(p => p.id === 'user_cjc_ipamorelin_combo');
+    return PT_CATALOG_INTELLIGENCE.related(combo, peptides)
+      .filter(candidate => ['d3', 'd4'].includes(candidate.id))
+      .map(candidate => ({ id: candidate.id, relationType: candidate.relationType, relation: candidate.relation }));
+  });
+  expect(comboComponentRelations).toEqual([
+    { id: 'd3', relationType: 'component', relation: 'Содержит компонент' },
+    { id: 'd4', relationType: 'component', relation: 'Содержит компонент' }
+  ]);
+  const ipamorelinComboRelation = await page.evaluate(() => {
+    const item = peptides.find(p => p.name === 'Ipamorelin');
+    return PT_CATALOG_INTELLIGENCE.related(item, peptides).find(candidate => candidate.id === 'user_cjc_ipamorelin_combo');
+  });
+  expect(ipamorelinComboRelation).toMatchObject({
+    relationType: 'component',
+    relation: 'Входит в состав',
+    relationTypes: expect.arrayContaining(['component'])
+  });
+  await expect(body.locator('.catalog-profile-track').first()).toHaveAttribute('role', 'progressbar');
+  const graphNode = body.locator('.catalog-network-hit').first();
+  await expect(graphNode).toBeVisible();
+  const graphEdges = body.locator('.catalog-network-edge');
+  await expect(graphEdges.first()).toHaveAttribute('data-relation-type', /^(target|mechanism|class|component)$/);
+  const activeTypes = await graphEdges.evaluateAll(edges => [...new Set(
+    edges.map(edge => edge.getAttribute('data-relation-type')).filter(Boolean)
+  )]);
+  const legendItems = body.locator('.catalog-network-legend-item');
+  await expect(legendItems).toHaveCount(activeTypes.length);
+
+  for (const type of activeTypes) {
+    await expect(body.locator('.catalog-network-legend-swatch[data-relation-type="' + type + '"]')).toBeVisible();
+  }
+
+  const knownTypes = ['target', 'mechanism', 'class', 'component'];
+  for (const type of knownTypes.filter(type => !activeTypes.includes(type))) {
+    await expect(body.locator('.catalog-network-legend-item .catalog-network-legend-swatch[data-relation-type="' + type + '"]')).toHaveCount(0);
+  }
+  if (activeTypes.includes('component')) {
+    const componentLegend = body.locator(
+      '.catalog-network-legend-item:has(.catalog-network-legend-swatch[data-relation-type="component"])'
+    );
+    await expect(componentLegend).toHaveCount(1);
+    await expect(componentLegend).toHaveText('Компонент');
+  }
+  await expect(body.locator('.catalog-related-item').filter({ hasText: 'Входит в состав' })).toHaveCount(1);
+
+  const modalDomDiagnostic = await body.evaluate(element => {
+    const chain = [];
+    let current = element;
+    while (current) {
+      chain.unshift(current.tagName.toLowerCase() + (current.id ? '#' + current.id : ''));
+      current = current.parentElement;
+    }
+    const catalogueScreen = document.querySelector('#screen-peptides');
+    return {
+      chain: chain.join(' > '),
+      catalogueScreenExists: Boolean(catalogueScreen),
+      catalogueScreenContainsCard: Boolean(catalogueScreen && catalogueScreen.contains(element)),
+      modalOpen: document.querySelector('#mPepCard').classList.contains('open')
+    };
+  });
+  console.log('[MI_CARD_DOM_DIAGNOSTIC] ' + JSON.stringify(modalDomDiagnostic));
+  expect(modalDomDiagnostic.catalogueScreenExists).toBe(true);
+  expect(modalDomDiagnostic.catalogueScreenContainsCard).toBe(false);
+  expect(modalDomDiagnostic.modalOpen).toBe(true);
+
+  const computedStyles = await body.evaluate(element => {
+    const style = selector => {
+      const node = element.querySelector(selector);
+      if (!node) return null;
+      const css = getComputedStyle(node);
+      return {
+        fill: css.fill, stroke: css.stroke, strokeWidth: css.strokeWidth,
+        strokeDasharray: css.strokeDasharray, color: css.color,
+        background: css.backgroundColor, padding: css.padding, border: css.border,
+        minHeight: css.minHeight, display: css.display, gap: css.gap,
+        width: css.width, maxWidth: css.maxWidth
+      };
+    };
+    return {
+      networkNode: style('.catalog-network-node'),
+      networkEdge: style('.catalog-network-edge'),
+      networkCore: style('.catalog-network-core'),
+      relatedCount: style('.catalog-related-count'),
+      relatedItem: style('.catalog-related-item'),
+      profilePanel: style('.catalog-profile-panel'),
+      networkLegend: style('.catalog-network-legend'),
+      networkSvg: style('.catalog-network-svg'),
+      themeVariables: {
+        violet: getComputedStyle(document.querySelector('#mPepCard')).getPropertyValue('--catalog-violet').trim(),
+        cyan: getComputedStyle(document.querySelector('#mPepCard')).getPropertyValue('--catalog-cyan').trim(),
+        blue: getComputedStyle(document.querySelector('#mPepCard')).getPropertyValue('--catalog-blue').trim()
+      }
+    };
+  });
+  console.log('[MI_CARD_COMPUTED_STYLE] ' + JSON.stringify(computedStyles));
+  expect(computedStyles.themeVariables).toEqual({ violet: '#8b5cf6', cyan: '#37d6d0', blue: '#5b8cff' });
+  expect(computedStyles.networkNode.fill).toBe('rgb(34, 33, 59)');
+  expect(computedStyles.networkNode.stroke).toBe('rgb(55, 214, 208)');
+  expect(computedStyles.networkNode.strokeWidth).toBe('1.5px');
+  expect(computedStyles.networkEdge.stroke).not.toBe('none');
+  expect(parseFloat(computedStyles.networkEdge.strokeWidth)).toBeGreaterThan(0);
+  expect(computedStyles.networkCore.fill).toBe('rgb(48, 33, 76)');
+  expect(computedStyles.networkCore.stroke).toBe('rgb(139, 92, 246)');
+  expect(computedStyles.relatedCount.color).toBe('rgb(55, 214, 208)');
+  expect(computedStyles.relatedCount.padding).toBe('5px 8px');
+  expect(computedStyles.relatedItem.background).not.toBe('rgba(0, 0, 0, 0)');
+  expect(computedStyles.relatedItem.border).not.toBe('0px none rgb(0, 0, 0)');
+  expect(computedStyles.relatedItem.minHeight).toBe('43px');
+  expect(computedStyles.profilePanel.padding).toBe('14px');
+  expect(computedStyles.profilePanel.border).not.toBe('0px none rgb(0, 0, 0)');
+  expect(computedStyles.profilePanel.background).not.toBe('rgba(0, 0, 0, 0)');
+  expect(computedStyles.networkLegend.display).toBe('flex');
+  expect(computedStyles.networkLegend.gap).toBe('8px 14px');
+  expect(computedStyles.networkSvg.maxWidth).toBe(isDesktop ? '180px' : '160px');
+  expect(parseFloat(computedStyles.networkSvg.width)).toBeGreaterThan(0);
+
+  const emptyGraphStyle = await body.evaluate(element => {
+    const panel = document.createElement('section');
+    panel.className = 'catalog-related-panel';
+    panel.innerHTML = '<div class="catalog-panel-heading"><h3>Связанные молекулы</h3></div><p class="muted small">В текущих структурированных данных нет подтверждённых связей для визуализации.</p>';
+    element.appendChild(panel);
+    const css = getComputedStyle(panel);
+    const paragraph = getComputedStyle(panel.querySelector('.muted'));
+    const styles = { padding: css.padding, border: css.border, background: css.backgroundColor, paragraphMargin: paragraph.margin };
+    panel.remove();
+    return styles;
+  });
+  console.log('[MI_EMPTY_GRAPH_COMPUTED_STYLE] ' + JSON.stringify(emptyGraphStyle));
+  expect(emptyGraphStyle.padding).toBe('14px');
+  expect(emptyGraphStyle.border).not.toBe('0px none rgb(0, 0, 0)');
+  expect(emptyGraphStyle.background).not.toBe('rgba(0, 0, 0, 0)');
+  expect(emptyGraphStyle.paragraphMargin).toBe('10px 0px 0px');
+
+  await body.locator('.catalog-related-panel').evaluate(panel => {
+    const sheet = panel.closest('.sheet');
+    const panelTop = panel.getBoundingClientRect().top - sheet.getBoundingClientRect().top + sheet.scrollTop;
+    sheet.scrollTop = Math.max(0, panelTop - 8);
+  });
+  await expect(body.locator('.catalog-related-count')).toBeInViewport();
+  await body.locator('.catalog-related-panel').scrollIntoViewIfNeeded();
+  if (isDesktop) await page.screenshot({ path: testInfo.outputPath('catalog-desktop-ipamorelin.png') });
+  else if (isIphone) await page.screenshot({ path: testInfo.outputPath('catalog-mobile-ipamorelin.png') });
+  await graphNode.click();
+  await expect(body.locator('h2')).not.toHaveText('Ipamorelin');
+  await page.locator('#mPepCard button[data-close]').click();
+  await expect(page.locator('#mPepCard')).toBeHidden();
+
+  await page.locator('#catalogSearch').fill('CJC-1295 + Ipamorelin');
+  const comboCard = page.locator('.catalog-card').filter({
+    has: page.locator('.catalog-open-btn', { hasText: /^CJC-1295 \+ Ipamorelin$/ })
+  });
+  await expect(comboCard).toBeVisible();
+  await comboCard.locator('.catalog-open-btn').click();
+  await expect(body.locator('h2')).toHaveText('CJC-1295 + Ipamorelin');
+  await expect(body.locator('.catalog-related-panel')).toBeVisible();
+  for (const componentName of ['CJC-1295 (без DAC)', 'Ipamorelin']) {
+    const componentRow = body.locator('.catalog-related-item').filter({ hasText: componentName });
+    await expect(componentRow).toHaveCount(1);
+    await expect(componentRow).toContainText('Содержит компонент');
+  }
+  const comboExpected = await page.evaluate(() => {
+    const combo = peptides.find(candidate => candidate.id === 'user_cjc_ipamorelin_combo');
+    return PT_CATALOG_INTELLIGENCE.related(combo, peptides).length;
+  });
+  await expect(body.locator('.catalog-related-count')).toContainText(String(comboExpected));
+  await body.locator('.catalog-related-panel').scrollIntoViewIfNeeded();
+  if (isDesktop) {
+    await page.screenshot({ path: testInfo.outputPath('catalog-desktop-cjc-ipamorelin.png') });
+    await page.locator('#mPepCard button[data-close]').click();
+    await expect(page.locator('#mPepCard')).toBeHidden();
+    await page.locator('#catalogSearch').fill('Liraglutide');
+    const liraglutideCard = page.locator('.catalog-card').filter({
+      has: page.locator('.catalog-open-btn', { hasText: /^Liraglutide$/ })
+    });
+    await expect(liraglutideCard).toBeVisible();
+    await liraglutideCard.locator('.catalog-open-btn').click();
+    await expect(body.locator('h2')).toHaveText('Liraglutide');
+    await expect(body.locator('.catalog-related-panel')).toBeVisible();
+    await body.locator('.catalog-related-panel').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath('catalog-desktop-liraglutide-baseline.png') });
+  } else if (isIphone) {
+    await page.screenshot({ path: testInfo.outputPath('catalog-mobile-cjc-ipamorelin.png') });
+  }
 });

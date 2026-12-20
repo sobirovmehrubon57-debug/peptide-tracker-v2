@@ -17,6 +17,8 @@ const CatalogUX = window.PT_CATALOG_UX;
 if (!CatalogUX) throw new Error('Catalog enhancement module did not load');
 const CompareUX = window.PT_COMPARE;
 if (!CompareUX) throw new Error('Comparison module did not load');
+const CatalogIntelligence = window.PT_CATALOG_INTELLIGENCE;
+if (!CatalogIntelligence) throw new Error('Catalogue intelligence module did not load');
 const BackupValidation = window.PT_BACKUP_VALIDATION;
 if (!BackupValidation) throw new Error('Backup validation module did not load');
 const DiaryJournal = window.PT_DIARY_JOURNAL;
@@ -2097,6 +2099,76 @@ let catalogCompareIds = [], catalogCompareOpen = false;
 function catalogStorage(){
   try { return window.localStorage; } catch (error) { return null; }
 }
+function catalogEvidence(item){ return CatalogEducation.summarize(item.id); }
+function renderCatalogIntelligenceOverview(){
+  const host=$('#catalogIntelligenceMetrics');
+  if(!host)return;
+  const visible=peptides.map(applyCatalogMetadata).filter(item=>item.catalogVisible!==false);
+  const sourceTotal=visible.reduce((sum,item)=>sum+CatalogIntelligence.sourceCount(item,catalogEvidence(item)),0);
+  const humanPkTotal=visible.filter(item=>hasValidatedHumanPK(item)).length;
+  const average=visible.length
+    ? Math.round(visible.reduce((sum,item)=>sum+CatalogIntelligence.completeness(item,catalogEvidence(item),hasValidatedHumanPK(item)).score,0)/visible.length)
+    : 0;
+  const metrics=[
+    {value:visible.length,label:'Веществ в базе',meta:'Полный справочник'},
+    {value:sourceTotal,label:'Ссылок на источники',meta:'Суммарно по карточкам'},
+    {value:humanPkTotal,label:'Человеческая PK',meta:'Есть подтверждённые данные'},
+    {value:average+'%',label:'Средняя полнота',meta:'Заполнение полей, не сила доказательств'}
+  ];
+  host.innerHTML=metrics.map(metric=>'<div class="catalog-metric"><strong>'+esc(metric.value)+'</strong><span>'+esc(metric.label)+'</span><small>'+esc(metric.meta)+'</small></div>').join('');
+}
+function catalogProfileSummaryMarkup(item){
+  const profile=CatalogIntelligence.completeness(item,catalogEvidence(item),hasValidatedHumanPK(item));
+  return '<div class="catalog-profile-inline"><div><span>Полнота научного профиля</span><b>'+profile.score+'%</b></div><div class="catalog-profile-track" role="progressbar" aria-label="Полнота научного профиля" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+profile.score+'"><span style="width:'+profile.score+'%"></span></div></div>';
+}
+function catalogProfileDetailMarkup(item){
+  const profile=CatalogIntelligence.completeness(item,catalogEvidence(item),hasValidatedHumanPK(item));
+  const missing=profile.missing.length
+    ? '<p class="catalog-profile-missing">Не заполнено: '+profile.missing.map(esc).join(' · ')+'</p>'
+    : '<p class="catalog-profile-missing">Основные структурные поля заполнены.</p>';
+  return '<section class="catalog-profile-panel"><div class="catalog-panel-heading"><div><span class="catalog-section-eyebrow">DATA COVERAGE</span><h3>Полнота научного профиля</h3></div><strong>'+profile.score+'%</strong></div><div class="catalog-profile-track" role="progressbar" aria-label="Полнота научного профиля" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+profile.score+'"><span style="width:'+profile.score+'%"></span></div><div class="catalog-profile-meta">'+profile.completed+' из '+profile.total+' разделов заполнено · '+profile.sourceCount+' источников</div>'+missing+'<p class="muted small">Это показатель заполненности карточки, а не оценка эффективности, безопасности или качества доказательств вещества.</p></section>';
+}
+function catalogRelatedMarkup(item){
+  const related=CatalogIntelligence.related(item,peptides);
+  if(!related.length){
+    return '<section class="catalog-related-panel"><div class="catalog-panel-heading"><div><span class="catalog-section-eyebrow">MOLECULAR NETWORK</span><h3>Связанные молекулы</h3></div></div><p class="muted small">В текущих структурированных данных нет подтверждённых связей для визуализации. Сходство названий не используется для вывода о родстве.</p></section>';
+  }
+  const positions=[[90,22],[157,61],[135,126],[45,126],[23,61],[90,154]];
+  const nodes=related.slice(0,6);
+  const links=nodes.map((node,index)=>{
+    const x1=90,y1=87,x2=positions[index][0],y2=positions[index][1];
+    const dx=x2-x1,dy=y2-y1,length=Math.sqrt(dx*dx+dy*dy)||1;
+    const types=Array.isArray(node.relationTypes)&&node.relationTypes.length?node.relationTypes:[node.relationType];
+    const SPACING=6;
+    const offsets=types.map((_,i)=>(i-(types.length-1)/2)*SPACING);
+    return types.map((type,typeIndex)=>{
+      const offset=offsets[typeIndex];
+      const ox=(-dy/length)*offset,oy=(dx/length)*offset;
+      return '<line data-link-to="'+esc(node.id)+'" data-relation-type="'+esc(type)+'" x1="'+(x1+ox)+'" y1="'+(y1+oy)+'" x2="'+(x2+ox)+'" y2="'+(y2+oy)+'" class="catalog-network-edge"></line>';
+    }).join('');
+  }).join('');
+  const circles=nodes.map((node,index)=>'<g class="catalog-network-hit" data-related-id="'+esc(node.id)+'" role="button" tabindex="0" aria-label="Открыть карточку '+esc(node.name)+'"><circle cx="'+positions[index][0]+'" cy="'+positions[index][1]+'" r="13" class="catalog-network-node"></circle><text x="'+positions[index][0]+'" y="'+(positions[index][1]+3)+'" class="catalog-network-index">'+(index+1)+'</text></g>').join('');
+  const labels=nodes.map((node,index)=>'<button type="button" class="catalog-related-item" data-related-id="'+esc(node.id)+'"><span class="catalog-related-index">'+(index+1)+'</span><span class="catalog-related-name">'+esc(node.name)+'</span><span class="catalog-related-type">'+esc(node.shared.join(' · '))+'</span><span class="catalog-related-open">↗</span></button>').join('');
+  const relationCountWord=count=>{const mod100=count%100,mod10=count%10;if(mod100>=11&&mod100<=14)return 'связей';if(mod10===1)return 'связь';if(mod10>=2&&mod10<=4)return 'связи';return 'связей';};
+  const hiddenCount=related.length-nodes.length;
+  const moreMarkup=hiddenCount>0?'<p class="muted small catalog-related-more">Ещё '+hiddenCount+' '+relationCountWord(hiddenCount)+' '+(hiddenCount===1?'не показана':'не показаны')+' на графе</p>':'';
+  const countLabel=related.length+' '+relationCountWord(related.length)+(hiddenCount>0?' · показано '+nodes.length:'');
+  const relationLabels={target:'Общая мишень',mechanism:'Общий механизм',class:'Общий класс',component:'Компонент'};
+  const activeTypes=[...new Set(nodes.flatMap(node=>Array.isArray(node.relationTypes)&&node.relationTypes.length?node.relationTypes:[node.relationType]))];
+  const legend=activeTypes.map(type=>'<div class="catalog-network-legend-item"><svg class="catalog-network-legend-swatch" data-relation-type="'+esc(type)+'" viewBox="0 0 28 8" aria-hidden="true"><line x1="1" y1="4" x2="27" y2="4"></line></svg><span>'+esc(relationLabels[type]||type)+'</span></div>').join('');
+  return '<section class="catalog-related-panel"><div class="catalog-panel-heading"><div><span class="catalog-section-eyebrow">MOLECULAR NETWORK</span><h3>Связанные молекулы</h3></div><span class="catalog-related-count">'+countLabel+'</span></div><div class="catalog-network-layout"><svg class="catalog-network-svg" viewBox="0 0 180 176" role="img" aria-label="Схема связей вещества с другими молекулами">'+links+'<circle cx="90" cy="87" r="24" class="catalog-network-core"></circle><text x="90" y="91" class="catalog-network-core-label">PT</text>'+circles+'</svg><div class="catalog-related-list">'+labels+moreMarkup+'</div></div><p class="muted small catalog-network-parallel-note">Если у пары несколько связей — линии идут параллельно.</p><div class="catalog-network-legend" role="group" aria-label="Типы связей">'+legend+'</div><p class="muted small">Связи основаны на совпадении явно указанных мишеней, механизмов, классов действия или компонентных идентификаторов. Это не утверждение о взаимозаменяемости.</p></section>';
+}
+function bindCatalogRelatedButtons(){
+  document.querySelectorAll('#pepCardBody [data-related-id]').forEach(node=>{
+    const activate=()=>openPepCard(node.dataset.relatedId,node);
+    node.onclick=activate;
+    if(node.tagName.toLowerCase()!=='button'){
+      node.onkeydown=event=>{
+        if(event.key==='Enter'||event.key===' '){event.preventDefault();activate();}
+      };
+    }
+  });
+}
 function renderCatalogRecent(){
   const el = $('#catalogRecent');
   if (!el) return;
@@ -2222,6 +2294,10 @@ function renderPeptides(){
   const actionClass = $('#catalogActionClass') ? $('#catalogActionClass').value : 'all';
   const status = $('#catalogStatus') ? $('#catalogStatus').value : 'all';
   const focusArea = $('#catalogFocusArea') ? $('#catalogFocusArea').value : 'all';
+  const evidenceGrade = $('#catalogEvidenceGrade') ? $('#catalogEvidenceGrade').value : 'all';
+  const humanPkFilter = $('#catalogHumanPk') ? $('#catalogHumanPk').value : 'all';
+  const sourcesFilter = $('#catalogSources') ? $('#catalogSources').value : 'all';
+  const profileFilter = $('#catalogProfile') ? $('#catalogProfile').value : 'all';
   const favorites = CatalogUX.getFavorites(catalogStorage());
   const recent = CatalogUX.getRecent(catalogStorage(), 5);
   const groupedByAction = actionClass === 'all' && !q && !catalogFavoritesOnly;
@@ -2231,6 +2307,7 @@ function renderPeptides(){
     (actionClass === 'all' || p.actionClass === actionClass) &&
     (status === 'all' || p.catalogStatus === status) &&
     (focusArea === 'all' || (Array.isArray(p.focusAreas) && p.focusAreas.includes(focusArea))) &&
+    CatalogIntelligence.matches(p,{evidenceGrade,humanPk:humanPkFilter,sources:sourcesFilter,profile:profileFilter},catalogEvidence(p),hasValidatedHumanPK(p)) &&
     (!catalogFavoritesOnly || favorites.includes(p.id)) &&
     catalogSearchScore(p, q) > 0
   ).sort((a,b) =>
@@ -2242,9 +2319,10 @@ function renderPeptides(){
     a.name.localeCompare(b.name, 'ru')
   );
   const visibleTotal = peptides.filter(p=>p.catalogVisible!==false).length;
+  renderCatalogIntelligenceOverview();
   $('#catalogCount').textContent = 'Найдено: ' + list.length + ' из ' + visibleTotal +
     ' доступных · поиск по названиям, синонимам, кодам и мишеням';
-  const activeFilters = [cat !== 'all', actionClass !== 'all', status !== 'all', focusArea !== 'all'].filter(Boolean).length;
+  const activeFilters = [cat !== 'all', actionClass !== 'all', status !== 'all', focusArea !== 'all', evidenceGrade !== 'all', humanPkFilter !== 'all', sourcesFilter !== 'all', profileFilter !== 'all'].filter(Boolean).length;
   const filterSummary = $('#catalogFilterSummary');
   if (filterSummary) filterSummary.textContent = activeFilters ? 'Активно фильтров: ' + activeFilters : 'Без дополнительных фильтров';
   const favToggle = $('#catalogFavoritesToggle');
@@ -2295,7 +2373,7 @@ function renderPeptides(){
       (p.isCustom ? ' <span class="chip">личная запись</span>' : '') +
       (p.catalogFeatured ? ' <span class="catalog-chip featured-chip">Популярное / новое</span>' : '') +
       '<div style="margin-top:4px"><span class="catalog-chip">' + esc(kind) + '</span><span class="catalog-chip">' + esc(statusLabel) + '</span><span class="catalog-chip">' + esc(p.actionClassLabel || 'Класс не указан') + '</span>' + focusTags + importChip + '</div>' +
-      '<div class="muted small">' + esc((p.target || 'Мишень не указана')) + ' · ' + esc(pkLabel) + '</div>' + catalogResearchListSummaryMarkup(p) + '</div>' +
+      '<div class="muted small">' + esc((p.target || 'Мишень не указана')) + ' · ' + esc(pkLabel) + '</div>' + catalogProfileSummaryMarkup(p) + catalogResearchListSummaryMarkup(p) + '</div>' +
       '<div class="catalog-card-actions"><button type="button" class="catalog-fav-btn" aria-label="' + (favorite ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + (favorite ? 'true' : 'false') + '">' + (favorite ? '★' : '☆') + '</button>' +
       '<button type="button" class="catalog-compare-btn" aria-label="' + (compareSelected ? 'Убрать из сравнения' : 'Добавить в сравнение') + '" aria-pressed="' + (compareSelected ? 'true' : 'false') + '">' + (compareSelected ? '✓' : '⇄') + '</button></div></div>';
     div.querySelector('.catalog-open-btn').onclick = event => openPepCard(p.id, event.currentTarget);
@@ -2329,12 +2407,14 @@ $('#catalogCategory').onchange = renderPeptides;
 $('#catalogActionClass').onchange = renderPeptides;
 $('#catalogStatus').onchange = renderPeptides;
 $('#catalogFocusArea').onchange = renderPeptides;
+['catalogEvidenceGrade','catalogHumanPk','catalogSources','catalogProfile'].forEach(id=>{ const control=$('#'+id); if(control) control.onchange=renderPeptides; });
 $('#catalogResetFilters').onclick = () => {
  $('#catalogSearch').value='';
  $('#catalogCategory').value='all';
  $('#catalogActionClass').value='all';
  $('#catalogStatus').value='all';
  $('#catalogFocusArea').value='all';
+ ['catalogEvidenceGrade','catalogHumanPk','catalogSources','catalogProfile'].forEach(id=>{ const control=$('#'+id); if(control) control.value='all'; });
  catalogFavoritesOnly=false;
  const filterDetails=$('#catalogFilterDetails');
  if(filterDetails)filterDetails.open=false;
@@ -2700,6 +2780,7 @@ function openPepCard(id, trigger){
     '<h2>' + esc(p.name) + '</h2>' +
     '<div><span class="chip">' + esc(kind) + '</span><span class="chip">' + esc(status) + '</span>' + (p.isCustom ? '<span class="chip">личная запись</span>' : '') + '</div>' +
     catalogQuickSummaryMarkup(p,status,pk,sourceMap.size) +
+    catalogProfileDetailMarkup(p) +
     '<div class="kvbox">' +
     kv('Регуляторный / исследовательский статус', p.regulatoryStatus || 'Не проверен') +
     (p.recordOrigin === 'user_submitted' ? kv('Примечание к импорту', p.catalogNote || 'Данные не проверены') : '') +
@@ -2715,11 +2796,13 @@ function openPepCard(id, trigger){
     (sourceRows.length ? '<div style="margin-top:8px">' + sourceRows.join('') + '</div>' : '') +
     pkDetailsMarkup(p) +
     catalogEducationMarkup(p) +
+    catalogRelatedMarkup(p) +
     '<div class="muted small" style="margin-top:10px">Справочная карточка не является назначением. Для препаратов с одобрением важны конкретные показания, лекарственная форма, страна и актуальная официальная инструкция. Для экспериментальных соединений не приводятся дозы, курсы или рекомендации по сочетанию.</div>' +
     (p.notes ? '<label>Личная / справочная заметка</label><div class="muted">' + esc(p.notes) + '</div>' : '') +
     (p.isCustom ? '<label>Личная отметка дозы</label><div class="muted">' + (Number(p.typicalDose) > 0 ? esc(p.typicalDose + ' ' + p.unit) : 'Не задана') + '</div>' : '') +
     (p.trackable !== false ? '<button class="btn btn-primary" id="pep-use" style="margin-top:12px">＋ Добавить запись приёма / введения</button>' : '<div class="muted small" style="margin-top:12px">Доклиническая / архивная запись: добавление в журнал отключено.</div>');
   $('#btnDelPep').style.display = p.isCustom ? 'flex' : 'none';
+  bindCatalogRelatedButtons();
   const useBtn = $('#pep-use');
   if (useBtn) useBtn.onclick = () => {
     closeModal($('#mPepCard'));
