@@ -1982,16 +1982,28 @@ test('Safari graph hit-area edge opens the exact related molecule', async ({ pag
   const hitArea = dialog.locator('.catalog-network-hit[data-related-id="user_cjc_ipamorelin_combo"] .catalog-network-hit-area');
   await expect(hitArea).toHaveCount(1);
 
-  const edgePoint = await hitArea.evaluate(circle => {
+  const bounds = await hitArea.boundingBox();
+  expect(bounds).not.toBeNull();
+  const scale = bounds.width / 52.4;
+
+  await hitArea.evaluate(circle => {
     const svg = circle.ownerSVGElement;
-    const point = svg.createSVGPoint();
-    point.x = Number(circle.getAttribute('cx'));
-    point.y = Number(circle.getAttribute('cy'));
-    const matrix = circle.getScreenCTM();
-    const center = point.matrixTransform(matrix);
-    const scale = Math.hypot(matrix.a, matrix.b);
-    return { x: center.x + 24 * scale, y: center.y };
+    svg.addEventListener('click', event => {
+      const hit = event.target.closest('.catalog-network-hit');
+      svg.setAttribute('data-test-last-click-related-id', hit?.getAttribute('data-related-id') || '');
+      svg.setAttribute('data-test-last-click-target', event.target.getAttribute('class') || event.target.tagName);
+    }, { once: true, capture: true });
   });
-  await page.mouse.click(edgePoint.x, edgePoint.y);
+
+  await hitArea.click({
+    position: {
+      x: bounds.width / 2 + 24 * scale,
+      y: bounds.height / 2
+    }
+  });
+
+  const graphSvg = dialog.locator('.catalog-network-svg');
+  await expect(graphSvg).toHaveAttribute('data-test-last-click-related-id', 'user_cjc_ipamorelin_combo');
+  await expect(graphSvg).toHaveAttribute('data-test-last-click-target', /catalog-network-hit-area/);
   await expect(dialog.locator('#pepCardBody h2')).toHaveText('CJC-1295 + Ipamorelin');
 });
