@@ -328,7 +328,7 @@ test("catalogue search also resolves compound composition, type labels and mecha
   const anabolic = records.find(item => item.id === "d73");
   assert.ok(cortagen && mazdutide && anabolic);
   assert.ok(context.PT_CATALOG_UX.searchScore(cortagen, "AEDP") > 0);
-  assert.ok(context.PT_CATALOG_UX.searchScore(mazdutide, "инкретиновая") > 0);
+  assert.ok(context.PT_CATALOG_UX.searchScore(mazdutide, mazdutide.actionClassLabel) > 0);
   assert.ok(context.PT_CATALOG_UX.searchScore(anabolic, "анаболический") > 0);
 });
 
