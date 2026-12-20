@@ -1,5 +1,9 @@
 import { test, expect } from '@playwright/test';
 
+// Data-dependent assertions must not hardcode counts or rankings (connections, search cards, legend items, top-6 composition).
+// Assert invariants instead: required items are visible, count >= N, or values match a computed result.
+// For debounced search, wait for an applied-filter signal (e.g. a known non-result card becomes hidden); never assert immediately after fill().
+
 // Keep Node-side date helpers and the browser calendar on one explicit UTC clock.
 const FROZEN_NOW = new Date('2026-11-30T12:00:00Z');
 
@@ -1583,8 +1587,20 @@ test('Molecular Intelligence dashboard, advanced filters and scientific profile 
   // Keep the search active so the full-page baseline includes actual result cards.
   await page.locator('#catalogSearch').fill('GHRP');
   const overviewCards = page.locator('.catalog-card');
-  await expect(overviewCards.first()).toBeVisible({ timeout: 15_000 });
-  await expect(overviewCards).toHaveCount(2);
+  const nonGhrpCard = overviewCards.filter({
+    has: page.locator('.catalog-open-btn', { hasText: /^Tirzepatide$/ })
+  });
+  // This known non-result disappearing proves the debounced filter has been applied.
+  await expect(nonGhrpCard).toBeHidden({ timeout: 15_000 });
+  const ghrp2Card = overviewCards.filter({
+    has: page.locator('.catalog-open-btn', { hasText: /^GHRP-2$/ })
+  });
+  const ghrp6Card = overviewCards.filter({
+    has: page.locator('.catalog-open-btn', { hasText: /^GHRP-6$/ })
+  });
+  await expect(ghrp2Card).toBeVisible();
+  await expect(ghrp6Card).toBeVisible();
+  expect(await overviewCards.count()).toBeGreaterThanOrEqual(2);
   const overviewFilters = page.locator('#catalogFilterDetails');
   await overviewFilters.evaluate(element => { element.open = true; });
   await expect(page.locator('#catalogCategory')).toBeVisible();
