@@ -2012,7 +2012,7 @@ async function openCatalogueCard(page, query, exactName) {
 }
 
 test.describe('2D structure', () => {
-  test('BPC-157 renders verified PubChem 2D image and handles image error', async ({ page }) => {
+  test('BPC-157 renders verified PubChem 2D image and handles image error', async ({ page }, testInfo) => {
     await page.route('https://pubchem.ncbi.nlm.nih.gov/**', route => route.abort());
     await page.route('https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/9941957/PNG**', route => route.fulfill({
       status: 200,
@@ -2030,34 +2030,51 @@ test.describe('2D structure', () => {
     await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
     await expect(panel.locator('.catalog-2d-note')).toContainText('PubChem');
     await expect(panel.locator('.catalog-2d-note')).toContainText('Не отражает');
+    if (testInfo.project.name === 'desktop-chromium') {
+      await page.screenshot({ path: testInfo.outputPath('catalog-bpc-157-2d-desktop.png'), fullPage: true });
+    } else if (testInfo.project.name === 'iphone-safari') {
+      await page.screenshot({ path: testInfo.outputPath('catalog-bpc-157-2d-mobile.png'), fullPage: true });
+    }
     await image.dispatchEvent('error');
     await expect(panel.locator('.catalog-2d-empty')).toHaveText('Структура временно недоступна');
   });
 
-  test('non-peptide Testosterone has no 2D structure section', async ({ page }) => {
+  test('non-peptide Testosterone has no 2D structure section', async ({ page }, testInfo) => {
     await openCatalogueCard(page, 'Testosterone Enanthate', 'Testosterone Enanthate');
     await expect(page.locator('#pepCardBody .catalog-2d')).toHaveCount(0);
     await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toHaveCount(0);
+    if (testInfo.project.name === 'desktop-chromium') {
+      await page.screenshot({ path: testInfo.outputPath('catalog-testosterone-no-2d-desktop.png'), fullPage: true });
+    }
   });
 
-  test('Deltaran identity conflict uses the no-structure fallback', async ({ page }) => {
+  test('Deltaran identity conflict uses the no-structure fallback', async ({ page }, testInfo) => {
     await openCatalogueCard(page, 'Deltaran', 'Deltaran');
     await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toContainText('Структура не указана');
     await expect(page.locator('#pepCardBody .catalog-2d img')).toHaveCount(0);
+    if (testInfo.project.name === 'desktop-chromium') {
+      await page.screenshot({ path: testInfo.outputPath('catalog-deltaran-no-2d-desktop.png'), fullPage: true });
+    }
   });
 
-  test('CJC-1295 without DAC candidate is not rendered', async ({ page }) => {
+  test('CJC-1295 without DAC candidate is not rendered', async ({ page }, testInfo) => {
     await openCatalogueCard(page, 'CJC-1295 (без DAC)', 'CJC-1295 (без DAC)');
     await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toContainText('Структура не указана');
     await expect(page.locator('#pepCardBody .catalog-2d img')).toHaveCount(0);
+    if (testInfo.project.name === 'desktop-chromium') {
+      await page.screenshot({ path: testInfo.outputPath('catalog-cjc-1295-without-dac-no-2d-desktop.png'), fullPage: true });
+    }
   });
 
-  test('CJC-1295 with DAC renders only the verified CID 91971820', async ({ page }) => {
+  test('CJC-1295 with DAC renders only the verified CID 91971820', async ({ page }, testInfo) => {
     await page.route('https://pubchem.ncbi.nlm.nih.gov/**', route => route.abort());
     await openCatalogueCard(page, 'CJC-1295 (с DAC)', 'CJC-1295 (с DAC)');
     const panel = page.locator('#pepCardBody .catalog-2d');
     await expect(panel).toBeVisible();
     await expect(panel.locator('img')).toHaveAttribute('src', /pubchem\.ncbi\.nlm\.nih\.gov\/rest\/pug\/compound\/cid\/91971820/);
+    if (testInfo.project.name === 'desktop-chromium') {
+      await page.screenshot({ path: testInfo.outputPath('catalog-cjc-1295-with-dac-2d-desktop.png'), fullPage: true });
+    }
   });
 
   test('Retatrutide without CID uses the no-structure fallback', async ({ page }) => {
