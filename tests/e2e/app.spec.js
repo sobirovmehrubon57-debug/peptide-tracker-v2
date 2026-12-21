@@ -2018,8 +2018,8 @@ test.describe('2D structure', () => {
     await page.route('https://pubchem.ncbi.nlm.nih.gov/**', route => route.abort());
     await page.route('https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/9941957/PNG**', route => route.fulfill({
       status: 200,
-      contentType: 'image/png',
-      body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l0sAAAAASUVORK5CYII=', 'base64')
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="140" viewBox="0 0 240 140"><rect width="240" height="140" rx="12" fill="#fff" stroke="#9ca3af"/><text x="120" y="62" text-anchor="middle" fill="#111827" font-size="18" font-family="sans-serif" font-weight="700">MOCK IMAGE</text><text x="120" y="88" text-anchor="middle" fill="#4b5563" font-size="11" font-family="sans-serif">NOT A MOLECULAR STRUCTURE</text></svg>'
     }));
     await openCatalogueCard(page, 'BPC-157', 'BPC-157');
     const panel = page.locator('#pepCardBody .catalog-2d');
@@ -2034,9 +2034,9 @@ test.describe('2D structure', () => {
     await expect(panel.locator('.catalog-2d-note')).toContainText('PubChem');
     await expect(panel.locator('.catalog-2d-note')).toContainText('Не отражает');
     if (testInfo.project.name === 'desktop-chromium') {
-      await page.screenshot({ path: testInfo.outputPath('catalog-bpc-157-2d-desktop.png'), fullPage: true });
+      await page.screenshot({ path: testInfo.outputPath('catalog-bpc-157-2d-desktop.png') });
     } else if (testInfo.project.name === 'iphone-safari') {
-      await page.screenshot({ path: testInfo.outputPath('catalog-bpc-157-2d-mobile.png'), fullPage: true });
+      await page.screenshot({ path: testInfo.outputPath('catalog-bpc-157-2d-mobile.png') });
     }
     await image.dispatchEvent('error');
     await expect(panel.locator('.catalog-2d-empty')).toHaveText('Структура временно недоступна');
@@ -2047,7 +2047,8 @@ test.describe('2D structure', () => {
     await expect(page.locator('#pepCardBody .catalog-2d')).toHaveCount(0);
     await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toHaveCount(0);
     if (testInfo.project.name === 'desktop-chromium') {
-      await page.screenshot({ path: testInfo.outputPath('catalog-testosterone-no-2d-desktop.png'), fullPage: true });
+      await page.locator('#pepCardBody h2').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath('catalog-testosterone-no-2d-desktop.png') });
     }
   });
 
@@ -2056,7 +2057,8 @@ test.describe('2D structure', () => {
     await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toContainText('Структура не указана');
     await expect(page.locator('#pepCardBody .catalog-2d img')).toHaveCount(0);
     if (testInfo.project.name === 'desktop-chromium') {
-      await page.screenshot({ path: testInfo.outputPath('catalog-deltaran-no-2d-desktop.png'), fullPage: true });
+      await page.locator('#pepCardBody .catalog-2d-fallback').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath('catalog-deltaran-no-2d-desktop.png') });
     }
   });
 
@@ -2065,7 +2067,8 @@ test.describe('2D structure', () => {
     await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toContainText('Структура не указана');
     await expect(page.locator('#pepCardBody .catalog-2d img')).toHaveCount(0);
     if (testInfo.project.name === 'desktop-chromium') {
-      await page.screenshot({ path: testInfo.outputPath('catalog-cjc-1295-without-dac-no-2d-desktop.png'), fullPage: true });
+      await page.locator('#pepCardBody .catalog-2d-fallback').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath('catalog-cjc-1295-without-dac-no-2d-desktop.png') });
     }
   });
 
@@ -2074,9 +2077,11 @@ test.describe('2D structure', () => {
     await openCatalogueCard(page, 'CJC-1295 (с DAC)', 'CJC-1295 (с DAC)');
     const panel = page.locator('#pepCardBody .catalog-2d');
     await expect(panel).toBeVisible();
-    await expect(panel.locator('img')).toHaveAttribute('src', /pubchem\.ncbi\.nlm\.nih\.gov\/rest\/pug\/compound\/cid\/91971820/);
+    const image = panel.locator('img');
+    await expect(image).toHaveAttribute('src', /pubchem\.ncbi\.nlm\.nih\.gov\/rest\/pug\/compound\/cid\/91971820/);
     if (testInfo.project.name === 'desktop-chromium') {
-      await page.screenshot({ path: testInfo.outputPath('catalog-cjc-1295-with-dac-2d-desktop.png'), fullPage: true });
+      await image.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath('catalog-cjc-1295-with-dac-2d-desktop.png') });
     }
   });
 
