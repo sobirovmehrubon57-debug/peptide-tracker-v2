@@ -2013,13 +2013,15 @@ async function openCatalogueCard(page, query, exactName) {
   await expect(page.locator('#pepCardBody h2')).toHaveText(exactName);
 }
 
+const MOCK_STRUCTURE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="140" viewBox="0 0 240 140"><rect width="240" height="140" rx="12" fill="#fff" stroke="#9ca3af"/><text x="120" y="62" text-anchor="middle" fill="#111827" font-size="18" font-family="sans-serif" font-weight="700">MOCK IMAGE</text><text x="120" y="88" text-anchor="middle" fill="#4b5563" font-size="11" font-family="sans-serif">NOT A MOLECULAR STRUCTURE</text></svg>';
+
 test.describe('2D structure', () => {
   test('BPC-157 renders verified PubChem 2D image and handles image error', async ({ page }, testInfo) => {
     await page.route('https://pubchem.ncbi.nlm.nih.gov/**', route => route.abort());
     await page.route('https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/9941957/PNG**', route => route.fulfill({
       status: 200,
       contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="140" viewBox="0 0 240 140"><rect width="240" height="140" rx="12" fill="#fff" stroke="#9ca3af"/><text x="120" y="62" text-anchor="middle" fill="#111827" font-size="18" font-family="sans-serif" font-weight="700">MOCK IMAGE</text><text x="120" y="88" text-anchor="middle" fill="#4b5563" font-size="11" font-family="sans-serif">NOT A MOLECULAR STRUCTURE</text></svg>'
+      body: MOCK_STRUCTURE_SVG
     }));
     await openCatalogueCard(page, 'BPC-157', 'BPC-157');
     const panel = page.locator('#pepCardBody .catalog-2d');
@@ -2074,11 +2076,18 @@ test.describe('2D structure', () => {
 
   test('CJC-1295 with DAC renders only the verified CID 91971820', async ({ page }, testInfo) => {
     await page.route('https://pubchem.ncbi.nlm.nih.gov/**', route => route.abort());
+    await page.route('https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/91971820/PNG**', route => route.fulfill({
+      status: 200,
+      contentType: 'image/svg+xml',
+      body: MOCK_STRUCTURE_SVG
+    }));
     await openCatalogueCard(page, 'CJC-1295 (с DAC)', 'CJC-1295 (с DAC)');
     const panel = page.locator('#pepCardBody .catalog-2d');
     await expect(panel).toBeVisible();
     const image = panel.locator('img');
     await expect(image).toHaveAttribute('src', /pubchem\.ncbi\.nlm\.nih\.gov\/rest\/pug\/compound\/cid\/91971820/);
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
     if (testInfo.project.name === 'desktop-chromium') {
       await image.scrollIntoViewIfNeeded();
       await page.screenshot({ path: testInfo.outputPath('catalog-cjc-1295-with-dac-2d-desktop.png') });
