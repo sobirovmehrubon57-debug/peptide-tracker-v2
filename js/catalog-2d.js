@@ -25,7 +25,7 @@
 
   function imageUrl(cid) {
     if (!Number.isSafeInteger(cid) || cid <= 0) throw new TypeError('A positive PubChem CID is required');
-    return PUBCHEM_BASE + cid + '/PNG?record_type=2d';
+    return PUBCHEM_BASE + cid + '/PNG';
   }
 
   function handleImageError(image) {

@@ -2027,7 +2027,7 @@ test.describe('2D structure', () => {
     const panel = page.locator('#pepCardBody .catalog-2d');
     await expect(panel).toBeVisible();
     const image = panel.locator('img');
-    await expect(image).toHaveAttribute('src', /pubchem\.ncbi\.nlm\.nih\.gov\/rest\/pug\/compound\/cid\/9941957/);
+    await expect(image).toHaveAttribute('src', 'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/9941957/PNG');
     await expect(image).toHaveAttribute('loading', 'lazy');
     await expect(image).toHaveAttribute('referrerpolicy', 'no-referrer');
     await expect(image).toHaveAttribute('alt', '2D-структура: BPC-157');
@@ -2085,7 +2085,7 @@ test.describe('2D structure', () => {
     const panel = page.locator('#pepCardBody .catalog-2d');
     await expect(panel).toBeVisible();
     const image = panel.locator('img');
-    await expect(image).toHaveAttribute('src', /pubchem\.ncbi\.nlm\.nih\.gov\/rest\/pug\/compound\/cid\/91971820/);
+    await expect(image).toHaveAttribute('src', 'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/91971820/PNG');
     await image.scrollIntoViewIfNeeded();
     await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
     if (testInfo.project.name === 'desktop-chromium') {
