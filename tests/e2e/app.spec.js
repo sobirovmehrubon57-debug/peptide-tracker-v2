@@ -2027,6 +2027,7 @@ test.describe('2D structure', () => {
     await expect(image).toHaveAttribute('loading', 'lazy');
     await expect(image).toHaveAttribute('referrerpolicy', 'no-referrer');
     await expect(image).toHaveAttribute('alt', '2D-структура: BPC-157');
+    await image.scrollIntoViewIfNeeded();
     await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
     await expect(panel.locator('.catalog-2d-note')).toContainText('PubChem');
     await expect(panel.locator('.catalog-2d-note')).toContainText('Не отражает');
