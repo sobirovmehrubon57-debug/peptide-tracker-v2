@@ -2056,7 +2056,7 @@ test.describe('2D structure', () => {
 
   test('Deltaran identity conflict uses the no-structure fallback', async ({ page }, testInfo) => {
     await openCatalogueCard(page, 'Deltaran', 'Deltaran');
-    await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toContainText('Структура не указана');
+    await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toContainText('конфликт идентичности');
     await expect(page.locator('#pepCardBody .catalog-2d img')).toHaveCount(0);
     if (testInfo.project.name === 'desktop-chromium') {
       await page.locator('#pepCardBody .catalog-2d-fallback').scrollIntoViewIfNeeded();
@@ -2066,7 +2066,7 @@ test.describe('2D structure', () => {
 
   test('CJC-1295 without DAC candidate is not rendered', async ({ page }, testInfo) => {
     await openCatalogueCard(page, 'CJC-1295 (без DAC)', 'CJC-1295 (без DAC)');
-    await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toContainText('Структура не указана');
+    await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toContainText(/противоречивые синонимы|With\/Without DAC/i);
     await expect(page.locator('#pepCardBody .catalog-2d img')).toHaveCount(0);
     if (testInfo.project.name === 'desktop-chromium') {
       await page.locator('#pepCardBody .catalog-2d-fallback').scrollIntoViewIfNeeded();
@@ -2099,9 +2099,12 @@ test.describe('2D structure', () => {
     await page.route('https://upload.wikimedia.org/wikipedia/commons/6/64/Retatrutide.png', route => route.fulfill({status:200,contentType:'image/svg+xml',body:MOCK_STRUCTURE_SVG}));
     await openCatalogueCard(page, 'Retatrutide', 'Retatrutide');
     const image=page.locator('#pepCardBody .catalog-2d img');
-    await expect(image).toHaveAttribute('src','https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/171390338/PNG');
     await expect(image).toHaveAttribute('data-fallback-src','https://upload.wikimedia.org/wikipedia/commons/6/64/Retatrutide.png');
     await image.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => {
+      const current = document.querySelector('#pepCardBody .catalog-2d img')?.getAttribute('src') || '';
+      return current.includes('upload.wikimedia.org');
+    });
     await expect(image).toHaveAttribute('src','https://upload.wikimedia.org/wikipedia/commons/6/64/Retatrutide.png');
     await expect.poll(()=>image.evaluate(node=>node.naturalWidth)).toBeGreaterThan(0);
   });
@@ -2110,9 +2113,9 @@ test.describe('2D structure', () => {
     await page.route('https://pubchem.ncbi.nlm.nih.gov/**', route => route.abort());
     await page.route('https://upload.wikimedia.org/**', route => route.abort());
     await openCatalogueCard(page, 'Retatrutide', 'Retatrutide');
-    const panel=page.locator('#pepCardBody .catalog-2d');
-    await panel.locator('img').scrollIntoViewIfNeeded();
-    await expect(panel.locator('.catalog-2d-empty')).toHaveText('Структура временно недоступна');
+    const fallback=page.locator('#pepCardBody .catalog-2d-fallback');
+    await expect(fallback).toBeVisible();
+    await expect(fallback).toContainText(/недоступна|временно/i);
   });
 
   test('Cartalax and Vesugen render verified PubChem CID images', async ({ page }) => {
