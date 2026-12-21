@@ -36,7 +36,26 @@ jobs:
         run: |
           mkdir -p .build
           npx esbuild js/report-pdf.mjs --bundle --format=esm --target=es2022 --loader:.woff=dataurl --outfile=.build/report-pdf.bundle.mjs
-          node --test scripts/report-pdf.test.mjs
+          REPORT_PDF_FIXTURES=1 node --test scripts/report-pdf.test.mjs
+      - name: Render first, middle and last pages of PDF review fixtures
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          for pdf in .build/report-pdf-fixtures/*.pdf; do
+            base="${pdf%.pdf}"
+            pages=$(pdfinfo "$pdf" | awk '/^Pages:/ {print $2}')
+            middle=$(( (pages + 1) / 2 ))
+            pdftoppm -f 1 -l 1 -png -r 120 "$pdf" "${base}-first"
+            pdftoppm -f "$middle" -l "$middle" -png -r 120 "$pdf" "${base}-middle"
+            pdftoppm -f "$pages" -l "$pages" -png -r 120 "$pdf" "${base}-last"
+          done
+      - name: Upload Doctor Report visual review artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: doctor-report-clinical-premium-review
+          path: .build/report-pdf-fixtures/
+          if-no-files-found: error
+          retention-days: 14
       - name: Test strict v4 sync payload contract
         run: npm run test:payload
       - name: Test atomic local state storage and quota failures
