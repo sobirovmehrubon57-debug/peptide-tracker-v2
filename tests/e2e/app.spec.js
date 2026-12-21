@@ -1998,3 +1998,163 @@ test('Safari graph hit-area edge opens the exact related molecule', async ({ pag
 
   await expect(dialog.locator('#pepCardBody h2')).toHaveText('CJC-1295 + Ipamorelin');
 });
+
+
+// 2D structure coverage is deterministic: PubChem image responses are mocked;
+// assertions validate the configured CID URL and the image error fallback.
+async function openCatalogueCard(page, query, exactName) {
+  await page.locator('#catalogSearch').fill(query);
+  const escapedName = exactName.replaceAll('(', '\\(').replaceAll(')', '\\)');
+  const exactNamePattern = new RegExp('^\\s*' + escapedName + '\\s*$');
+  const opener = page.locator('.catalog-open-btn').filter({ hasText: exactNamePattern }).first();
+  await expect(opener).toBeVisible();
+  await opener.click();
+  await expect(page.locator('#mPepCard')).toBeVisible();
+  await expect(page.locator('#pepCardBody h2')).toHaveText(exactName);
+}
+
+const MOCK_STRUCTURE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="140" viewBox="0 0 240 140"><rect width="240" height="140" rx="12" fill="#fff" stroke="#9ca3af"/><text x="120" y="62" text-anchor="middle" fill="#111827" font-size="18" font-family="sans-serif" font-weight="700">MOCK IMAGE</text><text x="120" y="88" text-anchor="middle" fill="#4b5563" font-size="11" font-family="sans-serif">NOT A MOLECULAR STRUCTURE</text></svg>';
+
+test.describe('2D structure', () => {
+  test('BPC-157 renders verified PubChem 2D image and handles image error', async ({ page }, testInfo) => {
+    await page.route('https://pubchem.ncbi.nlm.nih.gov/**', route => route.abort());
+    await page.route('https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/9941957/PNG**', route => route.fulfill({
+      status: 200,
+      contentType: 'image/svg+xml',
+      body: MOCK_STRUCTURE_SVG
+    }));
+    await openCatalogueCard(page, 'BPC-157', 'BPC-157');
+    const panel = page.locator('#pepCardBody .catalog-2d');
+    await expect(panel).toBeVisible();
+    const image = panel.locator('img');
+    await expect(image).toHaveAttribute('src', 'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/9941957/PNG');
+    await expect(image).toHaveAttribute('loading', 'lazy');
+    await expect(image).toHaveAttribute('referrerpolicy', 'no-referrer');
+    await expect(image).toHaveAttribute('alt', '2D-структура: BPC-157');
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+    await expect(panel.locator('.catalog-2d-note')).toContainText('PubChem');
+    await expect(panel.locator('.catalog-2d-note')).toContainText('Не отражает');
+    if (testInfo.project.name === 'desktop-chromium') {
+      await page.screenshot({ path: testInfo.outputPath('catalog-bpc-157-2d-desktop.png') });
+    } else if (testInfo.project.name === 'iphone-safari') {
+      await page.screenshot({ path: testInfo.outputPath('catalog-bpc-157-2d-mobile.png') });
+    }
+    await image.dispatchEvent('error');
+    await expect(panel.locator('.catalog-2d-empty')).toHaveText('Структура временно недоступна');
+  });
+
+  test('non-peptide Testosterone has no 2D structure section', async ({ page }, testInfo) => {
+    await openCatalogueCard(page, 'Testosterone Enanthate', 'Testosterone Enanthate');
+    await expect(page.locator('#pepCardBody .catalog-2d')).toHaveCount(0);
+    await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toHaveCount(0);
+    if (testInfo.project.name === 'desktop-chromium') {
+      await page.locator('#pepCardBody h2').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath('catalog-testosterone-no-2d-desktop.png') });
+    }
+  });
+
+  test('Deltaran identity conflict uses the no-structure fallback', async ({ page }, testInfo) => {
+    await openCatalogueCard(page, 'Deltaran', 'Deltaran');
+    await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toContainText(/конфликт идентичности/i);
+    await expect(page.locator('#pepCardBody .catalog-2d img')).toHaveCount(0);
+    if (testInfo.project.name === 'desktop-chromium') {
+      await page.locator('#pepCardBody .catalog-2d-fallback').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath('catalog-deltaran-no-2d-desktop.png') });
+    }
+  });
+
+  test('CJC-1295 without DAC candidate is not rendered', async ({ page }, testInfo) => {
+    await openCatalogueCard(page, 'CJC-1295 (без DAC)', 'CJC-1295 (без DAC)');
+    await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toContainText(/противоречивые синонимы|With\/Without DAC/i);
+    await expect(page.locator('#pepCardBody .catalog-2d img')).toHaveCount(0);
+    if (testInfo.project.name === 'desktop-chromium') {
+      await page.locator('#pepCardBody .catalog-2d-fallback').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath('catalog-cjc-1295-without-dac-no-2d-desktop.png') });
+    }
+  });
+
+  test('CJC-1295 with DAC renders only the verified CID 91971820', async ({ page }, testInfo) => {
+    await page.route('https://pubchem.ncbi.nlm.nih.gov/**', route => route.abort());
+    await page.route('https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/91971820/PNG**', route => route.fulfill({
+      status: 200,
+      contentType: 'image/svg+xml',
+      body: MOCK_STRUCTURE_SVG
+    }));
+    await openCatalogueCard(page, 'CJC-1295 (с DAC)', 'CJC-1295 (с DAC)');
+    const panel = page.locator('#pepCardBody .catalog-2d');
+    await expect(panel).toBeVisible();
+    const image = panel.locator('img');
+    await expect(image).toHaveAttribute('src', 'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/91971820/PNG');
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+    if (testInfo.project.name === 'desktop-chromium') {
+      await image.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath('catalog-cjc-1295-with-dac-2d-desktop.png') });
+    }
+  });
+
+  test('Retatrutide uses PubChem CID and Wikimedia fallback after PubChem error', async ({ page }) => {
+    await page.route('https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/171390338/PNG', route => route.abort());
+    await page.route('https://upload.wikimedia.org/wikipedia/commons/6/64/Retatrutide.png', route => route.fulfill({status:200,contentType:'image/svg+xml',body:MOCK_STRUCTURE_SVG}));
+    await openCatalogueCard(page, 'Retatrutide', 'Retatrutide');
+    const image=page.locator('#pepCardBody .catalog-2d img');
+    await expect(image).toHaveAttribute('data-fallback-src','https://upload.wikimedia.org/wikipedia/commons/6/64/Retatrutide.png');
+    await image.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => {
+      const current = document.querySelector('#pepCardBody .catalog-2d img')?.getAttribute('src') || '';
+      return current.includes('upload.wikimedia.org');
+    });
+    await expect(image).toHaveAttribute('src','https://upload.wikimedia.org/wikipedia/commons/6/64/Retatrutide.png');
+    await expect.poll(()=>image.evaluate(node=>node.naturalWidth)).toBeGreaterThan(0);
+  });
+
+  test('Retatrutide shows text fallback if PubChem and Wikimedia both fail', async ({ page }) => {
+    await page.route('https://pubchem.ncbi.nlm.nih.gov/**', route => route.abort());
+    await page.route('https://upload.wikimedia.org/**', route => route.abort());
+    await openCatalogueCard(page, 'Retatrutide', 'Retatrutide');
+    const fallback=page.locator('#pepCardBody .catalog-2d .catalog-2d-empty');
+    await expect(fallback).toBeVisible();
+    await expect(fallback).toContainText(/недоступна|временно/i);
+  });
+
+  test('Cartalax and Vesugen render verified PubChem CID images', async ({ page }) => {
+    await page.route('https://pubchem.ncbi.nlm.nih.gov/**', route => route.fulfill({status:200,contentType:'image/svg+xml',body:MOCK_STRUCTURE_SVG}));
+    for (const [q,n,cid] of [['Cartalax','Cartalax',87815447],['Vesugen','Vesugen',87571363]]) {
+      await openCatalogueCard(page,q,n);
+      const image=page.locator('#pepCardBody .catalog-2d img');
+      await expect(image).toHaveAttribute('src','https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/'+cid+'/PNG');
+      await image.scrollIntoViewIfNeeded();
+      await expect.poll(()=>image.evaluate(node=>node.naturalWidth)).toBeGreaterThan(0);
+      await page.locator('#mPepCard button[data-close]').click();
+      await expect(page.locator('#mPepCard')).toBeHidden();
+    }
+  });
+
+  test('DES(1-3) IGF-1 renders PubChem SID 135331146 image', async ({ page }) => {
+    await page.route('https://pubchem.ncbi.nlm.nih.gov/**', route => route.fulfill({status:200,contentType:'image/svg+xml',body:MOCK_STRUCTURE_SVG}));
+    await openCatalogueCard(page,'DES(1-3) IGF-1','DES(1-3) IGF-1');
+    const image=page.locator('#pepCardBody .catalog-2d img');
+    await expect(image).toHaveAttribute('src','https://pubchem.ncbi.nlm.nih.gov/rest/pug/substance/sid/135331146/PNG');
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(()=>image.evaluate(node=>node.naturalWidth)).toBeGreaterThan(0);
+  });
+
+  test('Dulaglutide, IGF-1 LR3, PEG-MGF, P21 and Deltaran use explanatory fallbacks', async ({ page }) => {
+    const cases=[
+      ['Dulaglutide','Dulaglutide','белковых конструкций (GLP-1 + Fc)'],
+      ['IGF-1 LR3','IGF-1 LR3','RDKit-отрисовки'],
+      ['PEG-MGF','PEG-MGF','PEG-конъюгат не имеет единой структуры'],
+      ['P21','P21','Ac-DGGLᴬG-NH₂'],
+      ['Deltaran','Deltaran','Конфликт идентичности']
+    ];
+    for (const [q,n,expected] of cases) {
+      await openCatalogueCard(page,q,n);
+      const panel=page.locator('#pepCardBody .catalog-2d-fallback');
+      await expect(panel).toContainText(expected);
+      await expect(panel.locator('img')).toHaveCount(0);
+      await page.locator('#mPepCard button[data-close]').click();
+      await expect(page.locator('#mPepCard')).toBeHidden();
+    }
+  });
+});

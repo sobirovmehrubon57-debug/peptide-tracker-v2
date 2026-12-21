@@ -17,6 +17,8 @@ const STATIC_ASSETS = [
   APP_BASE + 'js/catalog-data.js',
   APP_BASE + 'js/catalog-education.js',
   APP_BASE + 'js/user-submitted-catalogue.js',
+  APP_BASE + 'js/catalog-peptide-structures.js',
+  APP_BASE + 'js/catalog-2d.js',
   APP_BASE + 'js/user-reported-time-data.js',
   APP_BASE + 'js/device-inventory.js',
   APP_BASE + 'js/catalog-enhancements.js',
