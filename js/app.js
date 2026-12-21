@@ -5,6 +5,8 @@
 const { DEFAULT_PEPTIDES, DEFAULT_COMPOUNDS, LEGACY_CATALOG_META, PK_VERIFIED_ON, ACTION_CLASSES, FOCUS_AREA_LABELS, catalogTypeLabel, mergeCatalogDefaults, hasValidatedHumanPK } = window.PT_CATALOG;
 const CatalogEducation = window.PT_CATALOG_EDUCATION;
 if (!CatalogEducation) throw new Error('Catalogue education module did not load');
+const Catalog2D = window.Catalog2D;
+if (!Catalog2D) throw new Error('Catalogue 2D module did not load');
 const PKModel = window.PT_PK_MODEL;
 if (!PKModel) throw new Error('PK model module did not load');
 const HistoricalEntry = window.PT_HISTORICAL_ENTRY;
@@ -2793,6 +2795,7 @@ function openPepCard(id, trigger){
     kv('Качество PK-данных', p.pkEvidence === 'label' ? 'Официальная инструкция' : p.pkEvidence === 'human_study' ? 'Опубликованные данные у людей' : p.pkEvidence === 'user_entered' ? 'Введено пользователем; требует проверки' : 'Нет проверенного источника') +
     kv('Последняя проверка карточки', p.lastVerified || (p.isCustom ? 'Пользовательская запись' : '29.11.2026')) +
     '</div>' +
+    Catalog2D.render(p) +
     (sourceRows.length ? '<div style="margin-top:8px">' + sourceRows.join('') + '</div>' : '') +
     pkDetailsMarkup(p) +
     catalogEducationMarkup(p) +

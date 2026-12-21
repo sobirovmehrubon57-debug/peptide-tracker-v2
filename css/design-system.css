@@ -3100,3 +3100,51 @@ nav svg {
 }
 @media (max-width:360px) {#screen-peptides .catalog-intelligence-kicker>span:last-child, #mPepCard .catalog-intelligence-kicker>span:last-child {display:none;}#screen-peptides .catalog-advanced-filter-grid, #mPepCard .catalog-advanced-filter-grid {grid-template-columns:minmax(0,1fr);}#screen-peptides .catalog-network-layout, #mPepCard .catalog-network-layout {grid-template-columns:minmax(0,1fr);}#screen-peptides .catalog-network-svg, #mPepCard .catalog-network-svg {width:160px;max-width:160px;margin:0 auto;}
 }
+
+
+/* PubChem 2D molecular structures in catalogue detail cards. */
+#mPepCard .catalog-2d {
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--catalog-violet, #8b5cf6) 28%, var(--line));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--panel2) 76%, var(--panel));
+}
+#mPepCard .catalog-2d-title {
+  margin: 0 0 9px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 750;
+}
+#mPepCard .catalog-2d img {
+  display: block;
+  width: auto;
+  max-width: 200px;
+  height: auto;
+  margin: 8px 0;
+  padding: 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fff;
+}
+#mPepCard .catalog-2d-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+#mPepCard .catalog-2d-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.45;
+}
+#mPepCard .catalog-2d-fallback {
+  padding-block: 11px;
+  background: color-mix(in srgb, var(--panel2) 45%, var(--panel));
+}
+@media (max-width: 520px) {
+  #mPepCard .catalog-2d { padding: 12px; }
+  #mPepCard .catalog-2d img { max-width: min(160px, 100%); }
+}

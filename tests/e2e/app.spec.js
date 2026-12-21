@@ -1998,3 +1998,71 @@ test('Safari graph hit-area edge opens the exact related molecule', async ({ pag
 
   await expect(dialog.locator('#pepCardBody h2')).toHaveText('CJC-1295 + Ipamorelin');
 });
+
+
+// 2D structure coverage is deterministic: PubChem image responses are mocked;
+// assertions validate the configured CID URL and the image error fallback.
+async function openCatalogueCard(page, query, exactName) {
+  await page.locator('#catalogSearch').fill(query);
+  const opener = page.locator('.catalog-open-btn').filter({ hasText: exactName }).first();
+  await expect(opener).toBeVisible();
+  await opener.click();
+  await expect(page.locator('#mPepCard')).toBeVisible();
+  await expect(page.locator('#pepCardBody h2')).toContainText(exactName);
+}
+
+test.describe('2D structure', () => {
+  test('BPC-157 renders verified PubChem 2D image and handles image error', async ({ page }) => {
+    await page.route('https://pubchem.ncbi.nlm.nih.gov/**', route => route.abort());
+    await page.route('https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/9941957/PNG**', route => route.fulfill({
+      status: 200,
+      contentType: 'image/png',
+      body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l0sAAAAASUVORK5CYII=', 'base64')
+    }));
+    await openCatalogueCard(page, 'BPC-157', 'BPC-157');
+    const panel = page.locator('#pepCardBody .catalog-2d');
+    await expect(panel).toBeVisible();
+    const image = panel.locator('img');
+    await expect(image).toHaveAttribute('src', /pubchem\.ncbi\.nlm\.nih\.gov\/rest\/pug\/compound\/cid\/9941957/);
+    await expect(image).toHaveAttribute('loading', 'lazy');
+    await expect(image).toHaveAttribute('referrerpolicy', 'no-referrer');
+    await expect(image).toHaveAttribute('alt', '2D-структура: BPC-157');
+    await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+    await expect(panel.locator('.catalog-2d-note')).toContainText('PubChem');
+    await expect(panel.locator('.catalog-2d-note')).toContainText('Не отражает');
+    await image.dispatchEvent('error');
+    await expect(panel.locator('.catalog-2d-empty')).toHaveText('Структура временно недоступна');
+  });
+
+  test('non-peptide Testosterone has no 2D structure section', async ({ page }) => {
+    await openCatalogueCard(page, 'Testosterone Enanthate', 'Testosterone Enanthate');
+    await expect(page.locator('#pepCardBody .catalog-2d')).toHaveCount(0);
+    await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toHaveCount(0);
+  });
+
+  test('Deltaran identity conflict uses the no-structure fallback', async ({ page }) => {
+    await openCatalogueCard(page, 'Deltaran', 'Deltaran');
+    await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toContainText('Структура не указана');
+    await expect(page.locator('#pepCardBody .catalog-2d img')).toHaveCount(0);
+  });
+
+  test('CJC-1295 without DAC candidate is not rendered', async ({ page }) => {
+    await openCatalogueCard(page, 'CJC-1295 (без DAC)', 'CJC-1295 (без DAC)');
+    await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toContainText('Структура не указана');
+    await expect(page.locator('#pepCardBody .catalog-2d img')).toHaveCount(0);
+  });
+
+  test('CJC-1295 with DAC renders only the verified CID 91971820', async ({ page }) => {
+    await page.route('https://pubchem.ncbi.nlm.nih.gov/**', route => route.abort());
+    await openCatalogueCard(page, 'CJC-1295 (с DAC)', 'CJC-1295 (с DAC)');
+    const panel = page.locator('#pepCardBody .catalog-2d');
+    await expect(panel).toBeVisible();
+    await expect(panel.locator('img')).toHaveAttribute('src', /pubchem\.ncbi\.nlm\.nih\.gov\/rest\/pug\/compound\/cid\/91971820/);
+  });
+
+  test('Retatrutide without CID uses the no-structure fallback', async ({ page }) => {
+    await openCatalogueCard(page, 'Retatrutide', 'Retatrutide');
+    await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toContainText('Структура не указана');
+    await expect(page.locator('#pepCardBody .catalog-2d img')).toHaveCount(0);
+  });
+});
