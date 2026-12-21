@@ -306,6 +306,7 @@ export async function generateDoctorReportPdf(input, options) {
 
     repeatHeader();
     rows.forEach((row, rowIndex) => {
+      renderFragment.rowIndex = rowIndex;
       const wrapped = wrapCells(row.map(value => cleanText(value)));
       const maxLines = Math.max(1, ...wrapped.map(lines => lines.length));
       const totalHeight = rowHeight(wrapped);
@@ -328,7 +329,6 @@ export async function generateDoctorReportPdf(input, options) {
         }
         const fragment = wrapped.map(lines => lines.slice(offset, offset + chunkSize));
         renderFragment(fragment, false, offset > 0);
-        renderFragment.rowIndex = rowIndex;
         offset += chunkSize;
         if (offset < maxLines) {
           addPage();
