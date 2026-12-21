@@ -2056,7 +2056,7 @@ test.describe('2D structure', () => {
 
   test('Deltaran identity conflict uses the no-structure fallback', async ({ page }, testInfo) => {
     await openCatalogueCard(page, 'Deltaran', 'Deltaran');
-    await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toContainText('конфликт идентичности');
+    await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toContainText(/конфликт идентичности/i);
     await expect(page.locator('#pepCardBody .catalog-2d img')).toHaveCount(0);
     if (testInfo.project.name === 'desktop-chromium') {
       await page.locator('#pepCardBody .catalog-2d-fallback').scrollIntoViewIfNeeded();
@@ -2113,7 +2113,7 @@ test.describe('2D structure', () => {
     await page.route('https://pubchem.ncbi.nlm.nih.gov/**', route => route.abort());
     await page.route('https://upload.wikimedia.org/**', route => route.abort());
     await openCatalogueCard(page, 'Retatrutide', 'Retatrutide');
-    const fallback=page.locator('#pepCardBody .catalog-2d-fallback');
+    const fallback=page.locator('#pepCardBody .catalog-2d .catalog-2d-empty');
     await expect(fallback).toBeVisible();
     await expect(fallback).toContainText(/недоступна|временно/i);
   });
