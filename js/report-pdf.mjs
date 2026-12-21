@@ -390,6 +390,15 @@ export async function generateDoctorReportPdf(input, options) {
     const lastLabel = dateLabel(series[series.length - 1].date);
     drawMixed(page, lastLabel, right - measureText(lastLabel, 7, fonts), bottom - 13, 7, fonts, MUTED);
     cursorY = bottom - 25;
+    const first = series[0];
+    const last = series[series.length - 1];
+    const delta = Number(last.value) - Number(first.value);
+    drawParagraph(
+      "Первое: " + numberLabel(first.value) + " кг (" + dateLabel(first.date) + ") · Последнее: " +
+      numberLabel(last.value) + " кг (" + dateLabel(last.date) + ") · Изменение: " +
+      (delta > 0 ? "+" : "") + numberLabel(delta) + " кг · Измерений: " + series.length,
+      { size: 7.5, color: TEXT, gap: 3 }
+    );
     drawParagraph("Точки соответствуют сохранённым измерениям. Промежуточные значения не рассчитываются.", {
       size: 7.2, color: MUTED, gap: 5
     });
@@ -461,6 +470,7 @@ export async function generateDoctorReportPdf(input, options) {
   ]);
 
   drawWeightChart(report.weightSeries);
+  ensureSpace(66);
   drawSectionHeading("Дополнительная сводка", { size: 12 });
   const moodTotal = report.moodDistribution.reduce((sum, item) => sum + item.count, 0);
   const moodSummary = moodTotal
