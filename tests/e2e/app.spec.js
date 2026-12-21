@@ -2094,9 +2094,64 @@ test.describe('2D structure', () => {
     }
   });
 
-  test('Retatrutide without CID uses the no-structure fallback', async ({ page }) => {
+  test('Retatrutide uses PubChem CID and Wikimedia fallback after PubChem error', async ({ page }) => {
+    await page.route('https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/171390338/PNG', route => route.abort());
+    await page.route('https://upload.wikimedia.org/wikipedia/commons/6/64/Retatrutide.png', route => route.fulfill({status:200,contentType:'image/svg+xml',body:MOCK_STRUCTURE_SVG}));
     await openCatalogueCard(page, 'Retatrutide', 'Retatrutide');
-    await expect(page.locator('#pepCardBody .catalog-2d-fallback')).toContainText('Структура не указана');
-    await expect(page.locator('#pepCardBody .catalog-2d img')).toHaveCount(0);
+    const image=page.locator('#pepCardBody .catalog-2d img');
+    await expect(image).toHaveAttribute('src','https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/171390338/PNG');
+    await expect(image).toHaveAttribute('data-fallback-src','https://upload.wikimedia.org/wikipedia/commons/6/64/Retatrutide.png');
+    await image.scrollIntoViewIfNeeded();
+    await expect(image).toHaveAttribute('src','https://upload.wikimedia.org/wikipedia/commons/6/64/Retatrutide.png');
+    await expect.poll(()=>image.evaluate(node=>node.naturalWidth)).toBeGreaterThan(0);
+  });
+
+  test('Retatrutide shows text fallback if PubChem and Wikimedia both fail', async ({ page }) => {
+    await page.route('https://pubchem.ncbi.nlm.nih.gov/**', route => route.abort());
+    await page.route('https://upload.wikimedia.org/**', route => route.abort());
+    await openCatalogueCard(page, 'Retatrutide', 'Retatrutide');
+    const panel=page.locator('#pepCardBody .catalog-2d');
+    await panel.locator('img').scrollIntoViewIfNeeded();
+    await expect(panel.locator('.catalog-2d-empty')).toHaveText('Структура временно недоступна');
+  });
+
+  test('Cartalax and Vesugen render verified PubChem CID images', async ({ page }) => {
+    await page.route('https://pubchem.ncbi.nlm.nih.gov/**', route => route.fulfill({status:200,contentType:'image/svg+xml',body:MOCK_STRUCTURE_SVG}));
+    for (const [q,n,cid] of [['Cartalax','Cartalax',87815447],['Vesugen','Vesugen',87571363]]) {
+      await openCatalogueCard(page,q,n);
+      const image=page.locator('#pepCardBody .catalog-2d img');
+      await expect(image).toHaveAttribute('src','https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/'+cid+'/PNG');
+      await image.scrollIntoViewIfNeeded();
+      await expect.poll(()=>image.evaluate(node=>node.naturalWidth)).toBeGreaterThan(0);
+      await page.locator('#mPepCard button[data-close]').click();
+      await expect(page.locator('#mPepCard')).toBeHidden();
+    }
+  });
+
+  test('DES(1-3) IGF-1 renders PubChem SID 135331146 image', async ({ page }) => {
+    await page.route('https://pubchem.ncbi.nlm.nih.gov/**', route => route.fulfill({status:200,contentType:'image/svg+xml',body:MOCK_STRUCTURE_SVG}));
+    await openCatalogueCard(page,'DES(1-3) IGF-1','DES(1-3) IGF-1');
+    const image=page.locator('#pepCardBody .catalog-2d img');
+    await expect(image).toHaveAttribute('src','https://pubchem.ncbi.nlm.nih.gov/rest/pug/substance/sid/135331146/PNG');
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(()=>image.evaluate(node=>node.naturalWidth)).toBeGreaterThan(0);
+  });
+
+  test('Dulaglutide, IGF-1 LR3, PEG-MGF, P21 and Deltaran use explanatory fallbacks', async ({ page }) => {
+    const cases=[
+      ['Dulaglutide','Dulaglutide','белковых конструкций (GLP-1 + Fc)'],
+      ['IGF-1 LR3','IGF-1 LR3','RDKit-отрисовки'],
+      ['PEG-MGF','PEG-MGF','PEG-конъюгат не имеет единой структуры'],
+      ['P21','P21','Ac-DGGLᴬG-NH₂'],
+      ['Deltaran','Deltaran','Конфликт идентичности']
+    ];
+    for (const [q,n,expected] of cases) {
+      await openCatalogueCard(page,q,n);
+      const panel=page.locator('#pepCardBody .catalog-2d-fallback');
+      await expect(panel).toContainText(expected);
+      await expect(panel.locator('img')).toHaveCount(0);
+      await page.locator('#mPepCard button[data-close]').click();
+      await expect(page.locator('#mPepCard')).toBeHidden();
+    }
   });
 });
