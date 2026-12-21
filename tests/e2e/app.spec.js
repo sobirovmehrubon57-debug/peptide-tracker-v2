@@ -2002,20 +2002,16 @@ test('Safari graph hit-area edge opens the exact related molecule', async ({ pag
 
 // 2D structure coverage is deterministic: PubChem image responses are mocked;
 // assertions validate the configured CID URL and the image error fallback.
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\async function openCatalogueCard(page, query, exactName) {
+async function openCatalogueCard(page, query, exactName) {
   await page.locator('#catalogSearch').fill(query);
-  const opener = page.locator('.catalog-open-btn').filter({ hasText: exactName }).first();
+  const escapedName = exactName.replaceAll('(', '\\(').replaceAll(')', '\\)');
+  const exactNamePattern = new RegExp('^\\s*' + escapedName + '\\s*$');
+  const opener = page.locator('.catalog-open-btn').filter({ hasText: exactNamePattern }).first();
   await expect(opener).toBeVisible();
   await opener.click();
   await expect(page.locator('#mPepCard')).toBeVisible();
-  await expect(page.locator('#pepCardBody h2')).toContainText(exactName);
-}');
+  await expect(page.locator('#pepCardBody h2')).toHaveText(exactName);
 }
-
-async function openCatalogueCard(page, query, exactName) {
-  await page.locator('#catalogSearch').fill(query);
-  const exactNamePattern = new RegExp('^\\s*' + escapeRegExp(exactName) + '\\s*
 
 test.describe('2D structure', () => {
   test('BPC-157 renders verified PubChem 2D image and handles image error', async ({ page }, testInfo) => {
