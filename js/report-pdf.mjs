@@ -300,7 +300,7 @@ export async function generateDoctorReportPdf(input, options) {
 
     function repeatHeader() {
       const height = rowHeight(headerCells);
-      if (cursorY - height < FOOTER_LIMIT) addPage();
+      if (cursorY - height - minRowHeight < FOOTER_LIMIT) addPage();
       renderFragment(headerCells, true, false);
     }
 
@@ -500,6 +500,7 @@ export async function generateDoctorReportPdf(input, options) {
   }
 
   function drawNoteGroup(title, entries) {
+    ensureSpace(75);
     drawSectionHeading(title, { size: 11.5 });
     if (!entries.length) {
       drawParagraph("Нет сохранённых записей.", { size: 8.5, color: MUTED, gap: 5 });
@@ -610,7 +611,7 @@ export async function generateDoctorReportPdf(input, options) {
   });
 
   // 03 — Clinical Timeline.
-  ensureSpace(75);
+  ensureSpace(120);
   drawSectionHeading("03. Clinical Timeline");
   drawParagraph("Хронология объединяет самостоятельные события из исходных записей. Для дневника время не сохраняется и поэтому не указывается. ID и источник приведены для поиска исходной записи.", {
     size: 7.4, color: MUTED, gap: 5
@@ -685,7 +686,7 @@ export async function generateDoctorReportPdf(input, options) {
   drawParagraph("Источники показаны раздельно. Совпадение по дате не связывает симптом дневника с конкретной инъекцией и не устанавливает причинную связь.", {
     size: 7.4, color: MUTED, gap: 5
   });
-  ensureSpace(60);
+  ensureSpace(95);
   drawSectionHeading("Эффекты, сохранённые в выполненных инъекциях", { size: 10.5 });
   const injectionEffectRows = report.injectionAdverseEvents.map(item => [
     dateLabel(item.localDate) + "\n" + (item.displayTime || "Время не указано"),
@@ -698,7 +699,7 @@ export async function generateDoctorReportPdf(input, options) {
     drawParagraph("Нет записанных эффектов в выполненных инъекциях.", { size: 8, color: MUTED });
   }
 
-  ensureSpace(60);
+  ensureSpace(95);
   drawSectionHeading("Симптомы, сохранённые в дневнике", { size: 10.5 });
   const diarySymptomRows = report.diarySymptoms.map(item => [
     dateLabel(item.localDate),
