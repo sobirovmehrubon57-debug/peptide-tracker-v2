@@ -129,3 +129,124 @@ test("effects from non-completed injections are not counted as side effects", ()
   assert.equal(result.effects.length, 0);
   assert.equal(result.days[0].effects.length, 0);
 });
+
+
+test("data completeness reports empty calendar days and missing categories without treating them as normal", () => {
+  const result = prepareDoctorReportData({
+    peptides: [{ id: "p1", name: "Тестовое соединение" }],
+    injections: [{
+      id: "i1", peptideId: "p1", datetimeISO: "2026-05-01T10:00:00Z",
+      status: "done", dose: 5, unit: "мг"
+    }],
+    diary: [{
+      id: "d1", date: "2026-05-01", weight: 84.2,
+      symptom: "Исходная формулировка симптома", note: "Заметка пользователя"
+    }]
+  }, { from: "2026-05-01", to: "2026-05-07", tz: "UTC", now });
+
+  assert.deepEqual(result.dataCompleteness, {
+    periodDays: 7,
+    daysWithEntries: 1,
+    daysWithoutEntries: 6,
+    injectionRecords: 1,
+    diaryRecords: 1,
+    weightMeasurements: 1,
+    sleepRecords: 0,
+    moodRecords: 0,
+    injectionEffectRecords: 0,
+    diarySymptomRecords: 1,
+    adverseEventRecords: 1,
+    diaryNoteRecords: 1,
+    categories: [
+      { key: "injections", label: "Инъекции", count: 1, source: "injections[]" },
+      { key: "weight", label: "Вес", count: 1, source: "diary[].weight" },
+      { key: "sleep", label: "Сон", count: 0, source: "diary[].sleep" },
+      { key: "mood", label: "Настроение", count: 0, source: "diary[].mood" },
+      { key: "injectionEffects", label: "Эффекты в записях инъекций", count: 0, source: "injections[].effects" },
+      { key: "diarySymptoms", label: "Симптомы дневника", count: 1, source: "diary[].symptom" },
+      { key: "diaryNotes", label: "Заметки дневника", count: 1, source: "diary[].note" }
+    ],
+    missingCategories: [
+      { key: "sleep", label: "Сон", count: 0, source: "diary[].sleep" },
+      { key: "mood", label: "Настроение", count: 0, source: "diary[].mood" },
+      { key: "injectionEffects", label: "Эффекты в записях инъекций", count: 0, source: "injections[].effects" }
+    ]
+  });
+});
+
+test("clinical timeline keeps distinct same-day events, source IDs, original timestamps and DST-local times", () => {
+  const result = prepareDoctorReportData({
+    peptides: [{ id: "p1", name: "Соединение" }],
+    injections: [
+      {
+        id: "i-before-dst", peptideId: "p1", datetimeISO: "2026-03-29T00:30:00Z",
+        status: "done", dose: 1, unit: "мг", effects: ["Исходный эффект"]
+      },
+      {
+        id: "i-after-dst", peptideId: "p1", datetimeISO: "2026-03-29T01:30:00Z",
+        status: "done", dose: 2, unit: "мг"
+      },
+      {
+        id: "i-next-day", peptideId: "p1", datetimeISO: "2026-03-29T22:30:00Z",
+        status: "done", dose: 3, unit: "мг"
+      }
+    ],
+    diary: [{
+      id: "d1", date: "2026-03-29", weight: 82.4, sleep: 7.25,
+      mood: 4, symptom: "Головная боль", symptomSeverity: 2,
+      note: "Текст дневниковой заметки"
+    }]
+  }, {
+    from: "2026-03-29", to: "2026-03-30",
+    tz: "Europe/Stockholm", now: Date.parse("2026-06-02T12:00:00Z")
+  });
+
+  const injectionEvents = result.timeline.filter(item => item.eventType === "injection");
+  assert.equal(injectionEvents.length, 3);
+  assert.deepEqual(injectionEvents.map(item => item.sourceRecordId), [
+    "i-before-dst", "i-after-dst", "i-next-day"
+  ]);
+  assert.deepEqual(injectionEvents.map(item => item.displayTime), ["01:30", "03:30", "00:30"]);
+  assert.deepEqual(injectionEvents.map(item => item.localDate), [
+    "2026-03-29", "2026-03-29", "2026-03-30"
+  ]);
+  assert.equal(injectionEvents[0].originalTimestamp, "2026-03-29T00:30:00Z");
+
+  const diaryEvents = result.timeline.filter(item => item.sourceRecordId === "d1");
+  assert.deepEqual(diaryEvents.map(item => item.eventType), [
+    "weight", "sleep", "mood", "diary_symptom", "diary_note"
+  ]);
+  assert.ok(diaryEvents.every(item => item.displayTime === "Время не указано"));
+  assert.ok(diaryEvents.every(item => item.originalTimestamp === null));
+  assert.equal(diaryEvents.find(item => item.eventType === "diary_symptom").text, "Головная боль");
+  assert.equal(diaryEvents.find(item => item.eventType === "diary_symptom").injectionId, null);
+  assert.equal(result.injectionAdverseEvents[0].sourceRecordId, "i-before-dst");
+  assert.equal(result.diarySymptoms[0].sourceRecordId, "d1");
+});
+
+test("activity buckets count source records separately from timeline events", () => {
+  const result = prepareDoctorReportData({
+    peptides: [{ id: "p1", name: "Соединение" }],
+    injections: [
+      { id: "i1", peptideId: "p1", datetimeISO: "2026-05-01T10:00:00Z", status: "done", effects: ["Зуд"] },
+      { id: "i2", peptideId: "p1", datetimeISO: "2026-05-08T10:00:00Z", status: "skipped" }
+    ],
+    diary: [
+      { id: "d1", date: "2026-05-01", weight: 80, sleep: 7, mood: 3 },
+      { id: "d2", date: "2026-05-09", symptom: "Оригинальное описание" }
+    ]
+  }, { from: "2026-05-01", to: "2026-05-14", tz: "UTC", now });
+
+  assert.equal(result.activityByWeek.length, 2);
+  assert.deepEqual(result.activityByWeek.map(item => ({
+    from: item.from,
+    to: item.to,
+    injectionRecords: item.injectionRecords,
+    diaryRecords: item.diaryRecords,
+    injectionEffects: item.injectionEffects,
+    diarySymptoms: item.diarySymptoms
+  })), [
+    { from: "2026-05-01", to: "2026-05-07", injectionRecords: 1, diaryRecords: 1, injectionEffects: 1, diarySymptoms: 0 },
+    { from: "2026-05-08", to: "2026-05-14", injectionRecords: 1, diaryRecords: 1, injectionEffects: 0, diarySymptoms: 1 }
+  ]);
+});

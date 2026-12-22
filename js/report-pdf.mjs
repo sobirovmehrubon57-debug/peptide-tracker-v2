@@ -178,8 +178,8 @@ function siteLabel(value) {
 export async function generateDoctorReportPdf(input, options) {
   const report = prepareDoctorReportData(input, options);
   const pdf = await PDFDocument.create();
-  pdf.setTitle("Отчёт о наблюдениях — Peptide Tracker");
-  pdf.setSubject("Сводка и журнал наблюдений за выбранный период");
+  pdf.setTitle("Peptide Tracker — Doctor Report 2.1 Clinical Data & Timeline");
+  pdf.setSubject("Клиническая хронология и журнал пользовательских наблюдений за выбранный период");
   pdf.setCreator("Peptide Tracker");
   const fonts = await loadFonts(pdf);
   let page;
@@ -250,7 +250,7 @@ export async function generateDoctorReportPdf(input, options) {
     cursorY -= boxHeight * 2 + gapY + 13;
   }
 
-  function drawTable(headers, rows, widths, size = 8) {
+  function drawTable(headers, rows, widths, size = 8, repeatColumns = 0) {
     const lineHeight = size * 1.34;
     const minRowHeight = Math.max(19, lineHeight + 8);
     const usableHeight = PAGE_HEIGHT - MARGIN - FOOTER_LIMIT - 36;
@@ -327,7 +327,10 @@ export async function generateDoctorReportPdf(input, options) {
           addPage();
           repeatHeader();
         }
-        const fragment = wrapped.map(lines => lines.slice(offset, offset + chunkSize));
+        const fragment = wrapped.map((lines, index) => {
+          if (offset > 0 && index < repeatColumns) return lines.slice(0, Math.min(lines.length, chunkSize));
+          return lines.slice(offset, offset + chunkSize);
+        });
         renderFragment(fragment, false, offset > 0);
         offset += chunkSize;
         if (offset < maxLines) {
@@ -339,22 +342,25 @@ export async function generateDoctorReportPdf(input, options) {
     cursorY -= 10;
   }
 
-  function drawWeightChart(series) {
-    drawSectionHeading("Динамика веса");
+  function drawMetricPointsChart(title, series, unit) {
+    drawSectionHeading(title);
     if (!series.length) {
-      drawParagraph("За выбранный период нет измерений веса.", { color: MUTED, size: 9, gap: 7 });
+      drawParagraph("За выбранный период нет сохранённых измерений.", { color: MUTED, size: 9, gap: 7 });
       return;
     }
     if (series.length === 1) {
-      drawParagraph("Одно измерение: " + numberLabel(series[0].value) + " кг · " + dateLabel(series[0].date) +
-        ". Для оценки динамики нужны дополнительные измерения.", { color: MUTED, size: 9, gap: 7 });
+      drawParagraph("Одно сохранённое измерение: " + numberLabel(series[0].value) + " " + unit +
+        " · " + dateLabel(series[0].date) + ". Дополнительных точек для сравнения нет.", {
+        color: MUTED, size: 9, gap: 7
+      });
       return;
     }
-    const chartHeight = 112;
-    ensureSpace(chartHeight + 30);
-    const left = MARGIN + 18;
-    const right = PAGE_WIDTH - MARGIN - 18;
-    const top = cursorY - 5;
+
+    const chartHeight = 104;
+    ensureSpace(chartHeight + 36);
+    const left = MARGIN + 22;
+    const right = PAGE_WIDTH - MARGIN - 22;
+    const top = cursorY - 6;
     const bottom = top - chartHeight;
     const values = series.map(item => Number(item.value)).filter(Number.isFinite);
     const minValue = Math.min(...values);
@@ -363,58 +369,146 @@ export async function generateDoctorReportPdf(input, options) {
     const padding = spread === 0 ? Math.max(0.5, Math.abs(maxValue) * 0.015) : spread * 0.18;
     const low = minValue - padding;
     const high = maxValue + padding;
+    const firstDay = Date.parse(series[0].date + "T00:00:00.000Z");
+    const lastDay = Date.parse(series[series.length - 1].date + "T00:00:00.000Z");
+    const span = lastDay - firstDay;
+    const duplicateCounts = new Map();
+    const duplicateOffsets = new Map();
+    series.forEach(item => duplicateCounts.set(item.date, (duplicateCounts.get(item.date) || 0) + 1));
     page.drawLine({
       start: { x: left, y: bottom }, end: { x: right, y: bottom },
       thickness: 0.6, color: RULE
     });
-    const pointPositions = series.map((item, index) => ({
-      x: left + (index / (series.length - 1)) * (right - left),
-      y: bottom + 12 + ((Number(item.value) - low) / (high - low)) * (chartHeight - 28),
-      value: Number(item.value),
-      date: item.date
-    }));
-    for (const point of pointPositions) {
-      page.drawCircle({ x: point.x, y: point.y, size: 2.8, color: NAVY });
-      page.drawCircle({ x: point.x, y: point.y, size: 1.1, color: WHITE });
+
+    const points = series.map(item => {
+      const occurrence = duplicateOffsets.get(item.date) || 0;
+      duplicateOffsets.set(item.date, occurrence + 1);
+      const duplicates = duplicateCounts.get(item.date) || 1;
+      const baseX = span > 0
+        ? left + ((Date.parse(item.date + "T00:00:00.000Z") - firstDay) / span) * (right - left)
+        : (left + right) / 2;
+      const jitter = duplicates > 1 ? (occurrence - (duplicates - 1) / 2) * 3.2 : 0;
+      return {
+        x: Math.max(left, Math.min(right, baseX + jitter)),
+        y: bottom + 12 + ((Number(item.value) - low) / (high - low)) * (chartHeight - 28),
+        value: Number(item.value),
+        date: item.date
+      };
+    });
+
+    for (const point of points) {
+      page.drawCircle({ x: point.x, y: point.y, size: 3, color: NAVY });
+      page.drawCircle({ x: point.x, y: point.y, size: 1.15, color: WHITE });
     }
-    const labels = pointPositions.length <= 5
-      ? pointPositions
-      : [pointPositions[0], pointPositions[Math.floor((pointPositions.length - 1) / 2)], pointPositions[pointPositions.length - 1]];
+
+    const labels = points.length <= 5
+      ? points
+      : [points[0], points[Math.floor((points.length - 1) / 2)], points[points.length - 1]];
     for (const point of labels) {
-      const label = numberLabel(point.value) + " кг";
+      const label = numberLabel(point.value) + " " + unit;
       const labelWidth = measureText(label, 7, fonts);
       const x = Math.max(left, Math.min(right - labelWidth, point.x - labelWidth / 2));
       drawMixed(page, label, x, point.y + 7, 7, fonts, BLUE);
     }
+
     drawMixed(page, dateLabel(series[0].date), left, bottom - 13, 7, fonts, MUTED);
     const lastLabel = dateLabel(series[series.length - 1].date);
     drawMixed(page, lastLabel, right - measureText(lastLabel, 7, fonts), bottom - 13, 7, fonts, MUTED);
     cursorY = bottom - 25;
     const first = series[0];
     const last = series[series.length - 1];
-    const delta = Number(last.value) - Number(first.value);
     drawParagraph(
-      "Первое: " + numberLabel(first.value) + " кг (" + dateLabel(first.date) + ") · Последнее: " +
-      numberLabel(last.value) + " кг (" + dateLabel(last.date) + ") · Изменение: " +
-      (delta > 0 ? "+" : "") + numberLabel(delta) + " кг · Измерений: " + series.length,
+      "Первое: " + numberLabel(first.value) + " " + unit + " (" + dateLabel(first.date) +
+      ") · Последнее: " + numberLabel(last.value) + " " + unit + " (" + dateLabel(last.date) +
+      ") · Измерений: " + series.length,
       { size: 7.5, color: TEXT, gap: 3 }
     );
-    drawParagraph("Точки соответствуют сохранённым измерениям. Промежуточные значения не рассчитываются.", {
+    drawParagraph("Каждая точка соответствует отдельному сохранённому значению. Отсутствующие измерения не интерполируются; точки не соединяются.", {
       size: 7.2, color: MUTED, gap: 5
+    });
+  }
+
+  function drawWeightChart(series) {
+    drawMetricPointsChart("Динамика веса", series, "кг");
+  }
+
+  function drawSleepChart(series) {
+    drawMetricPointsChart("Продолжительность сна", series, "ч");
+  }
+
+  function drawMoodDistribution(items) {
+    drawSectionHeading("Распределение настроения · шкала 1–5", { size: 11.5 });
+    const total = items.reduce((sum, item) => sum + item.count, 0);
+    if (!total) {
+      drawParagraph("Нет сохранённых оценок настроения за выбранный период.", { color: MUTED, size: 8.5 });
+      return;
+    }
+    const labelWidth = 58;
+    const barWidth = CONTENT_WIDTH - labelWidth - 72;
+    const maxCount = Math.max(1, ...items.map(item => item.count));
+    for (const item of items) {
+      ensureSpace(20);
+      drawMixed(page, item.mood + " / 5", MARGIN, cursorY - 9, 8, fonts, TEXT);
+      const width = barWidth * item.count / maxCount;
+      page.drawRectangle({
+        x: MARGIN + labelWidth,
+        y: cursorY - 12,
+        width: Math.max(item.count ? 1 : 0, width),
+        height: 8,
+        color: NAVY
+      });
+      drawMixed(page, String(item.count), MARGIN + labelWidth + barWidth + 8, cursorY - 9, 8, fonts, MUTED);
+      cursorY -= 19;
+    }
+    drawParagraph("Количество оценок: " + total + ". Представлено распределение сохранённых значений, не медицинская интерпретация.", {
+      size: 7.2, color: MUTED, gap: 5
+    });
+  }
+
+  function drawActivityChart(items) {
+    drawSectionHeading("Количество записей по периодам", { size: 11.5 });
+    if (!items.length) {
+      drawParagraph("Нет записей для группировки по периодам.", { color: MUTED, size: 8.5 });
+      return;
+    }
+    const maxCount = Math.max(1, ...items.map(item => item.totalEvents));
+    const labelWidth = 92;
+    const barWidth = CONTENT_WIDTH - labelWidth - 88;
+    for (const item of items) {
+      ensureSpace(24);
+      const period = dateLabel(item.from) + "–" + dateLabel(item.to);
+      drawMixed(page, period, MARGIN, cursorY - 9, 7.2, fonts, TEXT);
+      const width = barWidth * item.totalEvents / maxCount;
+      if (width > 0) {
+        page.drawRectangle({
+          x: MARGIN + labelWidth,
+          y: cursorY - 12,
+          width,
+          height: 8,
+          color: BLUE
+        });
+      }
+      const summary = String(item.totalEvents) + " · И " + item.injectionRecords + " · Д " + item.diaryRecords;
+      drawMixed(page, summary, MARGIN + labelWidth + barWidth + 7, cursorY - 9, 6.7, fonts, MUTED);
+      cursorY -= 22;
+    }
+    drawParagraph("И — записи инъекций; Д — записи дневника. Периоды отсчитываются последовательно от начала выбранного отчёта. Это счётчик записей, а не оценка регулярности или соблюдения лечения.", {
+      size: 7.1, color: MUTED, gap: 5
     });
   }
 
   function drawNoteGroup(title, entries) {
     drawSectionHeading(title, { size: 11.5 });
     if (!entries.length) {
-      drawParagraph("Нет записей.", { size: 8.5, color: MUTED, gap: 5 });
+      drawParagraph("Нет сохранённых записей.", { size: 8.5, color: MUTED, gap: 5 });
       return;
     }
-    for (const entry of entries) {
-      const label = entry.label ? entry.label + " · " : "";
-      drawParagraph(label + entry.date, { size: 7.5, color: BLUE, gap: 1 });
-      drawParagraph(entry.text, { size: 8.5, gap: 7 });
-    }
+    const rows = entries.map(entry => [
+      entry.date,
+      entry.id || "—",
+      entry.text
+    ]);
+    drawTable(["Дата", "ID записи", "Исходный текст"], rows, [88, 92, 325], 7.5, 2);
   }
 
   function drawFooter() {
@@ -434,10 +528,10 @@ export async function generateDoctorReportPdf(input, options) {
     });
   }
 
-  // Page 1: compact clinical summary.
+  // 01 — Clinical Summary.
   addPage();
   drawMixed(page, "PEPTIDE TRACKER", MARGIN, cursorY - 8, 8, fonts, NAVY);
-  const reportLabel = "MEDICAL REPORT";
+  const reportLabel = "CLINICAL REPORT 2.1";
   drawMixed(page, reportLabel, PAGE_WIDTH - MARGIN - measureText(reportLabel, 7, fonts), cursorY - 8, 7, fonts, BLUE);
   cursorY -= 23;
   drawMixed(page, "Отчёт о наблюдениях", MARGIN, cursorY - 23, 24, fonts, NAVY);
@@ -450,7 +544,7 @@ export async function generateDoctorReportPdf(input, options) {
   });
   drawParagraph("Часовой пояс: " + report.period.timezone, { size: 8, color: MUTED, gap: 10 });
 
-  drawSectionHeading("Ключевые показатели");
+  drawSectionHeading("01. Clinical Summary");
   const injectionStats = report.stage1.injections;
   const hasInjectionData = Array.isArray(report.injections) && report.injections.length > 0;
   const done = injectionStats ? injectionStats.done : null;
@@ -458,104 +552,190 @@ export async function generateDoctorReportPdf(input, options) {
   const adherence = report.adherence == null ? null : report.adherence * 100;
   const weightDelta = report.weight ? report.weight.delta : null;
   const avgSleep = report.sleep ? report.sleep.avgHours : null;
-  const hasCompletedForEffects = report.injections.some(item => item.status === "done");
-  const effectCount = hasCompletedForEffects ? report.effects.reduce((sum, item) => sum + item.count, 0) : null;
+  const adverseCount = report.dataCompleteness.adverseEventRecords;
   drawKpiGrid([
     { label: "Выполнено инъекций", value: hasInjectionData ? String(done == null ? 0 : done) : "Нет данных" },
     { label: "Пропущено / просрочено", value: hasInjectionData ? String(missed == null ? 0 : missed) : "Нет данных" },
     { label: "Приверженность плану", value: valueOrNoData(adherence, "%") },
     { label: "Изменение веса", value: weightDelta == null ? "Нет данных" : (weightDelta > 0 ? "+" : "") + numberLabel(weightDelta) + " кг" },
     { label: "Средняя продолжительность сна", value: valueOrNoData(avgSleep, " ч") },
-    { label: "Побочные эффекты", value: effectCount == null ? "Нет данных" : String(effectCount) }
+    { label: "Записанные adverse events", value: adverseCount ? String(adverseCount) : "Нет записей" }
   ]);
 
-  drawWeightChart(report.weightSeries);
-  ensureSpace(66);
-  drawSectionHeading("Дополнительная сводка", { size: 12 });
   const moodTotal = report.moodDistribution.reduce((sum, item) => sum + item.count, 0);
   const moodSummary = moodTotal
     ? report.moodDistribution.filter(item => item.count).map(item => item.mood + "/5: " + item.count).join(" · ")
-    : "Нет данных";
-  const observationDays = report.days.length;
-  drawParagraph("Настроение (шкала 1–5): " + moodSummary, { size: 8.2, gap: 2 });
-  drawParagraph("Записей сна: " + (report.sleepSeries.length || "Нет данных") +
-    " · Дней с наблюдениями: " + (observationDays || "Нет данных"), { size: 8.2, gap: 2 });
-  drawParagraph("Побочные эффекты: " + (effectCount == null ? "Нет данных" : effectCount + " отметок в " + report.effects.length + " исходных формулировках"), {
-    size: 8.2, color: MUTED, gap: 2
+    : "Нет записей";
+  drawParagraph("Записей инъекций: " + report.injections.length +
+    " · Записей дневника: " + report.diary.length +
+    " · Событий временной шкалы: " + report.timeline.length, { size: 8.2, gap: 2 });
+  drawParagraph("Распределение настроения (шкала 1–5): " + moodSummary, { size: 8.2, gap: 2 });
+  drawParagraph("Показатели и события отражают сохранённые записи за выбранный период; документ не подтверждает полноту регистрации всех произошедших событий.", {
+    size: 7.2, color: MUTED, gap: 3
   });
 
-  // Detailed history.
+  // 02 — Data Completeness.
   addPage();
-  drawSectionHeading("A. История инъекций");
+  drawSectionHeading("02. Data Completeness");
+  const completeness = report.dataCompleteness;
+  const invalidCount = report.stage1.dataQuality.invalidRecords.injections.length +
+    report.stage1.dataQuality.invalidRecords.diary.length;
+  const completenessRows = [
+    ["Дней в выбранном периоде", String(completeness.periodDays)],
+    ["Дней с одной или несколькими записями", String(completeness.daysWithEntries)],
+    ["Дней без записей", String(completeness.daysWithoutEntries)],
+    ["Записей инъекций", String(completeness.injectionRecords)],
+    ["Записей дневника", String(completeness.diaryRecords)],
+    ["Измерений веса", String(completeness.weightMeasurements)],
+    ["Записей сна", String(completeness.sleepRecords)],
+    ["Оценок настроения", String(completeness.moodRecords)],
+    ["Эффектов в записях инъекций", String(completeness.injectionEffectRecords)],
+    ["Симптомов дневника", String(completeness.diarySymptomRecords)],
+    ["Заметок дневника", String(completeness.diaryNoteRecords)],
+    ["Некорректных записей, исключённых проверкой", String(invalidCount)]
+  ];
+  drawTable(["Показатель полноты", "Количество"], completenessRows, [330, 175], 7.8);
+  if (completeness.missingCategories.length) {
+    drawParagraph("Категории без записей за выбранный период:", { size: 8, color: BLUE, gap: 2 });
+    drawParagraph(completeness.missingCategories.map(item => "• " + item.label + " (" + item.source + ")").join("\n"), {
+      size: 7.5, color: TEXT, gap: 3
+    });
+  } else {
+    drawParagraph("В каждой перечисленной категории есть хотя бы одна запись.", { size: 7.5, color: MUTED, gap: 3 });
+  }
+  drawParagraph("Отсутствие записи не означает, что событие или измерение не происходили. Непредставленные значения не трактуются как нормальные показатели.", {
+    size: 7.5, color: MUTED, gap: 7
+  });
+
+  // 03 — Clinical Timeline.
+  drawSectionHeading("03. Clinical Timeline");
+  drawParagraph("Хронология объединяет самостоятельные события из исходных записей. Для дневника время не сохраняется и поэтому не указывается. ID и источник приведены для поиска исходной записи.", {
+    size: 7.4, color: MUTED, gap: 5
+  });
+  const timelineRows = report.timeline.map(item => [
+    dateLabel(item.localDate) + "\n" + (item.displayTime || "Время не указано"),
+    item.sourceRecordId || "—",
+    item.eventLabel,
+    item.title + (item.text && item.text !== item.title ? "\n" + item.text : "") +
+      (item.severity == null ? "" : "\nВыраженность в записи: " + item.severity + " / 5")
+  ]);
+  if (timelineRows.length) {
+    drawTable(
+      ["Дата / время", "ID записи", "Тип события", "Сохранённые сведения"],
+      timelineRows,
+      [82, 72, 105, 246],
+      7.1,
+      3
+    );
+  } else {
+    drawParagraph("За выбранный период нет подходящих записей для хронологии.", { color: MUTED });
+  }
+
+  // 04 — Injection History.
+  addPage();
+  drawSectionHeading("04. Injection History");
+  drawParagraph("Доза показана в том виде, в котором она сохранена в записи. Поле route берётся из карточки вещества и не подтверждает отдельно фактически использованный способ введения.", {
+    size: 7.4, color: MUTED, gap: 5
+  });
   const statusLabels = { done: "Выполнено", skipped: "Пропущено", overdue: "Просрочено", upcoming: "Запланировано" };
   const injectionRows = report.injections.map(item => [
     formatTimestamp(item.datetimeISO, report.period.timezone),
     item.name,
-    item.doseLabel,
-    siteLabel(item.site),
-    statusLabels[item.status] || item.status
+    item.doseLabel === "—" ? "Не указано" : item.doseLabel,
+    item.route ? "По карточке: " + String(item.route) : "Не указано",
+    item.site ? siteLabel(item.site) : "Не указано",
+    statusLabels[item.status] || String(item.status || "Не указан")
   ]);
-  drawTable(
-    ["Дата и время", "Вещество", "Доза", "Место", "Статус"],
-    injectionRows.length ? injectionRows : [["Нет записей", "—", "—", "—", "—"]],
-    [105, 155, 65, 105, 75],
-    7.5
-  );
-
-  drawSectionHeading("B. Побочные эффекты");
-  const effectDates = new Map();
-  for (const injection of report.injections) {
-    if (injection.status !== "done" || !Array.isArray(injection.effects)) continue;
-    for (const effect of injection.effects) {
-      if (typeof effect !== "string" || !effect.trim()) continue;
-      if (!effectDates.has(effect)) effectDates.set(effect, []);
-      effectDates.get(effect).push(dateLabel(injection.localDate));
-    }
+  if (injectionRows.length) {
+    drawTable(
+      ["Дата и время", "Вещество", "Сохранённая доза", "Путь (карточка)", "Место", "Статус"],
+      injectionRows,
+      [91, 94, 78, 91, 72, 79],
+      7.0,
+      5
+    );
+  } else {
+    drawParagraph("Нет записей инъекций за выбранный период.", { color: MUTED });
   }
-  const effectRows = report.effects.flatMap(item => {
-    const dates = effectDates.get(item.name) || [];
-    if (!dates.length) return [[ "—", item.name, String(item.count) ]];
-    return dates.map(date => [date, item.name, String(item.count)]);
-  });
-  drawTable(
-    ["Дата", "Исходное описание", "Повторения"],
-    effectRows.length ? effectRows : [["—", "Нет отмеченных побочных эффектов", "—"]],
-    [82, 330, 93],
-    7.5
-  );
-  drawParagraph("Формулировки приведены в исходном виде. Совпадение по времени не устанавливает причинную связь с веществом.", {
-    size: 7.2, color: MUTED, gap: 8
-  });
 
-  drawSectionHeading("C. Дневник наблюдений");
-  const diaryRows = report.diary.map(item => [
-    dateLabel(item.date),
-    item.weight === "" || item.weight == null ? "—" : numberLabel(item.weight) + " кг",
-    item.sleep === "" || item.sleep == null ? "—" : numberLabel(item.sleep) + " ч",
-    moodLabel(item.mood),
-    item.symptom || "—"
-  ]);
-  drawTable(
-    ["Дата", "Вес", "Сон", "Настроение", "Симптомы"],
-    diaryRows.length ? diaryRows : [["—", "—", "—", "—", "Нет записей"]],
-    [78, 70, 65, 78, 214],
-    7.5
-  );
-
-  // Notes are separated by their source to preserve context.
   const injectionNotes = report.injections
     .filter(item => typeof item.note === "string" && item.note.trim())
-    .map(item => ({ date: formatTimestamp(item.datetimeISO, report.period.timezone), label: item.name, text: item.note }));
-  const diarySymptoms = report.diary
-    .filter(item => typeof item.symptom === "string" && item.symptom.trim())
-    .map(item => ({ date: dateLabel(item.date), text: item.symptom }));
-  const freeNotes = report.diary
-    .filter(item => typeof item.note === "string" && item.note.trim())
-    .map(item => ({ date: dateLabel(item.date), text: item.note }));
+    .map(item => ({
+      date: formatTimestamp(item.datetimeISO, report.period.timezone),
+      id: item.id == null ? "injection-index-" + item.sourceIndex : String(item.id),
+      text: item.note
+    }));
+  drawNoteGroup("Комментарии к записям инъекций", injectionNotes);
 
-  drawNoteGroup("D. Заметки к инъекциям", injectionNotes);
-  drawNoteGroup("Симптомы из дневника", diarySymptoms);
-  drawNoteGroup("Свободные заметки пользователя", freeNotes);
+  // 05 — Body Metrics and 06 — Sleep & Wellbeing.
+  addPage();
+  drawSectionHeading("05. Body Metrics");
+  drawWeightChart(report.weightSeries);
+  drawSectionHeading("06. Sleep & Wellbeing");
+  drawSleepChart(report.sleepSeries);
+  drawMoodDistribution(report.moodDistribution);
+  drawActivityChart(report.activityByWeek);
+
+  // 07 — Adverse Events.
+  addPage();
+  drawSectionHeading("07. Adverse Events");
+  drawParagraph("Источники показаны раздельно. Совпадение по дате не связывает симптом дневника с конкретной инъекцией и не устанавливает причинную связь.", {
+    size: 7.4, color: MUTED, gap: 5
+  });
+  drawSectionHeading("Эффекты, сохранённые в выполненных инъекциях", { size: 10.5 });
+  const injectionEffectRows = report.injectionAdverseEvents.map(item => [
+    dateLabel(item.localDate) + "\n" + (item.displayTime || "Время не указано"),
+    item.sourceRecordId,
+    item.text
+  ]);
+  if (injectionEffectRows.length) {
+    drawTable(["Дата / время", "ID инъекции", "Исходное описание"], injectionEffectRows, [100, 100, 305], 7.4, 2);
+  } else {
+    drawParagraph("Нет записанных эффектов в выполненных инъекциях.", { size: 8, color: MUTED });
+  }
+
+  drawSectionHeading("Симптомы, сохранённые в дневнике", { size: 10.5 });
+  const diarySymptomRows = report.diarySymptoms.map(item => [
+    dateLabel(item.localDate),
+    item.sourceRecordId,
+    item.text,
+    item.severity == null ? "Не указано" : String(item.severity) + " / 5"
+  ]);
+  if (diarySymptomRows.length) {
+    drawTable(["Дата", "ID дневника", "Исходное описание", "Выраженность"], diarySymptomRows, [72, 92, 260, 81], 7.4, 2);
+  } else {
+    drawParagraph("Нет записанных симптомов дневника.", { size: 8, color: MUTED });
+  }
+
+  // 08 — Diary & Notes.
+  addPage();
+  drawSectionHeading("08. Diary & Notes");
+  const diaryRows = report.diary.map(item => [
+    dateLabel(item.date),
+    item.id == null ? "diary-index-" + item.sourceIndex : String(item.id),
+    item.weight == null || item.weight === "" ? "—" : numberLabel(item.weight) + " кг",
+    item.sleep == null || item.sleep === "" ? "—" : numberLabel(item.sleep) + " ч",
+    moodLabel(item.mood),
+    item.symptom || "—",
+    item.symptomSeverity == null || item.symptomSeverity === "" ? "—" : String(item.symptomSeverity) + " / 5"
+  ]);
+  if (diaryRows.length) {
+    drawTable(
+      ["Дата", "ID записи", "Вес", "Сон", "Настроение", "Симптом (оригинал)", "Оценка"],
+      diaryRows,
+      [54, 80, 48, 48, 66, 155, 54],
+      6.9,
+      5
+    );
+  } else {
+    drawParagraph("Нет дневниковых записей за выбранный период.", { color: MUTED });
+  }
+  const diaryNotes = report.diaryNotes.map(item => ({
+    date: dateLabel(item.localDate),
+    id: item.sourceRecordId,
+    text: item.text
+  }));
+  drawNoteGroup("Дополнительные заметки дневника", diaryNotes);
 
   // The physician's writing area is always the final page.
   addPage();

@@ -162,3 +162,34 @@ test("four review PDFs can be emitted for visual inspection in CI", async () => 
     writeFileSync(resolve(output, name + ".pdf"), result.bytes);
   }
 });
+
+
+test("2.1 report exposes completeness, separately sourced timeline and injection metadata", async () => {
+  const result = await generateDoctorReportPdf(ordinaryInput(), options);
+  assert.equal(result.report.dataCompleteness.injectionRecords, 1);
+  assert.equal(result.report.dataCompleteness.diaryRecords, 2);
+  assert.ok(result.report.timeline.some(item => item.source === "injections"));
+  assert.ok(result.report.timeline.some(item => item.source === "diary.weight"));
+  assert.ok(result.report.timeline.some(item => item.source === "diary.sleep"));
+  assert.ok(result.report.timeline.some(item => item.source === "diary.mood"));
+  assert.equal(result.report.injectionAdverseEvents[0].source, "injections[].effects");
+  assert.equal(result.report.diarySymptoms[0].source, "diary.symptom");
+  assert.notEqual(result.report.injectionAdverseEvents[0].sourceRecordId, result.report.diarySymptoms[0].sourceRecordId);
+  await assertValidPdf(result, 5);
+});
+
+test("timeline event count and IDs remain complete for long histories", async () => {
+  const input = largeInput();
+  const result = await generateDoctorReportPdf(input, options);
+  assert.equal(
+    result.report.timeline.filter(item => item.eventType === "injection").length,
+    result.report.injections.length
+  );
+  assert.equal(
+    new Set(result.report.timeline.map(item => item.eventId)).size,
+    result.report.timeline.length
+  );
+  assert.equal(result.report.dataCompleteness.injectionRecords, input.injections.length);
+  assert.equal(result.report.dataCompleteness.diaryRecords, input.diary.length);
+  await assertValidPdf(result, 5);
+});
