@@ -343,6 +343,7 @@ export async function generateDoctorReportPdf(input, options) {
   }
 
   function drawMetricPointsChart(title, series, unit) {
+    ensureSpace(series.length >= 2 ? 170 : 58);
     drawSectionHeading(title);
     if (!series.length) {
       drawParagraph("За выбранный период нет сохранённых измерений.", { color: MUTED, size: 9, gap: 7 });
@@ -357,7 +358,6 @@ export async function generateDoctorReportPdf(input, options) {
     }
 
     const chartHeight = 104;
-    ensureSpace(chartHeight + 36);
     const left = MARGIN + 22;
     const right = PAGE_WIDTH - MARGIN - 22;
     const top = cursorY - 6;
@@ -437,6 +437,7 @@ export async function generateDoctorReportPdf(input, options) {
   }
 
   function drawMoodDistribution(items) {
+    ensureSpace(items.length ? 95 : 45);
     drawSectionHeading("Распределение настроения · шкала 1–5", { size: 11.5 });
     const total = items.reduce((sum, item) => sum + item.count, 0);
     if (!total) {
@@ -466,6 +467,7 @@ export async function generateDoctorReportPdf(input, options) {
   }
 
   function drawActivityChart(items) {
+    ensureSpace(items.length ? 85 : 45);
     drawSectionHeading("Количество записей по периодам", { size: 11.5 });
     if (!items.length) {
       drawParagraph("Нет записей для группировки по периодам.", { color: MUTED, size: 8.5 });
@@ -574,8 +576,8 @@ export async function generateDoctorReportPdf(input, options) {
     size: 7.2, color: MUTED, gap: 3
   });
 
-  // 02 — Data Completeness.
-  addPage();
+  // 02 — Data Completeness. Keep the section with its first table rows.
+  ensureSpace(300);
   drawSectionHeading("02. Data Completeness");
   const completeness = report.dataCompleteness;
   const invalidCount = report.stage1.dataQuality.invalidRecords.injections.length +
@@ -608,6 +610,7 @@ export async function generateDoctorReportPdf(input, options) {
   });
 
   // 03 — Clinical Timeline.
+  ensureSpace(75);
   drawSectionHeading("03. Clinical Timeline");
   drawParagraph("Хронология объединяет самостоятельные события из исходных записей. Для дневника время не сохраняется и поэтому не указывается. ID и источник приведены для поиска исходной записи.", {
     size: 7.4, color: MUTED, gap: 5
@@ -632,7 +635,7 @@ export async function generateDoctorReportPdf(input, options) {
   }
 
   // 04 — Injection History.
-  addPage();
+  ensureSpace(110);
   drawSectionHeading("04. Injection History");
   drawParagraph("Доза показана в том виде, в котором она сохранена в записи. Поле route берётся из карточки вещества и не подтверждает отдельно фактически использованный способ введения.", {
     size: 7.4, color: MUTED, gap: 5
@@ -668,7 +671,7 @@ export async function generateDoctorReportPdf(input, options) {
   drawNoteGroup("Комментарии к записям инъекций", injectionNotes);
 
   // 05 — Body Metrics and 06 — Sleep & Wellbeing.
-  addPage();
+  ensureSpace(150);
   drawSectionHeading("05. Body Metrics");
   drawWeightChart(report.weightSeries);
   drawSectionHeading("06. Sleep & Wellbeing");
@@ -677,11 +680,12 @@ export async function generateDoctorReportPdf(input, options) {
   drawActivityChart(report.activityByWeek);
 
   // 07 — Adverse Events.
-  addPage();
+  ensureSpace(75);
   drawSectionHeading("07. Adverse Events");
   drawParagraph("Источники показаны раздельно. Совпадение по дате не связывает симптом дневника с конкретной инъекцией и не устанавливает причинную связь.", {
     size: 7.4, color: MUTED, gap: 5
   });
+  ensureSpace(60);
   drawSectionHeading("Эффекты, сохранённые в выполненных инъекциях", { size: 10.5 });
   const injectionEffectRows = report.injectionAdverseEvents.map(item => [
     dateLabel(item.localDate) + "\n" + (item.displayTime || "Время не указано"),
@@ -694,6 +698,7 @@ export async function generateDoctorReportPdf(input, options) {
     drawParagraph("Нет записанных эффектов в выполненных инъекциях.", { size: 8, color: MUTED });
   }
 
+  ensureSpace(60);
   drawSectionHeading("Симптомы, сохранённые в дневнике", { size: 10.5 });
   const diarySymptomRows = report.diarySymptoms.map(item => [
     dateLabel(item.localDate),
@@ -708,7 +713,7 @@ export async function generateDoctorReportPdf(input, options) {
   }
 
   // 08 — Diary & Notes.
-  addPage();
+  ensureSpace(90);
   drawSectionHeading("08. Diary & Notes");
   const diaryRows = report.diary.map(item => [
     dateLabel(item.date),
