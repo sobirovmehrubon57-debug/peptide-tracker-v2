@@ -246,7 +246,7 @@ test("activity buckets count source records separately from timeline events", ()
     injectionEffects: item.injectionEffects,
     diarySymptoms: item.diarySymptoms
   })), [
-    { from: "2026-05-01", to: "2026-05-07", injectionRecords: 1, diaryRecords: 1, injectionEffects: 1, diarySymptoms: 0 },
-    { from: "2026-05-08", to: "2026-05-14", injectionRecords: 1, diaryRecords: 1, injectionEffects: 0, diarySymptoms: 1 }
+    { from: "2026-05-01", to: "2026-05-07", injectionRecords: 1, diaryRecords: 1, injectionEffects: 1, diarySymptoms: 0, adverseEvents: 1 },
+    { from: "2026-05-08", to: "2026-05-14", injectionRecords: 1, diaryRecords: 1, injectionEffects: 0, diarySymptoms: 1, adverseEvents: 1 }
   ]);
 });

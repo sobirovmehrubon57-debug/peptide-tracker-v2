@@ -490,11 +490,12 @@ export async function generateDoctorReportPdf(input, options) {
           color: BLUE
         });
       }
-      const summary = String(item.totalEvents) + " · И " + item.injectionRecords + " · Д " + item.diaryRecords;
+      const summary = String(item.totalEvents) + " · И " + item.injectionRecords +
+        " · Д " + item.diaryRecords + " · НЯ " + item.adverseEvents;
       drawMixed(page, summary, MARGIN + labelWidth + barWidth + 7, cursorY - 9, 6.7, fonts, MUTED);
       cursorY -= 22;
     }
-    drawParagraph("И — записи инъекций; Д — записи дневника. Периоды отсчитываются последовательно от начала выбранного отчёта. Это счётчик записей, а не оценка регулярности или соблюдения лечения.", {
+    drawParagraph("И — записи инъекций; Д — записи дневника; НЯ — количество эффектов в выполненных инъекциях и симптомов дневника за период. Исходные формулировки остаются раздельными в разделе Adverse Events. Периоды отсчитываются от начала отчёта; это счётчик записей, а не оценка регулярности или причинной связи.", {
       size: 7.1, color: MUTED, gap: 5
     });
   }

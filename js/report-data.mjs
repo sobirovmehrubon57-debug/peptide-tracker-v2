@@ -284,6 +284,7 @@ function buildActivityByWeek(from, to, injections, diary, timeline, periodDays) 
       diaryRecords: 0,
       injectionEffects: 0,
       diarySymptoms: 0,
+      adverseEvents: 0,
       totalEvents: 0
     };
   });
@@ -306,8 +307,14 @@ function buildActivityByWeek(from, to, injections, diary, timeline, periodDays) 
     const week = weekFor(event.localDate);
     if (!week) continue;
     week.totalEvents += 1;
-    if (event.eventType === "injection_effect") week.injectionEffects += 1;
-    if (event.eventType === "diary_symptom") week.diarySymptoms += 1;
+    if (event.eventType === "injection_effect") {
+      week.injectionEffects += 1;
+      week.adverseEvents += 1;
+    }
+    if (event.eventType === "diary_symptom") {
+      week.diarySymptoms += 1;
+      week.adverseEvents += 1;
+    }
   }
   return weeks;
 }
