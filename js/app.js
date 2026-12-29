@@ -252,7 +252,6 @@ if (isTG) {
 syncAppViewport();
 if (TG && TG.onEvent) TG.onEvent('viewportChanged', syncAppViewport);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', syncAppViewport);
-window.addEventListener('resize', syncAppViewport);
 window.addEventListener('orientationchange', syncAppViewport);
 window.addEventListener('focusin', () => window.requestAnimationFrame(syncAppViewport));
 window.addEventListener('focusout', () => window.setTimeout(syncAppViewport, 0));
@@ -5853,7 +5852,10 @@ if (window.visualViewport) {
     if ($('#screen-chart').classList.contains('active')) drawChart();
   });
 }
-window.addEventListener('resize', () => { if ($('#screen-chart').classList.contains('active')) drawChart(); });
+window.addEventListener('resize', () => {
+  syncAppViewport();
+  if ($('#screen-chart').classList.contains('active')) drawChart();
+});
 window.addEventListener('orientationchange', () => { if ($('#screen-chart').classList.contains('active')) drawChart(); });
 
 /* ================= Напоминания (MVP) =================
