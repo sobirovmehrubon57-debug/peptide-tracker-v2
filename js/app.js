@@ -399,7 +399,33 @@ function scrollAppContentToTop(){
   }
 }
 const screens = ['today','history','peptides','chart','vials','admin'];
-function show(name){
+let screenNavigationHistory = ['today'];
+let currentScreen = 'today';
+function syncTelegramBackButton(){
+  if (!isTG || !TG.BackButton) return;
+  TG.BackButton.offClick(handleTelegramBack);
+  if (document.querySelector('.modal.open') || screenNavigationHistory.length > 1) {
+    TG.BackButton.onClick(handleTelegramBack);
+    TG.BackButton.show();
+  } else {
+    TG.BackButton.hide();
+  }
+}
+function handleTelegramBack(){
+  const openModalElement = document.querySelector('.modal.open');
+  if (openModalElement) {
+    closeTopModal();
+    return;
+  }
+  if (screenNavigationHistory.length > 1) {
+    const previous = screenNavigationHistory.pop();
+    show(previous, { skipHistory: true });
+    return;
+  }
+  syncTelegramBackButton();
+}
+function show(name, options){
+  options = options || {};
   // The admin screen stays inaccessible until the Worker confirms this Telegram session.
   if (name === 'admin' && !adminAccessGranted) {
     $('#screen-admin').classList.remove('active');
@@ -407,6 +433,13 @@ function show(name){
     return;
   }
   if (name === 'admin') $('#screen-admin').hidden = false;
+  if (name !== currentScreen) {
+    if (!options.skipHistory) {
+      screenNavigationHistory.push(currentScreen);
+      if (screenNavigationHistory.length > 20) screenNavigationHistory.shift();
+    }
+    currentScreen = name;
+  }
   if (name !== 'chart' && chartDrawFrame){ cancelAnimationFrame(chartDrawFrame); chartDrawFrame = 0; }
   screens.forEach(s => $('#screen-' + s).classList.toggle('active', s === name));
   $('#screen-settings').classList.remove('active'); $('#screen-stats').classList.remove('active');
@@ -420,8 +453,9 @@ function show(name){
   const analyticsEvent = ANALYTICS_SCREEN_EVENTS[name];
   if (analyticsEvent) trackAnalyticsEvent(analyticsEvent);
   scrollAppContentToTop();
+  syncTelegramBackButton();
 }
-document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { overdueOnly = false; show(b.dataset.screen); });
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { overdueOnly = false; haptic('light'); show(b.dataset.screen); });
 document.querySelectorAll('#myInjectionTabs button, #myInjectionTabsChart button').forEach(b => b.onclick = () => show(b.dataset.myView));
 
 /* ================= Модалки ================= */
@@ -541,7 +575,7 @@ function openModal(id, trigger){
   if (sheet) sheet.setAttribute('tabindex','-1');
   const first = modal.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])');
   (first || sheet || modal).focus();
-  if (isTG && TG.BackButton){ TG.BackButton.show(); TG.BackButton.onClick(closeTopModal); }
+  if (isTG && TG.BackButton) syncTelegramBackButton();
 }
 function closeModal(el){
   if (!el) return;
@@ -550,7 +584,7 @@ function closeModal(el){
   if (!document.querySelector('.modal.open')) unlockPageScrollAfterModal();
   if (el.id === 'mInj' && isTG && TG.MainButton) TG.MainButton.hide();
   if (isTG && TG.MainButton) TG.MainButton.offClick(saveInjection);
-  if (isTG && TG.BackButton){ TG.BackButton.offClick(closeTopModal); TG.BackButton.hide(); }
+  if (isTG && TG.BackButton) syncTelegramBackButton();
   const triggerToRestore = lastModalTrigger;
   const triggerLabelToRestore = lastModalTriggerLabel;
   lastModalTrigger = null;
