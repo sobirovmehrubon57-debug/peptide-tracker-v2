@@ -31,3 +31,12 @@ test('foldable segment and reduced-motion fallbacks are present', () => {
   assert.match(css, /vertical-viewport-segments:\s*2/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
 });
+
+test('Telegram BackButton follows screen history and gives modal close priority', () => {
+  assert.match(app, /function syncTelegramBackButton\(\)/);
+  assert.match(app, /function handleTelegramBack\(\)/);
+  assert.match(app, /screenNavigationHistory\.pop\(\)/);
+  assert.match(app, /show\(previous, \{ skipHistory: true \}\)/);
+  assert.match(app, /document\.querySelector\('\.modal\.open'\)/);
+  assert.match(app, /haptic\('light'\); show\(b\.dataset\.screen\)/);
+});
