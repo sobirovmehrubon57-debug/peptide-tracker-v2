@@ -51,7 +51,7 @@ test('switching screens resets only the app content scroll position', async ({ p
 
 test('modal locking preserves the app scroll position without moving the document', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'desktop-chromium', 'Phone shell is enabled for phone-sized viewports.');
-  await page.locator('#nav button[data-screen="today"]').click();
+  await page.locator('#nav button[data-screen="peptides"]').click();
   await page.locator('main').evaluate(element => {
     const max = element.scrollHeight - element.clientHeight;
     element.scrollTop = Math.min(300, max);
@@ -59,14 +59,14 @@ test('modal locking preserves the app scroll position without moving the documen
   const before = await page.locator('main').evaluate(element => element.scrollTop);
   expect(before).toBeGreaterThan(0);
 
-  await page.locator('#btnAddToday').evaluate(element => element.click());
-  await expect(page.locator('#mInj')).toHaveClass(/open/);
+  await page.locator('#btnAddPeptide').evaluate(element => element.click());
+  await expect(page.locator('#mPepForm')).toHaveClass(/open/);
   await expect.poll(() => page.locator('main').evaluate(element => getComputedStyle(element).overflow)).toBe('hidden');
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   expect(await page.locator('main').evaluate(element => element.scrollTop)).toBe(before);
 
-  await page.locator('#mInj').getByRole('button', { name: 'Отмена' }).click();
-  await expect(page.locator('#mInj')).not.toHaveClass(/open/);
+  await page.locator('#mPepForm .sheet [data-close]').click();
+  await expect(page.locator('#mPepForm')).not.toHaveClass(/open/);
   await expect.poll(() => page.locator('main').evaluate(element => element.scrollTop)).toBe(before);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
