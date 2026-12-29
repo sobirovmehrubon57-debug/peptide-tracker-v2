@@ -231,6 +231,7 @@ function syncAppViewport(){
  // is likely open. Browser chrome collapsing/expanding must not resize the shell
  // while the user scrolls the content.
  const keyboardOpen = isEditable && visibleHeight > 0 && visibleHeight < layoutHeight - 120;
+ root.classList.toggle('keyboard-open', keyboardOpen);
  if (isTG) {
    const stableHeight = Number(TG.viewportStableHeight) || Number(TG.viewportHeight) || layoutHeight;
    const currentHeight = Number(TG.viewportHeight) || stableHeight;
@@ -255,15 +256,37 @@ if (window.visualViewport) window.visualViewport.addEventListener('resize', sync
 window.addEventListener('orientationchange', syncAppViewport);
 window.addEventListener('focusin', () => window.requestAnimationFrame(syncAppViewport));
 
-// Применяем цвета темы Telegram; значения по умолчанию — тёмные
+// Применяем полную палитру Telegram и синхронизируем нативные элементы.
 function applyTheme(){
-  const t = (TG && TG.themeParams) || {}, s = document.documentElement.style;
-  s.setProperty('--bg',     t.bg_color            || '#0f1115');
-  s.setProperty('--panel',  t.secondary_bg_color  || '#171a20');
-  s.setProperty('--panel2', t.bg_color            || '#1e222a');
-  s.setProperty('--text',   t.text_color          || '#e9ecf1');
-  s.setProperty('--muted',  t.hint_color          || '#8b93a1');
+  const t = (TG && TG.themeParams) || {};
+  const root = document.documentElement;
+  const s = root.style;
+  const scheme = TG && (TG.colorScheme === 'light' || TG.colorScheme === 'dark')
+    ? TG.colorScheme
+    : 'dark';
+  root.classList.toggle('theme-light', scheme === 'light');
+  root.classList.toggle('theme-dark', scheme !== 'light');
+  s.colorScheme = scheme;
+  s.setProperty('--bg', t.bg_color || '#0f1115');
+  s.setProperty('--panel', t.secondary_bg_color || '#171a20');
+  s.setProperty('--panel2', t.section_bg_color || t.bg_color || '#1e222a');
+  s.setProperty('--text', t.text_color || '#e9ecf1');
+  s.setProperty('--muted', t.hint_color || '#8b93a1');
   s.setProperty('--accent', t.link_color || t.button_color || '#4da3ff');
+  s.setProperty('--tg-button', t.button_color || t.link_color || '#4da3ff');
+  s.setProperty('--tg-button-text', t.button_text_color || '#ffffff');
+  s.setProperty('--tg-secondary-text', t.subtitle_text_color || t.hint_color || '#8b93a1');
+  s.setProperty('--tg-section-bg', t.section_bg_color || t.secondary_bg_color || '#171a20');
+  s.setProperty('--tg-destructive-text', t.destructive_text_color || '#e45b5b');
+
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta && t.bg_color) themeMeta.setAttribute('content', t.bg_color);
+  if (TG && typeof TG.setHeaderColor === 'function') {
+    try { TG.setHeaderColor('bg_color'); } catch (error) { /* Older Telegram clients may not support this value. */ }
+  }
+  if (TG && typeof TG.setBackgroundColor === 'function') {
+    try { TG.setBackgroundColor('bg_color'); } catch (error) { /* Optional Telegram WebApp capability. */ }
+  }
 }
 applyTheme();
 if (TG && TG.onEvent) TG.onEvent('themeChanged', applyTheme);
