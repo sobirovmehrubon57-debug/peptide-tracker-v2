@@ -74,8 +74,8 @@ jobs:
           npx --yes wrangler@4 deploy --dry-run --config wrangler.frontend-staging.toml
       - name: Run synthetic local D1 migration/export/restore drill
         run: python3 scripts/d1-sqlite-restore-drill.py
-      - name: Test internal navigation and local anchors
-        run: node --test scripts/navigation-audit.test.mjs
+      - name: Test internal navigation, local anchors and mobile native experience
+        run: node --test scripts/navigation-audit.test.mjs tests/mobile-native-experience.test.mjs
       - name: Test mobile history layout and supplies calculator placement
         run: node --test scripts/ui-layout.test.mjs
       - name: Run ordinary syringe calculator core and SVG regression tests
