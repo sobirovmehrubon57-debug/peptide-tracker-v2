@@ -53,7 +53,9 @@ nav {
 
 @media (vertical-viewport-segments: 2) {
   body {
+    height: env(viewport-segment-height 0 0, 100dvh);
     min-height: env(viewport-segment-height 0 0, 100dvh);
+    max-height: env(viewport-segment-height 0 0, 100dvh);
   }
 }
 
