@@ -70,3 +70,11 @@ jobs:
           path: test-results/**/catalog-*.png
           if-no-files-found: ignore
           retention-days: 7
+      - name: Upload mobile native experience screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-native-experience-${{ matrix.project }}
+          path: test-results/**/mobile-native-shell-scrolled.png
+          if-no-files-found: ignore
+          retention-days: 7

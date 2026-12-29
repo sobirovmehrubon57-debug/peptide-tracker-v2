@@ -218,10 +218,33 @@ const isTG = !!(telegramWebApp && telegramWebApp.initData);
 const TG = telegramWebApp;
 document.documentElement.classList.toggle('standalone-browser', !isTG);
 function syncAppViewport(){
- const stableHeight = (TG && (TG.viewportStableHeight || TG.viewportHeight)) || window.innerHeight;
+ const root = document.documentElement;
+ const layoutHeight = Math.max(1, Number(window.innerHeight) || 1);
  const visibleHeight = window.visualViewport && Number(window.visualViewport.height);
- const height = visibleHeight > 0 ? Math.min(Number(stableHeight) || visibleHeight, visibleHeight) : stableHeight;
- document.documentElement.style.setProperty('--app-height', Math.max(1, Math.round(height)) + 'px');
+ const active = document.activeElement;
+ const isEditable = !!(active && (
+   active.tagName === 'TEXTAREA' ||
+   (active.tagName === 'INPUT' && !['button','submit','reset','checkbox','radio','range','color','file','image'].includes(String(active.type || '').toLowerCase())) ||
+   active.isContentEditable === true
+ ));
+ // Only let the visual viewport resize the app shell when a software keyboard
+ // is likely open. Browser chrome collapsing/expanding must not resize the shell
+ // while the user scrolls the content.
+ const keyboardOpen = isEditable && visibleHeight > 0 && visibleHeight < layoutHeight - 120;
+ if (isTG) {
+   const stableHeight = Number(TG.viewportStableHeight) || Number(TG.viewportHeight) || layoutHeight;
+   const currentHeight = Number(TG.viewportHeight) || stableHeight;
+   const height = keyboardOpen ? Math.min(currentHeight, visibleHeight) : stableHeight;
+   root.style.setProperty('--app-height', Math.max(1, Math.round(height)) + 'px');
+   return;
+ }
+ if (keyboardOpen) {
+   root.style.setProperty('--app-height', Math.max(1, Math.round(visibleHeight)) + 'px');
+ } else {
+   // Standalone/browser mode uses CSS 100dvh so dynamic browser chrome and
+   // safe-area changes are handled by the browser without JS-driven reflow.
+   root.style.removeProperty('--app-height');
+ }
 }
 if (isTG) {
  TG.ready();TG.expand();
@@ -229,7 +252,10 @@ if (isTG) {
 syncAppViewport();
 if (TG && TG.onEvent) TG.onEvent('viewportChanged', syncAppViewport);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', syncAppViewport);
+window.addEventListener('resize', syncAppViewport);
 window.addEventListener('orientationchange', syncAppViewport);
+window.addEventListener('focusin', () => window.requestAnimationFrame(syncAppViewport));
+window.addEventListener('focusout', () => window.setTimeout(syncAppViewport, 0));
 
 // Применяем цвета темы Telegram; значения по умолчанию — тёмные
 function applyTheme(){
@@ -342,6 +368,15 @@ function askConfirm(title, text, onYes, onNo){
 
 /* ================= Навигация ================= */
 let adminAccessGranted = false;
+const appMain = document.querySelector('main');
+const mobileAppShellQuery = window.matchMedia('(max-width: 759px)');
+function scrollAppContentToTop(){
+  if (mobileAppShellQuery.matches && appMain) {
+    appMain.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  } else {
+    window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+  }
+}
 const screens = ['today','history','peptides','chart','vials','admin'];
 function show(name){
   // The admin screen stays inaccessible until the Worker confirms this Telegram session.
@@ -363,7 +398,7 @@ function show(name){
   if (name === 'vials') renderVials();
   const analyticsEvent = ANALYTICS_SCREEN_EVENTS[name];
   if (analyticsEvent) trackAnalyticsEvent(analyticsEvent);
-  window.scrollTo(0, 0);
+  scrollAppContentToTop();
 }
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { overdueOnly = false; show(b.dataset.screen); });
 document.querySelectorAll('#myInjectionTabs button, #myInjectionTabsChart button').forEach(b => b.onclick = () => show(b.dataset.myView));
@@ -379,19 +414,24 @@ function lockPageScrollForModal(){
   if (modalPageScrollLock) return;
   const body = document.body;
   const root = document.documentElement;
+  const main = document.querySelector('main');
   modalPageScrollLock = {
     scrollX: window.scrollX || window.pageXOffset || 0,
     scrollY: window.scrollY || window.pageYOffset || 0,
+    mainScrollTop: main ? main.scrollTop : 0,
+    mainOverflow: main ? main.style.overflow : '',
     bodyOverflow: body.style.overflow,
     rootOverflow: root.style.overflow,
     bodyOverscroll: body.style.overscrollBehavior,
     rootOverscroll: root.style.overscrollBehavior
   };
-  // Keep the existing layout/positioning intact; only disable document scrolling.
+  // Lock both the document and the app content scroller. The modal sheet remains
+  // its own scroll surface and closing it restores the exact content position.
   root.style.overflow = 'hidden';
   body.style.overflow = 'hidden';
   root.style.overscrollBehavior = 'none';
   body.style.overscrollBehavior = 'none';
+  if (main) main.style.overflow = 'hidden';
 }
 
 function unlockPageScrollAfterModal(){
@@ -402,7 +442,14 @@ function unlockPageScrollAfterModal(){
   document.documentElement.style.overflow = lock.rootOverflow;
   document.body.style.overscrollBehavior = lock.bodyOverscroll;
   document.documentElement.style.overscrollBehavior = lock.rootOverscroll;
-  window.scrollTo(lock.scrollX, lock.scrollY);
+  const main = document.querySelector('main');
+  if (main) {
+    main.style.overflow = lock.mainOverflow;
+    main.scrollTop = lock.mainScrollTop;
+  }
+  // The desktop layout continues to use document scrolling; mobile scroll is
+  // restored on <main> and must never move the outer page.
+  if (!mobileAppShellQuery.matches) window.scrollTo(lock.scrollX, lock.scrollY);
 }
 
 // iOS WebKit can chain a touch gesture from a modal to the document even when
@@ -2991,7 +3038,7 @@ $('#btnSettings').onclick = () => {
   $('#screen-settings').classList.add('active');
   trackAnalyticsEvent('screen_settings');
   document.querySelectorAll('#nav button').forEach(b => b.classList.remove('active'));
-  window.scrollTo(0, 0);
+  scrollAppContentToTop();
 };
 
 /* ================= Бэкап ================= */
@@ -3507,7 +3554,7 @@ function revokeAdminAccess(){
   if(wasActive){
     $('#screen-stats').classList.add('active');
     renderStats();
-    window.scrollTo(0, 0);
+    scrollAppContentToTop();
   }
 }
 async function loadAdminOverview(){
@@ -4878,11 +4925,11 @@ $('#btnStats').onclick = () => {
   screens.forEach(s => $('#screen-' + s).classList.remove('active'));
   $('#screen-settings').classList.remove('active'); $('#screen-stats').classList.add('active');
   document.querySelectorAll('#nav button').forEach(b => b.classList.remove('active'));
-  renderStats(); trackAnalyticsEvent('screen_stats'); window.scrollTo(0, 0);
+  renderStats(); trackAnalyticsEvent('screen_stats'); scrollAppContentToTop();
 };
 $('#btnAdminPanel').onclick = () => { show('admin'); loadAdminOverview(); };
 $('#btnAdminRefresh').onclick = loadAdminOverview;
-$('#btnAdminBack').onclick = () => { $('#screen-admin').classList.remove('active'); $('#screen-stats').classList.add('active'); renderStats(); window.scrollTo(0, 0); };
+$('#btnAdminBack').onclick = () => { $('#screen-admin').classList.remove('active'); $('#screen-stats').classList.add('active'); renderStats(); scrollAppContentToTop(); };
 
 /* ================= Календарь (.ics) ================= */
 function exportICS(){
