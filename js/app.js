@@ -254,7 +254,6 @@ if (TG && TG.onEvent) TG.onEvent('viewportChanged', syncAppViewport);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', syncAppViewport);
 window.addEventListener('orientationchange', syncAppViewport);
 window.addEventListener('focusin', () => window.requestAnimationFrame(syncAppViewport));
-window.addEventListener('focusout', () => window.setTimeout(syncAppViewport, 0));
 
 // Применяем цвета темы Telegram; значения по умолчанию — тёмные
 function applyTheme(){
