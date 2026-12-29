@@ -50,7 +50,7 @@ jobs:
             done
           done
       - name: Upload Doctor Report 2.1 visual review artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: doctor-report-2.1-review
           path: .build/report-pdf-fixtures/
