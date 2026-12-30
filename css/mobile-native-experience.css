@@ -1,0 +1,74 @@
+/* Mobile Native Experience 2.0
+ * Additive presentation and viewport refinements. No data or domain logic. */
+
+:root {
+  color-scheme: dark;
+  --pt-mobile-motion: 140ms;
+}
+
+/* Keep the software keyboard from competing with the fixed bottom dock. */
+html.keyboard-open nav {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, calc(100% + 28px));
+  transition:
+    transform var(--pt-mobile-motion) ease,
+    opacity var(--pt-mobile-motion) ease;
+}
+
+nav {
+  transition:
+    transform var(--pt-motion-fast, 140ms) ease,
+    opacity var(--pt-motion-fast, 140ms) ease,
+    background-color var(--pt-motion-fast, 140ms) ease;
+}
+
+/* A restrained screen entrance; the existing scroll container remains untouched. */
+@media (max-width: 759px) {
+  .screen.active {
+    animation: pt-mobile-screen-enter var(--pt-mobile-motion) ease-out both;
+  }
+}
+
+@keyframes pt-mobile-screen-enter {
+  from { opacity: .94; }
+  to { opacity: 1; }
+}
+
+/* Improve keyboard focus visibility without changing field dimensions. */
+:where(button, input, select, textarea, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Foldables: keep the app shell inside one physical segment rather than
+   allowing controls to span the hinge. Content remains single-column. */
+@media (horizontal-viewport-segments: 2) {
+  body {
+    width: env(viewport-segment-width 0 0, 100%);
+    margin-left: env(viewport-segment-left 0 0, 0px);
+    margin-right: 0;
+  }
+}
+
+@media (vertical-viewport-segments: 2) {
+  body {
+    height: env(viewport-segment-height 0 0, 100dvh);
+    min-height: env(viewport-segment-height 0 0, 100dvh);
+    max-height: env(viewport-segment-height 0 0, 100dvh);
+  }
+}
+
+/* Telegram supplies these values at runtime. Keep native controls in sync. */
+html.theme-light { color-scheme: light; }
+html.theme-dark { color-scheme: dark; }
+
+@media (prefers-reduced-motion: reduce) {
+  html.keyboard-open nav,
+  nav {
+    transition: none !important;
+  }
+  .screen.active {
+    animation: none !important;
+  }
+}
