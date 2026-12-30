@@ -14,6 +14,7 @@ const STATIC_ASSETS = [
   APP_BASE + 'manifest.json',
   APP_BASE + 'css/app.css',
   APP_BASE + 'css/design-system.css',
+  APP_BASE + 'css/mobile-native-experience.css',
   APP_BASE + 'js/catalog-data.js',
   APP_BASE + 'js/catalog-education.js',
   APP_BASE + 'js/user-submitted-catalogue.js',
